@@ -199,3 +199,53 @@ strengths. This library evaluates those records on a physical temperature grid
 and returns the effective collision strength, commonly denoted Υ(T). Some older
 post-processing code calls this `Omega` or `Omij`; in this package the returned
 array is named `strength` to avoid over-promising a particular notation.
+
+
+## AtomNeb-compatible Omij layout
+
+AtomNeb's `read_omij()` includes a pseudo-row at index 0:
+
+```python
+level1[0] = 0
+level2[0] = 0
+strength[0] = temperature_grid
+```
+
+To reproduce this layout:
+
+```python
+omij = cd.read_omij(
+    root,
+    "o",
+    "iii",
+    collision_format="auto",
+    atomneb_compatible=True,
+)
+
+print(omij["level1"][:5])
+print(omij["level2"][:5])
+print(omij["strength"][0])
+```
+
+or use the convenience wrapper:
+
+```python
+omij = cd.read_omij_atomneb(root, "o", "iii", collision_format="auto")
+```
+
+Without `atomneb_compatible=True`, `level1`, `level2`, and `strength`
+contain only real transitions, and the temperature grid is stored separately
+as `omij["temperature"]`.
+
+
+## CHIANTI 6/7 O III-style files
+
+Version 0.1.2 also strips the older CHIANTI 6/7 configuration-index column
+from `.elvlc` rows such as:
+
+```text
+idx cfg_index configuration mult Lint L J g Eobs ...
+```
+
+The physical data were already readable; this update makes the returned
+`configuration` strings match the later CHIANTI style more closely.

@@ -306,8 +306,14 @@ def _parse_elvlc_line(line: str) -> Optional[Level]:
 
     # Configuration is everything between the level index and the multiplicity.
     config_tokens = list(toks[1:mult_i])
-    # Some compact CHIANTI 11 files include an integer config index immediately
-    # before multiplicity. Remove it only when there are other config tokens.
+    # Some older CHIANTI 6/7-style files include a configuration-index column
+    # immediately after the level index, e.g.
+    #   idx cfg_index configuration mult Lint L J g ...
+    # Some CHIANTI 11 files include a configuration-index column immediately
+    # before multiplicity.  Neither index is part of the spectroscopic
+    # configuration string.
+    if len(config_tokens) > 1 and _is_int_token(config_tokens[0]):
+        config_tokens = config_tokens[1:]
     if len(config_tokens) > 1 and _is_int_token(config_tokens[-1]):
         config_tokens = config_tokens[:-1]
     config = " ".join(config_tokens).strip()
@@ -645,6 +651,7 @@ def read_omij(
     level_num: Optional[int] = None,
     temperature: Optional[Sequence[float]] = None,
     collision_format: str = "auto",
+    atomneb_compatible: bool = False,
 ) -> dict:
     """Read/evaluate effective collision strengths from .scups or .splups.
 
@@ -664,6 +671,11 @@ def read_omij(
       strength:
           Effective collision strengths with shape (n_transition, n_temperature).
           strength[i] is the temperature-dependent upsilon for transition i.
+
+    If atomneb_compatible=True, the returned arrays mimic AtomNeb's
+    AtomOmij layout by prepending a pseudo-row:
+      level1[0] = 0, level2[0] = 0, strength[0] = temperature grid.
+    Then real transitions begin at index 1.
     """
 
     T = np.asarray(temperature if temperature is not None else np.logspace(2, 9, 71), dtype=float)
@@ -678,23 +690,75 @@ def read_omij(
             )
         )
 
+    level1 = np.array([r.lower for r in rows], dtype=int)
+    level2 = np.array([r.upper for r in rows], dtype=int)
+    strength = np.vstack(strengths) if strengths else np.zeros((0, len(T)))
+
+    delta_e_ryd = np.array([r.delta_e_ryd for r in rows], dtype=float)
+    gf = np.array([r.gf for r in rows], dtype=float)
+    spline_type = np.array([r.spline_type for r in rows], dtype=int)
+    c_param = np.array([r.c_param for r in rows], dtype=float)
+
+    if atomneb_compatible:
+        level1 = np.concatenate(([0], level1))
+        level2 = np.concatenate(([0], level2))
+        strength = np.vstack([T.reshape(1, -1), strength])
+        delta_e_ryd = np.concatenate(([0.0], delta_e_ryd))
+        gf = np.concatenate(([0.0], gf))
+        spline_type = np.concatenate(([0], spline_type))
+        c_param = np.concatenate(([0.0], c_param))
+
     return {
         "atom": str(atom).lower(),
         "ion": int_to_roman(roman_to_int(ion)),
         "file": str(path),
         "collision_format": fmt,
-        "level1": np.array([r.lower for r in rows], dtype=int),
-        "level2": np.array([r.upper for r in rows], dtype=int),
-        "delta_e_ryd": np.array([r.delta_e_ryd for r in rows], dtype=float),
-        "gf": np.array([r.gf for r in rows], dtype=float),
-        "spline_type": np.array([r.spline_type for r in rows], dtype=int),
-        "c_param": np.array([r.c_param for r in rows], dtype=float),
+        "level1": level1,
+        "level2": level2,
+        "delta_e_ryd": delta_e_ryd,
+        "gf": gf,
+        "spline_type": spline_type,
+        "c_param": c_param,
         "temperature": T,
-        "strength": np.vstack(strengths) if strengths else np.zeros((0, len(T))),
+        "strength": strength,
         "scaled_x": [r.scaled_x for r in rows],
         "scaled_y": [r.scaled_y for r in rows],
         "reference": extract_references(path),
+        "atomneb_compatible": atomneb_compatible,
     }
+
+
+
+def read_omij_atomneb(
+    chianti_root: str | Path,
+    atom: str,
+    ion: str | int,
+    level_num: Optional[int] = None,
+    temperature: Optional[Sequence[float]] = None,
+    collision_format: str = "auto",
+) -> dict:
+    """Read collision strengths using AtomNeb-like row layout.
+
+    This is equivalent to:
+        read_omij(..., atomneb_compatible=True)
+
+    The first row is a pseudo-row:
+        level1[0] = 0
+        level2[0] = 0
+        strength[0] = temperature grid
+
+    Real transition rows begin at index 1.
+    """
+
+    return read_omij(
+        chianti_root,
+        atom,
+        ion,
+        level_num=level_num,
+        temperature=temperature,
+        collision_format=collision_format,
+        atomneb_compatible=True,
+    )
 
 
 def read_ion(
@@ -704,6 +768,7 @@ def read_ion(
     level_num: Optional[int] = None,
     temperature: Optional[Sequence[float]] = None,
     collision_format: str = "auto",
+    atomneb_compatible: bool = False,
 ) -> dict:
     """Read Ej, Aij, and Ωij/Υij data for one ion."""
 
@@ -711,7 +776,8 @@ def read_ion(
     aij = read_aij(chianti_root, atom, ion, level_num=level_num, matrix_size=len(elj["level"]))
     omij = read_omij(
         chianti_root, atom, ion, level_num=level_num,
-        temperature=temperature, collision_format=collision_format
+        temperature=temperature, collision_format=collision_format,
+        atomneb_compatible=atomneb_compatible
     )
     return {"elj": elj, "aij": aij, "omij": omij}
 
