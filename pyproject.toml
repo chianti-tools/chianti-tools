@@ -4,13 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chianti-direct"
-version = "0.1.2"
+version = "0.1.3"
 description = "Direct reader for CHIANTI .elvlc, .wgfa, .scups, and .splups atomic data"
 requires-python = ">=3.9"
 dependencies = ["numpy"]
 
 [project.scripts]
+chianti2atomneb = "chianti_direct.chianti2atomneb:main"
 chianti-direct = "chianti_direct.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["chianti_direct*"]
+
+
+[project.optional-dependencies]
+fits = ["astropy"]

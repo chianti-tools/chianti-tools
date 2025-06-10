@@ -249,3 +249,40 @@ idx cfg_index configuration mult Lint L J g Eobs ...
 
 The physical data were already readable; this update makes the returned
 `configuration` strings match the later CHIANTI style more closely.
+
+
+## Optional CHIANTI-to-AtomNeb FITS converter
+
+This distribution bundles the standalone converter as:
+
+```python
+chianti_direct.chianti2atomneb
+```
+
+The core `chianti_direct` reader remains NumPy-only. The FITS converter requires
+Astropy, so install the optional dependency when you need FITS output:
+
+```bash
+pip install -e ".[fits]"
+```
+
+After installation you can run:
+
+```bash
+chianti2atomneb --chianti-root ./chianti11 --out-dir ./atomneb_chianti11 --tag CHI110
+```
+
+or from Python:
+
+```python
+import chianti_direct as cd
+cd.run_chianti2atomneb([
+    "--chianti-root", "./chianti11",
+    "--out-dir", "./atomneb_chianti11",
+    "--tag", "CHI110",
+])
+```
+
+For long-term maintainability, keeping `chianti2atomneb.py` as a separate
+standalone script is still recommended unless you specifically want one
+installable package with both direct reading and FITS conversion.

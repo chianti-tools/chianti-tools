@@ -45,3 +45,12 @@ __all__ = [
     "read_splups_raw",
     "roman_to_int",
 ]
+
+
+def run_chianti2atomneb(argv=None):
+    """Run the bundled CHIANTI-to-AtomNeb FITS converter.
+
+    This imports astropy only when the converter is actually run.
+    """
+    from .chianti2atomneb import main
+    return main(argv)
