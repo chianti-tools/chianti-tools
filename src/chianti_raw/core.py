@@ -364,10 +364,17 @@ def read_elj(
 ) -> dict:
     """Read energy levels from a CHIANTI .elvlc file.
 
-    Returns a dictionary with AtomNeb-like keys:
-      'j_v' : J values
-      'ej'  : preferred energies in cm^-1
-    plus additional metadata arrays.
+    Returns
+    -------
+    dict
+        Dictionary with AtomNeb-like keys and additional metadata arrays.
+
+        Important keys include:
+
+        - ``"j_v"``: J values.
+        - ``"ej"``: preferred energies in cm^-1.
+        - ``"g"``: statistical weights.
+        - ``"configuration"``: spectroscopic configuration strings.
     """
 
     base = ion_path(chianti_root, atom, ion) / f"{ion_basename(atom, ion)}.elvlc"

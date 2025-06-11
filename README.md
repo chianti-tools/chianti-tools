@@ -140,3 +140,20 @@ chianti2atomneb.py
 
 This keeps `chianti-raw` lightweight and NumPy-only. The converter writes FITS
 files and requires Astropy.
+
+
+## Building documentation
+
+The Sphinx documentation uses the Read the Docs theme.
+
+```bash
+pip install -e ".[docs]"
+cd docs/sphinx
+make html
+```
+
+The HTML output is written to:
+
+```text
+docs/sphinx/_build/html/index.html
+```

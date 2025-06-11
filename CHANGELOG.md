@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v0.1.1 — 2025-06-11
+
+### Changed
+
+- Switched Sphinx HTML documentation from the default Alabaster theme to `sphinx-rtd-theme`.
+- Added `sphinx-rtd-theme>=2` to the `docs` and `dev` optional dependency groups.
+
+### Fixed
+
+- Fixed Sphinx/docutils warnings in the `read_elj` docstring by replacing compact definition-list-like text with a proper NumPy-style return section and bullet list.
+
+
 ## v0.1.0 — 2025-06-10
 
 Initial public package layout for `chianti-raw`.
