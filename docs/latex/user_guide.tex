@@ -1,0 +1,123 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{longtable}
+
+\title{\texttt{chianti-raw} User Guide}
+\author{}
+\date{v0.1.0}
+
+\begin{document}
+\maketitle
+
+\section{Purpose}
+
+\texttt{chianti-raw} is a lightweight reader for raw CHIANTI atomic data files.
+It reads CHIANTI folders directly and returns NumPy arrays and plain Python
+dictionaries. It is intended for post-processing codes that need energy levels,
+transition probabilities, and electron effective collision strengths.
+
+It is not a replacement for ChiantiPy. ChiantiPy is the full CHIANTI modeling
+interface; \texttt{chianti-raw} is a raw-data access layer.
+
+\section{Installation}
+
+\begin{lstlisting}[language=bash]
+pip install .
+\end{lstlisting}
+
+For development:
+
+\begin{lstlisting}[language=bash]
+pip install -e ".[dev]"
+pytest
+\end{lstlisting}
+
+\section{Supported File Types}
+
+\begin{longtable}{lll}
+\hline
+Source & Level/A-value files & Collision file \\
+\hline
+CHIANTI 6/7 & \texttt{.elvlc}, \texttt{.wgfa} & \texttt{.splups} \\
+Original CHIANTI 8/9/10/11 & \texttt{.elvlc}, \texttt{.wgfa} & \texttt{.scups} \\
+Cloudy-converted CHIANTI 9-style & \texttt{.elvlc}, \texttt{.wgfa} & \texttt{.splups} \\
+\hline
+\end{longtable}
+
+\section{Reading Energy Levels}
+
+\begin{lstlisting}[language=Python]
+import chianti_raw as cr
+
+elj = cr.read_elj("../chianti11", "o", "iii", level_num=6)
+
+print(elj["level"])
+print(elj["configuration"])
+print(elj["term"])
+print(elj["j_v"])
+print(elj["g"])
+print(elj["ej"])
+\end{lstlisting}
+
+The energy array \texttt{ej} is returned in \(\mathrm{cm}^{-1}\).
+
+\section{Reading Transition Probabilities}
+
+\begin{lstlisting}[language=Python]
+aij = cr.read_aij("../chianti11", "o", "iii", level_num=6)
+print(aij["aij"])
+\end{lstlisting}
+
+The dense matrix convention is:
+\[
+\texttt{aij[lower-1, upper-1]} = A(\mathrm{upper}\rightarrow\mathrm{lower}).
+\]
+
+\section{Reading Collision Strengths}
+
+\begin{lstlisting}[language=Python]
+import numpy as np
+import chianti_raw as cr
+
+T = np.logspace(2, 6, 41)
+omij = cr.read_omij("../chianti11", "o", "iii", temperature=T)
+
+print(omij["temperature"])
+print(omij["level1"])
+print(omij["level2"])
+print(omij["strength"])
+\end{lstlisting}
+
+The \texttt{strength} array has shape
+\[
+N_\mathrm{transition} \times N_T.
+\]
+
+\section{AtomNeb-Compatible Mode}
+
+\begin{lstlisting}[language=Python]
+omij = cr.read_omij_atomneb("../chianti11", "o", "iii")
+\end{lstlisting}
+
+This prepends a pseudo-row:
+\[
+\texttt{level1[0]} = 0,\quad
+\texttt{level2[0]} = 0,\quad
+\texttt{strength[0]} = T.
+\]
+
+\section{Command Line}
+
+\begin{lstlisting}[language=bash]
+chianti-raw ../chianti11 --atom o --ion iii --level-num 6
+\end{lstlisting}
+
+List available ions:
+
+\begin{lstlisting}[language=bash]
+chianti-raw ../chianti11 --list-ions
+\end{lstlisting}
+
+\end{document}

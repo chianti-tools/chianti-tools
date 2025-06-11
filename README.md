@@ -1,18 +1,36 @@
-# chianti-direct
+# chianti-raw
 
-`chianti_direct` is a small Python library that reads CHIANTI atomic-data folders
-directly, without first converting them to AtomNeb FITS files.
+`chianti-raw` is a lightweight Python reader for raw CHIANTI atomic-data files.
 
-It is intended for post-processing codes that need the same basic CEL atomic
-data that AtomNeb/pyEQUIB-style workflows use:
+It reads CHIANTI folders directly and exposes the basic atomic data needed by
+post-processing and level-population codes:
 
 - energy levels, `Ej`, from `.elvlc`
 - transition probabilities, `Aij`, from `.wgfa`
-- electron effective collision strengths, Ωij/Υij, from `.scups` or `.splups`
+- electron effective collision strengths, `Υij(T)`, from `.scups` or `.splups`
 
-## Supported data layouts
+The import name is:
 
-The parser is designed for the CHIANTI directory layout:
+```python
+import chianti_raw as cr
+```
+
+## Scope
+
+`chianti-raw` is a data-access layer, not a replacement for ChiantiPy. Use
+ChiantiPy for official CHIANTI spectral synthesis and plasma modeling. Use
+`chianti-raw` when you want direct access to raw file contents across several
+CHIANTI database generations.
+
+## Supported CHIANTI layouts
+
+| Data source | Level file | A-value file | Collision file |
+|---|---|---|---|
+| CHIANTI 6/7 | `.elvlc` | `.wgfa` | `.splups` |
+| original CHIANTI 8/9/10/11 | `.elvlc` | `.wgfa` | `.scups` |
+| Cloudy-converted CHIANTI 9-style | `.elvlc` | `.wgfa` | `.splups` |
+
+The package expects the standard CHIANTI tree:
 
 ```text
 chianti_root/
@@ -20,201 +38,66 @@ chianti_root/
     o_3/
       o_3.elvlc
       o_3.wgfa
-      o_3.scups     # original CHIANTI 9 / CHIANTI 10 / CHIANTI 11
+      o_3.scups
 ```
 
-It also supports older Cloudy-converted CHIANTI 9 style collision files:
+It can also read compact single-ion layouts such as:
 
 ```text
 chianti_root/
   o/
-    o_3/
-      o_3.elvlc
-      o_3.wgfa
-      o_3.splups
+    o_3.elvlc
+    o_3.wgfa
+    o_3.scups
 ```
-
-Use `collision_format="auto"` to prefer `.scups` when present and fall back to
-`.splups`.
 
 ## Installation
 
-From this directory:
+From a local source checkout:
 
 ```bash
-pip install -e .
+pip install .
 ```
 
-The only runtime dependency is NumPy.
+For development and tests:
 
-## Example: O III energy levels
-
-```python
-import chianti_direct as cd
-
-root = "../chianti11"
-atom = "o"
-ion = "iii"
-
-oiii_elj_data = cd.read_elj(root, atom, ion, level_num=6)
-
-print(oiii_elj_data["j_v"])
-print(oiii_elj_data["ej"])
+```bash
+pip install -e ".[dev]"
+pytest
 ```
 
-Output is similar in style to AtomNeb:
-
-```text
-[0. 1. 2. 2. 0. 2.]
-[0.000000e+00 1.132000e+02 3.062000e+02 ...]
-```
-
-`ej` is in `cm^-1`.
-
-## Example: collision strengths
+## Quick example
 
 ```python
 import numpy as np
-import chianti_direct as cd
+import chianti_raw as cr
+
+root = "../chianti11"
+
+elj = cr.read_elj(root, "o", "iii", level_num=6)
+print(elj["j_v"])
+print(elj["ej"])
+
+aij = cr.read_aij(root, "o", "iii", level_num=6)
+print(aij["aij"][0])
 
 T = np.array([100.0, 158.5, 251.2, 398.1, 631.0])
-
-oiii_omij_data = cd.read_omij(
-    "../chianti11",
-    "o",
-    "iii",
-    temperature=T,
-    collision_format="auto",
-)
-
-print(oiii_omij_data["level1"][:5])
-print(oiii_omij_data["level2"][:5])
-print(oiii_omij_data["temperature"])
-print(oiii_omij_data["strength"][0])
+omij = cr.read_omij(root, "o", "iii", temperature=T, collision_format="auto")
+print(omij["level1"][:5])
+print(omij["level2"][:5])
+print(omij["strength"][0])
 ```
 
-Notes:
+## AtomNeb-compatible collision table layout
 
-- `level1` and `level2` are CHIANTI 1-based levels.
-- `strength` has shape `(n_transition, n_temperature)`.
-- `strength[i]` is the effective collision strength evaluated on the requested
-  temperature grid.
+By default, `read_omij()` returns only real transitions and stores the
+temperature grid separately in `omij["temperature"]`.
 
-## Example: transition probabilities
+To mimic AtomNeb's `AtomOmij.fits` table layout, where row 0 is a pseudo-row
+containing the temperature grid, use:
 
 ```python
-import chianti_direct as cd
-
-oiii_aij_data = cd.read_aij("../chianti11", "o", "iii", level_num=6)
-
-print(oiii_aij_data["aij"][0])
-```
-
-`aij[lower-1, upper-1]` contains the radiative transition probability
-`A(upper -> lower)` in `s^-1`.
-
-## Read all three data types at once
-
-```python
-ion = cd.read_ion(
-    "../chianti11",
-    "o",
-    "iii",
-    level_num=70,
-    collision_format="auto",
-)
-
-elj = ion["elj"]
-aij = ion["aij"]
-omij = ion["omij"]
-```
-
-## Command-line inspection
-
-```bash
-python -m chianti_direct.cli ../chianti11 --atom o --ion iii --level-num 6
-```
-
-List available ions:
-
-```bash
-python -m chianti_direct.cli ../chianti11 --list-ions
-```
-
-## Returned dictionary keys
-
-### `read_elj`
-
-```python
-{
-    "level",          # 1-based CHIANTI level index
-    "configuration",
-    "term",
-    "j_v",            # J value
-    "g",              # 2J+1 statistical weight
-    "ej",             # preferred energy in cm^-1
-    "ej_obs",
-    "ej_theory",
-    "reference",
-}
-```
-
-### `read_aij`
-
-```python
-{
-    "level1",         # lower level, 1-based
-    "level2",         # upper level, 1-based
-    "wavelength",     # Angstrom
-    "gf",
-    "a_value",        # s^-1
-    "aij",            # dense matrix, aij[lower-1, upper-1]
-    "label",
-    "reference",
-}
-```
-
-### `read_omij`
-
-```python
-{
-    "level1",         # lower level, 1-based
-    "level2",         # upper level, 1-based
-    "delta_e_ryd",
-    "gf",
-    "spline_type",
-    "c_param",
-    "temperature",    # K
-    "strength",       # effective collision strengths
-    "scaled_x",
-    "scaled_y",
-    "reference",
-}
-```
-
-## Caveat about Ω vs Υ naming
-
-CHIANTI `.scups` and `.splups` files tabulate scaled effective collision
-strengths. This library evaluates those records on a physical temperature grid
-and returns the effective collision strength, commonly denoted Υ(T). Some older
-post-processing code calls this `Omega` or `Omij`; in this package the returned
-array is named `strength` to avoid over-promising a particular notation.
-
-
-## AtomNeb-compatible Omij layout
-
-AtomNeb's `read_omij()` includes a pseudo-row at index 0:
-
-```python
-level1[0] = 0
-level2[0] = 0
-strength[0] = temperature_grid
-```
-
-To reproduce this layout:
-
-```python
-omij = cd.read_omij(
+omij = cr.read_omij(
     root,
     "o",
     "iii",
@@ -227,62 +110,33 @@ print(omij["level2"][:5])
 print(omij["strength"][0])
 ```
 
-or use the convenience wrapper:
+or:
 
 ```python
-omij = cd.read_omij_atomneb(root, "o", "iii", collision_format="auto")
+omij = cr.read_omij_atomneb(root, "o", "iii")
 ```
 
-Without `atomneb_compatible=True`, `level1`, `level2`, and `strength`
-contain only real transitions, and the temperature grid is stored separately
-as `omij["temperature"]`.
+## Command line
 
+Inspect one ion:
 
-## CHIANTI 6/7 O III-style files
+```bash
+chianti-raw ../chianti11 --atom o --ion iii --level-num 6
+```
 
-Version 0.1.2 also strips the older CHIANTI 6/7 configuration-index column
-from `.elvlc` rows such as:
+List available ions:
+
+```bash
+chianti-raw ../chianti11 --list-ions
+```
+
+## FITS conversion
+
+The CHIANTI-to-AtomNeb FITS converter is intentionally kept as a separate tool:
 
 ```text
-idx cfg_index configuration mult Lint L J g Eobs ...
+chianti2atomneb.py
 ```
 
-The physical data were already readable; this update makes the returned
-`configuration` strings match the later CHIANTI style more closely.
-
-
-## Optional CHIANTI-to-AtomNeb FITS converter
-
-This distribution bundles the standalone converter as:
-
-```python
-chianti_direct.chianti2atomneb
-```
-
-The core `chianti_direct` reader remains NumPy-only. The FITS converter requires
-Astropy, so install the optional dependency when you need FITS output:
-
-```bash
-pip install -e ".[fits]"
-```
-
-After installation you can run:
-
-```bash
-chianti2atomneb --chianti-root ./chianti11 --out-dir ./atomneb_chianti11 --tag CHI110
-```
-
-or from Python:
-
-```python
-import chianti_direct as cd
-cd.run_chianti2atomneb([
-    "--chianti-root", "./chianti11",
-    "--out-dir", "./atomneb_chianti11",
-    "--tag", "CHI110",
-])
-```
-
-For long-term maintainability, keeping `chianti2atomneb.py` as a separate
-standalone script is still recommended unless you specifically want one
-installable package with both direct reading and FITS conversion.
+This keeps `chianti-raw` lightweight and NumPy-only. The converter writes FITS
+files and requires Astropy.

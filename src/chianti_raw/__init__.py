@@ -1,4 +1,14 @@
-"""Direct CHIANTI folder reader for Ej, Aij, and Ωij/Υij data."""
+"""Lightweight raw-file reader for CHIANTI atomic data.
+
+`chianti_raw` reads CHIANTI atomic-data folders directly, without requiring
+ChiantiPy or AtomNeb FITS conversion.
+
+Supported data:
+- `.elvlc` energy levels
+- `.wgfa` transition probabilities
+- `.scups` original CHIANTI 8/9/10/11 electron collision strengths
+- `.splups` CHIANTI 6/7 and Cloudy-converted CHIANTI 9 collision strengths
+"""
 
 from .core import (
     Level,
@@ -23,7 +33,10 @@ from .core import (
     roman_to_int,
 )
 
+__version__ = "0.1.0"
+
 __all__ = [
+    "__version__",
     "Level",
     "RadiativeTransition",
     "CollisionTransition",
@@ -45,12 +58,3 @@ __all__ = [
     "read_splups_raw",
     "roman_to_int",
 ]
-
-
-def run_chianti2atomneb(argv=None):
-    """Run the bundled CHIANTI-to-AtomNeb FITS converter.
-
-    This imports astropy only when the converter is actually run.
-    """
-    from .chianti2atomneb import main
-    return main(argv)

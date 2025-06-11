@@ -1,21 +1,66 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "chianti-direct"
-version = "0.1.3"
-description = "Direct reader for CHIANTI .elvlc, .wgfa, .scups, and .splups atomic data"
+name = "chianti-raw"
+version = "0.1.0"
+description = "Lightweight raw-file reader for CHIANTI atomic data across CHIANTI 6-11 and Cloudy-converted CHIANTI 9"
+readme = "README.md"
 requires-python = ">=3.9"
-dependencies = ["numpy"]
-
-[project.scripts]
-chianti2atomneb = "chianti_direct.chianti2atomneb:main"
-chianti-direct = "chianti_direct.cli:main"
-
-[tool.setuptools.packages.find]
-include = ["chianti_direct*"]
-
+license = {text = "MIT"}
+authors = [
+  {name = "Ashkbiz Danehkar"},
+]
+keywords = ["astronomy", "astrophysics", "atomic-data", "CHIANTI", "spectroscopy"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Natural Language :: English",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Astronomy",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+  "numpy>=1.22",
+]
 
 [project.optional-dependencies]
-fits = ["astropy"]
+docs = [
+  "sphinx>=7",
+  "myst-parser>=2",
+]
+test = [
+  "pytest>=7",
+]
+dev = [
+  "pytest>=7",
+  "sphinx>=7",
+  "myst-parser>=2",
+  "build",
+  "twine",
+]
+
+[project.urls]
+Homepage = "https://github.com/ashkbiz-danehkar/chianti-raw"
+Repository = "https://github.com/ashkbiz-danehkar/chianti-raw"
+Issues = "https://github.com/ashkbiz-danehkar/chianti-raw/issues"
+
+[project.scripts]
+chianti-raw = "chianti_raw.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+chianti_raw = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

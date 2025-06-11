@@ -1,5 +1,5 @@
 """
-chianti_direct.core
+chianti_raw.core
 
 Small direct reader for CHIANTI/Cloudy atomic data folders.
 
