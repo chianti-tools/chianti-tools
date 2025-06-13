@@ -1,5 +1,42 @@
 # CHANGELOG
 
+## v0.1.2 — 2025-06-12
+
+### Changed
+
+- Renamed the public project from `chianti-raw` to `chianti-tools`.
+- Renamed the Python import package from `chianti_raw` to `chianti_tools`.
+- Kept the version progression; the version was not reset.
+
+### Added
+
+- Added layered package structure:
+  - `chianti_tools.io`
+  - `chianti_tools.atom`
+  - `chianti_tools.solver`
+  - `chianti_tools.emissivity`
+  - `chianti_tools.diagnostics`
+  - `chianti_tools.xray`
+  - `chianti_tools.convert`
+  - `chianti_tools.rc`
+- Added starter n-level atom solver and critical-density calculation.
+- Added starter line-emissivity calculation.
+- Added PyNeb/pyEQUIB-like starter diagnostics:
+  - `calc_temperature`
+  - `calc_density`
+  - `calc_abundance`
+  - `print_ionic`
+- Added X-ray wavelength/energy conversion and band-summing helpers.
+- Added ASCII/TEXT recombination-data readers for `rc_data`, including SH95 H I and He II effective recombination data.
+- Added optional converter wrapper utilities while keeping FITS converters separate from the core package.
+
+### Notes
+
+The new diagnostic functions are initial transparent implementations intended for
+validation and development. Production abundance work should compare against
+trusted pyEQUIB/PyNeb/AtomNeb/CHIANTI benchmarks.
+
+
 ## v0.1.1 — 2025-06-11
 
 ### Changed
@@ -14,11 +51,11 @@
 
 ## v0.1.0 — 2025-06-10
 
-Initial public package layout for `chianti-raw`.
+Initial public package layout for `chianti-tools`.
 
 ### Added
 
-- Python package with import name `chianti_raw`.
+- Python package with import name `chianti_tools`.
 - Direct readers for:
   - `.elvlc` energy levels
   - `.wgfa` transition probabilities
@@ -26,7 +63,7 @@ Initial public package layout for `chianti-raw`.
   - `.splups` CHIANTI 6/7 and Cloudy-converted CHIANTI 9-style collision strengths
 - Support for CHIANTI 6, 7, 8, original 9, Cloudy-converted 9-style, 10, and 11 O III-style file layouts.
 - AtomNeb-compatible collision table mode through `read_omij(..., atomneb_compatible=True)` and `read_omij_atomneb()`.
-- CLI command: `chianti-raw`.
+- CLI command: `chianti-tools`.
 - Sphinx documentation skeleton.
 - Markdown and LaTeX user guides.
 - Pytest test suite with minimal synthetic CHIANTI-style data.
@@ -36,4 +73,4 @@ Initial public package layout for `chianti-raw`.
 ### Notes
 
 `chianti2atomneb.py` is intentionally kept separate from the package because it
-requires Astropy, while `chianti-raw` itself is NumPy-only.
+requires Astropy, while `chianti-tools` itself is NumPy-only.

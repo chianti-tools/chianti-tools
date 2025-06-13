@@ -3,9 +3,9 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "chianti-raw"
-version = "0.1.1"
-description = "Lightweight raw-file reader for CHIANTI atomic data across CHIANTI 6-11 and Cloudy-converted CHIANTI 9"
+name = "chianti-tools"
+version = "0.1.2"
+description = "CHIANTI atomic-data, level-population, emissivity, and diagnostic toolkit for UV, optical, and X-ray work"
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
@@ -50,18 +50,18 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ashkbiz-danehkar/chianti-raw"
-Repository = "https://github.com/ashkbiz-danehkar/chianti-raw"
-Issues = "https://github.com/ashkbiz-danehkar/chianti-raw/issues"
+Homepage = "https://github.com/ashkbiz-danehkar/chianti-tools"
+Repository = "https://github.com/ashkbiz-danehkar/chianti-tools"
+Issues = "https://github.com/ashkbiz-danehkar/chianti-tools/issues"
 
 [project.scripts]
-chianti-raw = "chianti_raw.cli:main"
+chianti-tools = "chianti_tools.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-chianti_raw = ["py.typed"]
+chianti_tools = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

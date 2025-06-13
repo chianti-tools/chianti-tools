@@ -1,0 +1,155 @@
+"""N-level atom solver."""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import numpy as np
+
+RYD_K = 157887.518
+HC_ERG_A = 1.9864458571489286e-8
+COLL_COEFF = 8.629e-6
+
+
+def _nlevels(elj_data: dict[str, Any], aij_data: dict[str, Any] | None = None) -> int:
+    n = len(elj_data.get("level", []))
+    if aij_data is not None and "aij" in aij_data:
+        n = min(n, np.asarray(aij_data["aij"]).shape[0])
+    return int(n)
+
+
+def _omega_for_transition(omij_data: dict[str, Any], lower: int, upper: int, temperature: float) -> float:
+    """Return effective collision strength for a 1-based transition."""
+
+    l1 = np.asarray(omij_data.get("level1", []), dtype=int)
+    l2 = np.asarray(omij_data.get("level2", []), dtype=int)
+    strength = np.asarray(omij_data.get("strength", []), dtype=float)
+    temps = np.asarray(omij_data.get("temperature", []), dtype=float)
+
+    if strength.size == 0 or l1.size == 0 or l2.size == 0:
+        return 0.0
+
+    idx = np.where((l1 == lower) & (l2 == upper))[0]
+    if idx.size == 0:
+        idx = np.where((l1 == upper) & (l2 == lower))[0]
+    if idx.size == 0:
+        return 0.0
+
+    row = np.asarray(strength[int(idx[0])], dtype=float)
+    if row.ndim == 0:
+        return float(row)
+    if temps.size < 2:
+        return float(row[0]) if row.size else 0.0
+
+    mask = (temps > 0) & np.isfinite(temps) & np.isfinite(row)
+    if mask.sum() < 2:
+        return float(row[mask][0]) if mask.any() else 0.0
+    return float(np.interp(np.log10(max(float(temperature), 1e-300)), np.log10(temps[mask]), row[mask]))
+
+
+def collisional_rate_matrix(
+    temperature: float,
+    density: float,
+    elj_data: dict[str, Any],
+    omij_data: dict[str, Any],
+    nlevels: int | None = None,
+) -> np.ndarray:
+    """Return electron-collision rate matrix in s^-1.
+
+    ``C[i,j]`` is the rate from zero-based level ``i`` to level ``j``.
+    """
+
+    T = max(float(temperature), 1e-300)
+    ne = max(float(density), 0.0)
+    n = int(nlevels or len(elj_data["level"]))
+    g = np.asarray(elj_data["g"], dtype=float)[:n]
+    e = np.asarray(elj_data["ej"], dtype=float)[:n]
+    C = np.zeros((n, n), dtype=float)
+    sqrtT = math.sqrt(T)
+
+    for lower in range(1, n + 1):
+        for upper in range(lower + 1, n + 1):
+            ups = _omega_for_transition(omij_data, lower, upper, T)
+            if ups <= 0 or not np.isfinite(ups):
+                continue
+            gl = max(float(g[lower - 1]), 1e-300)
+            gu = max(float(g[upper - 1]), 1e-300)
+            de_cm = max(float(e[upper - 1] - e[lower - 1]), 0.0)
+            de_over_k = 1.438776877 * de_cm
+            boltz = math.exp(-de_over_k / T) if de_over_k > 0 else 1.0
+            q_lu = COLL_COEFF * ups / (gl * sqrtT) * boltz
+            q_ul = COLL_COEFF * ups / (gu * sqrtT)
+            C[lower - 1, upper - 1] += ne * q_lu
+            C[upper - 1, lower - 1] += ne * q_ul
+    return C
+
+
+def calc_populations(
+    temperature: float,
+    density: float,
+    elj_data: dict[str, Any],
+    omij_data: dict[str, Any],
+    aij_data: dict[str, Any],
+    nlevels: int | None = None,
+) -> np.ndarray:
+    """Solve statistical-equilibrium populations for one ion."""
+
+    n = int(nlevels or _nlevels(elj_data, aij_data))
+    A_lower_upper = np.asarray(aij_data["aij"], dtype=float)[:n, :n]
+    R = np.zeros((n, n), dtype=float)
+
+    # Radiative decay upper -> lower. aij[lower-1, upper-1].
+    for lower in range(n):
+        for upper in range(n):
+            aval = A_lower_upper[lower, upper]
+            if aval > 0:
+                R[upper, lower] += aval
+
+    R += collisional_rate_matrix(temperature, density, elj_data, omij_data, nlevels=n)
+
+    M = np.zeros((n, n), dtype=float)
+    b = np.zeros(n, dtype=float)
+    for i in range(n):
+        M[i, i] = -np.sum(R[i, :])
+        for j in range(n):
+            if j != i:
+                M[i, j] = R[j, i]
+    M[-1, :] = 1.0
+    b[-1] = 1.0
+
+    try:
+        pop = np.linalg.solve(M, b)
+    except np.linalg.LinAlgError:
+        pop = np.zeros(n, dtype=float)
+        pop[0] = 1.0
+    pop = np.where(np.isfinite(pop), pop, 0.0)
+    pop = np.maximum(pop, 0.0)
+    s = pop.sum()
+    if s > 0:
+        pop /= s
+    return pop
+
+
+def calc_crit_density(
+    temperature: float,
+    elj_data: dict[str, Any],
+    omij_data: dict[str, Any],
+    aij_data: dict[str, Any],
+    nlevels: int | None = None,
+) -> np.ndarray:
+    """Estimate critical density for each level.
+
+    Uses ``ncrit = sum(A_ul) / sum(q_ul)`` for downward transitions.
+    Level 1 is returned as 0 by convention.
+    """
+
+    n = int(nlevels or _nlevels(elj_data, aij_data))
+    A = np.asarray(aij_data["aij"], dtype=float)[:n, :n]
+    C = collisional_rate_matrix(temperature, 1.0, elj_data, omij_data, nlevels=n)
+    ncrit = np.zeros(n, dtype=float)
+    for upper in range(1, n):
+        arad = float(np.sum(A[:upper, upper]))
+        qdown = float(np.sum(C[upper, :upper]))
+        ncrit[upper] = arad / qdown if qdown > 0 else np.inf
+    return ncrit

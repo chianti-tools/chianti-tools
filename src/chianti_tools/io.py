@@ -1,0 +1,808 @@
+"""
+chianti_tools.io
+
+Small direct reader for CHIANTI/Cloudy atomic data folders.
+
+Supported collision files:
+  * CHIANTI 9 original / 10 / 11: .scups three-block format
+  * Cloudy-converted CHIANTI 9 style: .splups one-line scaled-upsilon format
+
+Supported radiative/level files:
+  * .elvlc with CHIANTI 9/10/11 variants
+  * .wgfa with first-five-column CHIANTI format plus optional trailing labels
+
+The public functions intentionally return plain NumPy arrays and dictionaries,
+so the reader can be used by post-processing codes without depending on FITS
+or AtomNeb.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable, Optional, Sequence
+import math
+import re
+import warnings
+
+import numpy as np
+
+
+RYD_K = 157887.518  # Rydberg energy / k_B in Kelvin
+
+_ROMAN_TO_INT = {
+    "i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8,
+    "ix": 9, "x": 10, "xi": 11, "xii": 12, "xiii": 13, "xiv": 14, "xv": 15,
+    "xvi": 16, "xvii": 17, "xviii": 18, "xix": 19, "xx": 20, "xxi": 21,
+    "xxii": 22, "xxiii": 23, "xxiv": 24, "xxv": 25, "xxvi": 26,
+    "xxvii": 27, "xxviii": 28, "xxix": 29, "xxx": 30,
+}
+_INT_TO_ROMAN = {v: k for k, v in _ROMAN_TO_INT.items()}
+
+_L_SYMBOLS = {
+    "S", "P", "D", "F", "G", "H", "I", "K", "L", "M", "N", "O", "Q", "R",
+    "s", "p", "d", "f", "g", "h", "i", "k", "l", "m", "n", "o", "q", "r",
+}
+
+_ELEMENTS = [
+    "h","he","li","be","b","c","n","o","f","ne","na","mg","al","si","p","s",
+    "cl","ar","k","ca","sc","ti","v","cr","mn","fe","co","ni","cu","zn",
+]
+_Z_BY_ELEMENT = {el: i + 1 for i, el in enumerate(_ELEMENTS)}
+
+
+@dataclass
+class Level:
+    """One CHIANTI energy level."""
+
+    level: int                 # CHIANTI 1-based level index
+    configuration: str
+    term: str
+    multiplicity: int
+    l_symbol: str
+    j: float                   # J value
+    g: float                   # statistical weight, 2J+1 unless explicitly present
+    energy: float              # preferred energy, cm^-1
+    energy_obs: float          # observed energy, cm^-1, NaN if unavailable
+    energy_theory: float       # theoretical energy, cm^-1, NaN if unavailable
+    reference: str = ""
+
+
+@dataclass
+class RadiativeTransition:
+    """One radiative transition from .wgfa."""
+
+    lower: int                 # lower level, 1-based
+    upper: int                 # upper level, 1-based
+    wavelength: float          # Angstrom
+    gf: float
+    a_value: float             # s^-1
+    label: str = ""
+
+
+@dataclass
+class CollisionTransition:
+    """One electron-impact excitation transition."""
+
+    lower: int                 # lower level, 1-based
+    upper: int                 # upper level, 1-based
+    delta_e_ryd: float
+    gf: float
+    high_t_limit: float
+    spline_type: int
+    c_param: float
+    scaled_x: np.ndarray
+    scaled_y: np.ndarray
+    source_format: str         # scups or splups
+
+
+def roman_to_int(ion: str | int) -> int:
+    if isinstance(ion, int):
+        return ion
+    s = str(ion).strip().lower()
+    if s.isdigit():
+        return int(s)
+    if s not in _ROMAN_TO_INT:
+        raise ValueError(f"Unknown ion stage {ion!r}; use e.g. 'iii' or 3")
+    return _ROMAN_TO_INT[s]
+
+
+def int_to_roman(stage: int) -> str:
+    return _INT_TO_ROMAN[int(stage)]
+
+
+def ion_path(chianti_root: str | Path, atom: str, ion: str | int) -> Path:
+    """Return the directory for an ion, e.g. chianti/o/o_3."""
+
+    root = Path(chianti_root)
+    atom = str(atom).strip().lower()
+    stage = roman_to_int(ion)
+    return root / atom / f"{atom}_{stage}"
+
+
+def ion_basename(atom: str, ion: str | int) -> str:
+    atom = str(atom).strip().lower()
+    return f"{atom}_{roman_to_int(ion)}"
+
+
+def _is_int_token(s: str) -> bool:
+    return re.fullmatch(r"[+-]?\d+", s.strip()) is not None
+
+
+def _to_int(s: str) -> Optional[int]:
+    try:
+        return int(str(s).strip())
+    except Exception:
+        return None
+
+
+def _to_float(s: str) -> Optional[float]:
+    t = str(s).strip().replace("D", "E").replace("d", "e")
+    try:
+        return float(t)
+    except Exception:
+        return None
+
+
+def _split_data_line(line: str) -> list[str]:
+    """Split a CHIANTI data line, treating commas as separators."""
+
+    return line.replace(",", " ").split()
+
+
+def _data_lines(path: Path) -> list[str]:
+    out = []
+    for raw in path.read_text(errors="replace").splitlines():
+        line = raw.rstrip("\n")
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("%"):
+            continue
+        if stripped == "-1" or stripped.startswith("-1 "):
+            break
+        out.append(line)
+    return out
+
+
+def _tail_reference_lines(path: Path) -> list[str]:
+    """Return text after the first -1 marker, usually CHIANTI references."""
+
+    lines = path.read_text(errors="replace").splitlines()
+    try:
+        i0 = next(i for i, line in enumerate(lines) if line.strip().startswith("-1"))
+    except StopIteration:
+        return []
+    return [line.strip() for line in lines[i0 + 1:] if line.strip()]
+
+
+_PREFIX_RE = re.compile(
+    r"""^\s*%?\s*(?:
+        A\s*values|
+        oscillator\s*strengths?|
+        transition\s+data|
+        experimental\s+energies|
+        experimental\s+energy\s+levels?|
+        theoretical\s+energies|
+        effective\s+collision\s+strengths?|
+        effective\s+collision\s+strength|
+        excitation\s+data\s+from|
+        data\s+from|
+        outer\s+shell|
+        levels?\b.*?\bfrom
+    )\s*:?\s*""",
+    re.IGNORECASE | re.VERBOSE,
+)
+
+
+def clean_reference_line(line: str) -> str:
+    """Clean CHIANTI reference/comment prefixes and make ASCII-safe text."""
+
+    s = str(line).strip()
+    s = s.lstrip("%").strip()
+    # Common "Something from: Reference" style prefixes.
+    for _ in range(3):
+        new = _PREFIX_RE.sub("", s).strip()
+        if new == s:
+            break
+        s = new
+    s = re.sub(r"^\s*from\s*:?\s*", "", s, flags=re.I)
+    s = s.replace("\u2013", "-").replace("\u2014", "-")
+    s = s.replace("\u2018", "'").replace("\u2019", "'")
+    s = s.replace("\u201c", '"').replace("\u201d", '"')
+    s = s.encode("ascii", "replace").decode("ascii")
+    return s.strip()
+
+
+def extract_references(path: str | Path, max_lines: int = 20) -> list[str]:
+    """Extract and clean reference lines from a CHIANTI file."""
+
+    refs: list[str] = []
+    for line in _tail_reference_lines(Path(path)):
+        cleaned = clean_reference_line(line)
+        if not cleaned:
+            continue
+        if cleaned == "-1":
+            continue
+        if cleaned not in refs:
+            refs.append(cleaned)
+        if len(refs) >= max_lines:
+            break
+    return refs
+
+
+def _find_elvlc_pattern(tokens: Sequence[str]):
+    """Find level-field pattern in a tokenized .elvlc row.
+
+    Returns a tuple:
+      (kind, mult_idx, l_idx, j_idx, eobs_idx, eth_idx, g_idx_or_None)
+
+    The parser supports:
+      compact: idx config... mult L J Eobs Eth
+      compact+extras: idx config... mult L J Eobs Eth g n l / labels / Ryd columns
+      old CHIANTI: idx config... mult Lint L J g Eobs EobsRyd Eth EthRyd
+    """
+
+    n = len(tokens)
+
+    # Old CHIANTI/Cloudy style with an integer L code before L symbol and g after J.
+    for i in range(1, max(1, n - 8)):
+        mult = _to_int(tokens[i])
+        if mult is None or not (1 <= abs(mult) <= 20):
+            continue
+        lint = _to_int(tokens[i + 1])
+        if lint is None:
+            continue
+        l_symbol = tokens[i + 2]
+        if l_symbol not in _L_SYMBOLS:
+            continue
+        j = _to_float(tokens[i + 3])
+        g = _to_float(tokens[i + 4])
+        eobs = _to_float(tokens[i + 5])
+        eth = _to_float(tokens[i + 7])
+        if j is not None and g is not None and eobs is not None and eth is not None:
+            return ("old", i, i + 2, i + 3, i + 5, i + 7, i + 4)
+
+    # Compact and modern style. Choose the last plausible pattern so that
+    # configuration strings containing "2 P 0.5" do not get misread too early.
+    candidates = []
+    for i in range(1, max(1, n - 4)):
+        mult = _to_int(tokens[i])
+        if mult is None or not (1 <= abs(mult) <= 20):
+            continue
+        l_symbol = tokens[i + 1]
+        if l_symbol not in _L_SYMBOLS:
+            continue
+        j = _to_float(tokens[i + 2])
+        eobs = _to_float(tokens[i + 3])
+        eth = _to_float(tokens[i + 4])
+        if j is not None and eobs is not None and eth is not None:
+            candidates.append(("compact", i, i + 1, i + 2, i + 3, i + 4, None))
+    if candidates:
+        return candidates[-1]
+
+    return None
+
+
+def _parse_elvlc_line(line: str) -> Optional[Level]:
+    toks = _split_data_line(line)
+    if len(toks) < 6:
+        return None
+    level = _to_int(toks[0])
+    if level is None or level < 1:
+        return None
+    pat = _find_elvlc_pattern(toks)
+    if pat is None:
+        return None
+
+    _kind, mult_i, l_i, j_i, eobs_i, eth_i, g_i = pat
+    mult = _to_int(toks[mult_i])
+    l_symbol = toks[l_i].upper()
+    j = _to_float(toks[j_i])
+    eobs = _to_float(toks[eobs_i])
+    eth = _to_float(toks[eth_i])
+    if mult is None or j is None:
+        return None
+
+    # Configuration is everything between the level index and the multiplicity.
+    config_tokens = list(toks[1:mult_i])
+    # Some older CHIANTI 6/7-style files include a configuration-index column
+    # immediately after the level index, e.g.
+    #   idx cfg_index configuration mult Lint L J g ...
+    # Some CHIANTI 11 files include a configuration-index column immediately
+    # before multiplicity.  Neither index is part of the spectroscopic
+    # configuration string.
+    if len(config_tokens) > 1 and _is_int_token(config_tokens[0]):
+        config_tokens = config_tokens[1:]
+    if len(config_tokens) > 1 and _is_int_token(config_tokens[-1]):
+        config_tokens = config_tokens[:-1]
+    config = " ".join(config_tokens).strip()
+
+    g = _to_float(toks[g_i]) if g_i is not None else None
+    if g is None:
+        g = 2.0 * float(j) + 1.0
+
+    eobs_f = float(eobs) if eobs is not None else math.nan
+    eth_f = float(eth) if eth is not None else math.nan
+    energy = eobs_f if math.isfinite(eobs_f) and eobs_f >= 0.0 else eth_f
+    term = f"{int(mult)}{l_symbol}"
+
+    return Level(
+        level=int(level),
+        configuration=config,
+        term=term,
+        multiplicity=int(mult),
+        l_symbol=l_symbol,
+        j=float(j),
+        g=float(g),
+        energy=float(energy),
+        energy_obs=eobs_f,
+        energy_theory=eth_f,
+    )
+
+
+def read_levels_raw(path: str | Path, level_num: Optional[int] = None) -> list[Level]:
+    """Read raw Level records from an .elvlc file."""
+
+    path = Path(path)
+    levels: list[Level] = []
+    for line in _data_lines(path):
+        lev = _parse_elvlc_line(line)
+        if lev is not None:
+            if level_num is None or lev.level <= level_num:
+                levels.append(lev)
+    if not levels:
+        raise ValueError(f"No levels read from {path}")
+    return levels
+
+
+def read_elj(
+    chianti_root: str | Path,
+    atom: str,
+    ion: str | int,
+    level_num: Optional[int] = None,
+) -> dict:
+    """Read energy levels from a CHIANTI .elvlc file.
+
+    Returns
+    -------
+    dict
+        Dictionary with AtomNeb-like keys and additional metadata arrays.
+
+        Important keys include:
+
+        - ``"j_v"``: J values.
+        - ``"ej"``: preferred energies in cm^-1.
+        - ``"g"``: statistical weights.
+        - ``"configuration"``: spectroscopic configuration strings.
+    """
+
+    base = ion_path(chianti_root, atom, ion) / f"{ion_basename(atom, ion)}.elvlc"
+    levels = read_levels_raw(base, level_num=level_num)
+    refs = extract_references(base)
+
+    return {
+        "atom": str(atom).lower(),
+        "ion": int_to_roman(roman_to_int(ion)),
+        "file": str(base),
+        "level": np.array([x.level for x in levels], dtype=int),
+        "configuration": np.array([x.configuration for x in levels], dtype=object),
+        "term": np.array([x.term for x in levels], dtype=object),
+        "j_v": np.array([x.j for x in levels], dtype=float),
+        "g": np.array([x.g for x in levels], dtype=float),
+        "ej": np.array([x.energy for x in levels], dtype=float),
+        "ej_obs": np.array([x.energy_obs for x in levels], dtype=float),
+        "ej_theory": np.array([x.energy_theory for x in levels], dtype=float),
+        "reference": refs,
+    }
+
+
+def read_aij_raw(path: str | Path, level_num: Optional[int] = None) -> list[RadiativeTransition]:
+    """Read radiative transition records from a .wgfa file."""
+
+    path = Path(path)
+    out: list[RadiativeTransition] = []
+    for raw in _data_lines(path):
+        toks = _split_data_line(raw)
+        if len(toks) < 5:
+            continue
+        lo = _to_int(toks[0])
+        up = _to_int(toks[1])
+        wave = _to_float(toks[2])
+        gf = _to_float(toks[3])
+        aval = _to_float(toks[4])
+        if lo is None or up is None or wave is None or gf is None or aval is None:
+            continue
+        if level_num is not None and (lo > level_num or up > level_num):
+            continue
+        label = " ".join(toks[5:]) if len(toks) > 5 else ""
+        out.append(RadiativeTransition(lo, up, float(wave), float(gf), float(aval), label))
+    return out
+
+
+def read_aij(
+    chianti_root: str | Path,
+    atom: str,
+    ion: str | int,
+    level_num: Optional[int] = None,
+    matrix_size: Optional[int] = None,
+) -> dict:
+    """Read transition probabilities from a CHIANTI .wgfa file.
+
+    The returned matrix `aij[lower-1, upper-1]` contains A_ul values in s^-1.
+    This matches the common statistical-equilibrium convention where the row is
+    the lower level and the column is the upper radiating level.
+    """
+
+    base = ion_path(chianti_root, atom, ion) / f"{ion_basename(atom, ion)}.wgfa"
+    trans = read_aij_raw(base, level_num=level_num)
+    if matrix_size is None:
+        matrix_size = level_num or max([max(t.lower, t.upper) for t in trans], default=0)
+    mat = np.zeros((matrix_size, matrix_size), dtype=float)
+    for t in trans:
+        if 1 <= t.lower <= matrix_size and 1 <= t.upper <= matrix_size:
+            mat[t.lower - 1, t.upper - 1] = t.a_value
+    return {
+        "atom": str(atom).lower(),
+        "ion": int_to_roman(roman_to_int(ion)),
+        "file": str(base),
+        "level1": np.array([t.lower for t in trans], dtype=int),
+        "level2": np.array([t.upper for t in trans], dtype=int),
+        "wavelength": np.array([t.wavelength for t in trans], dtype=float),
+        "gf": np.array([t.gf for t in trans], dtype=float),
+        "a_value": np.array([t.a_value for t in trans], dtype=float),
+        "aij": mat,
+        "label": np.array([t.label for t in trans], dtype=object),
+        "reference": extract_references(base),
+    }
+
+
+def _read_n_floats(lines: Sequence[str], start: int, n: int) -> tuple[np.ndarray, int]:
+    vals: list[float] = []
+    i = start
+    while i < len(lines) and len(vals) < n:
+        stripped = lines[i].strip()
+        if stripped.startswith("-1"):
+            break
+        for tok in _split_data_line(stripped):
+            val = _to_float(tok)
+            if val is not None:
+                vals.append(float(val))
+                if len(vals) == n:
+                    break
+        i += 1
+    if len(vals) != n:
+        raise ValueError(f"Expected {n} float values in .scups block, got {len(vals)}")
+    return np.array(vals, dtype=float), i
+
+
+def read_scups_raw(path: str | Path, level_num: Optional[int] = None) -> list[CollisionTransition]:
+    """Read CHIANTI 9 original/10/11 .scups three-block format."""
+
+    path = Path(path)
+    lines = [ln.rstrip("\n") for ln in path.read_text(errors="replace").splitlines()
+             if ln.strip() and not ln.strip().startswith("%")]
+    out: list[CollisionTransition] = []
+    i = 0
+    while i < len(lines):
+        stripped = lines[i].strip()
+        if stripped.startswith("-1"):
+            break
+        toks = _split_data_line(stripped)
+        if len(toks) < 8:
+            i += 1
+            continue
+        lo = _to_int(toks[0])
+        up = _to_int(toks[1])
+        de = _to_float(toks[2])
+        gf = _to_float(toks[3])
+        high_t = _to_float(toks[4])
+        npts = _to_int(toks[5])
+        typ = _to_int(toks[6])
+        cpar = _to_float(toks[7])
+        if None in (lo, up, de, gf, high_t, npts, typ, cpar):
+            i += 1
+            continue
+        i += 1
+        x, i = _read_n_floats(lines, i, int(npts))
+        y, i = _read_n_floats(lines, i, int(npts))
+        if level_num is not None and (lo > level_num or up > level_num):
+            continue
+        out.append(CollisionTransition(
+            int(lo), int(up), float(de), float(gf), float(high_t), int(typ),
+            float(cpar), x, y, "scups"
+        ))
+    return out
+
+
+def read_splups_raw(path: str | Path, level_num: Optional[int] = None) -> list[CollisionTransition]:
+    """Read old Cloudy-converted CHIANTI 9 style .splups one-line format.
+
+    The common row structure is:
+      Z ion lower upper type gf deltaE_ryd C spline_values...
+    """
+
+    path = Path(path)
+    out: list[CollisionTransition] = []
+    for raw in _data_lines(path):
+        toks = _split_data_line(raw)
+        if len(toks) < 9:
+            continue
+        # Old files often start with Z and ion, so lower/upper are at 2/3.
+        lo = _to_int(toks[2])
+        up = _to_int(toks[3])
+        typ = _to_int(toks[4])
+        gf = _to_float(toks[5])
+        de = _to_float(toks[6])
+        cpar = _to_float(toks[7])
+        values = [_to_float(t) for t in toks[8:]]
+        if lo is None or up is None or typ is None or gf is None or de is None or cpar is None:
+            continue
+        if any(v is None for v in values) or len(values) < 2:
+            continue
+        if level_num is not None and (lo > level_num or up > level_num):
+            continue
+        y = np.array(values, dtype=float)
+        x = np.linspace(0.0, 1.0, len(y))
+        out.append(CollisionTransition(
+            int(lo), int(up), float(de), float(gf), math.nan, int(typ),
+            float(cpar), x, y, "splups"
+        ))
+    return out
+
+
+def _descale_upsilon(
+    x: np.ndarray,
+    y: np.ndarray,
+    temperature: np.ndarray,
+    delta_e_ryd: float,
+    gf: float,
+    spline_type: int,
+    c_param: float,
+) -> np.ndarray:
+    """Evaluate a CHIANTI scaled upsilon record on a physical temperature grid.
+
+    This implements the standard Burgess-Tully inverse scaling used for CHIANTI
+    .scups/.splups records. For unsupported/ambiguous types, it falls back to
+    the tabulated scaled value interpolation, which is still useful for
+    inspection but should be validated for production modeling.
+    """
+
+    T = np.asarray(temperature, dtype=float)
+    te = np.maximum(T / RYD_K, 1.0e-300)       # kT in Ryd
+    de = max(float(delta_e_ryd), 1.0e-300)
+    c = max(float(c_param), 1.0e-300)
+    u = de / te
+
+    # Scaled temperature x(T).
+    typ = int(spline_type)
+    if typ in (1, 4):
+        xs = 1.0 - np.log(c) / np.log(u + c)
+    elif typ in (2, 3):
+        xs = u / (u + c)
+    elif typ == 5:
+        xs = 1.0 / (u + c)
+    elif typ == 6:
+        xs = u / (u + c)
+    else:
+        xs = np.interp(np.log10(T), [2, 9], [0, 1])
+
+    xs = np.clip(xs, np.nanmin(x), np.nanmax(x))
+    sy = np.interp(xs, x, y)
+
+    # Inverse scaled upsilon.
+    if typ == 1:
+        # Dipole allowed; high-T behavior includes log term. gf may be zero for
+        # forbidden transitions mislabeled by some datasets, so guard it.
+        return sy * np.log(u + math.e)
+    if typ == 2:
+        return sy
+    if typ == 3:
+        return sy / (u + 1.0)
+    if typ == 4:
+        return sy * np.log(u + c)
+    if typ == 5:
+        return sy / (u + 1.0)
+    if typ == 6:
+        return sy
+    return sy
+
+
+def find_collision_file(
+    chianti_root: str | Path,
+    atom: str,
+    ion: str | int,
+    collision_format: str = "auto",
+) -> tuple[Path, str]:
+    """Locate a .scups or .splups collision file."""
+
+    base_dir = ion_path(chianti_root, atom, ion)
+    stem = ion_basename(atom, ion)
+    scups = base_dir / f"{stem}.scups"
+    splups = base_dir / f"{stem}.splups"
+    fmt = collision_format.lower()
+
+    if fmt == "scups":
+        return scups, "scups"
+    if fmt == "splups":
+        return splups, "splups"
+    if fmt != "auto":
+        raise ValueError("collision_format must be 'auto', 'scups', or 'splups'")
+
+    if scups.exists():
+        return scups, "scups"
+    if splups.exists():
+        return splups, "splups"
+    raise FileNotFoundError(f"No .scups or .splups file found for {atom}_{roman_to_int(ion)} in {base_dir}")
+
+
+def read_collisions_raw(
+    chianti_root: str | Path,
+    atom: str,
+    ion: str | int,
+    level_num: Optional[int] = None,
+    collision_format: str = "auto",
+) -> tuple[list[CollisionTransition], Path, str]:
+    path, fmt = find_collision_file(chianti_root, atom, ion, collision_format=collision_format)
+    if fmt == "scups":
+        rows = read_scups_raw(path, level_num=level_num)
+    else:
+        rows = read_splups_raw(path, level_num=level_num)
+    return rows, path, fmt
+
+
+def read_omij(
+    chianti_root: str | Path,
+    atom: str,
+    ion: str | int,
+    level_num: Optional[int] = None,
+    temperature: Optional[Sequence[float]] = None,
+    collision_format: str = "auto",
+    atomneb_compatible: bool = False,
+) -> dict:
+    """Read/evaluate effective collision strengths from .scups or .splups.
+
+    Parameters
+    ----------
+    temperature:
+        Physical temperature grid in Kelvin. If omitted, a 71-point log grid
+        from 10^2 to 10^9 K is used.
+
+    Returns
+    -------
+    dict with:
+      level1, level2:
+          1-based lower/upper levels.
+      temperature:
+          Temperature grid in K.
+      strength:
+          Effective collision strengths with shape (n_transition, n_temperature).
+          strength[i] is the temperature-dependent upsilon for transition i.
+
+    If atomneb_compatible=True, the returned arrays mimic AtomNeb's
+    AtomOmij layout by prepending a pseudo-row:
+      level1[0] = 0, level2[0] = 0, strength[0] = temperature grid.
+    Then real transitions begin at index 1.
+    """
+
+    T = np.asarray(temperature if temperature is not None else np.logspace(2, 9, 71), dtype=float)
+    rows, path, fmt = read_collisions_raw(
+        chianti_root, atom, ion, level_num=level_num, collision_format=collision_format
+    )
+    strengths = []
+    for r in rows:
+        strengths.append(
+            _descale_upsilon(
+                r.scaled_x, r.scaled_y, T, r.delta_e_ryd, r.gf, r.spline_type, r.c_param
+            )
+        )
+
+    level1 = np.array([r.lower for r in rows], dtype=int)
+    level2 = np.array([r.upper for r in rows], dtype=int)
+    strength = np.vstack(strengths) if strengths else np.zeros((0, len(T)))
+
+    delta_e_ryd = np.array([r.delta_e_ryd for r in rows], dtype=float)
+    gf = np.array([r.gf for r in rows], dtype=float)
+    spline_type = np.array([r.spline_type for r in rows], dtype=int)
+    c_param = np.array([r.c_param for r in rows], dtype=float)
+
+    if atomneb_compatible:
+        level1 = np.concatenate(([0], level1))
+        level2 = np.concatenate(([0], level2))
+        strength = np.vstack([T.reshape(1, -1), strength])
+        delta_e_ryd = np.concatenate(([0.0], delta_e_ryd))
+        gf = np.concatenate(([0.0], gf))
+        spline_type = np.concatenate(([0], spline_type))
+        c_param = np.concatenate(([0.0], c_param))
+
+    return {
+        "atom": str(atom).lower(),
+        "ion": int_to_roman(roman_to_int(ion)),
+        "file": str(path),
+        "collision_format": fmt,
+        "level1": level1,
+        "level2": level2,
+        "delta_e_ryd": delta_e_ryd,
+        "gf": gf,
+        "spline_type": spline_type,
+        "c_param": c_param,
+        "temperature": T,
+        "strength": strength,
+        "scaled_x": [r.scaled_x for r in rows],
+        "scaled_y": [r.scaled_y for r in rows],
+        "reference": extract_references(path),
+        "atomneb_compatible": atomneb_compatible,
+    }
+
+
+
+def read_omij_atomneb(
+    chianti_root: str | Path,
+    atom: str,
+    ion: str | int,
+    level_num: Optional[int] = None,
+    temperature: Optional[Sequence[float]] = None,
+    collision_format: str = "auto",
+) -> dict:
+    """Read collision strengths using AtomNeb-like row layout.
+
+    This is equivalent to:
+        read_omij(..., atomneb_compatible=True)
+
+    The first row is a pseudo-row:
+        level1[0] = 0
+        level2[0] = 0
+        strength[0] = temperature grid
+
+    Real transition rows begin at index 1.
+    """
+
+    return read_omij(
+        chianti_root,
+        atom,
+        ion,
+        level_num=level_num,
+        temperature=temperature,
+        collision_format=collision_format,
+        atomneb_compatible=True,
+    )
+
+
+def read_ion(
+    chianti_root: str | Path,
+    atom: str,
+    ion: str | int,
+    level_num: Optional[int] = None,
+    temperature: Optional[Sequence[float]] = None,
+    collision_format: str = "auto",
+    atomneb_compatible: bool = False,
+) -> dict:
+    """Read Ej, Aij, and Ωij/Υij data for one ion."""
+
+    elj = read_elj(chianti_root, atom, ion, level_num=level_num)
+    aij = read_aij(chianti_root, atom, ion, level_num=level_num, matrix_size=len(elj["level"]))
+    omij = read_omij(
+        chianti_root, atom, ion, level_num=level_num,
+        temperature=temperature, collision_format=collision_format,
+        atomneb_compatible=atomneb_compatible
+    )
+    return {"elj": elj, "aij": aij, "omij": omij}
+
+
+def available_ions(chianti_root: str | Path) -> list[tuple[str, int]]:
+    """Return all ion folders found as (atom, stage) sorted by atomic order."""
+
+    root = Path(chianti_root)
+    found: list[tuple[str, int]] = []
+    for atom_dir in root.iterdir() if root.exists() else []:
+        if not atom_dir.is_dir():
+            continue
+        atom = atom_dir.name.lower()
+        for ion_dir in atom_dir.iterdir():
+            if not ion_dir.is_dir():
+                continue
+            m = re.fullmatch(rf"{re.escape(atom)}_(\d+)", ion_dir.name.lower())
+            if m:
+                found.append((atom, int(m.group(1))))
+    found.sort(key=lambda x: (_Z_BY_ELEMENT.get(x[0], 999), x[1]))
+    return found

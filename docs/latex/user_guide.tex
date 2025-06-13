@@ -4,22 +4,22 @@
 \usepackage{listings}
 \usepackage{longtable}
 
-\title{\texttt{chianti-raw} User Guide}
+\title{\texttt{chianti-tools} User Guide}
 \author{}
-\date{v0.1.0}
+\date{v0.1.2}
 
 \begin{document}
 \maketitle
 
 \section{Purpose}
 
-\texttt{chianti-raw} is a lightweight reader for raw CHIANTI atomic data files.
+\texttt{chianti-tools} is a lightweight reader for raw CHIANTI atomic data files.
 It reads CHIANTI folders directly and returns NumPy arrays and plain Python
 dictionaries. It is intended for post-processing codes that need energy levels,
 transition probabilities, and electron effective collision strengths.
 
 It is not a replacement for ChiantiPy. ChiantiPy is the full CHIANTI modeling
-interface; \texttt{chianti-raw} is a raw-data access layer.
+interface; \texttt{chianti-tools} is a raw-data access layer.
 
 \section{Installation}
 
@@ -49,7 +49,7 @@ Cloudy-converted CHIANTI 9-style & \texttt{.elvlc}, \texttt{.wgfa} & \texttt{.sp
 \section{Reading Energy Levels}
 
 \begin{lstlisting}[language=Python]
-import chianti_raw as cr
+import chianti_tools as cr
 
 elj = cr.read_elj("../chianti11", "o", "iii", level_num=6)
 
@@ -79,7 +79,7 @@ The dense matrix convention is:
 
 \begin{lstlisting}[language=Python]
 import numpy as np
-import chianti_raw as cr
+import chianti_tools as cr
 
 T = np.logspace(2, 6, 41)
 omij = cr.read_omij("../chianti11", "o", "iii", temperature=T)
@@ -111,13 +111,13 @@ This prepends a pseudo-row:
 \section{Command Line}
 
 \begin{lstlisting}[language=bash]
-chianti-raw ../chianti11 --atom o --ion iii --level-num 6
+chianti-tools ../chianti11 --atom o --ion iii --level-num 6
 \end{lstlisting}
 
 List available ions:
 
 \begin{lstlisting}[language=bash]
-chianti-raw ../chianti11 --list-ions
+chianti-tools ../chianti11 --list-ions
 \end{lstlisting}
 
 \end{document}

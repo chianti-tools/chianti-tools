@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import numpy as np
 
-import chianti_raw as cr
+import chianti_tools as cr
 
 
 def make_scups_tree(tmp_path: Path) -> Path:

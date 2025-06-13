@@ -1,14 +1,39 @@
-# chianti-raw User Guide
+# chianti-tools
 
-## Purpose
+`chianti-tools` is a lightweight CHIANTI atomic-data, level-population,
+emissivity, and diagnostic toolkit for UV, optical, and X-ray workflows.
 
-`chianti-raw` reads raw CHIANTI atomic data files and returns NumPy arrays and
-plain Python dictionaries. It is intended for post-processing codes that want
-direct control over level-population solvers, emissivity calculations, or data
-conversion.
+The Python import name is:
 
-It does not replace ChiantiPy. ChiantiPy is the full CHIANTI modeling interface;
-`chianti-raw` is a small raw-data reader.
+```python
+import chianti_tools as ct
+```
+
+The package is independent of ChiantiPy. ChiantiPy remains the official CHIANTI
+spectral modeling interface. `chianti-tools` is designed for direct raw-data
+access, custom post-processing, and PyNeb/pyEQUIB-like diagnostics using full
+CHIANTI data, including X-ray-capable CHIANTI versions.
+
+## Package layers
+
+```text
+chianti_tools.io           read .elvlc/.wgfa/.scups/.splups
+chianti_tools.atom         level data, transitions, collision-strength containers
+chianti_tools.solver       n-level atom solver
+chianti_tools.emissivity   line emissivities
+chianti_tools.diagnostics  PyNeb/pyEQUIB-like diagnostics
+chianti_tools.xray         X-ray line and band utilities
+chianti_tools.convert      optional converter wrappers such as chianti2atomneb
+chianti_tools.rc           ASCII/TEXT recombination-data readers for rc_data
+```
+
+## Supported CHIANTI layouts
+
+| Data source | Level file | A-value file | Collision file |
+|---|---|---|---|
+| CHIANTI 6/7 | `.elvlc` | `.wgfa` | `.splups` |
+| original CHIANTI 8/9/10/11 | `.elvlc` | `.wgfa` | `.scups` |
+| Cloudy-converted CHIANTI 9-style | `.elvlc` | `.wgfa` | `.splups` |
 
 ## Installation
 
@@ -16,156 +41,141 @@ It does not replace ChiantiPy. ChiantiPy is the full CHIANTI modeling interface;
 pip install .
 ```
 
-For development:
+Development install:
 
 ```bash
 pip install -e ".[dev]"
 pytest
 ```
 
-## Reading energy levels
+## Basic atomic-data access
 
 ```python
-import chianti_raw as cr
+import chianti_tools as ct
 
-elj = cr.read_elj("../chianti11", "o", "iii", level_num=6)
+root = "../chianti11"
 
-print(elj["level"])
-print(elj["configuration"])
-print(elj["term"])
-print(elj["j_v"])
-print(elj["g"])
-print(elj["ej"])
+o3_elj = ct.read_elj(root, "o", "iii", level_num=6)
+o3_aij = ct.read_aij(root, "o", "iii", level_num=6)
+o3_omij = ct.read_omij(root, "o", "iii")
 ```
 
-Returned keys include:
-
-```text
-level          1-based CHIANTI level index
-configuration  spectroscopic configuration string
-term           term label such as 3P or 1D
-j_v            J value
-g              statistical weight
-ej             preferred energy in cm^-1
-ej_obs         observed energy in cm^-1
-ej_theory      theoretical energy in cm^-1
-reference      cleaned CHIANTI reference lines
-```
-
-## Reading transition probabilities
+## Emissivity
 
 ```python
-aij = cr.read_aij("../chianti11", "o", "iii", level_num=6)
-
-print(aij["level1"])
-print(aij["level2"])
-print(aij["wavelength"])
-print(aij["a_value"])
-print(aij["aij"])
+emis = ct.calc_emissivity(
+    temperature=10000.0,
+    density=5000.0,
+    atomic_levels="3,4/",
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
+)
+print(emis)
 ```
 
-The dense matrix uses:
-
-```text
-aij[lower-1, upper-1] = A(upper -> lower)
-```
-
-## Reading collision strengths
+## Populations and critical densities
 
 ```python
-import numpy as np
-import chianti_raw as cr
-
-T = np.logspace(2, 6, 41)
-
-omij = cr.read_omij(
-    "../chianti11",
-    "o",
-    "iii",
-    temperature=T,
-    collision_format="auto",
+pop = ct.calc_populations(
+    temperature=10000.0,
+    density=1000.0,
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
 )
 
-print(omij["temperature"])
-print(omij["level1"])
-print(omij["level2"])
-print(omij["strength"])
-```
-
-`strength` has shape:
-
-```text
-n_transition x n_temperature
-```
-
-and contains the effective collision strength evaluated on the requested
-temperature grid.
-
-## Collision file auto-detection
-
-`collision_format="auto"` chooses:
-
-```text
-.scups first
-.splups second
-```
-
-Use `collision_format="scups"` or `collision_format="splups"` to force one
-format.
-
-## AtomNeb-compatible mode
-
-```python
-omij = cr.read_omij_atomneb("../chianti11", "o", "iii")
-```
-
-or:
-
-```python
-omij = cr.read_omij(
-    "../chianti11",
-    "o",
-    "iii",
-    atomneb_compatible=True,
+ncrit = ct.calc_crit_density(
+    temperature=10000.0,
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
 )
 ```
 
-This prepends a pseudo-row:
-
-```text
-level1[0] = 0
-level2[0] = 0
-strength[0] = temperature grid
-```
-
-Real transitions start at row 1, matching the style of AtomNeb `AtomOmij.fits`.
-
-## Reading all data for one ion
+## Temperature and density diagnostics
 
 ```python
-ion = cr.read_ion("../chianti11", "o", "iii", level_num=70)
+temperature = ct.calc_temperature(
+    line_flux_ratio=10.753,
+    density=2550.0,
+    upper_levels="1,2,1,3/",
+    lower_levels="1,5/",
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
+)
 
-elj = ion["elj"]
-aij = ion["aij"]
-omij = ion["omij"]
+density = ct.calc_density(
+    line_flux_ratio=1.506,
+    temperature=7000.0,
+    upper_levels="1,2/",
+    lower_levels="1,3/",
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
+)
 ```
 
-## Command-line usage
+## Recombination data from rc_data ASCII/TEXT files
+
+```python
+from chianti_tools import rc
+
+hi_rc = rc.read_h_i_aeff("./rc_data", case="a")
+print(hi_rc["aeff"].shape)
+```
+
+The `rc` module reads source text files directly from folders such as:
+
+```text
+rc_data/rc_SH95/h_ii_aeff_a.dat
+rc_data/rc_SH95/h_ii_aeff_b.dat
+rc_data/rc_collection/
+rc_data/rc_PPB91/
+rc_data/rc_he_ii_PFSD12/
+rc_data/rc_n_iii_FSL13/
+rc_data/rc_o_iii_SSB17/
+```
+
+## Ionic summary
+
+```python
+ct.print_ionic(
+    temperature=10000.0,
+    density=5000.0,
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
+    h_i_aeff_data=hi_rc,
+)
+```
+
+## X-ray utilities
+
+```python
+from chianti_tools import xray
+
+energy_keV = xray.wavelength_to_energy_keV(18.97)
+wave_A = xray.energy_keV_to_wavelength_A(0.654)
+```
+
+## Command line
 
 ```bash
-chianti-raw ../chianti11 --atom o --ion iii --level-num 6
+chianti-tools ../chianti11 --atom o --ion iii --level-num 6
 ```
 
-List available ions:
+## FITS converters
 
-```bash
-chianti-raw ../chianti11 --list-ions
-```
+Converters such as `chianti2atomneb.py` and `rc2atomneb.py` should remain
+standalone tools. The `chianti_tools.convert` module can call them from Python
+when needed, but they are not bundled as required dependencies because they need
+Astropy while the core package is NumPy-only.
 
-## Supported versions
+## Development status
 
-| Source | Collision file |
-|---|---|
-| CHIANTI 6/7 | `.splups` |
-| original CHIANTI 8/9/10/11 | `.scups` |
-| Cloudy-converted CHIANTI 9-style | `.splups` |
+The diagnostic functions are starter transparent implementations inspired by
+pyEQUIB/PyNeb workflows. They are ready for testing and validation, but
+production abundance work should compare results against trusted
+pyEQUIB/PyNeb/AtomNeb/CHIANTI benchmarks.

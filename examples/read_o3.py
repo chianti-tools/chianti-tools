@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import numpy as np
-import chianti_raw as cr
+import chianti_tools as cr
 
 
 def main() -> None:

@@ -1,26 +1,31 @@
-# chianti-raw
+# chianti-tools
 
-`chianti-raw` is a lightweight Python reader for raw CHIANTI atomic-data files.
+`chianti-tools` is a lightweight CHIANTI atomic-data, level-population,
+emissivity, and diagnostic toolkit for UV, optical, and X-ray workflows.
 
-It reads CHIANTI folders directly and exposes the basic atomic data needed by
-post-processing and level-population codes:
-
-- energy levels, `Ej`, from `.elvlc`
-- transition probabilities, `Aij`, from `.wgfa`
-- electron effective collision strengths, `Υij(T)`, from `.scups` or `.splups`
-
-The import name is:
+The Python import name is:
 
 ```python
-import chianti_raw as cr
+import chianti_tools as ct
 ```
 
-## Scope
+The package is independent of ChiantiPy. ChiantiPy remains the official CHIANTI
+spectral modeling interface. `chianti-tools` is designed for direct raw-data
+access, custom post-processing, and PyNeb/pyEQUIB-like diagnostics using full
+CHIANTI data, including X-ray-capable CHIANTI versions.
 
-`chianti-raw` is a data-access layer, not a replacement for ChiantiPy. Use
-ChiantiPy for official CHIANTI spectral synthesis and plasma modeling. Use
-`chianti-raw` when you want direct access to raw file contents across several
-CHIANTI database generations.
+## Package layers
+
+```text
+chianti_tools.io           read .elvlc/.wgfa/.scups/.splups
+chianti_tools.atom         level data, transitions, collision-strength containers
+chianti_tools.solver       n-level atom solver
+chianti_tools.emissivity   line emissivities
+chianti_tools.diagnostics  PyNeb/pyEQUIB-like diagnostics
+chianti_tools.xray         X-ray line and band utilities
+chianti_tools.convert      optional converter wrappers such as chianti2atomneb
+chianti_tools.rc           ASCII/TEXT recombination-data readers for rc_data
+```
 
 ## Supported CHIANTI layouts
 
@@ -30,130 +35,147 @@ CHIANTI database generations.
 | original CHIANTI 8/9/10/11 | `.elvlc` | `.wgfa` | `.scups` |
 | Cloudy-converted CHIANTI 9-style | `.elvlc` | `.wgfa` | `.splups` |
 
-The package expects the standard CHIANTI tree:
-
-```text
-chianti_root/
-  o/
-    o_3/
-      o_3.elvlc
-      o_3.wgfa
-      o_3.scups
-```
-
-It can also read compact single-ion layouts such as:
-
-```text
-chianti_root/
-  o/
-    o_3.elvlc
-    o_3.wgfa
-    o_3.scups
-```
-
 ## Installation
-
-From a local source checkout:
 
 ```bash
 pip install .
 ```
 
-For development and tests:
+Development install:
 
 ```bash
 pip install -e ".[dev]"
 pytest
 ```
 
-## Quick example
+## Basic atomic-data access
 
 ```python
-import numpy as np
-import chianti_raw as cr
+import chianti_tools as ct
 
 root = "../chianti11"
 
-elj = cr.read_elj(root, "o", "iii", level_num=6)
-print(elj["j_v"])
-print(elj["ej"])
-
-aij = cr.read_aij(root, "o", "iii", level_num=6)
-print(aij["aij"][0])
-
-T = np.array([100.0, 158.5, 251.2, 398.1, 631.0])
-omij = cr.read_omij(root, "o", "iii", temperature=T, collision_format="auto")
-print(omij["level1"][:5])
-print(omij["level2"][:5])
-print(omij["strength"][0])
+o3_elj = ct.read_elj(root, "o", "iii", level_num=6)
+o3_aij = ct.read_aij(root, "o", "iii", level_num=6)
+o3_omij = ct.read_omij(root, "o", "iii")
 ```
 
-## AtomNeb-compatible collision table layout
-
-By default, `read_omij()` returns only real transitions and stores the
-temperature grid separately in `omij["temperature"]`.
-
-To mimic AtomNeb's `AtomOmij.fits` table layout, where row 0 is a pseudo-row
-containing the temperature grid, use:
+## Emissivity
 
 ```python
-omij = cr.read_omij(
-    root,
-    "o",
-    "iii",
-    collision_format="auto",
-    atomneb_compatible=True,
+emis = ct.calc_emissivity(
+    temperature=10000.0,
+    density=5000.0,
+    atomic_levels="3,4/",
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
+)
+print(emis)
+```
+
+## Populations and critical densities
+
+```python
+pop = ct.calc_populations(
+    temperature=10000.0,
+    density=1000.0,
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
 )
 
-print(omij["level1"][:5])
-print(omij["level2"][:5])
-print(omij["strength"][0])
+ncrit = ct.calc_crit_density(
+    temperature=10000.0,
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
+)
 ```
 
-or:
+## Temperature and density diagnostics
 
 ```python
-omij = cr.read_omij_atomneb(root, "o", "iii")
+temperature = ct.calc_temperature(
+    line_flux_ratio=10.753,
+    density=2550.0,
+    upper_levels="1,2,1,3/",
+    lower_levels="1,5/",
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
+)
+
+density = ct.calc_density(
+    line_flux_ratio=1.506,
+    temperature=7000.0,
+    upper_levels="1,2/",
+    lower_levels="1,3/",
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
+)
+```
+
+## Recombination data from rc_data ASCII/TEXT files
+
+```python
+from chianti_tools import rc
+
+hi_rc = rc.read_h_i_aeff("./rc_data", case="a")
+print(hi_rc["aeff"].shape)
+```
+
+The `rc` module reads source text files directly from folders such as:
+
+```text
+rc_data/rc_SH95/h_ii_aeff_a.dat
+rc_data/rc_SH95/h_ii_aeff_b.dat
+rc_data/rc_collection/
+rc_data/rc_PPB91/
+rc_data/rc_he_ii_PFSD12/
+rc_data/rc_n_iii_FSL13/
+rc_data/rc_o_iii_SSB17/
+```
+
+## Ionic summary
+
+```python
+ct.print_ionic(
+    temperature=10000.0,
+    density=5000.0,
+    elj_data=o3_elj,
+    omij_data=o3_omij,
+    aij_data=o3_aij,
+    h_i_aeff_data=hi_rc,
+)
+```
+
+## X-ray utilities
+
+```python
+from chianti_tools import xray
+
+energy_keV = xray.wavelength_to_energy_keV(18.97)
+wave_A = xray.energy_keV_to_wavelength_A(0.654)
 ```
 
 ## Command line
 
-Inspect one ion:
-
 ```bash
-chianti-raw ../chianti11 --atom o --ion iii --level-num 6
+chianti-tools ../chianti11 --atom o --ion iii --level-num 6
 ```
 
-List available ions:
+## FITS converters
 
-```bash
-chianti-raw ../chianti11 --list-ions
-```
+Converters such as `chianti2atomneb.py` and `rc2atomneb.py` should remain
+standalone tools. The `chianti_tools.convert` module can call them from Python
+when needed, but they are not bundled as required dependencies because they need
+Astropy while the core package is NumPy-only.
 
-## FITS conversion
+## Development status
 
-The CHIANTI-to-AtomNeb FITS converter is intentionally kept as a separate tool:
-
-```text
-chianti2atomneb.py
-```
-
-This keeps `chianti-raw` lightweight and NumPy-only. The converter writes FITS
-files and requires Astropy.
-
-
-## Building documentation
-
-The Sphinx documentation uses the Read the Docs theme.
-
-```bash
-pip install -e ".[docs]"
-cd docs/sphinx
-make html
-```
-
-The HTML output is written to:
-
-```text
-docs/sphinx/_build/html/index.html
-```
+The diagnostic functions are starter transparent implementations inspired by
+pyEQUIB/PyNeb workflows. They are ready for testing and validation, but
+production abundance work should compare results against trusted
+pyEQUIB/PyNeb/AtomNeb/CHIANTI benchmarks.
