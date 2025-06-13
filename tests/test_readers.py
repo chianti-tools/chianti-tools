@@ -65,14 +65,18 @@ def test_read_scups_tree(tmp_path: Path):
     elj = cr.read_elj(root, "o", "iii")
     assert np.allclose(elj["j_v"][:3], [0.0, 1.0, 2.0])
     assert np.allclose(elj["ej"][:3], [0.0, 113.2, 306.2])
-    assert "Example reference" in elj["reference"][0]
+    assert "reference" not in elj
+    elj_full = cr.read_elj(root, "o", "iii", all_info=True)
+    assert "Example reference" in elj_full["reference"][0]
 
     aij = cr.read_aij(root, "o", "iii", level_num=3)
     assert aij["aij"][0, 1] > 0.0
     assert aij["aij"][0, 2] > 0.0
 
     omij = cr.read_omij(root, "o", "iii", temperature=[100.0, 1000.0], collision_format="auto")
-    assert omij["collision_format"] == "scups"
+    assert "collision_format" not in omij
+    omij_full = cr.read_omij(root, "o", "iii", temperature=[100.0, 1000.0], collision_format="auto", all_info=True)
+    assert omij_full["collision_format"] == "scups"
     assert omij["level1"][0] == 1
     assert omij["level2"][0] == 2
     assert omij["strength"].shape == (1, 2)
@@ -92,10 +96,12 @@ def test_read_splups_tree(tmp_path: Path):
     root = make_splups_tree(tmp_path)
     elj = cr.read_elj(root, "o", 3)
     assert np.allclose(elj["g"][:2], [1.0, 3.0])
-    assert elj["configuration"][0] == "2s2.2p2"
+    elj_full = cr.read_elj(root, "o", 3, all_info=True)
+    assert elj_full["configuration"][0] == "2s2.2p2"
 
     omij = cr.read_omij(root, "o", "iii", temperature=[100.0], collision_format="auto")
-    assert omij["collision_format"] == "splups"
+    omij_full = cr.read_omij(root, "o", "iii", temperature=[100.0], collision_format="auto", all_info=True)
+    assert omij_full["collision_format"] == "splups"
     assert omij["level1"][0] == 1
     assert omij["level2"][0] == 2
 
@@ -103,3 +109,13 @@ def test_read_splups_tree(tmp_path: Path):
 def test_available_ions(tmp_path: Path):
     root = make_scups_tree(tmp_path)
     assert ("o", 3) in cr.available_ions(root)
+
+
+def test_flexible_ion_names_and_default_root(tmp_path: Path):
+    root = make_scups_tree(tmp_path)
+    cr.set_root(root)
+    for label in ["O III", "o iii", "o_iii", "O-III", "OIII", "o3"]:
+        elj = cr.read_elj(label, level_num=2)
+        assert np.allclose(elj["ej"], [0.0, 113.2])
+    aij = cr.read_aij("o_iii", level_num=3, root=root)
+    assert aij["level1"][0] == 1

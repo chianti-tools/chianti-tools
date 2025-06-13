@@ -51,6 +51,105 @@ _ELEMENTS = [
 _Z_BY_ELEMENT = {el: i + 1 for i, el in enumerate(_ELEMENTS)}
 
 
+_DEFAULT_CHIANTI_ROOT: Path | None = None
+
+
+def set_root(root: str | Path) -> Path:
+    """Set the default CHIANTI data root used by reader functions.
+
+    Examples
+    --------
+    >>> import chianti_tools as ct
+    >>> ct.set_root("../chianti11")
+    >>> elj = ct.read_elj("O III")
+    """
+
+    global _DEFAULT_CHIANTI_ROOT
+    _DEFAULT_CHIANTI_ROOT = Path(root).expanduser()
+    return _DEFAULT_CHIANTI_ROOT
+
+
+def get_root() -> Path | None:
+    """Return the currently configured default CHIANTI root, if any."""
+
+    return _DEFAULT_CHIANTI_ROOT
+
+
+def _require_root(root: str | Path | None = None) -> Path:
+    if root is not None:
+        return Path(root).expanduser()
+    if _DEFAULT_CHIANTI_ROOT is not None:
+        return _DEFAULT_CHIANTI_ROOT
+    raise ValueError(
+        "CHIANTI root is not set. Pass root=... or call chianti_tools.set_root(...)."
+    )
+
+
+def parse_ion_name(name: str | tuple[str, str | int]) -> tuple[str, int]:
+    """Parse flexible ion names such as ``'O III'``, ``'o_iii'``, ``'OIII'``, or ``'o3'``.
+
+    Returns
+    -------
+    tuple
+        ``(element, ion_stage)`` where the element is lowercase and the stage is
+        an integer CHIANTI ion stage.
+    """
+
+    if isinstance(name, tuple) and len(name) == 2:
+        return str(name[0]).lower(), roman_to_int(name[1])
+
+    raw = str(name).strip()
+    if not raw:
+        raise ValueError("Empty ion name")
+    s = raw.replace("-", "_").replace(" ", "_").lower()
+    parts = [p for p in s.split("_") if p]
+    if len(parts) == 2:
+        return parts[0].lower(), roman_to_int(parts[1])
+
+    compact = re.sub(r"[^a-z0-9]", "", raw.lower())
+    # Prefer longest valid element symbol, so 'ne3' maps to Ne, not N.
+    for el in sorted(_ELEMENTS, key=len, reverse=True):
+        if compact.startswith(el):
+            tail = compact[len(el):]
+            if tail:
+                return el, roman_to_int(tail)
+    raise ValueError(f"Cannot parse ion name {name!r}; examples: 'O III', 'o_iii', 'OIII', 'o3'.")
+
+
+def _resolve_root_atom_ion(
+    first: str | Path,
+    atom: str | None = None,
+    ion: str | int | None = None,
+    root: str | Path | None = None,
+) -> tuple[Path, str, int]:
+    """Resolve old and new reader calling conventions.
+
+    Supported forms are:
+      read_elj(root, atom, ion)
+      read_elj("O III", root=root)
+      set_root(root); read_elj("O III")
+    """
+
+    if ion is not None:
+        # Backward-compatible old style: first argument is the CHIANTI root.
+        if atom is None:
+            raise ValueError("atom must be supplied when ion is supplied")
+        return Path(root if root is not None else first).expanduser(), str(atom).lower(), roman_to_int(ion)
+    if atom is not None:
+        # Also allow read_elj('o', 'iii', root=...).
+        return _require_root(root), str(first).lower(), roman_to_int(atom)
+    a, z = parse_ion_name(str(first))
+    return _require_root(root), a, z
+
+
+def _trim_info(data: dict, keep: set[str], all_info: bool) -> dict:
+    """Return either full metadata or only the compact public keys."""
+
+    if all_info:
+        return data
+    return {k: v for k, v in data.items() if k in keep}
+
+
 @dataclass
 class Level:
     """One CHIANTI energy level."""
@@ -357,33 +456,32 @@ def read_levels_raw(path: str | Path, level_num: Optional[int] = None) -> list[L
 
 
 def read_elj(
-    chianti_root: str | Path,
-    atom: str,
-    ion: str | int,
+    ion_or_root: str | Path,
+    atom: str | None = None,
+    ion: str | int | None = None,
     level_num: Optional[int] = None,
+    root: str | Path | None = None,
+    all_info: bool = False,
 ) -> dict:
-    """Read energy levels from a CHIANTI .elvlc file.
+    """Read energy levels from a CHIANTI ``.elvlc`` file.
 
-    Returns
-    -------
-    dict
-        Dictionary with AtomNeb-like keys and additional metadata arrays.
+    Examples
+    --------
+    ``read_elj(root, "o", "iii")`` and ``read_elj("O III", root=root)``
+    are equivalent.  If :func:`set_root` has been called, ``read_elj("O III")``
+    also works.
 
-        Important keys include:
-
-        - ``"j_v"``: J values.
-        - ``"ej"``: preferred energies in cm^-1.
-        - ``"g"``: statistical weights.
-        - ``"configuration"``: spectroscopic configuration strings.
+    By default a compact dictionary is returned.  Set ``all_info=True`` to
+    include metadata such as file path, configuration strings, and references.
     """
 
-    base = ion_path(chianti_root, atom, ion) / f"{ion_basename(atom, ion)}.elvlc"
+    chianti_root, atom_name, ion_stage = _resolve_root_atom_ion(ion_or_root, atom, ion, root)
+    base = ion_path(chianti_root, atom_name, ion_stage) / f"{ion_basename(atom_name, ion_stage)}.elvlc"
     levels = read_levels_raw(base, level_num=level_num)
-    refs = extract_references(base)
 
-    return {
-        "atom": str(atom).lower(),
-        "ion": int_to_roman(roman_to_int(ion)),
+    data = {
+        "atom": atom_name,
+        "ion": int_to_roman(ion_stage),
         "file": str(base),
         "level": np.array([x.level for x in levels], dtype=int),
         "configuration": np.array([x.configuration for x in levels], dtype=object),
@@ -393,8 +491,9 @@ def read_elj(
         "ej": np.array([x.energy for x in levels], dtype=float),
         "ej_obs": np.array([x.energy_obs for x in levels], dtype=float),
         "ej_theory": np.array([x.energy_theory for x in levels], dtype=float),
-        "reference": refs,
+        "reference": extract_references(base),
     }
+    return _trim_info(data, {"level", "term", "j_v", "g", "ej", "ej_obs", "ej_theory"}, all_info)
 
 
 def read_aij_raw(path: str | Path, level_num: Optional[int] = None) -> list[RadiativeTransition]:
@@ -421,20 +520,23 @@ def read_aij_raw(path: str | Path, level_num: Optional[int] = None) -> list[Radi
 
 
 def read_aij(
-    chianti_root: str | Path,
-    atom: str,
-    ion: str | int,
+    ion_or_root: str | Path,
+    atom: str | None = None,
+    ion: str | int | None = None,
     level_num: Optional[int] = None,
     matrix_size: Optional[int] = None,
+    root: str | Path | None = None,
+    all_info: bool = False,
 ) -> dict:
-    """Read transition probabilities from a CHIANTI .wgfa file.
+    """Read transition probabilities from a CHIANTI ``.wgfa`` file.
 
-    The returned matrix `aij[lower-1, upper-1]` contains A_ul values in s^-1.
-    This matches the common statistical-equilibrium convention where the row is
-    the lower level and the column is the upper radiating level.
+    The returned matrix ``aij[lower-1, upper-1]`` contains ``A(upper -> lower)``
+    values in s^-1.  Set ``all_info=True`` to include file path, labels, and
+    references.
     """
 
-    base = ion_path(chianti_root, atom, ion) / f"{ion_basename(atom, ion)}.wgfa"
+    chianti_root, atom_name, ion_stage = _resolve_root_atom_ion(ion_or_root, atom, ion, root)
+    base = ion_path(chianti_root, atom_name, ion_stage) / f"{ion_basename(atom_name, ion_stage)}.wgfa"
     trans = read_aij_raw(base, level_num=level_num)
     if matrix_size is None:
         matrix_size = level_num or max([max(t.lower, t.upper) for t in trans], default=0)
@@ -442,9 +544,9 @@ def read_aij(
     for t in trans:
         if 1 <= t.lower <= matrix_size and 1 <= t.upper <= matrix_size:
             mat[t.lower - 1, t.upper - 1] = t.a_value
-    return {
-        "atom": str(atom).lower(),
-        "ion": int_to_roman(roman_to_int(ion)),
+    data = {
+        "atom": atom_name,
+        "ion": int_to_roman(ion_stage),
         "file": str(base),
         "level1": np.array([t.lower for t in trans], dtype=int),
         "level2": np.array([t.upper for t in trans], dtype=int),
@@ -455,6 +557,7 @@ def read_aij(
         "label": np.array([t.label for t in trans], dtype=object),
         "reference": extract_references(base),
     }
+    return _trim_info(data, {"level1", "level2", "wavelength", "gf", "a_value", "aij"}, all_info)
 
 
 def _read_n_floats(lines: Sequence[str], start: int, n: int) -> tuple[np.ndarray, int]:
@@ -652,42 +755,27 @@ def read_collisions_raw(
 
 
 def read_omij(
-    chianti_root: str | Path,
-    atom: str,
-    ion: str | int,
+    ion_or_root: str | Path,
+    atom: str | None = None,
+    ion: str | int | None = None,
     level_num: Optional[int] = None,
     temperature: Optional[Sequence[float]] = None,
     collision_format: str = "auto",
     atomneb_compatible: bool = False,
+    root: str | Path | None = None,
+    all_info: bool = False,
 ) -> dict:
-    """Read/evaluate effective collision strengths from .scups or .splups.
+    """Read/evaluate effective collision strengths from ``.scups`` or ``.splups``.
 
-    Parameters
-    ----------
-    temperature:
-        Physical temperature grid in Kelvin. If omitted, a 71-point log grid
-        from 10^2 to 10^9 K is used.
-
-    Returns
-    -------
-    dict with:
-      level1, level2:
-          1-based lower/upper levels.
-      temperature:
-          Temperature grid in K.
-      strength:
-          Effective collision strengths with shape (n_transition, n_temperature).
-          strength[i] is the temperature-dependent upsilon for transition i.
-
-    If atomneb_compatible=True, the returned arrays mimic AtomNeb's
-    AtomOmij layout by prepending a pseudo-row:
-      level1[0] = 0, level2[0] = 0, strength[0] = temperature grid.
-    Then real transitions begin at index 1.
+    By default, compact keys are returned.  Set ``all_info=True`` to include
+    file path, source collision format, raw scaled arrays, references, and the
+    ``atomneb_compatible`` flag.
     """
 
+    chianti_root, atom_name, ion_stage = _resolve_root_atom_ion(ion_or_root, atom, ion, root)
     T = np.asarray(temperature if temperature is not None else np.logspace(2, 9, 71), dtype=float)
     rows, path, fmt = read_collisions_raw(
-        chianti_root, atom, ion, level_num=level_num, collision_format=collision_format
+        chianti_root, atom_name, ion_stage, level_num=level_num, collision_format=collision_format
     )
     strengths = []
     for r in rows:
@@ -700,7 +788,6 @@ def read_omij(
     level1 = np.array([r.lower for r in rows], dtype=int)
     level2 = np.array([r.upper for r in rows], dtype=int)
     strength = np.vstack(strengths) if strengths else np.zeros((0, len(T)))
-
     delta_e_ryd = np.array([r.delta_e_ryd for r in rows], dtype=float)
     gf = np.array([r.gf for r in rows], dtype=float)
     spline_type = np.array([r.spline_type for r in rows], dtype=int)
@@ -715,9 +802,9 @@ def read_omij(
         spline_type = np.concatenate(([0], spline_type))
         c_param = np.concatenate(([0.0], c_param))
 
-    return {
-        "atom": str(atom).lower(),
-        "ion": int_to_roman(roman_to_int(ion)),
+    data = {
+        "atom": atom_name,
+        "ion": int_to_roman(ion_stage),
         "file": str(path),
         "collision_format": fmt,
         "level1": level1,
@@ -733,58 +820,63 @@ def read_omij(
         "reference": extract_references(path),
         "atomneb_compatible": atomneb_compatible,
     }
-
+    return _trim_info(
+        data,
+        {"level1", "level2", "delta_e_ryd", "gf", "spline_type", "c_param", "temperature", "strength"},
+        all_info,
+    )
 
 
 def read_omij_atomneb(
-    chianti_root: str | Path,
-    atom: str,
-    ion: str | int,
+    ion_or_root: str | Path,
+    atom: str | None = None,
+    ion: str | int | None = None,
     level_num: Optional[int] = None,
     temperature: Optional[Sequence[float]] = None,
     collision_format: str = "auto",
+    root: str | Path | None = None,
+    all_info: bool = False,
 ) -> dict:
-    """Read collision strengths using AtomNeb-like row layout.
-
-    This is equivalent to:
-        read_omij(..., atomneb_compatible=True)
-
-    The first row is a pseudo-row:
-        level1[0] = 0
-        level2[0] = 0
-        strength[0] = temperature grid
-
-    Real transition rows begin at index 1.
-    """
+    """Read collision strengths using AtomNeb-like row layout."""
 
     return read_omij(
-        chianti_root,
+        ion_or_root,
         atom,
         ion,
         level_num=level_num,
         temperature=temperature,
         collision_format=collision_format,
         atomneb_compatible=True,
+        root=root,
+        all_info=all_info,
     )
 
 
 def read_ion(
-    chianti_root: str | Path,
-    atom: str,
-    ion: str | int,
+    ion_or_root: str | Path,
+    atom: str | None = None,
+    ion: str | int | None = None,
     level_num: Optional[int] = None,
     temperature: Optional[Sequence[float]] = None,
     collision_format: str = "auto",
     atomneb_compatible: bool = False,
+    root: str | Path | None = None,
+    all_info: bool = False,
 ) -> dict:
     """Read Ej, Aij, and Ωij/Υij data for one ion."""
 
-    elj = read_elj(chianti_root, atom, ion, level_num=level_num)
-    aij = read_aij(chianti_root, atom, ion, level_num=level_num, matrix_size=len(elj["level"]))
+    chianti_root, atom_name, ion_stage = _resolve_root_atom_ion(ion_or_root, atom, ion, root)
+    ion_label = f"{atom_name}_{ion_stage}"
+    elj = read_elj(ion_label, level_num=level_num, root=chianti_root, all_info=all_info)
+    aij = read_aij(ion_label, level_num=level_num, matrix_size=len(elj["level"]), root=chianti_root, all_info=all_info)
     omij = read_omij(
-        chianti_root, atom, ion, level_num=level_num,
-        temperature=temperature, collision_format=collision_format,
-        atomneb_compatible=atomneb_compatible
+        ion_label,
+        level_num=level_num,
+        temperature=temperature,
+        collision_format=collision_format,
+        atomneb_compatible=atomneb_compatible,
+        root=chianti_root,
+        all_info=all_info,
     )
     return {"elj": elj, "aij": aij, "omij": omij}
 

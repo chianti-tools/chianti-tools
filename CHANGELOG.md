@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.1.3 — 2025-06-13
+
+### Changed
+
+- Reader functions now return compact dictionaries by default. Use `all_info=True` to include metadata such as file paths, references, configuration strings, transition labels, raw scaled collision arrays, and compatibility flags.
+- `rc.read_h_i_aeff()` and `rc.read_he_ii_aeff()` now return `aeff` without the first two temperature/density columns by default; set `atomneb_compatible=True` to keep the full AtomNeb-style array.
+
+### Added
+
+- Added `chianti_tools.set_root()` / `chianti_tools.get_root()` for setting a default CHIANTI data root.
+- Added flexible ion-name parsing for forms such as `"O III"`, `"o iii"`, `"o_iii"`, `"O-III"`, `"OIII"`, and `"o3"`.
+- Added per-call `root=...` override to CHIANTI readers.
+- Added `chianti_tools.rc.set_rc_root()` / `get_rc_root()` for setting a default `rc_data` root.
+- Added `rc_root=...`, `all_info=True`, and `atomneb_compatible=True` controls to SH95 recombination readers.
+- Updated examples to use `import chianti_tools as ct`.
+
+
 ## v0.1.2 — 2025-06-12
 
 ### Changed

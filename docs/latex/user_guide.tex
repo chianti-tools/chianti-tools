@@ -6,7 +6,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{}
-\date{v0.1.2}
+\date{v0.1.3}
 
 \begin{document}
 \maketitle
@@ -49,9 +49,9 @@ Cloudy-converted CHIANTI 9-style & \texttt{.elvlc}, \texttt{.wgfa} & \texttt{.sp
 \section{Reading Energy Levels}
 
 \begin{lstlisting}[language=Python]
-import chianti_tools as cr
+import chianti_tools as ct
 
-elj = cr.read_elj("../chianti11", "o", "iii", level_num=6)
+elj = ct.read_elj("../chianti11", "o", "iii", level_num=6)
 
 print(elj["level"])
 print(elj["configuration"])
@@ -66,7 +66,7 @@ The energy array \texttt{ej} is returned in \(\mathrm{cm}^{-1}\).
 \section{Reading Transition Probabilities}
 
 \begin{lstlisting}[language=Python]
-aij = cr.read_aij("../chianti11", "o", "iii", level_num=6)
+aij = ct.read_aij("../chianti11", "o", "iii", level_num=6)
 print(aij["aij"])
 \end{lstlisting}
 
@@ -79,10 +79,10 @@ The dense matrix convention is:
 
 \begin{lstlisting}[language=Python]
 import numpy as np
-import chianti_tools as cr
+import chianti_tools as ct
 
 T = np.logspace(2, 6, 41)
-omij = cr.read_omij("../chianti11", "o", "iii", temperature=T)
+omij = ct.read_omij("../chianti11", "o", "iii", temperature=T)
 
 print(omij["temperature"])
 print(omij["level1"])
@@ -98,7 +98,7 @@ N_\mathrm{transition} \times N_T.
 \section{AtomNeb-Compatible Mode}
 
 \begin{lstlisting}[language=Python]
-omij = cr.read_omij_atomneb("../chianti11", "o", "iii")
+omij = ct.read_omij_atomneb("../chianti11", "o", "iii")
 \end{lstlisting}
 
 This prepends a pseudo-row:

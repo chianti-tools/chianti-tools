@@ -48,16 +48,83 @@ pip install -e ".[dev]"
 pytest
 ```
 
+
+## Root configuration and flexible ion names
+
+You can set the CHIANTI root once:
+
+```python
+import chianti_tools as ct
+
+ct.set_root("../chianti11")
+elj = ct.read_elj("O III", level_num=5)
+aij = ct.read_aij("o_iii", level_num=5)
+omij = ct.read_omij("OIII")
+```
+
+The following ion-name forms are accepted and equivalent:
+
+```text
+"O III"
+"o iii"
+"o_iii"
+"O-III"
+"OIII"
+"o3"
+```
+
+You can also override the configured root per call:
+
+```python
+aij = ct.read_aij("o_iii", level_num=5, root="../chianti11")
+```
+
+The older explicit form remains supported:
+
+```python
+aij = ct.read_aij("../chianti11", "o", "iii", level_num=5)
+```
+
+## Compact output and `all_info=True`
+
+By default, readers return compact dictionaries containing the arrays normally
+needed for calculations. Metadata such as file paths, references, transition
+labels, and raw scaled collision arrays are omitted by default.
+
+Use `all_info=True` to include those metadata fields:
+
+```python
+elj_full = ct.read_elj("O III", all_info=True)
+aij_full = ct.read_aij("O III", all_info=True)
+omij_full = ct.read_omij("O III", all_info=True)
+```
+
+For example, default `read_elj` returns keys such as:
+
+```text
+level, term, j_v, g, ej, ej_obs, ej_theory
+```
+
+while `all_info=True` also includes fields such as:
+
+```text
+atom, ion, file, configuration, reference
+```
+
+Default `read_aij` omits `file`, `label`, and `reference`; default `read_omij`
+omits `file`, `collision_format`, `reference`, `atomneb_compatible`,
+`scaled_x`, and `scaled_y`.
+
 ## Basic atomic-data access
 
 ```python
 import chianti_tools as ct
 
-root = "../chianti11"
+ct.set_root("../chianti11")
 
-o3_elj = ct.read_elj(root, "o", "iii", level_num=6)
-o3_aij = ct.read_aij(root, "o", "iii", level_num=6)
-o3_omij = ct.read_omij(root, "o", "iii")
+o3_elj = ct.read_elj("O III", level_num=6)
+o3_aij = ct.read_aij("O III", level_num=6)
+o3_omij = ct.read_omij("O III")
 ```
 
 ## Emissivity
@@ -126,6 +193,26 @@ hi_rc = rc.read_h_i_aeff("./rc_data", case="a")
 print(hi_rc["aeff"].shape)
 ```
 
+You can also set the recombination-data root once:
+
+```python
+from chianti_tools import rc
+
+rc.set_rc_root("./rc_data")
+hi_rc = rc.read_h_i_aeff(case="a")
+```
+
+By default, `hi_rc["aeff"]` excludes the first two temperature/density columns
+because they are already available as `hi_rc["temperature"]` and
+`hi_rc["density"]`. To keep the AtomNeb-style full array, use:
+
+```python
+hi_rc_atomneb = rc.read_h_i_aeff(case="a", atomneb_compatible=True)
+```
+
+Use `all_info=True` to include metadata such as file path and grid dimensions.
+
+
 The `rc` module reads source text files directly from folders such as:
 
 ```text
@@ -179,3 +266,4 @@ The diagnostic functions are starter transparent implementations inspired by
 pyEQUIB/PyNeb workflows. They are ready for testing and validation, but
 production abundance work should compare results against trusted
 pyEQUIB/PyNeb/AtomNeb/CHIANTI benchmarks.
+

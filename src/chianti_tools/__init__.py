@@ -17,6 +17,9 @@ from .io import (
     RadiativeTransition,
     CollisionTransition,
     available_ions,
+    set_root,
+    get_root,
+    parse_ion_name,
     clean_reference_line,
     extract_references,
     find_collision_file,
@@ -39,7 +42,7 @@ from .solver import calc_populations, calc_crit_density
 from .emissivity import calc_emissivity
 from .diagnostics import calc_temperature, calc_density, calc_abundance, print_ionic
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 __all__ = [
     "__version__",
@@ -55,6 +58,9 @@ __all__ = [
     "RadiativeTransition",
     "CollisionTransition",
     "available_ions",
+    "set_root",
+    "get_root",
+    "parse_ion_name",
     "clean_reference_line",
     "extract_references",
     "find_collision_file",
