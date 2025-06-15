@@ -127,22 +127,85 @@ def calc_abundance(
 
 
 def print_ionic(
-    temperature: float,
-    density: float,
-    elj_data: dict[str, Any],
-    omij_data: dict[str, Any],
-    aij_data: dict[str, Any],
+    ion_or_temperature,
+    temperature: float | None = None,
+    density: float | None = None,
+    elj_data: dict[str, Any] | None = None,
+    omij_data: dict[str, Any] | None = None,
+    aij_data: dict[str, Any] | None = None,
     h_i_aeff_data: Any = None,
     nlevels: int | None = None,
+    root: str | None = None,
+    rc_root: str | None = None,
 ) -> None:
-    """Print a pyEQUIB-like ionic summary."""
+    """Print a pyEQUIB-like ionic summary.
 
-    pop = calc_populations(temperature, density, elj_data, omij_data, aij_data, nlevels=nlevels)
-    ncrit = calc_crit_density(temperature, elj_data, omij_data, aij_data, nlevels=len(pop))
-    A = np.asarray(aij_data["aij"], dtype=float)
+    Two call styles are supported.
 
-    print(f"Temperature = {float(temperature):9.1f} K")
-    print(f"Density = {float(density):9.1f} cm-3")
+    Explicit data style::
+
+        print_ionic(10000.0, 1000.0, elj, omij, aij, h_i_aeff_data=hi)
+
+    Ion-name style using configured roots::
+
+        chianti_tools.set_root("../chianti11")
+        chianti_tools.rc.set_rc_root("../rc_data")
+        print_ionic("o_iii", 10000.0, 1000.0)
+
+    In ion-name style, H I recombination data are read with
+    ``rc.read_h_i_aeff(case="b")`` by default.
+    """
+
+    # Backward-compatible positional call:
+    # print_ionic(temperature, density, elj, omij, aij, ...)
+    if not isinstance(ion_or_temperature, str):
+        temp_val = float(ion_or_temperature)
+        dens_val = float(temperature)
+        # The old positional arguments arrive shifted:
+        # density -> elj_data, elj_data -> omij_data, omij_data -> aij_data.
+        if isinstance(density, dict) and isinstance(elj_data, dict) and isinstance(omij_data, dict):
+            real_elj = density
+            real_omij = elj_data
+            real_aij = omij_data
+        else:
+            real_elj = elj_data
+            real_omij = omij_data
+            real_aij = aij_data
+    else:
+        ion_name = ion_or_temperature
+        if temperature is None or density is None:
+            raise ValueError("For ion-name style, use print_ionic('o_iii', temperature, density).")
+        temp_val = float(temperature)
+        dens_val = float(density)
+        from . import io
+        from . import rc
+
+        try:
+            real_elj = elj_data if elj_data is not None else io.read_elj(ion_name, root=root)
+            real_aij = aij_data if aij_data is not None else io.read_aij(ion_name, root=root)
+            real_omij = omij_data if omij_data is not None else io.read_omij(ion_name, root=root)
+        except ValueError as exc:
+            raise ValueError(
+                "CHIANTI root is not set. Pass root=... or call chianti_tools.set_root(...)."
+            ) from exc
+
+        if h_i_aeff_data is None:
+            try:
+                h_i_aeff_data = rc.read_h_i_aeff(rc_root=rc_root, case="b")
+            except ValueError as exc:
+                raise ValueError(
+                    "rc_data root is not set. Pass rc_root=... or call chianti_tools.rc.set_rc_root(...)."
+                ) from exc
+
+    if real_elj is None or real_omij is None or real_aij is None:
+        raise ValueError("elj_data, omij_data, and aij_data are required.")
+
+    pop = calc_populations(temp_val, dens_val, real_elj, real_omij, real_aij, nlevels=nlevels)
+    ncrit = calc_crit_density(temp_val, real_elj, real_omij, real_aij, nlevels=len(pop))
+    A = np.asarray(real_aij["aij"], dtype=float)
+
+    print(f"Temperature = {float(temp_val):9.1f} K")
+    print(f"Density = {float(dens_val):9.1f} cm-3")
     print()
     print("Level    Populations   Critical Densities")
     for i, (p, nc) in enumerate(zip(pop, ncrit), start=1):
@@ -154,7 +217,7 @@ def print_ionic(
         for lower in range(1, upper):
             aval = float(A[lower - 1, upper - 1])
             avals.append(aval)
-            wave = wavelength_for_pair(aij_data, lower, upper)
+            wave = wavelength_for_pair(real_aij, lower, upper)
             waves.append(wave)
             labels.append(f"({upper}-->{lower})")
             emis.append(pop[upper - 1] * aval * HC_ERG_A / wave if aval > 0 and np.isfinite(wave) and wave > 0 else 0.0)
@@ -165,9 +228,8 @@ def print_ionic(
         print()
 
     if h_i_aeff_data is not None:
-        hb = hbeta_emissivity_from_sh95(h_i_aeff_data, temperature, density)
+        hb = hbeta_emissivity_from_sh95(h_i_aeff_data, temp_val, dens_val)
         print(f"H-beta emissivity: {hb:.3E} N(H+) Ne  [erg/s]")
-
 
 def _format_wavelength(wave: float) -> str:
     if not np.isfinite(wave) or wave <= 0:

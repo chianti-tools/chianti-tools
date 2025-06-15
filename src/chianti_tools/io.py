@@ -493,7 +493,7 @@ def read_elj(
         "ej_theory": np.array([x.energy_theory for x in levels], dtype=float),
         "reference": extract_references(base),
     }
-    return _trim_info(data, {"level", "term", "j_v", "g", "ej", "ej_obs", "ej_theory"}, all_info)
+    return _trim_info(data, {"level", "j_v", "g", "ej"}, all_info)
 
 
 def read_aij_raw(path: str | Path, level_num: Optional[int] = None) -> list[RadiativeTransition]:
@@ -557,7 +557,7 @@ def read_aij(
         "label": np.array([t.label for t in trans], dtype=object),
         "reference": extract_references(base),
     }
-    return _trim_info(data, {"level1", "level2", "wavelength", "gf", "a_value", "aij"}, all_info)
+    return _trim_info(data, {"level1", "level2", "wavelength", "a_value", "aij"}, all_info)
 
 
 def _read_n_floats(lines: Sequence[str], start: int, n: int) -> tuple[np.ndarray, int]:
@@ -822,7 +822,7 @@ def read_omij(
     }
     return _trim_info(
         data,
-        {"level1", "level2", "delta_e_ryd", "gf", "spline_type", "c_param", "temperature", "strength"},
+        {"level1", "level2", "temperature", "strength"},
         all_info,
     )
 

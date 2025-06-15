@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read O III data from a CHIANTI folder."""
+"""Read O III data from a CHIANTI folder using the default root."""
 
 from __future__ import annotations
 
@@ -9,17 +9,17 @@ import chianti_tools as ct
 
 
 def main() -> None:
-    root = os.environ.get("CHIANTI_ROOT", "../chianti11")
+    ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti11"))
 
-    elj = ct.read_elj(root, "o", "iii", level_num=6)
+    elj = ct.read_elj("o_iii", level_num=6)
     print("J values:", elj["j_v"])
     print("Energies [cm^-1]:", elj["ej"])
 
-    aij = ct.read_aij(root, "o", "iii", level_num=6)
+    aij = ct.read_aij("o_iii", level_num=6)
     print("First Aij row:", aij["aij"][0])
 
     T = np.array([100.0, 158.5, 251.2, 398.1, 631.0])
-    omij = ct.read_omij(root, "o", "iii", temperature=T)
+    omij = ct.read_omij("o_iii", temperature=T)
     print("First transitions:", list(zip(omij["level1"][:5], omij["level2"][:5])))
     print("First strength row:", omij["strength"][0])
 

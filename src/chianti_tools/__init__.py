@@ -23,6 +23,9 @@ from .io import (
     clean_reference_line,
     extract_references,
     find_collision_file,
+    get_root,
+    set_root,
+    parse_ion_name,
     int_to_roman,
     ion_path,
     read_aij,
@@ -42,7 +45,7 @@ from .solver import calc_populations, calc_crit_density
 from .emissivity import calc_emissivity
 from .diagnostics import calc_temperature, calc_density, calc_abundance, print_ionic
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 __all__ = [
     "__version__",
@@ -64,6 +67,9 @@ __all__ = [
     "clean_reference_line",
     "extract_references",
     "find_collision_file",
+    "get_root",
+    "set_root",
+    "parse_ion_name",
     "int_to_roman",
     "ion_path",
     "read_aij",

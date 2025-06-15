@@ -144,11 +144,11 @@ def read_sh95_file(
 
 def read_h_i_aeff(
     rc_root: str | Path | None = None,
-    case: str = "a",
+    case: str = "b",
     atomneb_compatible: bool = False,
     all_info: bool = False,
 ) -> dict[str, Any]:
-    """Read H I effective recombination data from ``rc_SH95``."""
+    """Read H I effective recombination data from ``rc_SH95``. Default is case B."""
 
     case = case.lower().strip()
     if case not in {"a", "b"}:

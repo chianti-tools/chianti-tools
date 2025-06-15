@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## v0.1.4 — 2025-06-14
+
+### Changed
+
+- Reader defaults are now compact:
+  - `read_elj()` returns `level`, `j_v`, `g`, and `ej`.
+  - `read_aij()` returns `level1`, `level2`, `wavelength`, `a_value`, and `aij`.
+  - `read_omij()` returns `level1`, `level2`, `temperature`, and `strength`.
+  - `rc.read_h_i_aeff()` returns `temperature`, `density`, and `aeff`.
+- Metadata such as file paths, references, configuration labels, CHIANTI scaling
+  parameters, raw scaled arrays, and compatibility flags are returned only with
+  `all_info=True`.
+- `rc.read_h_i_aeff()` now defaults to SH95 case B.
+- `rc.read_h_i_aeff()` defaults to a non-AtomNeb-compatible `aeff` array that
+  excludes the first two temperature/density columns; use
+  `atomneb_compatible=True` to keep the full AtomNeb-style array.
+- Updated examples to use `ct.set_root()` and `rc.set_rc_root()`.
+
+### Added
+
+- Added compact ion-name call style throughout the examples, e.g.
+  `ct.read_aij("o_iii", level_num=5)`.
+- Added direct ionic-summary call:
+  `ct.print_ionic("o_iii", 10000.0, 1000.0)`.
+- Added diagnostic examples for temperature, density, ionic abundance,
+  emissivity, atomic level populations, and critical densities.
+
+
 ## v0.1.3 — 2025-06-13
 
 ### Changed

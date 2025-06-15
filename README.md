@@ -266,3 +266,63 @@ The diagnostic functions are starter transparent implementations inspired by
 pyEQUIB/PyNeb workflows. They are ready for testing and validation, but
 production abundance work should compare results against trusted
 pyEQUIB/PyNeb/AtomNeb/CHIANTI benchmarks.
+
+
+## v0.1.4 interface notes
+
+The default reader outputs are compact.
+
+```python
+ct.read_elj("o_iii").keys()
+# level, j_v, g, ej
+
+ct.read_aij("o_iii").keys()
+# level1, level2, wavelength, a_value, aij
+
+ct.read_omij("o_iii").keys()
+# level1, level2, temperature, strength
+
+rc.read_h_i_aeff().keys()
+# temperature, density, aeff
+```
+
+Use `all_info=True` to include metadata such as file paths, references,
+configuration strings, labels, CHIANTI scaling parameters, and source collision
+format.
+
+```python
+elj_full = ct.read_elj("o_iii", all_info=True)
+aij_full = ct.read_aij("o_iii", all_info=True)
+omij_full = ct.read_omij("o_iii", all_info=True)
+hi_full = rc.read_h_i_aeff(all_info=True)
+```
+
+Set default roots once:
+
+```python
+import chianti_tools as ct
+from chianti_tools import rc
+
+ct.set_root("../chianti11")
+rc.set_rc_root("../rc_data")
+
+elj = ct.read_elj("O III", level_num=5)
+aij = ct.read_aij("o_iii", level_num=5)
+omij = ct.read_omij("OIII")
+hi = rc.read_h_i_aeff()  # default is SH95 case B
+```
+
+Accepted ion-name forms include:
+
+```text
+"O III", "o iii", "o_iii", "O-III", "OIII", "o3"
+```
+
+The ionic summary can now read all data internally:
+
+```python
+ct.print_ionic("o_iii", 10000.0, 1000.0)
+```
+
+If the CHIANTI root or rc_data root has not been configured, pass `root=...` /
+`rc_root=...` or call `ct.set_root(...)` / `rc.set_rc_root(...)` first.

@@ -9,18 +9,17 @@ from chianti_tools import rc
 
 
 def main() -> None:
-    root = os.environ.get("CHIANTI_ROOT", "../chianti11")
-    rc_root = os.environ.get("RC_ROOT", "../rc_data")
+    ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti11"))
+    rc.set_rc_root(os.environ.get("RC_ROOT", "../rc_data"))
 
-    elj = ct.read_elj(root, "o", "iii", level_num=5)
-    aij = ct.read_aij(root, "o", "iii", level_num=5)
-    omij = ct.read_omij(root, "o", "iii")
+    # New compact call: atomic and H I recombination data are read internally.
+    ct.print_ionic("o_iii", 10000.0, 1000.0)
 
-    try:
-        hi = rc.read_h_i_aeff(rc_root, case="a")
-    except Exception:
-        hi = None
-
+    # Explicit data style also remains available.
+    elj = ct.read_elj("o_iii", level_num=5)
+    aij = ct.read_aij("o_iii", level_num=5)
+    omij = ct.read_omij("o_iii")
+    hi = rc.read_h_i_aeff()  # default case B
     ct.print_ionic(10000.0, 1000.0, elj, omij, aij, h_i_aeff_data=hi)
 
 
