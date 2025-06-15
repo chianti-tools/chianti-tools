@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## v0.1.5 — 2025-06-15
+
+### Added
+
+- Added `level_num` support to `ct.print_ionic("ion", temperature, density, level_num=...)`.
+- Added `level_num` / `nlevels` support to line-ratio diagnostics for five-level pyEQUIB/PyNeb-style calculations with full CHIANTI datasets.
+
+### Fixed
+
+- Fixed H-beta emissivity lookup for the default `rc.read_h_i_aeff()` layout where `temperature`, `density`, and `aeff` are stored separately.
+- Fixed `calc_abundance()` failure caused by `NaN` H-beta emissivity with default recombination data.
+
+### Changed
+
+- Updated examples to use `level_num=5` where a traditional five-level diagnostic is intended.
+
+
+# CHANGELOG
+
 ## v0.1.4 — 2025-06-14
 
 ### Changed

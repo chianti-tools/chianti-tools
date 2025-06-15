@@ -33,6 +33,7 @@ def calc_emissivity(
     omij_data: dict[str, Any],
     aij_data: dict[str, Any],
     nlevels: int | None = None,
+    level_num: int | None = None,
 ) -> float:
     """Return line emissivity coefficient per ion per electron.
 
@@ -40,6 +41,8 @@ def calc_emissivity(
     emissivity is ``ne * n_ion * j_line``.
     """
 
+    if nlevels is None:
+        nlevels = level_num
     pairs = levels_to_pairs(atomic_levels)
     pop = calc_populations(temperature, density, elj_data, omij_data, aij_data, nlevels=nlevels)
     A = np.asarray(aij_data["aij"], dtype=float)
@@ -68,9 +71,13 @@ def line_ratio(
     elj_data: dict[str, Any],
     omij_data: dict[str, Any],
     aij_data: dict[str, Any],
+    nlevels: int | None = None,
+    level_num: int | None = None,
 ) -> float:
     """Return emissivity ratio between two transition groups."""
 
-    num = calc_emissivity(temperature, density, upper_levels, elj_data, omij_data, aij_data)
-    den = calc_emissivity(temperature, density, lower_levels, elj_data, omij_data, aij_data)
+    if nlevels is None:
+        nlevels = level_num
+    num = calc_emissivity(temperature, density, upper_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+    den = calc_emissivity(temperature, density, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
     return num / den if den > 0 else np.nan

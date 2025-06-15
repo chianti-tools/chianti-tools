@@ -14,9 +14,9 @@ def main() -> None:
     rc.set_rc_root(os.environ.get("RC_ROOT", "../rc_data"))
 
     # Example data. Replace level strings and ratios with the diagnostic you need.
-    s_ii_elj = ct.read_elj("s_ii")
-    s_ii_aij = ct.read_aij("s_ii")
-    s_ii_omij = ct.read_omij("s_ii")
+    s_ii_elj = ct.read_elj("s_ii", level_num=5)
+    s_ii_aij = ct.read_aij("s_ii", level_num=5)
+    s_ii_omij = ct.read_omij("s_ii", level_num=5)
 
     o_iii_elj = ct.read_elj("o_iii", level_num=5)
     o_iii_aij = ct.read_aij("o_iii", level_num=5)
@@ -32,6 +32,7 @@ def main() -> None:
         elj_data=s_ii_elj,
         omij_data=s_ii_omij,
         aij_data=s_ii_aij,
+        level_num=5,
     )
     print("Electron Temperature:", temperature)
 
@@ -43,6 +44,7 @@ def main() -> None:
         elj_data=s_ii_elj,
         omij_data=s_ii_omij,
         aij_data=s_ii_aij,
+        level_num=5,
     )
     print("Electron Density:", density)
 

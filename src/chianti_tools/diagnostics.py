@@ -45,11 +45,20 @@ def calc_temperature(
     aij_data: dict[str, Any],
     temp_min: float = 100.0,
     temp_max: float = 1.0e7,
+    nlevels: int | None = None,
+    level_num: int | None = None,
 ) -> float:
-    """Solve electron temperature from a line-ratio diagnostic."""
+    """Solve electron temperature from a line-ratio diagnostic.
+
+    Use ``level_num=5`` to reproduce traditional five-level pyEQUIB/PyNeb-like
+    nebular diagnostics when the input atomic data contain many more levels.
+    """
+
+    if nlevels is None:
+        nlevels = level_num
 
     def f(T):
-        return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data)
+        return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
 
     return _solve_log_grid(f, temp_min, temp_max, float(line_flux_ratio))
 
@@ -64,46 +73,87 @@ def calc_density(
     aij_data: dict[str, Any],
     dens_min: float = 1.0,
     dens_max: float = 1.0e8,
+    nlevels: int | None = None,
+    level_num: int | None = None,
 ) -> float:
-    """Solve electron density from a line-ratio diagnostic."""
+    """Solve electron density from a line-ratio diagnostic.
+
+    Use ``level_num=5`` to reproduce traditional five-level pyEQUIB/PyNeb-like
+    nebular diagnostics when the input atomic data contain many more levels.
+    """
+
+    if nlevels is None:
+        nlevels = level_num
 
     def f(ne):
-        return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data)
+        return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
 
     return _solve_log_grid(f, dens_min, dens_max, float(line_flux_ratio))
 
 
-def hbeta_emissivity_from_sh95(h_i_aeff_data: Any, temperature: float, density: float) -> float:
-    """Return a simple H-beta proxy from SH95-like ASCII data.
+def hbeta_emissivity_from_sh95(h_i_aeff_data: Any, temperature: float, density: float, column: int = 0) -> float:
+    """Return an H-beta emissivity coefficient from SH95-like data.
 
-    This starter implementation accepts dictionaries returned by
-    :func:`chianti_tools.rc.read_h_i_aeff`.  It uses the first positive
-    coefficient column as a placeholder unless a more specific selector is added.
-    Validate the selected H-beta coefficient before production abundance work.
+    ``rc.read_h_i_aeff()`` returns ``temperature``, ``density`` and ``aeff``
+    separately by default.  This function interpolates the first coefficient
+    column (``column=0``) at the requested temperature and nearest available
+    density.  Use ``atomneb_compatible=True`` in the RC reader if you need the
+    legacy table where temperature and density are included in ``aeff``.
     """
 
     if h_i_aeff_data is None:
         return np.nan
-    if isinstance(h_i_aeff_data, dict) and "aeff" in h_i_aeff_data:
-        arr = np.asarray(h_i_aeff_data["aeff"], dtype=float)
-    else:
-        arr = np.asarray(h_i_aeff_data, dtype=float)
-    if arr.size == 0:
-        return np.nan
-    if arr.ndim == 2 and arr.shape[1] >= 3:
-        T = arr[:, 0]
-        vals2d = arr[:, 2:]
-        idx = np.where(np.isfinite(vals2d) & (vals2d > 0))
-        if len(idx[0]) == 0:
-            return np.nan
-        col = int(idx[1][0])
-        vals = vals2d[:, col]
-        mask = np.isfinite(T) & np.isfinite(vals) & (vals > 0) & (T > 0)
-        if mask.sum() >= 2:
-            return float(np.interp(np.log10(float(temperature)), np.log10(T[mask]), vals[mask]))
-        return float(vals[mask][0]) if mask.any() else np.nan
-    return float(np.ravel(arr)[0])
 
+    if isinstance(h_i_aeff_data, dict) and "aeff" in h_i_aeff_data:
+        aeff = np.asarray(h_i_aeff_data["aeff"], dtype=float)
+        T = np.asarray(h_i_aeff_data.get("temperature", []), dtype=float)
+        ne = np.asarray(h_i_aeff_data.get("density", []), dtype=float)
+        # Backward compatibility: atomneb-compatible aeff includes T, ne in columns 0, 1.
+        if (T.size == 0 or ne.size == 0) and aeff.ndim == 2 and aeff.shape[1] >= 3:
+            T = aeff[:, 0]
+            ne = aeff[:, 1]
+            aeff = aeff[:, 2:]
+    else:
+        aeff = np.asarray(h_i_aeff_data, dtype=float)
+        if aeff.ndim == 2 and aeff.shape[1] >= 3:
+            T = aeff[:, 0]
+            ne = aeff[:, 1]
+            aeff = aeff[:, 2:]
+        else:
+            return float(np.ravel(aeff)[0]) if aeff.size else np.nan
+
+    if aeff.size == 0 or T.size == 0:
+        return np.nan
+    if aeff.ndim == 1:
+        vals = aeff
+    else:
+        col = int(column)
+        if col < 0 or col >= aeff.shape[1]:
+            col = 0
+        vals = aeff[:, col]
+
+    T = np.asarray(T, dtype=float).reshape(-1)
+    vals = np.asarray(vals, dtype=float).reshape(-1)
+    if ne.size:
+        ne = np.asarray(ne, dtype=float).reshape(-1)
+        good_ne = np.isfinite(ne) & (ne > 0)
+        if good_ne.any():
+            target_log_ne = np.log10(max(float(density), 1.0e-300))
+            nearest = ne[good_ne][np.argmin(np.abs(np.log10(ne[good_ne]) - target_log_ne))]
+            dens_mask = np.isclose(ne, nearest, rtol=0.0, atol=max(abs(nearest) * 1e-12, 1e-30))
+        else:
+            dens_mask = np.ones_like(T, dtype=bool)
+    else:
+        dens_mask = np.ones_like(T, dtype=bool)
+
+    mask = dens_mask & np.isfinite(T) & (T > 0) & np.isfinite(vals) & (vals > 0)
+    if mask.sum() >= 2:
+        return float(np.interp(np.log10(float(temperature)), np.log10(T[mask]), vals[mask]))
+    if mask.any():
+        return float(vals[mask][0])
+    # last fallback: first finite positive coefficient
+    good = np.isfinite(vals) & (vals > 0)
+    return float(vals[good][0]) if good.any() else np.nan
 
 def calc_abundance(
     temperature: float,
@@ -115,10 +165,14 @@ def calc_abundance(
     aij_data: dict[str, Any],
     h_i_aeff_data: Any = None,
     hbeta_flux: float = 100.0,
+    nlevels: int | None = None,
+    level_num: int | None = None,
 ) -> float:
     """Estimate ionic abundance relative to H+ from a CEL/H-beta ratio."""
 
-    j_line = calc_emissivity(temperature, density, atomic_levels, elj_data, omij_data, aij_data)
+    if nlevels is None:
+        nlevels = level_num
+    j_line = calc_emissivity(temperature, density, atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
     j_hb = hbeta_emissivity_from_sh95(h_i_aeff_data, temperature, density)
     if not np.isfinite(j_hb) or j_hb <= 0:
         raise ValueError("A valid H-beta emissivity coefficient is required for abundance calculation.")
@@ -135,6 +189,7 @@ def print_ionic(
     aij_data: dict[str, Any] | None = None,
     h_i_aeff_data: Any = None,
     nlevels: int | None = None,
+    level_num: int | None = None,
     root: str | None = None,
     rc_root: str | None = None,
 ) -> None:
@@ -155,6 +210,9 @@ def print_ionic(
     In ion-name style, H I recombination data are read with
     ``rc.read_h_i_aeff(case="b")`` by default.
     """
+
+    if nlevels is None:
+        nlevels = level_num
 
     # Backward-compatible positional call:
     # print_ionic(temperature, density, elj, omij, aij, ...)
@@ -181,9 +239,9 @@ def print_ionic(
         from . import rc
 
         try:
-            real_elj = elj_data if elj_data is not None else io.read_elj(ion_name, root=root)
-            real_aij = aij_data if aij_data is not None else io.read_aij(ion_name, root=root)
-            real_omij = omij_data if omij_data is not None else io.read_omij(ion_name, root=root)
+            real_elj = elj_data if elj_data is not None else io.read_elj(ion_name, root=root, level_num=nlevels)
+            real_aij = aij_data if aij_data is not None else io.read_aij(ion_name, root=root, level_num=nlevels)
+            real_omij = omij_data if omij_data is not None else io.read_omij(ion_name, root=root, level_num=nlevels)
         except ValueError as exc:
             raise ValueError(
                 "CHIANTI root is not set. Pass root=... or call chianti_tools.set_root(...)."

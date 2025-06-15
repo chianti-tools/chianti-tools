@@ -13,7 +13,7 @@ def main() -> None:
     rc.set_rc_root(os.environ.get("RC_ROOT", "../rc_data"))
 
     # New compact call: atomic and H I recombination data are read internally.
-    ct.print_ionic("o_iii", 10000.0, 1000.0)
+    ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
 
     # Explicit data style also remains available.
     elj = ct.read_elj("o_iii", level_num=5)

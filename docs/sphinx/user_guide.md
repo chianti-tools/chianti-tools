@@ -326,3 +326,28 @@ ct.print_ionic("o_iii", 10000.0, 1000.0)
 
 If the CHIANTI root or rc_data root has not been configured, pass `root=...` /
 `rc_root=...` or call `ct.set_root(...)` / `rc.set_rc_root(...)` first.
+
+## v0.1.5 interface notes
+
+`ct.print_ionic()` now accepts `level_num` in ion-name style:
+
+```python
+ct.set_root("../chianti11")
+from chianti_tools import rc
+rc.set_rc_root("../rc_data")
+ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
+```
+
+For PyNeb/pyEQUIB-like five-level diagnostics using full CHIANTI files, pass
+`level_num=5` to the diagnostic functions or read the input atomic data with
+`level_num=5`:
+
+```python
+temperature = ct.calc_temperature(..., level_num=5)
+density = ct.calc_density(..., level_num=5)
+```
+
+The H-beta helper now correctly uses `rc.read_h_i_aeff()` output where
+`temperature`, `density`, and `aeff` are stored separately. This fixes `NaN`
+H-beta emissivities in `print_ionic()` and `calc_abundance()` when using the
+default non-AtomNeb-compatible RC layout.
