@@ -60,7 +60,8 @@ def calc_emissivity(
             wave = 1.0e8 / de if de > 0 else np.nan
         if np.isfinite(wave) and wave > 0:
             total += float(pop[upper - 1]) * aval * HC_ERG_A / wave
-    return float(total)
+    ne = max(float(density), 1.0e-300)
+    return float(total / ne)
 
 
 def line_ratio(

@@ -351,3 +351,30 @@ The H-beta helper now correctly uses `rc.read_h_i_aeff()` output where
 `temperature`, `density`, and `aeff` are stored separately. This fixes `NaN`
 H-beta emissivities in `print_ionic()` and `calc_abundance()` when using the
 default non-AtomNeb-compatible RC layout.
+
+
+## v0.1.6 numerical fixes
+
+Version 0.1.6 fixes several conventions needed for pyEQUIB/PyNeb-like
+comparisons:
+
+- CHIANTI `.scups`/`.splups` effective collision strengths now use
+  `t = kT / DeltaE` in the Burgess--Tully inverse scaling.
+- Scaled collision strengths are interpolated with a small natural-cubic spline
+  instead of simple linear interpolation.
+- `calc_emissivity()` and `print_ionic()` now report emissivity coefficients
+  divided by electron density, matching the usual `N(ion) Ne` coefficient style.
+- Critical-density estimates now include all collisional depopulation channels.
+- H-beta emissivity from `rc.read_h_i_aeff()` now uses the separated
+  `temperature`, `density`, and compact `aeff` arrays correctly.
+- `ct.print_ionic("o_iii", T, ne, level_num=5)` reads only the requested first
+  five levels internally.
+
+Example:
+
+```python
+ct.set_root("../../chianti7")
+rc.set_rc_root("../../rc_data")
+
+ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
+```

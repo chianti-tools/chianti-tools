@@ -654,6 +654,62 @@ def read_splups_raw(path: str | Path, level_num: Optional[int] = None) -> list[C
     return out
 
 
+def _natural_cubic_interp(x: np.ndarray, y: np.ndarray, xq: np.ndarray) -> np.ndarray:
+    """Small NumPy-only natural-cubic spline interpolation.
+
+    CHIANTI .scups/.splups scaled collision-strength values are spline knot
+    values in scaled temperature, not ordinary linear-interpolation samples.
+    This routine avoids making SciPy a required dependency while matching the
+    spline-style interpolation used by CHIANTI/AtomNeb workflows more closely
+    than linear interpolation.
+    """
+
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    xq = np.asarray(xq, dtype=float)
+    order = np.argsort(x)
+    x = x[order]
+    y = y[order]
+    # Remove duplicate x knots, if any.
+    keep = np.concatenate(([True], np.diff(x) > 0))
+    x = x[keep]
+    y = y[keep]
+    n = len(x)
+    if n < 3:
+        return np.interp(xq, x, y)
+    h = np.diff(x)
+    if np.any(h <= 0):
+        return np.interp(xq, x, y)
+
+    alpha = np.zeros(n, dtype=float)
+    alpha[1:-1] = 3.0 * ((y[2:] - y[1:-1]) / h[1:] - (y[1:-1] - y[:-2]) / h[:-1])
+
+    l = np.ones(n, dtype=float)
+    mu = np.zeros(n, dtype=float)
+    z = np.zeros(n, dtype=float)
+    for i in range(1, n - 1):
+        l[i] = 2.0 * (x[i + 1] - x[i - 1]) - h[i - 1] * mu[i - 1]
+        if abs(l[i]) < 1e-300:
+            return np.interp(xq, x, y)
+        mu[i] = h[i] / l[i]
+        z[i] = (alpha[i] - h[i - 1] * z[i - 1]) / l[i]
+
+    c = np.zeros(n, dtype=float)
+    b = np.zeros(n - 1, dtype=float)
+    d = np.zeros(n - 1, dtype=float)
+    for j in range(n - 2, -1, -1):
+        c[j] = z[j] - mu[j] * c[j + 1]
+        b[j] = (y[j + 1] - y[j]) / h[j] - h[j] * (c[j + 1] + 2.0 * c[j]) / 3.0
+        d[j] = (c[j + 1] - c[j]) / (3.0 * h[j])
+
+    xqc = np.clip(xq, x[0], x[-1])
+    idx = np.searchsorted(x, xqc, side="right") - 1
+    idx = np.clip(idx, 0, n - 2)
+    dx = xqc - x[idx]
+    return y[idx] + b[idx] * dx + c[idx] * dx * dx + d[idx] * dx * dx * dx
+
+
+
 def _descale_upsilon(
     x: np.ndarray,
     y: np.ndarray,
@@ -665,51 +721,49 @@ def _descale_upsilon(
 ) -> np.ndarray:
     """Evaluate a CHIANTI scaled upsilon record on a physical temperature grid.
 
-    This implements the standard Burgess-Tully inverse scaling used for CHIANTI
-    .scups/.splups records. For unsupported/ambiguous types, it falls back to
-    the tabulated scaled value interpolation, which is still useful for
-    inspection but should be validated for production modeling.
+    CHIANTI uses Burgess--Tully scaled temperature with
+
+        t = kT / DeltaE
+
+    not DeltaE/kT.  Earlier versions of this package used the inverse variable,
+    which produced noticeably different nebular diagnostics.  The interpolation
+    is done with a small natural-cubic spline because the .scups/.splups values
+    are spline knot values.
     """
 
     T = np.asarray(temperature, dtype=float)
-    te = np.maximum(T / RYD_K, 1.0e-300)       # kT in Ryd
+    te_ryd = np.maximum(T / RYD_K, 1.0e-300)       # kT in Ryd
     de = max(float(delta_e_ryd), 1.0e-300)
     c = max(float(c_param), 1.0e-300)
-    u = de / te
-
-    # Scaled temperature x(T).
+    t = te_ryd / de                                # kT / DeltaE
     typ = int(spline_type)
+
     if typ in (1, 4):
-        xs = 1.0 - np.log(c) / np.log(u + c)
-    elif typ in (2, 3):
-        xs = u / (u + c)
-    elif typ == 5:
-        xs = 1.0 / (u + c)
-    elif typ == 6:
-        xs = u / (u + c)
+        xs = 1.0 - np.log(c) / np.log(t + c)
+    elif typ in (2, 3, 5, 6):
+        xs = t / (t + c)
     else:
-        xs = np.interp(np.log10(T), [2, 9], [0, 1])
+        xs = t / (t + c)
 
     xs = np.clip(xs, np.nanmin(x), np.nanmax(x))
-    sy = np.interp(xs, x, y)
+    sy = _natural_cubic_interp(np.asarray(x, dtype=float), np.asarray(y, dtype=float), xs)
+    sy = np.maximum(sy, 0.0)
 
-    # Inverse scaled upsilon.
     if typ == 1:
-        # Dipole allowed; high-T behavior includes log term. gf may be zero for
-        # forbidden transitions mislabeled by some datasets, so guard it.
-        return sy * np.log(u + math.e)
+        return sy * np.log(t + np.e)
     if typ == 2:
         return sy
     if typ == 3:
-        return sy / (u + 1.0)
+        return sy * (t + 1.0)
     if typ == 4:
-        return sy * np.log(u + c)
+        return sy * np.log(t + c)
     if typ == 5:
-        return sy / (u + 1.0)
+        # CHIANTI type 5 is rarely used in nebular optical diagnostics.  This
+        # inverse follows the common high-temperature scaling convention.
+        return sy * t
     if typ == 6:
         return sy
     return sy
-
 
 def find_collision_file(
     chianti_root: str | Path,

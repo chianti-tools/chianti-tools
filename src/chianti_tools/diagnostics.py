@@ -91,69 +91,77 @@ def calc_density(
     return _solve_log_grid(f, dens_min, dens_max, float(line_flux_ratio))
 
 
-def hbeta_emissivity_from_sh95(h_i_aeff_data: Any, temperature: float, density: float, column: int = 0) -> float:
-    """Return an H-beta emissivity coefficient from SH95-like data.
+def hbeta_emissivity_from_sh95(
+    h_i_aeff_data: Any,
+    temperature: float,
+    density: float,
+    hbeta_column: int | None = None,
+) -> float:
+    """Return H-beta emissivity from SH95-like H I recombination data.
 
-    ``rc.read_h_i_aeff()`` returns ``temperature``, ``density`` and ``aeff``
-    separately by default.  This function interpolates the first coefficient
-    column (``column=0``) at the requested temperature and nearest available
-    density.  Use ``atomneb_compatible=True`` in the RC reader if you need the
-    legacy table where temperature and density are included in ``aeff``.
+    ``rc.read_h_i_aeff()`` returns compact data by default:
+    ``temperature``, ``density``, and ``aeff`` without the first two columns.
+    In the SH95 H I table, the H-beta coefficient corresponds to compact
+    column 293, equivalent to full AtomNeb-style column 295 when the first two
+    temperature/density columns are included.
     """
 
     if h_i_aeff_data is None:
         return np.nan
-
-    if isinstance(h_i_aeff_data, dict) and "aeff" in h_i_aeff_data:
-        aeff = np.asarray(h_i_aeff_data["aeff"], dtype=float)
-        T = np.asarray(h_i_aeff_data.get("temperature", []), dtype=float)
-        ne = np.asarray(h_i_aeff_data.get("density", []), dtype=float)
-        # Backward compatibility: atomneb-compatible aeff includes T, ne in columns 0, 1.
-        if (T.size == 0 or ne.size == 0) and aeff.ndim == 2 and aeff.shape[1] >= 3:
-            T = aeff[:, 0]
-            ne = aeff[:, 1]
-            aeff = aeff[:, 2:]
+    if isinstance(h_i_aeff_data, dict):
+        arr = np.asarray(h_i_aeff_data.get("aeff", []), dtype=float)
+        temps = np.asarray(h_i_aeff_data.get("temperature", []), dtype=float)
+        dens = np.asarray(h_i_aeff_data.get("density", []), dtype=float)
+        atomneb_compatible = bool(h_i_aeff_data.get("atomneb_compatible", False))
     else:
-        aeff = np.asarray(h_i_aeff_data, dtype=float)
-        if aeff.ndim == 2 and aeff.shape[1] >= 3:
-            T = aeff[:, 0]
-            ne = aeff[:, 1]
-            aeff = aeff[:, 2:]
-        else:
-            return float(np.ravel(aeff)[0]) if aeff.size else np.nan
+        arr = np.asarray(h_i_aeff_data, dtype=float)
+        temps = arr[:, 0] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
+        dens = arr[:, 1] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
+        atomneb_compatible = arr.ndim == 2 and arr.shape[1] >= 302
 
-    if aeff.size == 0 or T.size == 0:
+    if arr.ndim != 2 or arr.size == 0:
         return np.nan
-    if aeff.ndim == 1:
-        vals = aeff
-    else:
-        col = int(column)
-        if col < 0 or col >= aeff.shape[1]:
-            col = 0
-        vals = aeff[:, col]
 
-    T = np.asarray(T, dtype=float).reshape(-1)
-    vals = np.asarray(vals, dtype=float).reshape(-1)
-    if ne.size:
-        ne = np.asarray(ne, dtype=float).reshape(-1)
-        good_ne = np.isfinite(ne) & (ne > 0)
-        if good_ne.any():
-            target_log_ne = np.log10(max(float(density), 1.0e-300))
-            nearest = ne[good_ne][np.argmin(np.abs(np.log10(ne[good_ne]) - target_log_ne))]
-            dens_mask = np.isclose(ne, nearest, rtol=0.0, atol=max(abs(nearest) * 1e-12, 1e-30))
+    if temps.size != arr.shape[0] or dens.size != arr.shape[0]:
+        if arr.shape[1] >= 302:
+            temps = arr[:, 0]
+            dens = arr[:, 1]
+            atomneb_compatible = True
         else:
-            dens_mask = np.ones_like(T, dtype=bool)
-    else:
-        dens_mask = np.ones_like(T, dtype=bool)
+            return np.nan
 
-    mask = dens_mask & np.isfinite(T) & (T > 0) & np.isfinite(vals) & (vals > 0)
+    if hbeta_column is None:
+        hbeta_column = 295 if atomneb_compatible or arr.shape[1] >= 302 else 293
+
+    if hbeta_column < 0 or hbeta_column >= arr.shape[1]:
+        return np.nan
+
+    vals = arr[:, hbeta_column]
+    T0 = max(float(temperature), 1.0e-300)
+    ne0 = max(float(density), 1.0e-300)
+
+    # Use the nearest density grid, then interpolate in log(T).
+    positive_dens = np.maximum(dens, 1.0e-300)
+    unique_dens = np.unique(positive_dens[np.isfinite(positive_dens)])
+    if unique_dens.size == 0:
+        return np.nan
+    nearest_density = unique_dens[np.argmin(np.abs(np.log10(unique_dens) - np.log10(ne0)))]
+    mask = (
+        np.isfinite(temps)
+        & np.isfinite(positive_dens)
+        & np.isfinite(vals)
+        & (temps > 0)
+        & (positive_dens == nearest_density)
+        & (vals > 0)
+    )
     if mask.sum() >= 2:
-        return float(np.interp(np.log10(float(temperature)), np.log10(T[mask]), vals[mask]))
+        order = np.argsort(temps[mask])
+        tt = temps[mask][order]
+        vv = vals[mask][order]
+        return float(np.interp(np.log10(T0), np.log10(tt), vv))
     if mask.any():
         return float(vals[mask][0])
-    # last fallback: first finite positive coefficient
-    good = np.isfinite(vals) & (vals > 0)
-    return float(vals[good][0]) if good.any() else np.nan
+    return np.nan
 
 def calc_abundance(
     temperature: float,
@@ -173,7 +181,7 @@ def calc_abundance(
     if nlevels is None:
         nlevels = level_num
     j_line = calc_emissivity(temperature, density, atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
-    j_hb = hbeta_emissivity_from_sh95(h_i_aeff_data, temperature, density)
+    j_hb = hbeta_emissivity_from_sh95(h_i_aeff_data, temperature, density, hbeta_column=hbeta_column)
     if not np.isfinite(j_hb) or j_hb <= 0:
         raise ValueError("A valid H-beta emissivity coefficient is required for abundance calculation.")
     ratio = float(line_flux) / float(hbeta_flux)
@@ -258,7 +266,8 @@ def print_ionic(
     if real_elj is None or real_omij is None or real_aij is None:
         raise ValueError("elj_data, omij_data, and aij_data are required.")
 
-    pop = calc_populations(temp_val, dens_val, real_elj, real_omij, real_aij, nlevels=nlevels)
+    effective_nlevels = level_num or nlevels
+    pop = calc_populations(temp_val, dens_val, real_elj, real_omij, real_aij, nlevels=effective_nlevels)
     ncrit = calc_crit_density(temp_val, real_elj, real_omij, real_aij, nlevels=len(pop))
     A = np.asarray(real_aij["aij"], dtype=float)
 
@@ -278,7 +287,7 @@ def print_ionic(
             wave = wavelength_for_pair(real_aij, lower, upper)
             waves.append(wave)
             labels.append(f"({upper}-->{lower})")
-            emis.append(pop[upper - 1] * aval * HC_ERG_A / wave if aval > 0 and np.isfinite(wave) and wave > 0 else 0.0)
+            emis.append(pop[upper - 1] * aval * HC_ERG_A / wave / max(float(dens_val), 1.0e-300) if aval > 0 and np.isfinite(wave) and wave > 0 else 0.0)
         print(" ".join(f"{x:10.3E}" for x in avals))
         print(" ".join(_format_wavelength(w) for w in waves))
         print(" ".join(f"{lab:>10s}" for lab in labels))

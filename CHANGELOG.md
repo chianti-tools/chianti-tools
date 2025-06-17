@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## v0.1.6 — 2025-06-16
+
+### Fixed
+
+- Corrected CHIANTI Burgess--Tully inverse scaling for `.scups` and `.splups`
+  records to use `t = kT / DeltaE`.
+- Added NumPy-only natural-cubic spline interpolation for scaled collision
+  strengths.
+- Fixed emissivity normalization so `calc_emissivity()` and `print_ionic()`
+  return the usual coefficient per `N(ion) Ne`.
+- Fixed H-beta lookup for compact `rc.read_h_i_aeff()` output.
+- Fixed critical-density denominator to include all collisional depopulation
+  channels, not only downward channels.
+- Added `level_num` support to direct ion-name `print_ionic()` calls.
+
+### Notes
+
+These changes are intended to move the starter diagnostics closer to
+pyEQUIB/PyNeb behavior when the same low-level atomic datasets are used.
+
+
 ## v0.1.5 — 2025-06-15
 
 ### Added

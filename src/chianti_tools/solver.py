@@ -150,6 +150,8 @@ def calc_crit_density(
     ncrit = np.zeros(n, dtype=float)
     for upper in range(1, n):
         arad = float(np.sum(A[:upper, upper]))
-        qdown = float(np.sum(C[upper, :upper]))
-        ncrit[upper] = arad / qdown if qdown > 0 else np.inf
+        # Critical density is estimated from all collisional depopulation
+        # channels out of the level, not only downward transitions.
+        qout = float(np.sum(C[upper, :]) - C[upper, upper])
+        ncrit[upper] = arad / qout if qout > 0 else np.inf
     return ncrit
