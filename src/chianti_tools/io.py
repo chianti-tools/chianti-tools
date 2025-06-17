@@ -24,6 +24,9 @@ from typing import Iterable, Optional, Sequence
 import math
 import re
 import warnings
+import urllib.request
+import tarfile
+import shutil
 
 import numpy as np
 
@@ -54,34 +57,240 @@ _Z_BY_ELEMENT = {el: i + 1 for i, el in enumerate(_ELEMENTS)}
 _DEFAULT_CHIANTI_ROOT: Path | None = None
 
 
-def set_root(root: str | Path) -> Path:
-    """Set the default CHIANTI data root used by reader functions.
+def package_root() -> Path:
+    """Return the installed/source package root directory.
 
-    Examples
-    --------
-    >>> import chianti_tools as ct
-    >>> ct.set_root("../chianti11")
-    >>> elj = ct.read_elj("O III")
+    In an editable source checkout this is the repository/package directory,
+    e.g. ``.../chianti-tools-0.1.7``.  In a wheel install it is the nearest
+    ancestor that contains ``src/chianti_tools`` when present, otherwise the
+    package parent.
     """
+
+    here = Path(__file__).resolve()
+    # Editable/source layout: <root>/src/chianti_tools/io.py
+    if here.parent.parent.name == "src":
+        return here.parent.parent.parent
+    return here.parent.parent
+
+
+def bundled_chianti_path() -> Path:
+    """Return the conventional bundled CHIANTI data path ``<package>/chianti``."""
+
+    return package_root() / "chianti"
+
+
+def _read_chianti_version(root: str | Path) -> str | None:
+    """Read CHIANTI version text from VERSION if present."""
+
+    path = Path(root).expanduser() / "VERSION"
+    if not path.exists():
+        return None
+    try:
+        txt = path.read_text(errors="replace").strip()
+    except Exception:
+        return None
+    return txt.splitlines()[0].strip() if txt else None
+
+
+def _announce_chianti_root(root: str | Path) -> None:
+    """Print a short user-facing CHIANTI data-root message."""
+
+    path = Path(root).expanduser()
+    version = _read_chianti_version(path)
+    if version:
+        print(f"chianti-tools: using CHIANTI data at {path} (VERSION: {version})")
+    else:
+        print(f"chianti-tools: using CHIANTI data at {path}")
+
+
+def _find_default_chianti_root() -> Path | None:
+    """Return configured root or bundled ``chianti`` directory when available."""
+
+    if _DEFAULT_CHIANTI_ROOT is not None:
+        return _DEFAULT_CHIANTI_ROOT
+    bundled = bundled_chianti_path()
+    if bundled.exists() and bundled.is_dir():
+        return bundled
+    return None
+
+
+def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
+    """Remove unnecessary files from a CHIANTI data tree.
+
+    Keeps only files needed by ``chianti-tools`` direct readers:
+    ``.elvlc``, ``.wgfa``, ``.scups``, ``.splups`` plus top-level
+    ``README_CHIANTI`` and ``VERSION``.  Empty directories are removed.
+    The top-level ``masterlist`` directory is never touched.
+    """
+
+    root = Path(root).expanduser()
+    if not root.exists():
+        raise FileNotFoundError(root)
+
+    if not yes:
+        ans = input(
+            "Remove unnecessary files from the CHIANTI folder and keep only "
+            ".elvlc, .wgfa, .scups/.splups plus top-level README_CHIANTI and VERSION? [y/N] "
+        ).strip().lower()
+        if ans not in ("y", "yes"):
+            print("chianti-tools: leaving CHIANTI folder unchanged.")
+            return root
+
+    keep_suffixes = {".elvlc", ".wgfa", ".scups", ".splups"}
+    keep_top_names = {"README_CHIANTI", "VERSION"}
+    removed_files = 0
+    removed_dirs = 0
+
+    for path in sorted(root.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        rel = path.relative_to(root)
+        if rel.parts and rel.parts[0] == "masterlist":
+            continue
+        if path.is_file():
+            if path.parent == root and path.name in keep_top_names:
+                continue
+            if path.suffix.lower() in keep_suffixes:
+                continue
+            try:
+                path.unlink()
+                removed_files += 1
+            except Exception:
+                pass
+
+    for path in sorted([p for p in root.rglob("*") if p.is_dir()], key=lambda p: len(p.parts), reverse=True):
+        rel = path.relative_to(root)
+        if rel.parts and rel.parts[0] == "masterlist":
+            continue
+        try:
+            if not any(path.iterdir()):
+                path.rmdir()
+                removed_dirs += 1
+        except Exception:
+            pass
+
+    print(f"chianti-tools: cleaned CHIANTI folder {root}; removed {removed_files} files and {removed_dirs} empty folders.")
+    return root
+
+
+def _find_extracted_chianti_dir(parent: Path) -> Path:
+    """Find the extracted CHIANTI data directory inside a temporary directory."""
+
+    candidates = []
+    for p in parent.rglob("*"):
+        if p.is_dir():
+            has_version = (p / "VERSION").exists()
+            has_readme = (p / "README_CHIANTI").exists()
+            has_elements = any((p / el).is_dir() for el in ("h", "he", "c", "n", "o", "ne", "mg", "si", "s", "fe"))
+            if has_version or has_readme or has_elements:
+                candidates.append(p)
+    if not candidates:
+        # Fall back to the only non-hidden top-level directory.
+        tops = [p for p in parent.iterdir() if p.is_dir() and not p.name.startswith(".")]
+        if len(tops) == 1:
+            return tops[0]
+        raise RuntimeError("Could not identify extracted CHIANTI database directory.")
+    candidates.sort(key=lambda p: (len(p.parts), p.name))
+    return candidates[0]
+
+
+def download_chianti(
+    version: str | int | None = "latest",
+    *,
+    dest: str | Path | None = None,
+    clean: bool | None = None,
+    overwrite: bool = False,
+) -> Path:
+    """Download and install a CHIANTI database into ``<package>/chianti``.
+
+    Parameters
+    ----------
+    version:
+        Exact version such as ``"11.0.2"`` or major-version alias such as
+        ``"11"``.  Major aliases use the newest saved release for that series.
+    dest:
+        Destination directory.  Defaults to ``<package>/chianti``.
+    clean:
+        ``True`` cleans without prompting, ``False`` skips cleaning, and
+        ``None`` asks interactively before removing unnecessary files.
+    overwrite:
+        Replace an existing destination when ``True``.  When ``False`` and the
+        destination already exists, no download is performed.
+    """
+
+    from .data import resolve_chianti_version
+
+    ver, url = resolve_chianti_version(version)
+    dest = Path(dest).expanduser() if dest is not None else bundled_chianti_path()
+
+    if dest.exists() and any(dest.iterdir()) and not overwrite:
+        print(f"chianti-tools: CHIANTI data already exists at {dest}; not downloading again.")
+        set_root(dest)
+        return dest
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmpdir = dest.parent / f".chianti_download_{ver.replace('.', '_')}"
+    if tmpdir.exists():
+        shutil.rmtree(tmpdir)
+    tmpdir.mkdir(parents=True)
+
+    archive = tmpdir / Path(url).name
+    print(f"chianti-tools: downloading CHIANTI {ver} from {url}")
+    urllib.request.urlretrieve(url, archive)
+
+    print(f"chianti-tools: unpacking {archive}")
+    with tarfile.open(archive, "r:gz") as tar:
+        tar.extractall(tmpdir)
+
+    extracted = _find_extracted_chianti_dir(tmpdir)
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.move(str(extracted), str(dest))
+
+    # If archive lacks VERSION, write the resolved version for later reporting.
+    version_file = dest / "VERSION"
+    if not version_file.exists():
+        version_file.write_text(f"{ver}\n")
+
+    if clean is None:
+        clean_chianti_folder(dest, yes=False)
+    elif clean:
+        clean_chianti_folder(dest, yes=True)
+    else:
+        print("chianti-tools: keeping full CHIANTI folder; no cleaning performed.")
+
+    shutil.rmtree(tmpdir, ignore_errors=True)
+    set_root(dest)
+    return dest
+
+
+
+def set_root(root: str | Path) -> Path:
+    """Set the default CHIANTI data root used by reader functions."""
 
     global _DEFAULT_CHIANTI_ROOT
     _DEFAULT_CHIANTI_ROOT = Path(root).expanduser()
+    _announce_chianti_root(_DEFAULT_CHIANTI_ROOT)
     return _DEFAULT_CHIANTI_ROOT
 
 
 def get_root() -> Path | None:
-    """Return the currently configured default CHIANTI root, if any."""
+    """Return the configured default CHIANTI root, or bundled data if present."""
 
-    return _DEFAULT_CHIANTI_ROOT
+    return _find_default_chianti_root()
 
 
 def _require_root(root: str | Path | None = None) -> Path:
     if root is not None:
-        return Path(root).expanduser()
-    if _DEFAULT_CHIANTI_ROOT is not None:
-        return _DEFAULT_CHIANTI_ROOT
+        out = Path(root).expanduser()
+        _announce_chianti_root(out)
+        return out
+    found = _find_default_chianti_root()
+    if found is not None:
+        return found
     raise ValueError(
-        "CHIANTI root is not set. Pass root=... or call chianti_tools.set_root(...)."
+        "CHIANTI data are not available. Pass root=..., call chianti_tools.set_root(...), "
+        "or install a bundled database with chianti_tools.download_chianti('11'). "
+        "If you want a different version, choose one of the saved CHIANTI database URLs "
+        "in chianti_tools.data.CHIANTI_DATABASE_URLS."
     )
 
 

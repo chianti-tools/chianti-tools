@@ -1,5 +1,31 @@
 # CHANGELOG
 
+## v0.1.7 — 2025-06-17
+
+### Added
+
+- Added `chianti_tools.data.CHIANTI_DATABASE_URLS` with official CHIANTI
+  database tarball URLs for CHIANTI 6.01, 7.0/7.1.x, 8.0.x, 9.0.x, 10.0.x/10.1,
+  and 11.0/11.0.2.
+- Added `ct.download_chianti(version)` to download, unpack, rename, and install
+  a CHIANTI database into the default bundled path `chianti-tools/chianti`.
+- Added major-version aliases, e.g. `ct.download_chianti("11")` resolves to
+  CHIANTI 11.0.2.
+- Added `ct.clean_chianti_folder(...)` to remove unnecessary CHIANTI files while
+  keeping `.elvlc`, `.wgfa`, `.scups`, `.splups`, top-level `README_CHIANTI`,
+  top-level `VERSION`, and leaving top-level `masterlist` untouched.
+- Added automatic bundled-root discovery: if `ct.set_root(...)` was not called
+  and `chianti-tools/chianti` exists, the package uses it automatically.
+- Added root/version messages when importing with bundled data available and
+  when calling `ct.set_root(...)`.
+
+### Changed
+
+- Reader errors now suggest using `ct.set_root(...)` or
+  `ct.download_chianti("11")` when no CHIANTI root is configured and no bundled
+  `chianti` folder exists.
+
+
 ## v0.1.6 — 2025-06-16
 
 ### Fixed

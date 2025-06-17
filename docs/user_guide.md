@@ -378,3 +378,104 @@ rc.set_rc_root("../../rc_data")
 
 ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
 ```
+
+
+## v0.1.7 CHIANTI database download helper
+
+`chianti-tools` now stores the official CHIANTI database tarball URLs in:
+
+```python
+ct.CHIANTI_DATABASE_URLS
+ct.CHIANTI_VERSION_ALIASES
+```
+
+Major-version aliases resolve to the newest saved release in that series:
+
+```text
+"11" -> "11.0.2"
+"10" -> "10.1"
+"9"  -> "9.0.1"
+"8"  -> "8.0.7"
+"7"  -> "7.1.4"
+"6"  -> "6.01"
+```
+
+If you do not call `ct.set_root(...)`, the package looks for bundled CHIANTI
+data at:
+
+```text
+<chianti-tools package root>/chianti
+```
+
+For an editable checkout, this is normally:
+
+```text
+chianti-tools/chianti
+```
+
+If that directory exists, it is used automatically and the package prints the
+CHIANTI path and the first line of `VERSION` when available.
+
+To download the latest CHIANTI 11 release into the default bundled location:
+
+```python
+import chianti_tools as ct
+
+ct.download_chianti("11")
+```
+
+This downloads:
+
+```text
+https://download.chiantidatabase.org/CHIANTI_11.0.2_database.tar.gz
+```
+
+unpacks it, renames the extracted database directory to:
+
+```text
+chianti-tools/chianti
+```
+
+and sets that as the active root.
+
+By default, `download_chianti()` asks before cleaning the CHIANTI folder.  The
+cleaning step keeps only the files needed by the direct readers:
+
+```text
+.elvlc
+.wgfa
+.scups
+.splups
+```
+
+plus top-level:
+
+```text
+README_CHIANTI
+VERSION
+```
+
+The top-level `masterlist` directory is never touched by the cleaner.
+
+To skip cleaning:
+
+```python
+ct.download_chianti("11", clean=False)
+```
+
+To clean without an interactive prompt:
+
+```python
+ct.download_chianti("11", clean=True)
+```
+
+To clean an existing CHIANTI folder later:
+
+```python
+ct.clean_chianti_folder("chianti", yes=False)  # asks first
+ct.clean_chianti_folder("chianti", yes=True)   # no prompt
+```
+
+If no root is configured and `chianti-tools/chianti` does not exist, reader
+functions raise a clear error suggesting either `ct.set_root(...)` or
+`ct.download_chianti("11")`.

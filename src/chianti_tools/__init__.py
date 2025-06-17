@@ -11,23 +11,24 @@ Cloudy-converted CHIANTI 9-style data.
 """
 
 from . import atom, convert, diagnostics, emissivity, io, rc, solver, xray
+from .data import CHIANTI_DATABASE_URLS, CHIANTI_VERSION_ALIASES, resolve_chianti_version
 
 from .io import (
     Level,
     RadiativeTransition,
     CollisionTransition,
     available_ions,
-    set_root,
-    get_root,
-    parse_ion_name,
+    bundled_chianti_path,
+    clean_chianti_folder,
     clean_reference_line,
+    download_chianti,
     extract_references,
     find_collision_file,
     get_root,
-    set_root,
-    parse_ion_name,
     int_to_roman,
     ion_path,
+    package_root,
+    parse_ion_name,
     read_aij,
     read_aij_raw,
     read_collisions_raw,
@@ -39,13 +40,14 @@ from .io import (
     read_scups_raw,
     read_splups_raw,
     roman_to_int,
+    set_root,
 )
 
 from .solver import calc_populations, calc_crit_density
 from .emissivity import calc_emissivity
 from .diagnostics import calc_temperature, calc_density, calc_abundance, print_ionic
 
-__version__ = "0.1.6"
+__version__ = "0.1.7"
 
 __all__ = [
     "__version__",
@@ -57,21 +59,24 @@ __all__ = [
     "rc",
     "solver",
     "xray",
+    "CHIANTI_DATABASE_URLS",
+    "CHIANTI_VERSION_ALIASES",
+    "resolve_chianti_version",
     "Level",
     "RadiativeTransition",
     "CollisionTransition",
     "available_ions",
-    "set_root",
-    "get_root",
-    "parse_ion_name",
+    "bundled_chianti_path",
+    "clean_chianti_folder",
     "clean_reference_line",
+    "download_chianti",
     "extract_references",
     "find_collision_file",
     "get_root",
-    "set_root",
-    "parse_ion_name",
     "int_to_roman",
     "ion_path",
+    "package_root",
+    "parse_ion_name",
     "read_aij",
     "read_aij_raw",
     "read_collisions_raw",
@@ -83,6 +88,7 @@ __all__ = [
     "read_scups_raw",
     "read_splups_raw",
     "roman_to_int",
+    "set_root",
     "calc_populations",
     "calc_crit_density",
     "calc_emissivity",
@@ -91,3 +97,12 @@ __all__ = [
     "calc_abundance",
     "print_ionic",
 ]
+
+# Announce bundled CHIANTI data when available and no explicit root has been set.
+try:
+    _bundled = bundled_chianti_path()
+    if _bundled.exists() and _bundled.is_dir() and get_root() == _bundled:
+        from .io import _announce_chianti_root as _chianti_tools_announce_root
+        _chianti_tools_announce_root(_bundled)
+except Exception:
+    pass
