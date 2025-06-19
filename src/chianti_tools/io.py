@@ -171,25 +171,74 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
     return root
 
 
+def _is_chianti_root_candidate(p: Path) -> bool:
+    """Return True if a directory looks like a CHIANTI database root."""
+
+    if not p.exists() or not p.is_dir():
+        return False
+    has_version = (p / "VERSION").exists()
+    has_readme = (p / "README_CHIANTI").exists()
+    has_masterlist = (p / "masterlist").exists()
+    # Element folders expected in CHIANTI database roots.
+    element_dirs = sum(1 for el in ("h", "he", "c", "n", "o", "ne", "mg", "si", "s", "fe") if (p / el).is_dir())
+    # A direct database root commonly has several element folders.  Use >=2 so
+    # old/minimal test extractions are still accepted.
+    return bool(has_version or has_readme or has_masterlist or element_dirs >= 2)
+
+
 def _find_extracted_chianti_dir(parent: Path) -> Path:
-    """Find the extracted CHIANTI data directory inside a temporary directory."""
+    """Find the extracted CHIANTI data directory inside a temporary directory.
+
+    Some official CHIANTI tarballs extract into a named top-level directory;
+    others can extract the database contents directly into the target directory.
+    Therefore the extraction parent itself must be considered a valid candidate.
+    """
+
+    parent = Path(parent)
+
+    # Important: first check the extraction directory itself.  This fixes
+    # tarballs that unpack VERSION/README_CHIANTI/element folders directly into
+    # .chianti_download_<version>/.
+    if _is_chianti_root_candidate(parent):
+        return parent
 
     candidates = []
     for p in parent.rglob("*"):
-        if p.is_dir():
-            has_version = (p / "VERSION").exists()
-            has_readme = (p / "README_CHIANTI").exists()
-            has_elements = any((p / el).is_dir() for el in ("h", "he", "c", "n", "o", "ne", "mg", "si", "s", "fe"))
-            if has_version or has_readme or has_elements:
-                candidates.append(p)
-    if not candidates:
-        # Fall back to the only non-hidden top-level directory.
-        tops = [p for p in parent.iterdir() if p.is_dir() and not p.name.startswith(".")]
-        if len(tops) == 1:
-            return tops[0]
-        raise RuntimeError("Could not identify extracted CHIANTI database directory.")
-    candidates.sort(key=lambda p: (len(p.parts), p.name))
-    return candidates[0]
+        if p.is_dir() and _is_chianti_root_candidate(p):
+            candidates.append(p)
+
+    if candidates:
+        # Prefer shallow directories and then those with VERSION/README/masterlist.
+        def score(p: Path):
+            return (
+                len(p.relative_to(parent).parts),
+                0 if (p / "VERSION").exists() else 1,
+                0 if (p / "README_CHIANTI").exists() else 1,
+                0 if (p / "masterlist").exists() else 1,
+                p.name,
+            )
+        candidates.sort(key=score)
+        return candidates[0]
+
+    tops = [p for p in parent.iterdir() if p.is_dir() and not p.name.startswith(".")]
+    listing = []
+    for p in sorted(parent.iterdir()):
+        try:
+            kind = "dir" if p.is_dir() else "file"
+            listing.append(f"{kind}: {p.name}")
+        except Exception:
+            pass
+    msg = (
+        "Could not identify extracted CHIANTI database directory.\n"
+        f"Extraction directory: {parent}\n"
+        "Top-level extracted entries:\n  "
+        + "\n  ".join(listing[:80])
+        + "\n\nManual workaround: find the directory containing element folders such as "
+          "o/o_3/o_3.elvlc, then call chianti_tools.set_root('/path/to/that/directory')."
+    )
+    if len(tops) == 1:
+        msg += f"\nOnly one top-level directory was found: {tops[0]}. You can try ct.set_root('{tops[0]}')."
+    raise RuntimeError(msg)
 
 
 def download_chianti(
@@ -243,7 +292,16 @@ def download_chianti(
     extracted = _find_extracted_chianti_dir(tmpdir)
     if dest.exists():
         shutil.rmtree(dest)
-    shutil.move(str(extracted), str(dest))
+    if extracted.resolve() == tmpdir.resolve():
+        # Tarball extracted database contents directly into tmpdir.  Move all
+        # contents into dest rather than trying to move tmpdir into its sibling.
+        dest.mkdir(parents=True, exist_ok=True)
+        for item in list(tmpdir.iterdir()):
+            if item == archive:
+                continue
+            shutil.move(str(item), str(dest / item.name))
+    else:
+        shutil.move(str(extracted), str(dest))
 
     # If archive lacks VERSION, write the resolved version for later reporting.
     version_file = dest / "VERSION"

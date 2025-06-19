@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v0.1.8 — 2026-06-18
+
+### Fixed
+
+- Fixed `download_chianti()` for official CHIANTI tarballs that extract database
+  contents directly into the temporary extraction directory rather than a named
+  top-level folder.
+- Improved the failure message from `_find_extracted_chianti_dir()` to list
+  extracted top-level entries and suggest a manual `ct.set_root(...)` workaround.
+
+
 ## v0.1.7 — 2025-06-17
 
 ### Added

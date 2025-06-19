@@ -2,3 +2,12 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# LaTeX build/output files
+*.aux
+*.dvi
+*.log
+*.out
+*.pdf
+*.ps
+*.synctex.gz
+

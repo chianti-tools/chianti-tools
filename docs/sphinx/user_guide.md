@@ -479,3 +479,13 @@ ct.clean_chianti_folder("chianti", yes=True)   # no prompt
 If no root is configured and `chianti-tools/chianti` does not exist, reader
 functions raise a clear error suggesting either `ct.set_root(...)` or
 `ct.download_chianti("11")`.
+
+
+## v0.1.8 CHIANTI extraction fix
+
+`download_chianti()` now handles official CHIANTI tarballs that extract the
+database contents directly into the temporary extraction directory rather than
+inside a named top-level folder.
+
+If automatic detection still fails, the error message now lists the extracted
+top-level entries and suggests the manual `ct.set_root(...)` path to try.

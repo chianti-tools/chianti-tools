@@ -1,0 +1,20 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from chianti_tools.io import _find_extracted_chianti_dir
+
+
+def test_find_extracted_chianti_dir_accepts_parent(tmp_path: Path):
+    (tmp_path / "VERSION").write_text("test-version\n")
+    (tmp_path / "o" / "o_3").mkdir(parents=True)
+    (tmp_path / "o" / "o_3" / "o_3.elvlc").write_text("-1\n")
+    assert _find_extracted_chianti_dir(tmp_path) == tmp_path
+
+
+def test_find_extracted_chianti_dir_accepts_nested(tmp_path: Path):
+    db = tmp_path / "database"
+    (db / "VERSION").parent.mkdir(parents=True, exist_ok=True)
+    (db / "VERSION").write_text("test-version\n")
+    (db / "o" / "o_3").mkdir(parents=True)
+    assert _find_extracted_chianti_dir(tmp_path) == db
