@@ -85,7 +85,7 @@ def collisional_rate_matrix(
     return C
 
 
-def calc_populations(
+def _calc_populations_from_data(
     temperature: float,
     density: float,
     elj_data: dict[str, Any],
@@ -131,7 +131,7 @@ def calc_populations(
     return pop
 
 
-def calc_crit_density(
+def _calc_crit_density_from_data(
     temperature: float,
     elj_data: dict[str, Any],
     omij_data: dict[str, Any],
@@ -155,3 +155,95 @@ def calc_crit_density(
         qout = float(np.sum(C[upper, :]) - C[upper, upper])
         ncrit[upper] = arad / qout if qout > 0 else np.inf
     return ncrit
+
+
+def _load_atomic_data_for_solver(ion_name: str, level_num: int | None = None, root: str | None = None):
+    from . import io
+    elj = io.read_elj(ion_name, root=root, level_num=level_num)
+    aij = io.read_aij(ion_name, root=root, level_num=level_num)
+    omij = io.read_omij(ion_name, root=root, level_num=level_num)
+    return elj, omij, aij
+
+
+def calc_populations(
+    ion_or_temperature=None,
+    temperature: float | None = None,
+    density: float | None = None,
+    elj_data: dict[str, Any] | None = None,
+    omij_data: dict[str, Any] | None = None,
+    aij_data: dict[str, Any] | None = None,
+    nlevels: int | None = None,
+    level_num: int | None = None,
+    root: str | None = None,
+) -> np.ndarray:
+    """Solve statistical-equilibrium populations.
+
+    Supports both explicit-data style and ion-name style.
+
+    Examples
+    --------
+    ``calc_populations(10000.0, 1000.0, elj, omij, aij)``
+
+    ``calc_populations("s_ii", temperature=10000.0, density=1000.0, level_num=5)``
+    """
+
+    if nlevels is None:
+        nlevels = level_num
+
+    # Ion-name style
+    if isinstance(ion_or_temperature, str):
+        if temperature is None or density is None:
+            raise ValueError("Use calc_populations('s_ii', temperature=..., density=...).")
+        if elj_data is None or omij_data is None or aij_data is None:
+            elj_data, omij_data, aij_data = _load_atomic_data_for_solver(ion_or_temperature, level_num=nlevels, root=root)
+        return _calc_populations_from_data(float(temperature), float(density), elj_data, omij_data, aij_data, nlevels=nlevels)
+
+    # Old positional style: calc_populations(T, ne, elj, omij, aij)
+    if ion_or_temperature is not None and not isinstance(ion_or_temperature, str):
+        if isinstance(density, dict) and isinstance(elj_data, dict) and isinstance(omij_data, dict):
+            return _calc_populations_from_data(float(ion_or_temperature), float(temperature), density, elj_data, omij_data, nlevels=nlevels)
+        if temperature is not None and density is not None and elj_data is not None and omij_data is not None and aij_data is not None:
+            return _calc_populations_from_data(float(ion_or_temperature), float(temperature), density, elj_data, omij_data, nlevels=nlevels)
+
+    # Keyword explicit-data style
+    if temperature is None or density is None or elj_data is None or omij_data is None or aij_data is None:
+        raise ValueError("temperature, density, elj_data, omij_data, and aij_data are required.")
+    return _calc_populations_from_data(float(temperature), float(density), elj_data, omij_data, aij_data, nlevels=nlevels)
+
+
+def calc_crit_density(
+    ion_or_temperature=None,
+    temperature: float | None = None,
+    elj_data: dict[str, Any] | None = None,
+    omij_data: dict[str, Any] | None = None,
+    aij_data: dict[str, Any] | None = None,
+    nlevels: int | None = None,
+    level_num: int | None = None,
+    root: str | None = None,
+) -> np.ndarray:
+    """Estimate critical density for each level.
+
+    Supports ``calc_crit_density('s_ii', temperature=10000, level_num=5)`` and
+    the explicit-data styles.
+    """
+
+    if nlevels is None:
+        nlevels = level_num
+
+    if isinstance(ion_or_temperature, str):
+        if temperature is None:
+            raise ValueError("Use calc_crit_density('s_ii', temperature=...).")
+        if elj_data is None or omij_data is None or aij_data is None:
+            elj_data, omij_data, aij_data = _load_atomic_data_for_solver(ion_or_temperature, level_num=nlevels, root=root)
+        return _calc_crit_density_from_data(float(temperature), elj_data, omij_data, aij_data, nlevels=nlevels)
+
+    # Old positional style: calc_crit_density(T, elj, omij, aij)
+    if ion_or_temperature is not None and not isinstance(ion_or_temperature, str):
+        if isinstance(temperature, dict) and isinstance(elj_data, dict) and isinstance(omij_data, dict):
+            return _calc_crit_density_from_data(float(ion_or_temperature), temperature, elj_data, omij_data, nlevels=nlevels)
+        if temperature is None:
+            temperature = ion_or_temperature
+
+    if temperature is None or elj_data is None or omij_data is None or aij_data is None:
+        raise ValueError("temperature, elj_data, omij_data, and aij_data are required.")
+    return _calc_crit_density_from_data(float(temperature), elj_data, omij_data, aij_data, nlevels=nlevels)

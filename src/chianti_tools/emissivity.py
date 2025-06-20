@@ -25,7 +25,7 @@ def wavelength_for_pair(aij_data: dict[str, Any], lower: int, upper: int) -> flo
     return np.nan
 
 
-def calc_emissivity(
+def _calc_emissivity_from_data(
     temperature: float,
     density: float,
     atomic_levels: str | Sequence[int],
@@ -82,3 +82,47 @@ def line_ratio(
     num = calc_emissivity(temperature, density, upper_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
     den = calc_emissivity(temperature, density, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
     return num / den if den > 0 else np.nan
+
+
+def calc_emissivity(
+    ion_or_temperature=None,
+    temperature: float | None = None,
+    density: float | None = None,
+    atomic_levels: str | Sequence[int] | None = None,
+    elj_data: dict[str, Any] | None = None,
+    omij_data: dict[str, Any] | None = None,
+    aij_data: dict[str, Any] | None = None,
+    nlevels: int | None = None,
+    level_num: int | None = None,
+    root: str | None = None,
+) -> float:
+    """Return line emissivity coefficient per ion per electron.
+
+    Supports explicit-data style and ion-name style:
+
+    ``calc_emissivity('o_iii', temperature=10000, density=5000, atomic_levels='3,4/', level_num=5)``
+    """
+
+    if nlevels is None:
+        nlevels = level_num
+
+    if isinstance(ion_or_temperature, str):
+        if temperature is None or density is None or atomic_levels is None:
+            raise ValueError("Use calc_emissivity('o_iii', temperature=..., density=..., atomic_levels=...).")
+        if elj_data is None or omij_data is None or aij_data is None:
+            from . import io
+            elj_data = io.read_elj(ion_or_temperature, root=root, level_num=nlevels)
+            aij_data = io.read_aij(ion_or_temperature, root=root, level_num=nlevels)
+            omij_data = io.read_omij(ion_or_temperature, root=root, level_num=nlevels)
+        return _calc_emissivity_from_data(float(temperature), float(density), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+
+    # Old positional style: calc_emissivity(T, ne, levels, elj, omij, aij)
+    if ion_or_temperature is not None and not isinstance(ion_or_temperature, str):
+        if isinstance(density, (str, list, tuple)) and isinstance(atomic_levels, dict) and isinstance(elj_data, dict) and isinstance(omij_data, dict):
+            return _calc_emissivity_from_data(float(ion_or_temperature), float(temperature), density, atomic_levels, elj_data, omij_data, nlevels=nlevels)
+        if temperature is None:
+            temperature = ion_or_temperature
+
+    if temperature is None or density is None or atomic_levels is None or elj_data is None or omij_data is None or aij_data is None:
+        raise ValueError("temperature, density, atomic_levels, elj_data, omij_data, and aij_data are required.")
+    return _calc_emissivity_from_data(float(temperature), float(density), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)

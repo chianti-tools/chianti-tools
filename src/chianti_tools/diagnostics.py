@@ -35,27 +35,52 @@ def _solve_log_grid(func, lo: float, hi: float, target: float, n_iter: int = 80)
     return float(xs[int(np.nanargmin(np.abs(ys)))])
 
 
+def _load_atomic_data(ion_name: str, level_num: int | None = None, root: str | None = None):
+    from . import io
+    elj = io.read_elj(ion_name, root=root, level_num=level_num)
+    aij = io.read_aij(ion_name, root=root, level_num=level_num)
+    omij = io.read_omij(ion_name, root=root, level_num=level_num)
+    return elj, omij, aij
+
+
 def calc_temperature(
-    line_flux_ratio: float,
-    density: float,
-    upper_levels: str | Sequence[int],
-    lower_levels: str | Sequence[int],
-    elj_data: dict[str, Any],
-    omij_data: dict[str, Any],
-    aij_data: dict[str, Any],
+    ion_or_line_flux_ratio=None,
+    line_flux_ratio: float | None = None,
+    density: float | None = None,
+    upper_levels: str | Sequence[int] | None = None,
+    lower_levels: str | Sequence[int] | None = None,
+    elj_data: dict[str, Any] | None = None,
+    omij_data: dict[str, Any] | None = None,
+    aij_data: dict[str, Any] | None = None,
     temp_min: float = 100.0,
     temp_max: float = 1.0e7,
     nlevels: int | None = None,
     level_num: int | None = None,
+    root: str | None = None,
 ) -> float:
     """Solve electron temperature from a line-ratio diagnostic.
 
-    Use ``level_num=5`` to reproduce traditional five-level pyEQUIB/PyNeb-like
-    nebular diagnostics when the input atomic data contain many more levels.
+    Ion-name style:
+    ``calc_temperature('s_ii', line_flux_ratio=..., density=..., upper_levels=..., lower_levels=..., level_num=5)``.
     """
 
     if nlevels is None:
         nlevels = level_num
+
+    if isinstance(ion_or_line_flux_ratio, str):
+        ion_name = ion_or_line_flux_ratio
+        if line_flux_ratio is None or density is None or upper_levels is None or lower_levels is None:
+            raise ValueError("Use calc_temperature('s_ii', line_flux_ratio=..., density=..., upper_levels=..., lower_levels=...).")
+        if elj_data is None or omij_data is None or aij_data is None:
+            elj_data, omij_data, aij_data = _load_atomic_data(ion_name, level_num=nlevels, root=root)
+    else:
+        if line_flux_ratio is None:
+            line_flux_ratio = ion_or_line_flux_ratio
+
+    if line_flux_ratio is None or density is None or upper_levels is None or lower_levels is None:
+        raise ValueError("line_flux_ratio, density, upper_levels, and lower_levels are required.")
+    if elj_data is None or omij_data is None or aij_data is None:
+        raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
     def f(T):
         return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
@@ -64,26 +89,43 @@ def calc_temperature(
 
 
 def calc_density(
-    line_flux_ratio: float,
-    temperature: float,
-    upper_levels: str | Sequence[int],
-    lower_levels: str | Sequence[int],
-    elj_data: dict[str, Any],
-    omij_data: dict[str, Any],
-    aij_data: dict[str, Any],
+    ion_or_line_flux_ratio=None,
+    line_flux_ratio: float | None = None,
+    temperature: float | None = None,
+    upper_levels: str | Sequence[int] | None = None,
+    lower_levels: str | Sequence[int] | None = None,
+    elj_data: dict[str, Any] | None = None,
+    omij_data: dict[str, Any] | None = None,
+    aij_data: dict[str, Any] | None = None,
     dens_min: float = 1.0,
     dens_max: float = 1.0e8,
     nlevels: int | None = None,
     level_num: int | None = None,
+    root: str | None = None,
 ) -> float:
     """Solve electron density from a line-ratio diagnostic.
 
-    Use ``level_num=5`` to reproduce traditional five-level pyEQUIB/PyNeb-like
-    nebular diagnostics when the input atomic data contain many more levels.
+    Ion-name style:
+    ``calc_density('s_ii', line_flux_ratio=..., temperature=..., upper_levels=..., lower_levels=..., level_num=5)``.
     """
 
     if nlevels is None:
         nlevels = level_num
+
+    if isinstance(ion_or_line_flux_ratio, str):
+        ion_name = ion_or_line_flux_ratio
+        if line_flux_ratio is None or temperature is None or upper_levels is None or lower_levels is None:
+            raise ValueError("Use calc_density('s_ii', line_flux_ratio=..., temperature=..., upper_levels=..., lower_levels=...).")
+        if elj_data is None or omij_data is None or aij_data is None:
+            elj_data, omij_data, aij_data = _load_atomic_data(ion_name, level_num=nlevels, root=root)
+    else:
+        if line_flux_ratio is None:
+            line_flux_ratio = ion_or_line_flux_ratio
+
+    if line_flux_ratio is None or temperature is None or upper_levels is None or lower_levels is None:
+        raise ValueError("line_flux_ratio, temperature, upper_levels, and lower_levels are required.")
+    if elj_data is None or omij_data is None or aij_data is None:
+        raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
     def f(ne):
         return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
@@ -97,14 +139,7 @@ def hbeta_emissivity_from_sh95(
     density: float,
     hbeta_column: int | None = None,
 ) -> float:
-    """Return H-beta emissivity from SH95-like H I recombination data.
-
-    ``rc.read_h_i_aeff()`` returns compact data by default:
-    ``temperature``, ``density``, and ``aeff`` without the first two columns.
-    In the SH95 H I table, the H-beta coefficient corresponds to compact
-    column 293, equivalent to full AtomNeb-style column 295 when the first two
-    temperature/density columns are included.
-    """
+    """Return H-beta emissivity from SH95-like H I recombination data."""
 
     if h_i_aeff_data is None:
         return np.nan
@@ -139,8 +174,6 @@ def hbeta_emissivity_from_sh95(
     vals = arr[:, hbeta_column]
     T0 = max(float(temperature), 1.0e-300)
     ne0 = max(float(density), 1.0e-300)
-
-    # Use the nearest density grid, then interpolate in log(T).
     positive_dens = np.maximum(dens, 1.0e-300)
     unique_dens = np.unique(positive_dens[np.isfinite(positive_dens)])
     if unique_dens.size == 0:
@@ -163,24 +196,54 @@ def hbeta_emissivity_from_sh95(
         return float(vals[mask][0])
     return np.nan
 
+
 def calc_abundance(
-    temperature: float,
-    density: float,
-    line_flux: float,
-    atomic_levels: str | Sequence[int],
-    elj_data: dict[str, Any],
-    omij_data: dict[str, Any],
-    aij_data: dict[str, Any],
+    ion_or_temperature=None,
+    temperature: float | None = None,
+    density: float | None = None,
+    line_flux: float | None = None,
+    atomic_levels: str | Sequence[int] | None = None,
+    elj_data: dict[str, Any] | None = None,
+    omij_data: dict[str, Any] | None = None,
+    aij_data: dict[str, Any] | None = None,
     h_i_aeff_data: Any = None,
     hbeta_flux: float = 100.0,
+    hbeta_column: int | None = None,
     nlevels: int | None = None,
     level_num: int | None = None,
+    root: str | None = None,
+    rc_root: str | None = None,
 ) -> float:
-    """Estimate ionic abundance relative to H+ from a CEL/H-beta ratio."""
+    """Estimate ionic abundance relative to H+ from a CEL/H-beta ratio.
+
+    Ion-name style:
+    ``calc_abundance('o_iii', temperature=..., density=..., line_flux=..., atomic_levels='3,4/', level_num=5)``.
+    """
 
     if nlevels is None:
         nlevels = level_num
-    j_line = calc_emissivity(temperature, density, atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+
+    if isinstance(ion_or_temperature, str):
+        ion_name = ion_or_temperature
+        if temperature is None or density is None or line_flux is None or atomic_levels is None:
+            raise ValueError("Use calc_abundance('o_iii', temperature=..., density=..., line_flux=..., atomic_levels=...).")
+        if elj_data is None or omij_data is None or aij_data is None:
+            elj_data, omij_data, aij_data = _load_atomic_data(ion_name, level_num=nlevels, root=root)
+    else:
+        if temperature is None:
+            temperature = ion_or_temperature
+
+    if temperature is None or density is None or line_flux is None or atomic_levels is None:
+        raise ValueError("temperature, density, line_flux, and atomic_levels are required.")
+    if elj_data is None or omij_data is None or aij_data is None:
+        raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
+
+    if h_i_aeff_data is None:
+        from . import rc
+        h_i_aeff_data = rc.read_h_i_aeff(rc_root=rc_root, case="b")
+
+    j_line = calc_emissivity(temperature=temperature, density=density, atomic_levels=atomic_levels,
+                             elj_data=elj_data, omij_data=omij_data, aij_data=aij_data, nlevels=nlevels)
     j_hb = hbeta_emissivity_from_sh95(h_i_aeff_data, temperature, density, hbeta_column=hbeta_column)
     if not np.isfinite(j_hb) or j_hb <= 0:
         raise ValueError("A valid H-beta emissivity coefficient is required for abundance calculation.")
@@ -201,34 +264,14 @@ def print_ionic(
     root: str | None = None,
     rc_root: str | None = None,
 ) -> None:
-    """Print a pyEQUIB-like ionic summary.
-
-    Two call styles are supported.
-
-    Explicit data style::
-
-        print_ionic(10000.0, 1000.0, elj, omij, aij, h_i_aeff_data=hi)
-
-    Ion-name style using configured roots::
-
-        chianti_tools.set_root("../chianti11")
-        chianti_tools.rc.set_rc_root("../rc_data")
-        print_ionic("o_iii", 10000.0, 1000.0)
-
-    In ion-name style, H I recombination data are read with
-    ``rc.read_h_i_aeff(case="b")`` by default.
-    """
+    """Print a pyEQUIB-like ionic summary."""
 
     if nlevels is None:
         nlevels = level_num
 
-    # Backward-compatible positional call:
-    # print_ionic(temperature, density, elj, omij, aij, ...)
     if not isinstance(ion_or_temperature, str):
         temp_val = float(ion_or_temperature)
         dens_val = float(temperature)
-        # The old positional arguments arrive shifted:
-        # density -> elj_data, elj_data -> omij_data, omij_data -> aij_data.
         if isinstance(density, dict) and isinstance(elj_data, dict) and isinstance(omij_data, dict):
             real_elj = density
             real_omij = elj_data
@@ -243,31 +286,28 @@ def print_ionic(
             raise ValueError("For ion-name style, use print_ionic('o_iii', temperature, density).")
         temp_val = float(temperature)
         dens_val = float(density)
-        from . import io
-        from . import rc
-
         try:
-            real_elj = elj_data if elj_data is not None else io.read_elj(ion_name, root=root, level_num=nlevels)
-            real_aij = aij_data if aij_data is not None else io.read_aij(ion_name, root=root, level_num=nlevels)
-            real_omij = omij_data if omij_data is not None else io.read_omij(ion_name, root=root, level_num=nlevels)
+            real_elj, real_omij, real_aij = _load_atomic_data(ion_name, level_num=nlevels, root=root)
         except ValueError as exc:
             raise ValueError(
-                "CHIANTI root is not set. Pass root=... or call chianti_tools.set_root(...)."
+                "CHIANTI root is not set. Pass root=..., call chianti_tools.set_root(...), "
+                "or install bundled data with chianti_tools.download_chianti('11')."
             ) from exc
 
         if h_i_aeff_data is None:
             try:
+                from . import rc
                 h_i_aeff_data = rc.read_h_i_aeff(rc_root=rc_root, case="b")
             except ValueError as exc:
                 raise ValueError(
-                    "rc_data root is not set. Pass rc_root=... or call chianti_tools.rc.set_rc_root(...)."
+                    "rc_data root is not set. Pass rc_root=..., call chianti_tools.rc.set_rc_root(...), "
+                    "or download recombination data with chianti_tools.rc.download_rc()."
                 ) from exc
 
     if real_elj is None or real_omij is None or real_aij is None:
         raise ValueError("elj_data, omij_data, and aij_data are required.")
 
-    effective_nlevels = level_num or nlevels
-    pop = calc_populations(temp_val, dens_val, real_elj, real_omij, real_aij, nlevels=effective_nlevels)
+    pop = calc_populations(temp_val, dens_val, real_elj, real_omij, real_aij, nlevels=nlevels)
     ncrit = calc_crit_density(temp_val, real_elj, real_omij, real_aij, nlevels=len(pop))
     A = np.asarray(real_aij["aij"], dtype=float)
 
@@ -285,6 +325,13 @@ def print_ionic(
             aval = float(A[lower - 1, upper - 1])
             avals.append(aval)
             wave = wavelength_for_pair(real_aij, lower, upper)
+            if not np.isfinite(wave) or wave <= 0:
+                try:
+                    e = np.asarray(real_elj["ej"], dtype=float)
+                    de = float(e[upper - 1] - e[lower - 1])
+                    wave = 1.0e8 / de if de > 0 else np.nan
+                except Exception:
+                    pass
             waves.append(wave)
             labels.append(f"({upper}-->{lower})")
             emis.append(pop[upper - 1] * aval * HC_ERG_A / wave / max(float(dens_val), 1.0e-300) if aval > 0 and np.isfinite(wave) and wave > 0 else 0.0)
@@ -297,6 +344,7 @@ def print_ionic(
     if h_i_aeff_data is not None:
         hb = hbeta_emissivity_from_sh95(h_i_aeff_data, temp_val, dens_val)
         print(f"H-beta emissivity: {hb:.3E} N(H+) Ne  [erg/s]")
+
 
 def _format_wavelength(wave: float) -> str:
     if not np.isfinite(wave) or wave <= 0:

@@ -550,3 +550,95 @@ raise a clear message suggesting:
 ```python
 ct.download_rc()
 ```
+
+
+## v0.1.10 pyEQUIB-like convenience APIs
+
+Several APIs now support direct ion-name usage, similar to `ct.print_ionic()`:
+
+```python
+temperature = ct.calc_temperature(
+    "s_ii",
+    line_flux_ratio=10.753,
+    density=2550.0,
+    upper_levels="1,2,1,3/",
+    lower_levels="1,5/",
+    level_num=5,
+)
+
+density = ct.calc_density(
+    "s_ii",
+    line_flux_ratio=1.506,
+    temperature=7000.0,
+    upper_levels="1,2/",
+    lower_levels="1,3/",
+    level_num=5,
+)
+
+emis = ct.calc_emissivity(
+    "o_iii",
+    temperature=10000.0,
+    density=5000.0,
+    atomic_levels="3,4/",
+    level_num=5,
+)
+
+pop = ct.calc_populations("s_ii", temperature=10000.0, density=1000.0, level_num=5)
+ncrit = ct.calc_crit_density("s_ii", temperature=10000.0, level_num=5)
+```
+
+`calc_abundance()` also accepts the ion-name form and reads H I recombination
+data automatically when `h_i_aeff_data` is omitted:
+
+```python
+abund = ct.calc_abundance(
+    "o_iii",
+    temperature=10000.0,
+    density=5000.0,
+    line_flux=1200.0,
+    atomic_levels="3,4/",
+    level_num=5,
+)
+```
+
+The recombination-data error message now suggests both:
+
+```python
+chianti_tools.rc.download_rc()
+chianti_tools.download_rc()
+```
+
+The CHIANTI cleaning prompt is shorter:
+
+```text
+Remove unnecessary files from the CHIANTI folder and keep only .elvlc, .wgfa, .scups/.splups? [y/N]
+```
+
+### Recombination-line helpers
+
+`chianti_tools.rc` now includes starter pyEQUIB-like recombination-line helpers:
+
+```python
+from chianti_tools import rc
+
+rc.calc_emiss_he_i_rl(...)
+rc.calc_abund_he_i_rl(...)
+rc.calc_emiss_he_ii_rl(...)
+rc.calc_abund_he_ii_rl(...)
+rc.calc_emiss_c_ii_rl(...)
+rc.calc_abund_c_ii_rl(...)
+rc.calc_emiss_c_iii_rl(...)
+rc.calc_abund_c_iii_rl(...)
+rc.calc_emiss_n_ii_rl(...)
+rc.calc_abund_n_ii_rl(...)
+rc.calc_emiss_n_iii_rl(...)
+rc.calc_abund_n_iii_rl(...)
+rc.calc_emiss_o_ii_rl(...)
+rc.calc_abund_o_ii_rl(...)
+rc.calc_emiss_ne_ii_rl(...)
+rc.calc_abund_ne_ii_rl(...)
+```
+
+These are initial direct-ASCII/TEXT-data convenience functions intended to mirror
+the pyEQUIB Recombination Unit interface.  They should be benchmarked against
+pyEQUIB/AtomNeb FITS outputs for each ion and line before production use.

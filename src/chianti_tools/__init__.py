@@ -47,8 +47,12 @@ from .solver import calc_populations, calc_crit_density
 from .emissivity import calc_emissivity
 from .diagnostics import calc_temperature, calc_density, calc_abundance, print_ionic
 from .rc import download_rc, bundled_rc_path, get_rc_root, set_rc_root
+from .rc import calc_emiss_he_i_rl, calc_abund_he_i_rl, calc_emiss_he_ii_rl, calc_abund_he_ii_rl
+from .rc import calc_emiss_c_ii_rl, calc_abund_c_ii_rl, calc_emiss_c_iii_rl, calc_abund_c_iii_rl
+from .rc import calc_emiss_n_ii_rl, calc_abund_n_ii_rl, calc_emiss_n_iii_rl, calc_abund_n_iii_rl
+from .rc import calc_emiss_o_ii_rl, calc_abund_o_ii_rl, calc_emiss_ne_ii_rl, calc_abund_ne_ii_rl
 
-__version__ = "0.1.9"
+__version__ = "0.1.10"
 
 __all__ = [
     "__version__",
@@ -98,6 +102,22 @@ __all__ = [
     "calc_abundance",
     "print_ionic",
     "download_rc",
+    "calc_emiss_he_i_rl",
+    "calc_abund_he_i_rl",
+    "calc_emiss_he_ii_rl",
+    "calc_abund_he_ii_rl",
+    "calc_emiss_c_ii_rl",
+    "calc_abund_c_ii_rl",
+    "calc_emiss_c_iii_rl",
+    "calc_abund_c_iii_rl",
+    "calc_emiss_n_ii_rl",
+    "calc_abund_n_ii_rl",
+    "calc_emiss_n_iii_rl",
+    "calc_abund_n_iii_rl",
+    "calc_emiss_o_ii_rl",
+    "calc_abund_o_ii_rl",
+    "calc_emiss_ne_ii_rl",
+    "calc_abund_ne_ii_rl",
 ]
 
 # Announce bundled CHIANTI data when available and no explicit root has been set.

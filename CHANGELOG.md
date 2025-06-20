@@ -1,5 +1,35 @@
 # CHANGELOG
 
+## v0.1.10 — 2025-06-20
+
+### Added
+
+- Added ion-name convenience style to:
+  - `ct.calc_temperature("s_ii", ...)`
+  - `ct.calc_density("s_ii", ...)`
+  - `ct.calc_emissivity("o_iii", ...)`
+  - `ct.calc_abundance("o_iii", ...)`
+  - `ct.calc_populations("s_ii", ...)`
+  - `ct.calc_crit_density("s_ii", ...)`
+- Added starter pyEQUIB-like recombination-line helper functions in
+  `chianti_tools.rc` for He I, He II, C II, C III, N II, N III, O II, and
+  Ne II emissivities and ionic abundances.
+- Exported the recombination helpers at the `chianti_tools` top level as
+  convenience aliases.
+
+### Fixed
+
+- Fixed `calc_abundance()` NameError for the `hbeta_column` argument.
+- Updated the recombination-root error message to suggest
+  `chianti_tools.rc.download_rc()` as well as `chianti_tools.download_rc()`.
+- Shortened the CHIANTI cleanup prompt.
+
+### Notes
+
+The recombination-line helpers are initial direct-ASCII/TEXT convenience
+functions and should be benchmarked against pyEQUIB/AtomNeb FITS outputs before
+production use.
+
 ## v0.1.9 — 2025-06-19
 
 ### Added
