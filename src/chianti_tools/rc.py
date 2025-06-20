@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+import shutil
+import urllib.request
+import zipfile
 
 import numpy as np
 
@@ -21,26 +24,175 @@ RC_SUBDIRS = {
 _DEFAULT_RC_ROOT: Path | None = None
 
 
+RC_DATA_REPOSITORY = "https://github.com/atomneb/rc2atomneb"
+RC_DATA_ZIP_URL = "https://github.com/atomneb/rc2atomneb/archive/refs/heads/main.zip"
+
+
+def _package_root() -> Path:
+    """Return the installed/source package root directory."""
+
+    here = Path(__file__).resolve()
+    if here.parent.parent.name == "src":
+        return here.parent.parent.parent
+    return here.parent.parent
+
+
+def bundled_rc_path() -> Path:
+    """Return the conventional bundled rc_data path ``<package>/rc_data``."""
+
+    return _package_root() / "rc_data"
+
+
+def _is_rc_data_root(path: str | Path) -> bool:
+    """Return True if a directory looks like AtomNeb/rc2atomneb rc_data."""
+
+    p = Path(path)
+    if not p.exists() or not p.is_dir():
+        return False
+    required_any = [
+        p / "rc_SH95",
+        p / "rc_collection",
+        p / "rc_PPB91",
+        p / "rc_he_ii_PFSD12",
+        p / "rc_n_iii_FSL13",
+        p / "rc_o_iii_SSB17",
+    ]
+    return any(x.exists() and x.is_dir() for x in required_any)
+
+
+def _announce_rc_root(root: str | Path) -> None:
+    """Print a short user-facing recombination-data root message."""
+
+    print(f"chianti-tools: using recombination line data at {Path(root).expanduser().resolve()}")
+
+
+def _find_default_rc_root() -> Path | None:
+    """Return configured root or bundled rc_data when available."""
+
+    if _DEFAULT_RC_ROOT is not None:
+        return _DEFAULT_RC_ROOT
+    bundled = bundled_rc_path()
+    if _is_rc_data_root(bundled):
+        return bundled
+    return None
+
+
+def _find_extracted_rc_data(parent: Path) -> Path:
+    """Find rc_data after extracting the rc2atomneb repository ZIP."""
+
+    parent = Path(parent)
+    direct = parent / "rc_data"
+    if _is_rc_data_root(direct):
+        return direct
+    if _is_rc_data_root(parent):
+        return parent
+
+    candidates = []
+    for p in parent.rglob("rc_data"):
+        if _is_rc_data_root(p):
+            candidates.append(p)
+    if candidates:
+        candidates.sort(key=lambda p: (len(p.relative_to(parent).parts), str(p)))
+        return candidates[0]
+
+    listing = []
+    for p in sorted(parent.iterdir()):
+        kind = "dir" if p.is_dir() else "file"
+        listing.append(f"{kind}: {p.name}")
+    raise RuntimeError(
+        "Could not identify rc_data in downloaded rc2atomneb archive.\n"
+        f"Extraction directory: {parent}\n"
+        "Top-level extracted entries:\n  "
+        + "\n  ".join(listing[:80])
+        + "\n\nManual workaround: clone https://github.com/atomneb/rc2atomneb and call "
+          "chianti_tools.rc.set_rc_root('/path/to/rc2atomneb/rc_data')."
+    )
+
+
+def download_rc(
+    *,
+    dest: str | Path | None = None,
+    overwrite: bool = False,
+    url: str = RC_DATA_ZIP_URL,
+) -> Path:
+    """Download AtomNeb/rc2atomneb ``rc_data`` into ``<package>/rc_data``.
+
+    The source repository is ``https://github.com/atomneb/rc2atomneb``.  The
+    function downloads the repository ZIP archive, extracts its ``rc_data``
+    directory, moves it to the destination, sets it as the active rc root, and
+    returns the destination path.
+
+    Parameters
+    ----------
+    dest:
+        Destination directory. Defaults to ``<package>/rc_data``.
+    overwrite:
+        Replace an existing destination when ``True``. When ``False`` and the
+        destination already exists, no download is performed.
+    url:
+        ZIP archive URL. Defaults to the main branch of atomneb/rc2atomneb.
+    """
+
+    dest = Path(dest).expanduser() if dest is not None else bundled_rc_path()
+
+    if _is_rc_data_root(dest) and not overwrite:
+        print(f"chianti-tools: recombination line data already exists at {dest}; not downloading again.")
+        set_rc_root(dest)
+        return dest
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmpdir = dest.parent / ".rc_data_download"
+    if tmpdir.exists():
+        shutil.rmtree(tmpdir)
+    tmpdir.mkdir(parents=True)
+
+    archive = tmpdir / "rc2atomneb-main.zip"
+    print(f"chianti-tools: downloading recombination line data from {url}")
+    urllib.request.urlretrieve(url, archive)
+
+    print(f"chianti-tools: unpacking {archive}")
+    with zipfile.ZipFile(archive, "r") as z:
+        z.extractall(tmpdir)
+
+    extracted = _find_extracted_rc_data(tmpdir)
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(extracted, dest)
+
+    shutil.rmtree(tmpdir, ignore_errors=True)
+    set_rc_root(dest)
+    return dest
+
+
+
 def set_rc_root(rc_root: str | Path) -> Path:
     """Set the default AtomNeb ``rc_data`` root used by recombination readers."""
 
     global _DEFAULT_RC_ROOT
     _DEFAULT_RC_ROOT = Path(rc_root).expanduser()
+    _announce_rc_root(_DEFAULT_RC_ROOT)
     return _DEFAULT_RC_ROOT
 
 
 def get_rc_root() -> Path | None:
-    """Return the configured default ``rc_data`` root, if any."""
+    """Return the configured default ``rc_data`` root or bundled data if present."""
 
-    return _DEFAULT_RC_ROOT
+    return _find_default_rc_root()
 
 
 def _require_rc_root(rc_root: str | Path | None = None) -> Path:
     if rc_root is not None:
-        return Path(rc_root).expanduser()
-    if _DEFAULT_RC_ROOT is not None:
-        return _DEFAULT_RC_ROOT
-    raise ValueError("rc_data root is not set. Pass rc_root=... or call chianti_tools.rc.set_rc_root(...).")
+        out = Path(rc_root).expanduser()
+        _announce_rc_root(out)
+        return out
+    found = _find_default_rc_root()
+    if found is not None:
+        return found
+    raise ValueError(
+        "rc_data root is not set and bundled rc_data were not found. "
+        "Pass rc_root=..., call chianti_tools.rc.set_rc_root(...), or download "
+        "the AtomNeb/rc2atomneb recombination data with chianti_tools.download_rc()."
+    )
 
 
 def _trim_info(data: dict, keep: set[str], all_info: bool) -> dict:
@@ -228,3 +380,12 @@ def read_ssb17_oii_lines(rc_root: str | Path | None = None) -> dict[str, Any]:
     path = find_ssb17_oii_lines(rc_root)
     lines = _noncomment_lines(path)
     return {"file": str(path), "lines": lines, "n_lines": len(lines)}
+
+
+# Announce bundled recombination data when available and no explicit root was set.
+try:
+    _bundled_rc = bundled_rc_path()
+    if _is_rc_data_root(_bundled_rc) and get_rc_root() == _bundled_rc:
+        _announce_rc_root(_bundled_rc)
+except Exception:
+    pass

@@ -489,3 +489,64 @@ inside a named top-level folder.
 
 If automatic detection still fails, the error message now lists the extracted
 top-level entries and suggests the manual `ct.set_root(...)` path to try.
+
+
+## v0.1.9 recombination-data download helper
+
+`chianti-tools` can now download AtomNeb/rc2atomneb source recombination data
+directly into the bundled path:
+
+```text
+chianti-tools/rc_data
+```
+
+Use:
+
+```python
+import chianti_tools as ct
+
+ct.download_rc()
+```
+
+This downloads the main-branch ZIP archive from:
+
+```text
+https://github.com/atomneb/rc2atomneb
+```
+
+extracts the repository `rc_data` folder, moves it to:
+
+```text
+<chianti-tools package root>/rc_data
+```
+
+and sets that as the active recombination-data root.
+
+If `rc.set_rc_root(...)` was not called and `chianti-tools/rc_data` exists,
+`chianti_tools.rc` uses it automatically.  When importing:
+
+```python
+from chianti_tools import rc
+```
+
+and bundled `rc_data` exist, the package prints:
+
+```text
+chianti-tools: using recombination line data at <full path>/chianti-tools/rc_data
+```
+
+Manual setup is still supported:
+
+```python
+from chianti_tools import rc
+
+rc.set_rc_root("/path/to/rc_data")
+hi = rc.read_h_i_aeff()
+```
+
+If no rc root is configured and no bundled `rc_data` folder exists, the readers
+raise a clear message suggesting:
+
+```python
+ct.download_rc()
+```

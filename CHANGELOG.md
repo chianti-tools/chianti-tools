@@ -1,6 +1,31 @@
 # CHANGELOG
 
-## v0.1.8 — 2026-06-18
+## v0.1.9 — 2025-06-19
+
+### Added
+
+- Added `ct.download_rc()` to download AtomNeb/rc2atomneb source recombination
+  data from GitHub and install the repository `rc_data` folder into
+  `chianti-tools/rc_data`.
+- Added bundled recombination-data discovery: if `rc.set_rc_root(...)` was not
+  called and `chianti-tools/rc_data` exists, `chianti_tools.rc` uses it
+  automatically.
+- Added import-time message from `chianti_tools.rc` when bundled `rc_data` are
+  found:
+  `chianti-tools: using recombination line data at <full path>/rc_data`.
+- Added top-level exports:
+  - `ct.download_rc`
+  - `ct.bundled_rc_path`
+  - `ct.get_rc_root`
+  - `ct.set_rc_root`
+
+### Changed
+
+- Recombination readers now suggest `chianti_tools.download_rc()` when no
+  rc_data root is configured and no bundled `rc_data` directory is available.
+
+
+## v0.1.8 — 2025-06-18
 
 ### Fixed
 

@@ -46,8 +46,9 @@ from .io import (
 from .solver import calc_populations, calc_crit_density
 from .emissivity import calc_emissivity
 from .diagnostics import calc_temperature, calc_density, calc_abundance, print_ionic
+from .rc import download_rc, bundled_rc_path, get_rc_root, set_rc_root
 
-__version__ = "0.1.8"
+__version__ = "0.1.9"
 
 __all__ = [
     "__version__",
@@ -96,6 +97,7 @@ __all__ = [
     "calc_density",
     "calc_abundance",
     "print_ionic",
+    "download_rc",
 ]
 
 # Announce bundled CHIANTI data when available and no explicit root has been set.

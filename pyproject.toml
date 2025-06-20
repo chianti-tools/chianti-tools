@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chianti-tools"
-version = "0.1.8"
+version = "0.1.9"
 description = "CHIANTI atomic-data, level-population, emissivity, and diagnostic toolkit for UV, optical, and X-ray work"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -50,9 +50,9 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ashkbiz-danehkar/chianti-tools"
-Repository = "https://github.com/ashkbiz-danehkar/chianti-tools"
-Issues = "https://github.com/ashkbiz-danehkar/chianti-tools/issues"
+Homepage = "https://github.com/danehkar/chianti-tools"
+Repository = "https://github.com/danehkar/chianti-tools"
+Issues = "https://github.com/danehkar/chianti-tools/issues"
 
 [project.scripts]
 chianti-tools = "chianti_tools.cli:main"
