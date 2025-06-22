@@ -174,17 +174,32 @@ def hbeta_emissivity_from_sh95(
     vals = arr[:, hbeta_column]
     T0 = max(float(temperature), 1.0e-300)
     ne0 = max(float(density), 1.0e-300)
-    positive_dens = np.maximum(dens, 1.0e-300)
-    unique_dens = np.unique(positive_dens[np.isfinite(positive_dens)])
-    if unique_dens.size == 0:
+
+    # SH95 grids commonly store the density coordinate as log10(ne), e.g.
+    # 2, 3, 4, ..., rather than ne itself.  Older versions compared
+    # log10(grid_value) to log10(ne), which selected the wrong density slice for
+    # ne=5000 and made calc_abundance too small by a factor of about 5.6.
+    dens_arr = np.asarray(dens, dtype=float)
+    finite_dens = dens_arr[np.isfinite(dens_arr)]
+    if finite_dens.size == 0:
         return np.nan
-    nearest_density = unique_dens[np.argmin(np.abs(np.log10(unique_dens) - np.log10(ne0)))]
+    use_log_density_grid = np.nanmax(finite_dens) <= 20.0 and np.nanmin(finite_dens) >= -5.0
+    density_target = np.log10(ne0) if use_log_density_grid else ne0
+    density_coord = dens_arr if use_log_density_grid else np.maximum(dens_arr, 1.0e-300)
+    if not use_log_density_grid:
+        density_target = np.log10(density_target)
+        density_coord = np.log10(density_coord)
+
+    unique_coord = np.unique(density_coord[np.isfinite(density_coord)])
+    if unique_coord.size == 0:
+        return np.nan
+    nearest_coord = unique_coord[np.argmin(np.abs(unique_coord - density_target))]
     mask = (
         np.isfinite(temps)
-        & np.isfinite(positive_dens)
+        & np.isfinite(density_coord)
         & np.isfinite(vals)
         & (temps > 0)
-        & (positive_dens == nearest_density)
+        & (density_coord == nearest_coord)
         & (vals > 0)
     )
     if mask.sum() >= 2:

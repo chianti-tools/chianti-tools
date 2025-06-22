@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## v0.1.11 — 2025-06-21
+
+### Fixed
+
+- Fixed SH95 density-grid handling in `hbeta_emissivity_from_sh95()` and the
+  recombination grid interpolator.  SH95 density coordinates can be stored as
+  `log10(ne)`, so the interpolation now detects that convention and selects the
+  correct density slice.
+- This fixes the O III `ct.calc_abundance("o_iii", ...)` example that was too
+  small because the wrong H-beta density slice was selected.
+
+### Added
+
+- Added `examples/download_data.py`.
+- Added `examples/equib_like_diagnostics.py`.
+- Added `examples/equib_like_recombination.py`.
+
+### Notes
+
+The new recombination examples mirror pyEQUIB-style call signatures.  The
+recombination helpers remain starter direct-ASCII/TEXT implementations and
+should be validated against pyEQUIB/AtomNeb FITS output for each line.
+
+
 ## v0.1.10 — 2025-06-20
 
 ### Added

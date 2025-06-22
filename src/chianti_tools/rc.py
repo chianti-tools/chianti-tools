@@ -471,12 +471,23 @@ def _interp_grid_coefficient(data, temperature: float, density: float, column: i
     vals = values[:, col]
     T0 = max(float(temperature), 1.0e-300)
     ne0 = max(float(density), 1.0e-300)
-    dens_pos = np.maximum(dens, 1.0e-300)
-    unique_dens = np.unique(dens_pos[np.isfinite(dens_pos)])
-    if unique_dens.size == 0:
+
+    dens_arr = np.asarray(dens, dtype=float)
+    finite_dens = dens_arr[np.isfinite(dens_arr)]
+    if finite_dens.size == 0:
         return np.nan
-    nearest_density = unique_dens[np.argmin(np.abs(np.log10(unique_dens) - np.log10(ne0)))]
-    mask = np.isfinite(temps) & np.isfinite(dens_pos) & np.isfinite(vals) & (temps > 0) & (vals > 0) & (dens_pos == nearest_density)
+    use_log_density_grid = np.nanmax(finite_dens) <= 20.0 and np.nanmin(finite_dens) >= -5.0
+    density_target = np.log10(ne0) if use_log_density_grid else ne0
+    density_coord = dens_arr if use_log_density_grid else np.maximum(dens_arr, 1.0e-300)
+    if not use_log_density_grid:
+        density_target = np.log10(density_target)
+        density_coord = np.log10(density_coord)
+
+    unique_coord = np.unique(density_coord[np.isfinite(density_coord)])
+    if unique_coord.size == 0:
+        return np.nan
+    nearest_coord = unique_coord[np.argmin(np.abs(unique_coord - density_target))]
+    mask = np.isfinite(temps) & np.isfinite(density_coord) & np.isfinite(vals) & (temps > 0) & (vals > 0) & (density_coord == nearest_coord)
     if mask.sum() >= 2:
         order = np.argsort(temps[mask])
         return float(np.interp(np.log10(T0), np.log10(temps[mask][order]), vals[mask][order]))

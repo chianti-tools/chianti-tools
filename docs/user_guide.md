@@ -642,3 +642,45 @@ rc.calc_abund_ne_ii_rl(...)
 These are initial direct-ASCII/TEXT-data convenience functions intended to mirror
 the pyEQUIB Recombination Unit interface.  They should be benchmarked against
 pyEQUIB/AtomNeb FITS outputs for each ion and line before production use.
+
+
+## v0.1.11 abundance and examples update
+
+`calc_abundance()` now handles the SH95 density grid correctly when the grid
+stores `log10(ne)` rather than `ne` itself.  This fixes the O III abundance
+example:
+
+```python
+abundance = ct.calc_abundance(
+    "o_iii",
+    temperature=np.float64(10000.0),
+    density=np.float64(5000.0),
+    line_flux=np.float64(1200.0),
+    atomic_levels="3,4/",
+    level_num=5,
+)
+```
+
+which should now be close to the pyEQUIB result of order:
+
+```text
+4.1e-4
+```
+
+New examples were added:
+
+```text
+examples/download_data.py
+examples/equib_like_diagnostics.py
+examples/equib_like_recombination.py
+```
+
+The recombination example shows pyEQUIB-like calls for:
+
+```text
+He I, He II, C II, C III, N II, N III, O II, Ne II
+```
+
+The recombination helpers are still marked as starter direct-ASCII/TEXT
+interfaces and should be benchmarked line-by-line against pyEQUIB/AtomNeb FITS
+outputs before production use.
