@@ -410,27 +410,163 @@ def _as_array_data(data):
     return np.asarray(data, dtype=float)
 
 
-def _nearest_row_by_wavelength(arr: np.ndarray, wavelength: float | None) -> np.ndarray:
-    """Select a row whose first column is closest to a wavelength."""
+def _field(data, name: str):
+    """Return a field/column from dict-like or structured-array data."""
 
-    arr = np.asarray(arr, dtype=float)
-    if arr.ndim == 1:
-        return arr
-    if arr.ndim != 2 or arr.size == 0:
-        return np.array([], dtype=float)
-    if wavelength is None or arr.shape[1] == 0:
-        return arr[0]
-    w = arr[:, 0]
-    ok = np.isfinite(w)
-    if not np.any(ok):
-        return arr[0]
-    idx_ok = np.where(ok)[0]
-    idx = idx_ok[np.argmin(np.abs(w[idx_ok] - float(wavelength)))]
-    return arr[int(idx)]
+    if isinstance(data, dict) and name in data:
+        return np.asarray(data[name])
+    arr = np.asarray(data)
+    if arr.dtype.names and name in arr.dtype.names:
+        return np.asarray(arr[name])
+    return None
+
+
+def _get_wavelengths(data):
+    for name in ("wavelength", "Wavelength", "wave", "Wave"):
+        val = _field(data, name)
+        if val is not None:
+            return np.asarray(val, dtype=float)
+    arr = _as_array_data(data)
+    if arr.ndim == 2 and arr.shape[1] > 0:
+        return arr[:, 0].astype(float)
+    return np.array([], dtype=float)
+
+
+def _select_index_by_wavelength(data, wavelength: float, tolerance: float = 0.01) -> int:
+    w = _get_wavelengths(data)
+    if w.size == 0:
+        return 0
+    ok = np.where(np.isfinite(w) & (np.abs(w - float(wavelength)) <= tolerance))[0]
+    if ok.size == 0:
+        ok = np.where(np.isfinite(w))[0]
+    if ok.size == 0:
+        return 0
+    return int(ok[np.argmin(np.abs(w[ok] - float(wavelength)))])
+
+
+def _value(data, name: str, idx: int, default=np.nan):
+    col = _field(data, name)
+    if col is not None:
+        try:
+            return col[idx]
+        except Exception:
+            return default
+    # fallback column mapping for numeric rows
+    arr = _as_array_data(data)
+    mapping = {
+        "wavelength": 0, "Wavelength": 0,
+        "a": 1, "b": 2, "c": 3, "d": 4, "f": 5,
+        "br": 7, "BR": 6, "br_a": 1, "br_b": 2, "br_c": 3,
+        "a2": 2, "a4": 3, "a5": 4, "a6": 5,
+    }
+    j = mapping.get(name)
+    if arr.ndim == 2 and j is not None and j < arr.shape[1]:
+        return arr[idx, j]
+    return default
+
+
+def _interp2d_pyequib(tab, x, y, x_tab, y_tab):
+    """Bilinear interpolation matching pyEQUIB's interp_2d behavior."""
+
+    tab = np.asarray(tab, dtype=float)
+    x_tab = np.asarray(x_tab, dtype=float)
+    y_tab = np.asarray(y_tab, dtype=float)
+    x = float(x)
+    y = float(y)
+    # clamp inside range; pyEQUIB restricts before calling in the H/He routines
+    x = min(max(x, min(x_tab)), max(x_tab))
+    y = min(max(y, min(y_tab)), max(y_tab))
+    ix = np.searchsorted(x_tab, x, side="right") - 1
+    iy = np.searchsorted(y_tab, y, side="right") - 1
+    ix = int(np.clip(ix, 0, len(x_tab) - 2))
+    iy = int(np.clip(iy, 0, len(y_tab) - 2))
+    fx = 1.0 - (x - x_tab[ix]) / (x_tab[ix + 1] - x_tab[ix])
+    fy = 1.0 - (y - y_tab[iy]) / (y_tab[iy + 1] - y_tab[iy])
+    return (
+        tab[ix, iy] * fx * fy
+        + tab[ix + 1, iy] * (1.0 - fx) * fy
+        + tab[ix, iy + 1] * fx * (1.0 - fy)
+        + tab[ix + 1, iy + 1] * (1.0 - fx) * (1.0 - fy)
+    )
+
+
+def find_aeff_sh95_column(low_level: int, high_level: int, lev_num: int = 25) -> int:
+    """pyEQUIB/SH95 one-based column location for a transition."""
+
+    count = 2
+    for k in range(int(lev_num), 0, -1):
+        for l in range(1, k):
+            count += 1
+            if k == int(low_level) and l == int(high_level):
+                return count
+    return 0
+
+
+def _sh95_emissivity(data, temperature: float, density: float, low_level: int, high_level: int, temp_grid=None, nlines: int = 130):
+    """SH95 H I/He II emissivity following pyEQUIB's table convention."""
+
+    arr = _as_array_data(data)
+    if isinstance(data, dict):
+        temps = np.asarray(data.get("temperature", []), dtype=float)
+        dens = np.asarray(data.get("density", []), dtype=float)
+        vals = np.asarray(data.get("aeff", []), dtype=float)
+        atomneb_compatible = bool(data.get("atomneb_compatible", False))
+        if vals.ndim == 2 and temps.size == vals.shape[0] and dens.size == vals.shape[0]:
+            arr = np.column_stack([dens, temps, vals]) if not atomneb_compatible else vals
+
+    if arr.ndim != 2:
+        return np.nan
+    # Need row-major shape nrows x columns, where columns include density, T, transitions.
+    if arr.shape[1] < arr.shape[0] and arr.shape[0] in (302,):
+        arr = arr.T
+
+    line1 = find_aeff_sh95_column(low_level, high_level, 25) - 1
+    if line1 <= 0:
+        return np.nan
+    if line1 >= arr.shape[1] and line1 - 2 < arr.shape[1]:
+        # compact data without first two density/T columns
+        line1 -= 2
+        compact = True
+    else:
+        compact = False
+
+    if temp_grid is None:
+        temp_grid = np.array([500., 1000., 3000., 5000., 7500., 10000., 12500., 15000., 20000., 30000.])
+    temp_grid = np.asarray(temp_grid, dtype=float)
+    dens_grid = np.arange(13, dtype=float) + 2.0
+    ems = np.zeros((len(temp_grid), 13), dtype=float)
+
+    nrows = min(int(nlines), arr.shape[0])
+    for i in range(nrows):
+        row = arr[i]
+        if compact:
+            # No density/T in row; cannot reconstruct
+            continue
+        ne = row[0]
+        tt = row[1]
+        loc = np.where(temp_grid == tt)[0]
+        if loc.size == 0:
+            continue
+        tpos = int(loc[0])
+        npos = int(round(np.log10(max(ne, 1.0e-300)) - 2.0))
+        if 0 <= npos < 13 and line1 < row.size:
+            ems[tpos, npos] = row[line1]
+
+    if not np.any(ems > 0) and isinstance(data, dict):
+        # Fallback for compact dictionaries: use previous interpolator with compact column.
+        compact_col = find_aeff_sh95_column(low_level, high_level, 25) - 3
+        return _interp_grid_coefficient(data, temperature, density, column=compact_col)
+
+    teh = min(max(float(temperature), float(temp_grid[0]) * 1.1 if temp_grid[0] == 500 else float(temp_grid[0])), float(temp_grid[-1]))
+    neh = min(max(float(density), 1.1e2), 1.0e14)
+    return float(_interp2d_pyequib(ems, teh, np.log10(neh), temp_grid, dens_grid))
 
 
 def _interp_grid_coefficient(data, temperature: float, density: float, column: int | None = None) -> float:
-    """Interpolate SH95-style compact-grid coefficient data."""
+    """Interpolate compact SH95-like coefficient data.
+
+    This is a fallback for dictionaries returned by read_h_i_aeff()/read_he_ii_aeff().
+    """
 
     if isinstance(data, dict):
         arr = np.asarray(data.get("aeff", data.get("data", [])), dtype=float)
@@ -439,55 +575,44 @@ def _interp_grid_coefficient(data, temperature: float, density: float, column: i
         atomneb_compatible = bool(data.get("atomneb_compatible", False))
     else:
         arr = np.asarray(data, dtype=float)
-        temps = arr[:, 0] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
-        dens = arr[:, 1] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
+        temps = arr[:, 1] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
+        dens = arr[:, 0] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
         atomneb_compatible = arr.ndim == 2 and arr.shape[1] >= 302
 
     if arr.ndim != 2 or arr.size == 0:
         return np.nan
-
     if temps.size != arr.shape[0] or dens.size != arr.shape[0]:
         if arr.shape[1] >= 3:
-            temps = arr[:, 0]
-            dens = arr[:, 1]
+            dens = arr[:, 0]
+            temps = arr[:, 1]
             values = arr[:, 2:]
         else:
             return np.nan
     else:
         values = arr[:, 2:] if atomneb_compatible else arr
 
-    if values.ndim != 2 or values.size == 0:
-        return np.nan
-
     if column is None:
         column = 0
-    # Accept pyEQUIB/AtomNeb one-based-like line numbers by clipping.
     col = int(column)
-    if col >= values.shape[1] and col - 1 >= 0:
-        col = col - 1
-    if col < 0 or col >= values.shape[1]:
+    if col < 0:
+        return np.nan
+    if col >= values.shape[1] and col - 2 >= 0:
+        col -= 2
+    if col >= values.shape[1]:
         return np.nan
 
     vals = values[:, col]
-    T0 = max(float(temperature), 1.0e-300)
-    ne0 = max(float(density), 1.0e-300)
-
-    dens_arr = np.asarray(dens, dtype=float)
-    finite_dens = dens_arr[np.isfinite(dens_arr)]
-    if finite_dens.size == 0:
+    T0 = float(temperature)
+    ne0 = float(density)
+    # Detect density stored as log10 or linear
+    finite = dens[np.isfinite(dens)]
+    if finite.size == 0:
         return np.nan
-    use_log_density_grid = np.nanmax(finite_dens) <= 20.0 and np.nanmin(finite_dens) >= -5.0
-    density_target = np.log10(ne0) if use_log_density_grid else ne0
-    density_coord = dens_arr if use_log_density_grid else np.maximum(dens_arr, 1.0e-300)
-    if not use_log_density_grid:
-        density_target = np.log10(density_target)
-        density_coord = np.log10(density_coord)
-
-    unique_coord = np.unique(density_coord[np.isfinite(density_coord)])
-    if unique_coord.size == 0:
-        return np.nan
-    nearest_coord = unique_coord[np.argmin(np.abs(unique_coord - density_target))]
-    mask = np.isfinite(temps) & np.isfinite(density_coord) & np.isfinite(vals) & (temps > 0) & (vals > 0) & (density_coord == nearest_coord)
+    coord = dens if np.nanmax(finite) <= 20 else np.log10(np.maximum(dens, 1e-300))
+    target = np.log10(ne0)
+    unique = np.unique(coord[np.isfinite(coord)])
+    nearest = unique[np.argmin(np.abs(unique - target))]
+    mask = np.isfinite(temps) & np.isfinite(coord) & np.isfinite(vals) & (coord == nearest) & (vals > 0)
     if mask.sum() >= 2:
         order = np.argsort(temps[mask])
         return float(np.interp(np.log10(T0), np.log10(temps[mask][order]), vals[mask][order]))
@@ -496,69 +621,13 @@ def _interp_grid_coefficient(data, temperature: float, density: float, column: i
     return np.nan
 
 
-def _collection_coefficient(row: np.ndarray, temperature: float) -> float:
-    """Evaluate simple RC-collection coefficient row.
-
-    RC-collection rows generally have ``Wavelength, a, b, c, d, f``.  The
-    effective recombination coefficient parameterization used by the AtomNeb
-    RC collection is approximated here as
-
-        alpha_eff = 1e-14 * a * (T/1e4)^b / (1 + c*(T/1e4)^d) * exp(f*(1-T/1e4))
-
-    When the row does not match that structure, the first positive coefficient
-    after the wavelength is returned as a fallback.
-    """
-
-    row = np.asarray(row, dtype=float).ravel()
-    if row.size >= 6 and np.isfinite(row[1]):
-        t4 = max(float(temperature), 1.0e-300) / 1.0e4
-        a, b, c, d, f = row[1:6]
-        denom = 1.0 + c * (t4 ** d) if np.isfinite(c) and np.isfinite(d) else 1.0
-        if abs(denom) < 1.0e-300:
-            denom = 1.0
-        val = 1.0e-14 * a * (t4 ** b) / denom * np.exp(f * (1.0 - t4))
-        if np.isfinite(val) and val > 0:
-            return float(val)
-    vals = row[1:]
-    vals = vals[np.isfinite(vals) & (vals > 0)]
-    return float(vals[0]) if vals.size else np.nan
-
-
-def _ppb91_coefficient(row: np.ndarray, temperature: float) -> float:
-    """Evaluate a PPB91-style coefficient row with a,b,c,d columns."""
-
-    row = np.asarray(row, dtype=float).ravel()
-    if row.size >= 7:
-        # Wavelength a b c d ...
-        t4 = max(float(temperature), 1.0e-300) / 1.0e4
-        a, b, c, d = row[1:5]
-        val = 1.0e-14 * a * (t4 ** b) / (1.0 + c * (t4 ** d))
-        if np.isfinite(val) and val > 0:
-            return float(val)
-    vals = row[1:]
-    vals = vals[np.isfinite(vals) & (vals > 0)]
-    return float(vals[0]) if vals.size else np.nan
-
-
-def _line_energy_factor(wavelength: float | None) -> float:
-    """Return h*c/lambda in erg, or one when wavelength is unavailable."""
-
-    if wavelength is None or not np.isfinite(float(wavelength)) or float(wavelength) <= 0:
-        return 1.0
-    return HC_ERG_A / float(wavelength)
-
-
 def _emiss_from_alpha(alpha_eff: float, wavelength: float | None) -> float:
-    """Convert effective recombination coefficient to emissivity coefficient."""
-
-    if not np.isfinite(alpha_eff) or alpha_eff <= 0:
-        return np.nan
-    return float(alpha_eff * _line_energy_factor(wavelength))
+    if wavelength is None or not np.isfinite(float(wavelength)) or float(wavelength) <= 0:
+        return float(alpha_eff)
+    return float(alpha_eff * HC_ERG_A / float(wavelength))
 
 
 def _get_hbeta_emissivity(h_i_aeff_data, temperature: float, density: float) -> float:
-    """Use diagnostics H-beta helper to avoid duplicating SH95 indexing."""
-
     from .diagnostics import hbeta_emissivity_from_sh95
     return hbeta_emissivity_from_sh95(h_i_aeff_data, temperature, density)
 
@@ -570,32 +639,85 @@ def _abund_from_emiss(line_flux, line_emiss, h_i_aeff_data, temperature, density
     return float((float(line_flux) / float(hbeta_flux)) * hb / line_emiss)
 
 
-def calc_emiss_he_i_rl(temperature: float, density: float, linenum: int, he_i_aeff_data) -> float:
-    """He I recombination-line emissivity coefficient, pyEQUIB-like API."""
+def _collection_coeff_cii(data, idx: int, temperature: float) -> float:
+    temp4 = float(temperature) / 10000.0
+    a = float(_value(data, "a", idx))
+    b = float(_value(data, "b", idx))
+    c = float(_value(data, "c", idx))
+    d = float(_value(data, "d", idx))
+    f = float(_value(data, "f", idx))
+    return 1.0e-14 * (a * (temp4 ** f)) * (1.0 + b * (1.0 - temp4) + c * (1.0 - temp4) ** 2 + d * (1.0 - temp4) ** 3)
 
-    return _interp_grid_coefficient(he_i_aeff_data, temperature, density, column=int(linenum))
+
+def _ppb91_coeff(data, idx: int, temperature: float, z: float = 3.0, prefer_case_b: bool = True) -> float:
+    temp4 = 1.0e-4 * float(temperature) / (z ** 2)
+    # If multiple rows at same wavelength, caller should choose Case B when available.
+    a = float(_value(data, "a", idx))
+    b = float(_value(data, "b", idx))
+    c = float(_value(data, "c", idx))
+    d = float(_value(data, "d", idx))
+    br = float(_value(data, "br", idx, _value(data, "BR", idx, 1.0)))
+    return 1.0e-13 * z * br * (a * (temp4 ** b)) / (1.0 + c * (temp4 ** d))
+
+
+def _case_b_index(data, wavelength: float, tolerance: float = 0.01) -> int:
+    w = _get_wavelengths(data)
+    idxs = np.where(np.isfinite(w) & (np.abs(w - float(wavelength)) <= tolerance))[0] if w.size else np.array([], dtype=int)
+    if idxs.size == 0:
+        return _select_index_by_wavelength(data, wavelength, tolerance=tolerance)
+    case = _field(data, "case1")
+    if case is not None:
+        for idx in idxs:
+            c = str(case[idx]).strip().upper()
+            if c == "B" or c.endswith("B"):
+                return int(idx)
+    return int(idxs[0])
+
+
+def calc_emiss_he_i_rl(temperature: float, density: float, linenum: int, he_i_aeff_data) -> float:
+    """He I recombination-line emissivity coefficient following pyEQUIB."""
+
+    arr = _as_array_data(he_i_aeff_data)
+    if arr.ndim != 2:
+        return np.nan
+    # pyEQUIB expects a 294 x 46 table: T, ne, then 44 log10 emissivities.
+    if arr.shape[1] < arr.shape[0] and arr.shape[0] == 46:
+        arr = arr.T
+    line1 = int(linenum) - 1
+    if arr.shape[1] <= line1 + 2:
+        return _interp_grid_coefficient(he_i_aeff_data, temperature, density, column=line1)
+    temp_grid = 1000.0 * (np.arange(21, dtype=float) + 5.0)
+    dens_grid = np.arange(14, dtype=float) + 1.0
+    ems = np.zeros((21, 14), dtype=float)
+    for row in arr[:294]:
+        T = row[0]
+        ne = row[1]
+        tpos = int(round((T / 1000.0) - 5.0))
+        npos = int(round(np.log10(max(ne, 1.0e-300)) - 1.0))
+        if 0 <= tpos < 21 and 0 <= npos < 14:
+            ems[tpos, npos] = row[line1 + 2]
+    teh = min(max(float(temperature), 5000.0), 25000.0)
+    neh = min(max(float(density), 1.0e1), 1.0e14)
+    log_emiss = _interp2d_pyequib(ems, teh, np.log10(neh), temp_grid, dens_grid)
+    return float(10.0 ** log_emiss)
 
 
 def calc_abund_he_i_rl(temperature: float, density: float, linenum: int, line_flux: float, he_i_aeff_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
-    emiss = calc_emiss_he_i_rl(temperature, density, linenum, he_i_aeff_data)
-    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+    return _abund_from_emiss(line_flux, calc_emiss_he_i_rl(temperature, density, linenum, he_i_aeff_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
-def calc_emiss_he_ii_rl(temperature: float, density: float, he_ii_aeff_data, column: int = 293, wavelength: float = 4685.64) -> float:
-    """He II 4686 recombination-line emissivity coefficient."""
-
-    alpha = _interp_grid_coefficient(he_ii_aeff_data, temperature, density, column=column)
-    return _emiss_from_alpha(alpha, wavelength) if alpha > 1e-20 else alpha
+def calc_emiss_he_ii_rl(temperature: float, density: float, he_ii_aeff_data) -> float:
+    return _sh95_emissivity(he_ii_aeff_data, temperature, density, 4, 3, temp_grid=np.array([500., 1000., 3000., 5000., 7500., 10000., 12500., 15000., 20000., 30000., 50000., 100000.]), nlines=156)
 
 
 def calc_abund_he_ii_rl(temperature: float, density: float, line_flux: float, he_ii_aeff_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
-    emiss = calc_emiss_he_ii_rl(temperature, density, he_ii_aeff_data)
-    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+    return _abund_from_emiss(line_flux, calc_emiss_he_ii_rl(temperature, density, he_ii_aeff_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
 def calc_emiss_c_ii_rl(temperature: float, density: float, wavelength: float, c_ii_rc_data) -> float:
-    row = _nearest_row_by_wavelength(_as_array_data(c_ii_rc_data), wavelength)
-    return _emiss_from_alpha(_collection_coefficient(row, temperature), wavelength)
+    idx = _select_index_by_wavelength(c_ii_rc_data, wavelength, tolerance=1.5)
+    lamb = float(_get_wavelengths(c_ii_rc_data)[idx]) if _get_wavelengths(c_ii_rc_data).size else float(wavelength)
+    return _emiss_from_alpha(_collection_coeff_cii(c_ii_rc_data, idx, temperature), lamb)
 
 
 def calc_abund_c_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, c_ii_rc_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
@@ -603,49 +725,19 @@ def calc_abund_c_ii_rl(temperature: float, density: float, wavelength: float, li
 
 
 def calc_emiss_c_iii_rl(temperature: float, density: float, wavelength: float, c_iii_rc_data) -> float:
-    row = _nearest_row_by_wavelength(_as_array_data(c_iii_rc_data), wavelength)
-    return _emiss_from_alpha(_ppb91_coefficient(row, temperature), wavelength)
+    idx = _case_b_index(c_iii_rc_data, wavelength, tolerance=0.01)
+    lamb = float(_get_wavelengths(c_iii_rc_data)[idx]) if _get_wavelengths(c_iii_rc_data).size else float(wavelength)
+    return _emiss_from_alpha(_ppb91_coeff(c_iii_rc_data, idx, temperature, z=3.0), lamb)
 
 
 def calc_abund_c_iii_rl(temperature: float, density: float, wavelength: float, line_flux: float, c_iii_rc_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
     return _abund_from_emiss(line_flux, calc_emiss_c_iii_rl(temperature, density, wavelength, c_iii_rc_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
-def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength: float, n_ii_rc_data, n_ii_rc_br=None) -> float:
-    row = _nearest_row_by_wavelength(_as_array_data(n_ii_rc_data), wavelength)
-    emiss = _emiss_from_alpha(_collection_coefficient(row, temperature), wavelength)
-    if n_ii_rc_br is not None:
-        br_row = _nearest_row_by_wavelength(_as_array_data(n_ii_rc_br), wavelength)
-        br_vals = np.asarray(br_row, dtype=float).ravel()[1:]
-        br_vals = br_vals[np.isfinite(br_vals) & (br_vals > 0)]
-        if br_vals.size:
-            emiss *= float(br_vals[0])
-    return emiss
-
-
-def calc_abund_n_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, n_ii_rc_data, h_i_aeff_data, n_ii_rc_br=None, hbeta_flux: float = 100.0) -> float:
-    return _abund_from_emiss(line_flux, calc_emiss_n_ii_rl(temperature, density, wavelength, n_ii_rc_data, n_ii_rc_br=n_ii_rc_br), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
-
-
-def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength: float, o_ii_rc_data, o_ii_rc_br=None) -> float:
-    row = _nearest_row_by_wavelength(_as_array_data(o_ii_rc_data), wavelength)
-    emiss = _emiss_from_alpha(_collection_coefficient(row, temperature), wavelength)
-    if o_ii_rc_br is not None:
-        br_row = _nearest_row_by_wavelength(_as_array_data(o_ii_rc_br), wavelength)
-        br_vals = np.asarray(br_row, dtype=float).ravel()[1:]
-        br_vals = br_vals[np.isfinite(br_vals) & (br_vals > 0)]
-        if br_vals.size:
-            emiss *= float(br_vals[0])
-    return emiss
-
-
-def calc_abund_o_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, o_ii_rc_data, h_i_aeff_data, o_ii_rc_br=None, hbeta_flux: float = 100.0) -> float:
-    return _abund_from_emiss(line_flux, calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br=o_ii_rc_br), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
-
-
 def calc_emiss_n_iii_rl(temperature: float, density: float, wavelength: float, n_iii_rc_data) -> float:
-    row = _nearest_row_by_wavelength(_as_array_data(n_iii_rc_data), wavelength)
-    return _emiss_from_alpha(_ppb91_coefficient(row, temperature), wavelength)
+    idx = _case_b_index(n_iii_rc_data, wavelength, tolerance=0.01)
+    lamb = float(_get_wavelengths(n_iii_rc_data)[idx]) if _get_wavelengths(n_iii_rc_data).size else float(wavelength)
+    return _emiss_from_alpha(_ppb91_coeff(n_iii_rc_data, idx, temperature, z=3.0), lamb)
 
 
 def calc_abund_n_iii_rl(temperature: float, density: float, wavelength: float, line_flux: float, n_iii_rc_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
@@ -653,13 +745,133 @@ def calc_abund_n_iii_rl(temperature: float, density: float, wavelength: float, l
 
 
 def calc_emiss_ne_ii_rl(temperature: float, density: float, wavelength: float, ne_ii_rc_data) -> float:
-    row = _nearest_row_by_wavelength(_as_array_data(ne_ii_rc_data), wavelength)
-    return _emiss_from_alpha(_collection_coefficient(row, temperature), wavelength)
+    idx = _select_index_by_wavelength(ne_ii_rc_data, wavelength, tolerance=0.01)
+    lamb = float(_get_wavelengths(ne_ii_rc_data)[idx]) if _get_wavelengths(ne_ii_rc_data).size else float(wavelength)
+    temp4 = float(temperature) / 10000.0
+    a = float(_value(ne_ii_rc_data, "a", idx))
+    b = float(_value(ne_ii_rc_data, "b", idx))
+    c = float(_value(ne_ii_rc_data, "c", idx))
+    d = float(_value(ne_ii_rc_data, "d", idx))
+    f = float(_value(ne_ii_rc_data, "f", idx))
+    br = float(_value(ne_ii_rc_data, "br", idx, _value(ne_ii_rc_data, "BR", idx, 1.0)))
+    aeff = 1.0e-14 * (a * (temp4 ** f)) * br
+    aeff *= (1.0 + b * (1.0 - temp4) + c * (1.0 - temp4) ** 2 + d * (1.0 - temp4) ** 3)
+    return _emiss_from_alpha(aeff, lamb)
 
 
 def calc_abund_ne_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, ne_ii_rc_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
     return _abund_from_emiss(line_flux, calc_emiss_ne_ii_rl(temperature, density, wavelength, ne_ii_rc_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
-# Short aliases matching pyEQUIB naming style are intentionally not imported
-# into the top level by default; access these through chianti_tools.rc.
+# N II / O II are more complex because the coefficient row is determined by the
+# branching-ratio-line index.  These implementations match the main pyEQUIB
+# logic for the common optical lines and fall back gracefully for incomplete data.
+
+def _n2_coeff_index(loc: int):
+    if 0 <= loc <= 5: return 3
+    if 6 <= loc <= 8: return 5
+    if 9 <= loc <= 14: return 7
+    if loc == 15: return 8
+    if loc == 16: return 10
+    if loc == 17: return 12
+    if loc == 18: return 14
+    if loc == 19: return 16
+    if 20 <= loc <= 25: return 19
+    if 26 <= loc <= 32: return 21
+    if 33 <= loc <= 38: return 23
+    if 39 <= loc <= 44: return 25
+    if 45 <= loc <= 47: return 27
+    if 48 <= loc <= 50: return 29
+    if 51 <= loc <= 56: return 31
+    if 57 <= loc <= 62: return 33
+    if 63 <= loc <= 68: return 35
+    if loc == 69: return 36
+    if 70 <= loc <= 75: return 39
+    if 76 <= loc <= 81: return 41
+    if loc == 82: return 42
+    if 83 <= loc <= 88: return 45
+    if 89 <= loc <= 94: return 47
+    if loc == 95: return 48
+    if loc == 96: return 49
+    return None
+
+
+def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength: float, n_ii_rc_data, n_ii_rc_br=None) -> float:
+    if n_ii_rc_br is None:
+        return np.nan
+    loc = _select_index_by_wavelength(n_ii_rc_br, wavelength, tolerance=0.01)
+    wave = float(_get_wavelengths(n_ii_rc_br)[loc])
+    br = float(_value(n_ii_rc_br, "br", loc, _value(n_ii_rc_br, "BR", loc, 1.0)))
+    temp4 = float(temperature) / 10000.0
+
+    if loc == 97:
+        a0, b0, c0, d0, z0, br0 = 0.108, -0.754, 2.587, 0.719, 2.0, 0.350
+        aeff = 1e-13 * z0 * a0 * (temp4 / z0 ** 2) ** b0 / (1.0 + c0 * (temp4 / z0 ** 2) ** d0) * br0
+    elif loc == 98:
+        a0, b0, c0, d0, z0, br0 = 0.326, -0.754, 2.587, 0.719, 2.0, 0.074
+        aeff = 1e-13 * z0 * a0 * (temp4 / z0 ** 2) ** b0 / (1.0 + c0 * (temp4 / z0 ** 2) ** d0) * br0
+    else:
+        row = _n2_coeff_index(loc)
+        if row is None:
+            return np.nan
+        idx = row - 1
+        a0 = float(_value(n_ii_rc_data, "a", idx))
+        b0 = float(_value(n_ii_rc_data, "b", idx))
+        c0 = float(_value(n_ii_rc_data, "c", idx))
+        aeff = 10.0 ** (a0 + b0 * np.log10(temp4) + c0 * np.log10(temp4) ** 2)
+        aeff *= br
+    return _emiss_from_alpha(aeff, wave)
+
+
+def calc_abund_n_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, n_ii_rc_data, h_i_aeff_data, n_ii_rc_br=None, hbeta_flux: float = 100.0) -> float:
+    return _abund_from_emiss(line_flux, calc_emiss_n_ii_rl(temperature, density, wavelength, n_ii_rc_data, n_ii_rc_br=n_ii_rc_br), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+
+def _interp_o2_a(rowdata, idx, density):
+    log10ne = np.log10(float(density))
+    an = np.array([
+        float(_value(rowdata, "a2", idx)),
+        float(_value(rowdata, "a4", idx)),
+        float(_value(rowdata, "a5", idx)),
+        float(_value(rowdata, "a6", idx)),
+    ])
+    if log10ne <= 2: return an[0]
+    if log10ne <= 4: return an[0] + (an[1] - an[0]) / 2.0 * (log10ne - 2.0)
+    if log10ne <= 5: return an[1] + (an[2] - an[1]) * (log10ne - 4.0)
+    if log10ne <= 6: return an[2] + (an[3] - an[2]) * (log10ne - 5.0)
+    return an[3]
+
+
+def _o2_row_and_br(loc, br_a, br_b, br_c):
+    if 0 <= loc <= 182: return 0, br_b
+    if 183 <= loc <= 218: return 1, br_b
+    if 219 <= loc <= 309: return 3, br_b
+    if 310 <= loc <= 327: return 5, br_a
+    if 328 <= loc <= 357: return 11, br_a
+    if 358 <= loc <= 387: return 13, br_a
+    return None, np.nan
+
+
+def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength: float, o_ii_rc_data, o_ii_rc_br=None) -> float:
+    if o_ii_rc_br is None:
+        return np.nan
+    loc = _select_index_by_wavelength(o_ii_rc_br, wavelength, tolerance=0.01)
+    wave = float(_get_wavelengths(o_ii_rc_br)[loc])
+    br_a = float(_value(o_ii_rc_br, "br_a", loc, 1.0))
+    br_b = float(_value(o_ii_rc_br, "br_b", loc, 1.0))
+    br_c = float(_value(o_ii_rc_br, "br_c", loc, 1.0))
+    row, br = _o2_row_and_br(loc, br_a, br_b, br_c)
+    if row is None:
+        return np.nan
+    temp4 = float(temperature) / 10000.0
+    a = _interp_o2_a(o_ii_rc_data, row, density)
+    b = float(_value(o_ii_rc_data, "b", row))
+    c = float(_value(o_ii_rc_data, "c", row))
+    d = float(_value(o_ii_rc_data, "d", row))
+    aeff = 1.0e-14 * a * temp4 ** b * (1.0 + c * (1.0 - temp4) + d * (1.0 - temp4) ** 2)
+    aeff *= br
+    return _emiss_from_alpha(aeff, wave)
+
+
+def calc_abund_o_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, o_ii_rc_data, h_i_aeff_data, o_ii_rc_br=None, hbeta_flux: float = 100.0) -> float:
+    return _abund_from_emiss(line_flux, calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br=o_ii_rc_br), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)

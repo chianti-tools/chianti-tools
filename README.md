@@ -684,3 +684,27 @@ He I, He II, C II, C III, N II, N III, O II, Ne II
 The recombination helpers are still marked as starter direct-ASCII/TEXT
 interfaces and should be benchmarked line-by-line against pyEQUIB/AtomNeb FITS
 outputs before production use.
+
+
+## v0.1.12 pyEQUIB recombination-formula fixes
+
+This release corrects the recombination-line helper formulas to follow the
+corresponding pyEQUIB routines more closely.
+
+Important fixes:
+
+- H-beta SH95 lookup now uses the pyEQUIB transition-column convention:
+  `find_aeff_sh95_column(4, 2, 25)`.
+- He II 4686 now uses `find_aeff_sh95_column(4, 3, 25)`.
+- He I PFSD12 emissivities are treated as log10 emissivity grids and returned
+  as `10**log_emissivity`, matching pyEQUIB.
+- C II uses the Davey et al./MOCASSIN-style polynomial:
+  `1e-14 * a * T4**f * (1 + b(1-T4) + c(1-T4)^2 + d(1-T4)^3)`.
+- C III, N III, and similar PPB91 lines use:
+  `1e-13 * z * br * a * (T4/z^2)^b / (1 + c*(T4/z^2)^d)`.
+- N II and O II helpers now use branching-ratio line-index logic instead of a
+  simple nearest-row coefficient approximation.
+
+These changes target the benchmark values from the pyEQUIB Recombination Unit,
+including the O III CEL abundance example through the corrected H-beta
+emissivity.

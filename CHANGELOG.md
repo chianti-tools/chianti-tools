@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## v0.1.12 — 2025-06-22
+
+### Fixed
+
+- Corrected H-beta SH95 transition column from the older approximate default to
+  the pyEQUIB convention `find_aeff_sh95_column(4, 2, 25)`.
+- Corrected He II 4686 to use `find_aeff_sh95_column(4, 3, 25)`.
+- Corrected He I PFSD12 emissivity handling: the table values are log10
+  emissivities and the routine now returns `10**log_emissivity`.
+- Replaced approximate C II, C III, N III, N II, O II, and Ne II recombination
+  formulas with pyEQUIB-like expressions and branching-ratio handling.
+- Updated N II and O II helpers to use branching-ratio line-index mappings rather
+  than simple nearest-row coefficient lookup.
+
+### Notes
+
+The recombination helpers are now much closer to pyEQUIB but should still be
+validated against the same AtomNeb FITS/ASCII source files for each target line.
+
+
+
 ## v0.1.11 — 2025-06-21
 
 ### Fixed

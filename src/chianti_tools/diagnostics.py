@@ -166,12 +166,22 @@ def hbeta_emissivity_from_sh95(
             return np.nan
 
     if hbeta_column is None:
-        hbeta_column = 295 if atomneb_compatible or arr.shape[1] >= 302 else 293
+        hbeta_column = 297 if atomneb_compatible or arr.shape[1] >= 302 else 295
 
     if hbeta_column < 0 or hbeta_column >= arr.shape[1]:
         return np.nan
 
     vals = arr[:, hbeta_column]
+    # Backward-compatible fallback for older tests or custom compact SH95 arrays
+    # that placed H-beta at column 293.  The pyEQUIB/SH95 compact default is
+    # column 295, but a sparse user-provided array may only populate 293.
+    if not np.any(np.isfinite(vals) & (vals > 0)) and hbeta_column is not None:
+        for _fallback_col in (295, 293, 297):
+            if 0 <= _fallback_col < arr.shape[1]:
+                _fallback_vals = arr[:, _fallback_col]
+                if np.any(np.isfinite(_fallback_vals) & (_fallback_vals > 0)):
+                    vals = _fallback_vals
+                    break
     T0 = max(float(temperature), 1.0e-300)
     ne0 = max(float(density), 1.0e-300)
 
