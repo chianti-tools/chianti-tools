@@ -23,16 +23,22 @@ def main() -> None:
     h_i_aeff_data = rc.read_h_i_aeff()
 
     # He I and He II grid examples.
-    # Replace these with the corresponding PFSD12/SH95 arrays for production.
-    he_i_aeff_data = rc.read_pfsd12_file(None, "he_i_aeff.dat")["data"] if False else h_i_aeff_data
-    he_ii_aeff_data = rc.read_he_ii_aeff(case="b")
+    # He I PFSD12 file names can vary between rc_data releases, so the helper
+    # searches rc_he_ii_PFSD12 for the 46-column emissivity table.
+    try:
+        he_i_aeff_data = rc.read_he_i_aeff()["aeff"]
+    except Exception as exc:
+        he_i_aeff_data = None
+        print("Skipping He I example; could not find PFSD12 He I table:", exc)
+    he_ii_aeff_data = rc.read_he_ii_aeff(case="b", atomneb_compatible=True)["aeff"]
 
     linenum = 10  # 4471.50 in pyEQUIB examples
     he_i_4471_flux = np.float64(2.104)
-    print("He I emissivity:", rc.calc_emiss_he_i_rl(temperature, density, linenum, he_i_aeff_data))
-    print("N(He+)/N(H+):", rc.calc_abund_he_i_rl(
-        temperature, density, linenum, he_i_4471_flux, he_i_aeff_data, h_i_aeff_data
-    ))
+    if he_i_aeff_data is not None:
+        print("He I emissivity:", rc.calc_emiss_he_i_rl(temperature, density, linenum, he_i_aeff_data))
+        print("N(He+)/N(H+):", rc.calc_abund_he_i_rl(
+            temperature, density, linenum, he_i_4471_flux, he_i_aeff_data, h_i_aeff_data
+        ))
 
     he_ii_4686_flux = np.float64(135.833)
     print("He II emissivity:", rc.calc_emiss_he_ii_rl(temperature, density, he_ii_aeff_data))
@@ -56,13 +62,14 @@ def main() -> None:
         temperature, density, wavelength, np.float64(0.107), c_iii_rc_data, h_i_aeff_data
     ))
 
-    wavelength = np.float64(4442.02)
-    n_ii_rc_data = {"data": np.array([[4442.02, 1.0, 0.0, 0.0, 0.0, 0.0]])}
-    n_ii_rc_br = {"data": np.array([[4442.02, 1.0]])}
-    print("N II emissivity:", rc.calc_emiss_n_ii_rl(temperature, density, wavelength, n_ii_rc_data, n_ii_rc_br))
-    print("N(N2+)/N(H+):", rc.calc_abund_n_ii_rl(
-        temperature, density, wavelength, np.float64(0.017), n_ii_rc_data, h_i_aeff_data, n_ii_rc_br=n_ii_rc_br
-    ))
+    # N II and O II require the full coefficient table plus branching-ratio
+    # table from rc_collection.  The calls are shown here; replace the data
+    # objects with rc_collection N II/O II tables before running them.
+    # wavelength = np.float64(4442.02)
+    # print("N II emissivity:", rc.calc_emiss_n_ii_rl(temperature, density, wavelength, n_ii_rc_data, n_ii_rc_br))
+    # print("N(N2+)/N(H+):", rc.calc_abund_n_ii_rl(
+    #     temperature, density, wavelength, np.float64(0.017), n_ii_rc_data, h_i_aeff_data, n_ii_rc_br=n_ii_rc_br
+    # ))
 
     wavelength = np.float64(4640.64)
     n_iii_rc_data = {"data": np.array([[4640.64, 1.0, 0.0, 0.0, 0.0, 0.0]])}
@@ -71,13 +78,11 @@ def main() -> None:
         temperature, density, wavelength, np.float64(0.245), n_iii_rc_data, h_i_aeff_data
     ))
 
-    wavelength = np.float64(4613.68)
-    o_ii_rc_data = {"data": np.array([[4613.68, 1.0, 0.0, 0.0, 0.0, 0.0]])}
-    o_ii_rc_br = {"data": np.array([[4613.68, 1.0]])}
-    print("O II emissivity:", rc.calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br))
-    print("N(O2+)/N(H+):", rc.calc_abund_o_ii_rl(
-        temperature, density, wavelength, np.float64(0.009), o_ii_rc_data, h_i_aeff_data, o_ii_rc_br=o_ii_rc_br
-    ))
+    # wavelength = np.float64(4613.68)
+    # print("O II emissivity:", rc.calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br))
+    # print("N(O2+)/N(H+):", rc.calc_abund_o_ii_rl(
+    #     temperature, density, wavelength, np.float64(0.009), o_ii_rc_data, h_i_aeff_data, o_ii_rc_br=o_ii_rc_br
+    # ))
 
     wavelength = np.float64(3777.14)
     ne_ii_rc_data = {"data": np.array([[3777.14, 1.0, 0.0, 0.0, 0.0, 0.0]])}

@@ -150,8 +150,8 @@ def hbeta_emissivity_from_sh95(
         atomneb_compatible = bool(h_i_aeff_data.get("atomneb_compatible", False))
     else:
         arr = np.asarray(h_i_aeff_data, dtype=float)
-        temps = arr[:, 0] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
-        dens = arr[:, 1] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
+        dens = arr[:, 0] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
+        temps = arr[:, 1] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
         atomneb_compatible = arr.ndim == 2 and arr.shape[1] >= 302
 
     if arr.ndim != 2 or arr.size == 0:
@@ -159,8 +159,8 @@ def hbeta_emissivity_from_sh95(
 
     if temps.size != arr.shape[0] or dens.size != arr.shape[0]:
         if arr.shape[1] >= 302:
-            temps = arr[:, 0]
-            dens = arr[:, 1]
+            dens = arr[:, 0]
+            temps = arr[:, 1]
             atomneb_compatible = True
         else:
             return np.nan

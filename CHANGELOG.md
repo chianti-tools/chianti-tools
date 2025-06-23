@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.1.13 — 2025-06-23
+
+### Fixed
+
+- Fixed SH95 ASCII row orientation in `read_sh95_file()`: rows are
+  `density, temperature, coefficients...`, not `temperature, density,
+  coefficients...`.
+- This fixes H-beta emissivity selection in `print_ionic()` and
+  `calc_abundance()`.
+- Updated the recombination example to avoid using H I data as a fake He I
+  PFSD12 table.
+
+### Added
+
+- Added `rc.read_he_i_aeff()` to find and read the PFSD12 46-column He I
+  emissivity table from bundled `rc_data`.
+
 ## v0.1.12 — 2025-06-22
 
 ### Fixed

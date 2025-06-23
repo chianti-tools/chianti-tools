@@ -708,3 +708,44 @@ Important fixes:
 These changes target the benchmark values from the pyEQUIB Recombination Unit,
 including the O III CEL abundance example through the corrected H-beta
 emissivity.
+
+
+## v0.1.13 SH95 orientation fix
+
+This release fixes the SH95 row orientation used by `read_h_i_aeff()` and
+`read_he_ii_aeff()`.
+
+The SH95 ASCII source rows are:
+
+```text
+density  temperature  coefficients...
+```
+
+not:
+
+```text
+temperature  density  coefficients...
+```
+
+This fixes the H-beta emissivity used by:
+
+```python
+ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
+ct.calc_abundance("o_iii", ...)
+```
+
+The expected H-beta benchmark at `T=10000 K`, `ne=1000 cm^-3` is again:
+
+```text
+1.237e-25 N(H+) Ne [erg/s]
+```
+
+and the O III abundance example should return near the pyEQUIB value:
+
+```text
+4.1256e-4
+```
+
+A new `rc.read_he_i_aeff()` convenience helper was also added. It searches the
+PFSD12 rc_data folder for the 46-column He I emissivity table used by the
+pyEQUIB He I recombination-line routine.

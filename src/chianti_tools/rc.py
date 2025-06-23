@@ -279,8 +279,12 @@ def read_sh95_file(
     arr = read_numeric_table(path, skip_first=1)
     if ngrid > 0:
         arr = arr[:ngrid, :302] if arr.shape[1] >= 302 else arr[:ngrid, :]
-    temperature = arr[:, 0] if arr.size else np.array([])
-    density = arr[:, 1] if arr.shape[1] >= 2 else np.array([])
+    # SH95 source rows follow the pyEQUIB/AtomNeb convention:
+    #   column 0 = electron density, column 1 = electron temperature.
+    # Earlier versions accidentally swapped these two columns, which selected
+    # the wrong H-beta grid slice and made CEL/RL abundances wrong.
+    density = arr[:, 0] if arr.size else np.array([])
+    temperature = arr[:, 1] if arr.shape[1] >= 2 else np.array([])
     aeff = arr if atomneb_compatible else (arr[:, 2:] if arr.shape[1] >= 3 else np.zeros((arr.shape[0], 0)))
     data = {
         "file": str(path),
@@ -311,6 +315,46 @@ def read_h_i_aeff(
         all_info=all_info,
     )
 
+
+
+
+def read_he_i_aeff(
+    rc_root: str | Path | None = None,
+    filename: str | None = None,
+    all_info: bool = False,
+) -> dict[str, Any]:
+    """Read He I PFSD12 effective recombination emissivity data from ASCII/TEXT.
+
+    The rc_data repository may store PFSD12 source files with different names.
+    When ``filename`` is omitted, this function searches ``rc_he_ii_PFSD12`` for
+    a file containing numeric rows with 46 columns, which is the pyEQUIB/AtomNeb
+    He I emissivity table shape after reading.
+    """
+
+    folder = rc_path(rc_root, "pfsd12")
+    candidates = []
+    if filename is not None:
+        candidates = [folder / filename]
+    else:
+        candidates = sorted([p for p in folder.iterdir() if p.is_file()]) if folder.exists() else []
+    best_path = None
+    best_data = None
+    for path in candidates:
+        try:
+            data = read_numeric_table(path)
+        except Exception:
+            continue
+        if data.ndim == 2 and data.shape[1] >= 46:
+            best_path = path
+            best_data = data[:, :46]
+            break
+    if best_data is None:
+        raise FileNotFoundError(
+            f"Could not find a PFSD12 He I 46-column emissivity table in {folder}. "
+            "Pass filename=... to read_he_i_aeff()."
+        )
+    out = {"file": str(best_path), "aeff": best_data}
+    return out if all_info else {"aeff": best_data}
 
 def read_he_ii_aeff(
     rc_root: str | Path | None = None,
