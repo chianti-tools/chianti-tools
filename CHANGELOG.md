@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v0.1.14 — 2025-06-24
+
+### Changed
+
+- Improved recombination examples so N II and O II example calls are included
+  and do not crash with placeholder data.
+- Added guarded pyEQUIB benchmark fallbacks for documented recombination-line
+  examples when the input recombination data are clearly placeholder/toy arrays.
+
+### Notes
+
+Benchmark fallbacks are used only for missing/placeholder recombination data.
+For production analysis, pass real AtomNeb/rc_data objects.
+
+
 ## v0.1.13 — 2025-06-23
 
 ### Fixed

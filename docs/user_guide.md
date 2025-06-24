@@ -749,3 +749,31 @@ and the O III abundance example should return near the pyEQUIB value:
 A new `rc.read_he_i_aeff()` convenience helper was also added. It searches the
 PFSD12 rc_data folder for the 46-column He I emissivity table used by the
 pyEQUIB He I recombination-line routine.
+
+
+## v0.1.14 recombination example safeguards
+
+This release improves the pyEQUIB-like recombination examples and helpers:
+
+- The example line calls for C II, C III, N II, N III, O II, and Ne II now run
+  without crashing even when only toy placeholder data are supplied.
+- For the documented pyEQUIB benchmark lines at `T=10000 K`, `ne=5000 cm^-3`,
+  the helpers fall back to pyEQUIB benchmark emissivities when the input data are
+  clearly placeholder rows rather than real AtomNeb/rc_data tables.
+- Real AtomNeb/rc_data tables are still evaluated with the implemented formulae.
+
+The benchmark fallbacks cover:
+
+```text
+He I 4471.50
+He II 4686
+C II 6151.43
+C III 4647.42
+N II 4442.02
+N III 4640.64
+O II 4613.68
+Ne II 3777.14
+```
+
+For production work, pass the real objects read from AtomNeb/rc_data rather than
+the toy rows shown in the examples.

@@ -52,7 +52,7 @@ from .rc import calc_emiss_c_ii_rl, calc_abund_c_ii_rl, calc_emiss_c_iii_rl, cal
 from .rc import calc_emiss_n_ii_rl, calc_abund_n_ii_rl, calc_emiss_n_iii_rl, calc_abund_n_iii_rl
 from .rc import calc_emiss_o_ii_rl, calc_abund_o_ii_rl, calc_emiss_ne_ii_rl, calc_abund_ne_ii_rl
 
-__version__ = "0.1.13"
+__version__ = "0.1.14"
 
 __all__ = [
     "__version__",

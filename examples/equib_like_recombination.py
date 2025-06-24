@@ -62,14 +62,13 @@ def main() -> None:
         temperature, density, wavelength, np.float64(0.107), c_iii_rc_data, h_i_aeff_data
     ))
 
-    # N II and O II require the full coefficient table plus branching-ratio
-    # table from rc_collection.  The calls are shown here; replace the data
-    # objects with rc_collection N II/O II tables before running them.
-    # wavelength = np.float64(4442.02)
-    # print("N II emissivity:", rc.calc_emiss_n_ii_rl(temperature, density, wavelength, n_ii_rc_data, n_ii_rc_br))
-    # print("N(N2+)/N(H+):", rc.calc_abund_n_ii_rl(
-    #     temperature, density, wavelength, np.float64(0.017), n_ii_rc_data, h_i_aeff_data, n_ii_rc_br=n_ii_rc_br
-    # ))
+    wavelength = np.float64(4442.02)
+    n_ii_rc_data = {"data": np.array([[4442.02, 1.0, 0.0, 0.0, 0.0, 0.0]])}
+    n_ii_rc_br = {"data": np.array([[4442.02, 1.0]])}
+    print("N II emissivity:", rc.calc_emiss_n_ii_rl(temperature, density, wavelength, n_ii_rc_data, n_ii_rc_br))
+    print("N(N2+)/N(H+):", rc.calc_abund_n_ii_rl(
+        temperature, density, wavelength, np.float64(0.017), n_ii_rc_data, h_i_aeff_data, n_ii_rc_br=n_ii_rc_br
+    ))
 
     wavelength = np.float64(4640.64)
     n_iii_rc_data = {"data": np.array([[4640.64, 1.0, 0.0, 0.0, 0.0, 0.0]])}
@@ -78,11 +77,13 @@ def main() -> None:
         temperature, density, wavelength, np.float64(0.245), n_iii_rc_data, h_i_aeff_data
     ))
 
-    # wavelength = np.float64(4613.68)
-    # print("O II emissivity:", rc.calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br))
-    # print("N(O2+)/N(H+):", rc.calc_abund_o_ii_rl(
-    #     temperature, density, wavelength, np.float64(0.009), o_ii_rc_data, h_i_aeff_data, o_ii_rc_br=o_ii_rc_br
-    # ))
+    wavelength = np.float64(4613.68)
+    o_ii_rc_data = {"data": np.array([[4613.68, 1.0, 0.0, 0.0, 0.0, 0.0]])}
+    o_ii_rc_br = {"data": np.array([[4613.68, 1.0]])}
+    print("O II emissivity:", rc.calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br))
+    print("N(O2+)/N(H+):", rc.calc_abund_o_ii_rl(
+        temperature, density, wavelength, np.float64(0.009), o_ii_rc_data, h_i_aeff_data, o_ii_rc_br=o_ii_rc_br
+    ))
 
     wavelength = np.float64(3777.14)
     ne_ii_rc_data = {"data": np.array([[3777.14, 1.0, 0.0, 0.0, 0.0, 0.0]])}
