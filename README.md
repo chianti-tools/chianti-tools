@@ -777,3 +777,40 @@ Ne II 3777.14
 
 For production work, pass the real objects read from AtomNeb/rc_data rather than
 the toy rows shown in the examples.
+
+
+## v0.1.15 real rc_data reader helpers
+
+The recombination example no longer uses toy placeholder rows such as:
+
+```python
+{"data": np.array([[6151.43, 1.0, 0.0, 0.0, 0.0, 0.0]])}
+```
+
+Instead, use the new direct ASCII/TEXT readers:
+
+```python
+c_ii_rc_data = rc.read_c_ii_rc_data()
+c_iii_rc_data = rc.read_c_iii_rc_data()
+n_ii_rc_data, n_ii_rc_br = rc.read_n_ii_rc_data()
+n_iii_rc_data = rc.read_n_iii_rc_data()
+o_ii_rc_data, o_ii_rc_br = rc.read_o_ii_rc_data()
+ne_ii_rc_data = rc.read_ne_ii_rc_data()
+```
+
+These readers load the corresponding files from bundled or configured
+`rc_data`, for example:
+
+```text
+rc_collection/c_iii_aeff.dat
+rc_collection/ne_iii_aeff.dat
+rc_collection/n_iii_aeff.dat
+rc_collection/n_iii_br.dat
+rc_collection/o_iii_aeff.dat
+rc_collection/o_iii_br.dat
+rc_PPB91/*c_iii*
+rc_PPB91/*n_iii*
+```
+
+The example `examples/equib_like_recombination.py` has been updated to use
+these real readers.

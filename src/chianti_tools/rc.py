@@ -374,6 +374,270 @@ def read_he_ii_aeff(
     )
 
 
+
+
+# -----------------------------------------------------------------------------
+# Direct rc_data readers for pyEQUIB-like recombination examples
+# -----------------------------------------------------------------------------
+
+def _find_existing_file(folder: Path, names: list[str], *, contains: str | None = None) -> Path:
+    """Find an existing file by exact candidate names or substring."""
+
+    for name in names:
+        path = folder / name
+        if path.exists():
+            return path
+    if contains is not None and folder.exists():
+        matches = sorted([p for p in folder.iterdir() if p.is_file() and contains.lower() in p.name.lower()])
+        if matches:
+            return matches[0]
+    tried = ", ".join(names)
+    raise FileNotFoundError(f"Could not find required rc_data file in {folder}. Tried: {tried}")
+
+
+def _parse_numeric_aeff6(path: Path) -> dict[str, Any]:
+    """Parse rows with Wavelength, a, b, c, d, f."""
+
+    arr = read_numeric_table(path)
+    if arr.shape[1] < 6:
+        raise ValueError(f"{path} does not look like a 6-column recombination coefficient table")
+    return {
+        "file": str(path),
+        "wavelength": arr[:, 0],
+        "Wavelength": arr[:, 0],
+        "a": arr[:, 1],
+        "b": arr[:, 2],
+        "c": arr[:, 3],
+        "d": arr[:, 4],
+        "f": arr[:, 5],
+        "data": arr[:, :6],
+    }
+
+
+def _parse_numeric_aeff7(path: Path) -> dict[str, Any]:
+    """Parse rows with Wavelength, a, b, c, d, f, BR."""
+
+    arr = read_numeric_table(path)
+    if arr.shape[1] < 7:
+        raise ValueError(f"{path} does not look like a 7-column recombination coefficient table")
+    return {
+        "file": str(path),
+        "wavelength": arr[:, 0],
+        "Wavelength": arr[:, 0],
+        "a": arr[:, 1],
+        "b": arr[:, 2],
+        "c": arr[:, 3],
+        "d": arr[:, 4],
+        "f": arr[:, 5],
+        "BR": arr[:, 6],
+        "br": arr[:, 6],
+        "data": arr[:, :7],
+    }
+
+
+def _parse_n3_collection(path: Path) -> dict[str, Any]:
+    """Parse compact N III collection coefficients with a, b, c rows."""
+
+    arr = read_numeric_table(path)
+    if arr.shape[1] < 3:
+        raise ValueError(f"{path} does not look like an N III coefficient table")
+    return {"file": str(path), "a": arr[:, 0], "b": arr[:, 1], "c": arr[:, 2], "data": arr[:, :3]}
+
+
+def _parse_o3_collection(path: Path) -> dict[str, Any]:
+    """Parse O III/O II collection coefficient rows from pipe-separated text."""
+
+    rows = []
+    for raw in Path(path).read_text(errors="replace").splitlines()[1:]:
+        s = raw.strip()
+        if not s:
+            continue
+        parts = [p.strip() for p in s.split("|")]
+        if len(parts) < 9:
+            continue
+        rows.append(parts)
+    if not rows:
+        raise ValueError(f"No O II/O III coefficient rows found in {path}")
+    out = {
+        "file": str(path),
+        "Term": np.array([r[0] for r in rows], dtype=object),
+        "case1": np.array([r[1] for r in rows], dtype=object),
+        "Case1": np.array([r[1] for r in rows], dtype=object),
+        "a2": np.array([float(str(r[2]).replace("D", "E")) for r in rows], dtype=float),
+        "a4": np.array([float(str(r[3]).replace("D", "E")) for r in rows], dtype=float),
+        "a5": np.array([float(str(r[4]).replace("D", "E")) for r in rows], dtype=float),
+        "a6": np.array([float(str(r[5]).replace("D", "E")) for r in rows], dtype=float),
+        "b": np.array([float(str(r[6]).replace("D", "E")) for r in rows], dtype=float),
+        "c": np.array([float(str(r[7]).replace("D", "E")) for r in rows], dtype=float),
+        "d": np.array([float(str(r[8]).replace("D", "E")) for r in rows], dtype=float),
+    }
+    out["data"] = np.column_stack([out["a2"], out["a4"], out["a5"], out["a6"], out["b"], out["c"], out["d"]])
+    return out
+
+
+def _parse_br_fixed(path: Path, kind: str) -> dict[str, Any]:
+    """Parse N II/O II branching ratio fixed-width/whitespace files."""
+
+    wavelengths = []
+    br = []
+    br_a = []
+    br_b = []
+    br_c = []
+    for raw in Path(path).read_text(errors="replace").splitlines():
+        s = raw.strip()
+        if not s:
+            continue
+        toks = s.split()
+        if len(toks) < 3:
+            continue
+        nums = []
+        for tok in toks:
+            try:
+                nums.append(float(tok.replace("D", "E").replace("d", "e")))
+            except Exception:
+                pass
+        if len(nums) < 2:
+            continue
+        # In AtomNeb's reduced parser, wavelength is token/number 2.
+        wavelength = nums[1] if len(nums) > 1 else nums[0]
+        wavelengths.append(wavelength)
+        if kind == "n":
+            br.append(nums[-1])
+        else:
+            br_a.append(nums[-3] if len(nums) >= 3 else np.nan)
+            br_b.append(nums[-2] if len(nums) >= 2 else np.nan)
+            br_c.append(nums[-1] if len(nums) >= 1 else np.nan)
+    if not wavelengths:
+        raise ValueError(f"No branching-ratio rows found in {path}")
+    out = {"file": str(path), "wavelength": np.asarray(wavelengths, dtype=float), "Wavelength": np.asarray(wavelengths, dtype=float)}
+    if kind == "n":
+        out["BR"] = np.asarray(br, dtype=float)
+        out["br"] = out["BR"]
+        out["data"] = np.column_stack([out["wavelength"], out["BR"]])
+    else:
+        out["Br_A"] = np.asarray(br_a, dtype=float)
+        out["Br_B"] = np.asarray(br_b, dtype=float)
+        out["Br_C"] = np.asarray(br_c, dtype=float)
+        out["br_a"] = out["Br_A"]
+        out["br_b"] = out["Br_B"]
+        out["br_c"] = out["Br_C"]
+        out["data"] = np.column_stack([out["wavelength"], out["Br_A"], out["Br_B"], out["Br_C"]])
+    return out
+
+
+def _parse_ppb91_table(path: Path, ion_filter: str | None = None) -> dict[str, Any]:
+    """Parse PPB91 pipe/whitespace rows with Ion, Case, Wavelength, a,b,c,d,br,Q,Y."""
+
+    rows = []
+    for raw in Path(path).read_text(errors="replace").splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#") or s.startswith("%"):
+            continue
+        parts = [p.strip() for p in s.split("|")] if "|" in s else re.split(r"\s+", s)
+        if len(parts) < 8:
+            continue
+        ion = parts[0]
+        if ion_filter is not None and ion_filter.lower().replace(" ", "").replace("_", "") not in ion.lower().replace(" ", "").replace("_", ""):
+            # keep rows if filename already matched and Ion field is absent/nonstandard
+            if any(ch.isalpha() for ch in ion):
+                continue
+        try:
+            rows.append(
+                {
+                    "Ion": ion,
+                    "case1": parts[1],
+                    "Case1": parts[1],
+                    "Wavelength": float(parts[2].replace("D", "E").replace("d", "e")),
+                    "a": float(parts[3].replace("D", "E").replace("d", "e")),
+                    "b": float(parts[4].replace("D", "E").replace("d", "e")),
+                    "c": float(parts[5].replace("D", "E").replace("d", "e")),
+                    "d": float(parts[6].replace("D", "E").replace("d", "e")),
+                    "br": float(parts[7].replace("D", "E").replace("d", "e")),
+                }
+            )
+        except Exception:
+            continue
+    if not rows:
+        raise ValueError(f"No PPB91 rows parsed from {path}")
+    out = {"file": str(path)}
+    for key in rows[0]:
+        out[key] = np.asarray([r[key] for r in rows], dtype=object if key in {"Ion", "case1", "Case1"} else float)
+    out["wavelength"] = out["Wavelength"]
+    out["data"] = np.column_stack([out["Wavelength"], out["a"], out["b"], out["c"], out["d"], out["br"]])
+    return out
+
+
+def read_c_ii_rc_data(rc_root: str | Path | None = None) -> dict[str, Any]:
+    """Read C II recombination coefficients from ``rc_collection``.
+
+    The source file is usually named ``c_iii_aeff.dat`` in AtomNeb/rc2atomneb
+    because it tabulates recombination of C++ producing C II lines.
+    """
+
+    folder = rc_path(rc_root, "collection")
+    path = _find_existing_file(folder, ["c_iii_aeff.dat", "c_ii_aeff.dat"], contains="c_iii_aeff")
+    return _parse_numeric_aeff6(path)
+
+
+def read_ne_ii_rc_data(rc_root: str | Path | None = None) -> dict[str, Any]:
+    """Read Ne II recombination coefficients from ``rc_collection``."""
+
+    folder = rc_path(rc_root, "collection")
+    path = _find_existing_file(folder, ["ne_iii_aeff.dat", "ne_ii_aeff.dat"], contains="ne_iii_aeff")
+    return _parse_numeric_aeff7(path)
+
+
+def read_n_ii_rc_data(rc_root: str | Path | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Read N II recombination coefficients and branching ratios.
+
+    Returns ``(n_ii_rc_data, n_ii_rc_br)`` for use with
+    ``calc_emiss_n_ii_rl`` and ``calc_abund_n_ii_rl``.
+    """
+
+    folder = rc_path(rc_root, "collection")
+    coeff = _find_existing_file(folder, ["n_iii_aeff.dat", "n_ii_aeff.dat"], contains="n_iii_aeff")
+    br = _find_existing_file(folder, ["n_iii_br.dat", "n_ii_br.dat"], contains="n_iii_br")
+    return _parse_n3_collection(coeff), _parse_br_fixed(br, "n")
+
+
+def read_o_ii_rc_data(rc_root: str | Path | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Read O II recombination coefficients and branching ratios."""
+
+    folder = rc_path(rc_root, "collection")
+    coeff = _find_existing_file(folder, ["o_iii_aeff.dat", "o_ii_aeff.dat"], contains="o_iii_aeff")
+    br = _find_existing_file(folder, ["o_iii_br.dat", "o_ii_br.dat"], contains="o_iii_br")
+    return _parse_o3_collection(coeff), _parse_br_fixed(br, "o")
+
+
+def read_c_iii_rc_data(rc_root: str | Path | None = None) -> dict[str, Any]:
+    """Read C III PPB91 recombination coefficients."""
+
+    folder = rc_path(rc_root, "ppb91")
+    path = _find_existing_file(folder, ["c_iii_aeff.dat", "c_iii.dat", "c_iii_rc.dat"], contains="c_iii")
+    return _parse_ppb91_table(path, ion_filter="c")
+
+
+def read_n_iii_rc_data(rc_root: str | Path | None = None) -> dict[str, Any]:
+    """Read N III PPB91 recombination coefficients when available.
+
+    If a PPB91 N III file is not present, this searches common FSL13 source
+    tables and raises a clear error.  Full FSL13 line-grid support can be added
+    later if needed.
+    """
+
+    ppb = rc_path(rc_root, "ppb91")
+    try:
+        path = _find_existing_file(ppb, ["n_iii_aeff.dat", "n_iii.dat", "n_iii_rc.dat"], contains="n_iii")
+        return _parse_ppb91_table(path, ion_filter="n")
+    except FileNotFoundError:
+        fsl = rc_path(rc_root, "fsl13")
+        raise FileNotFoundError(
+            f"Could not find PPB91-style N III recombination file in {ppb}. "
+            f"FSL13 data may be present in {fsl}, but read_n_iii_rc_data currently expects PPB91-style coefficients."
+        )
+
+
+
 def read_collection_file(rc_root: str | Path | None, name: str) -> dict[str, Any]:
     """Read one file from ``rc_collection`` as a numeric table."""
 

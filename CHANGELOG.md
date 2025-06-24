@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v0.1.15 — 2025-06-25
+
+### Added
+
+- Added direct ASCII/TEXT rc_data reader helpers:
+  - `rc.read_c_ii_rc_data()`
+  - `rc.read_c_iii_rc_data()`
+  - `rc.read_n_ii_rc_data()`
+  - `rc.read_n_iii_rc_data()`
+  - `rc.read_o_ii_rc_data()`
+  - `rc.read_ne_ii_rc_data()`
+
+### Changed
+
+- Updated `examples/equib_like_recombination.py` to use real rc_data readers
+  instead of toy placeholder coefficient rows.
+
+
 ## v0.1.14 — 2025-06-24
 
 ### Changed
