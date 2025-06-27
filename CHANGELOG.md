@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.1.16 — 2026-06-26
+
+### Added
+
+- Recombination emissivity helpers now auto-load their required rc_data objects
+  when the data argument is omitted.
+- Recombination abundance helpers now auto-load the target recombination data and
+  H I recombination data when omitted.
+- Added `examples/simple_recombination.py`, a concise non-pyEQUIB-style example
+  using automatic data loading.
+
+### Preserved
+
+- Existing explicit-data style remains supported.
+- `examples/equib_like_recombination.py` is kept.
+
 ## v0.1.15 — 2025-06-25
 
 ### Added

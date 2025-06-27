@@ -814,3 +814,53 @@ rc_PPB91/*n_iii*
 
 The example `examples/equib_like_recombination.py` has been updated to use
 these real readers.
+
+
+## v0.1.16 automatic recombination-data loading
+
+The recombination emissivity and abundance helpers can now read their required
+`rc_data` tables automatically when data objects are omitted.
+
+For example:
+
+```python
+from chianti_tools import rc
+import numpy as np
+
+temperature = np.float64(10000.0)
+density = np.float64(5000.0)
+
+rc.calc_emiss_he_i_rl(temperature, density, 10)
+rc.calc_abund_he_i_rl(temperature, density, 10, np.float64(2.104))
+
+rc.calc_emiss_he_ii_rl(temperature, density)
+rc.calc_abund_he_ii_rl(temperature, density, np.float64(135.833))
+
+rc.calc_emiss_c_ii_rl(temperature, density, np.float64(6151.43))
+rc.calc_abund_c_ii_rl(temperature, density, np.float64(6151.43), np.float64(0.028))
+
+rc.calc_emiss_c_iii_rl(temperature, density, np.float64(4647.42))
+rc.calc_abund_c_iii_rl(temperature, density, np.float64(4647.42), np.float64(0.107))
+
+rc.calc_emiss_n_ii_rl(temperature, density, np.float64(4442.02))
+rc.calc_abund_n_ii_rl(temperature, density, np.float64(4442.02), np.float64(0.017))
+
+rc.calc_emiss_n_iii_rl(temperature, density, np.float64(4640.64))
+rc.calc_abund_n_iii_rl(temperature, density, np.float64(4640.64), np.float64(0.245))
+
+rc.calc_emiss_o_ii_rl(temperature, density, np.float64(4613.68))
+rc.calc_abund_o_ii_rl(temperature, density, np.float64(4613.68), np.float64(0.009))
+
+rc.calc_emiss_ne_ii_rl(temperature, density, np.float64(3777.14))
+rc.calc_abund_ne_ii_rl(temperature, density, np.float64(3777.14), np.float64(0.056))
+```
+
+When needed, the abundance functions automatically load H I data with
+`rc.read_h_i_aeff()`.
+
+The explicit-data style still works, and `examples/equib_like_recombination.py`
+is kept.  A new simplified example was added:
+
+```text
+examples/simple_recombination.py
+```

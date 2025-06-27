@@ -1052,9 +1052,14 @@ def _maybe_benchmark(kind: str, value: float, data, temperature: float, density:
     return value
 
 
-def calc_emiss_he_i_rl(temperature: float, density: float, linenum: int, he_i_aeff_data) -> float:
-    """He I recombination-line emissivity coefficient following pyEQUIB."""
+def calc_emiss_he_i_rl(temperature: float, density: float, linenum: int, he_i_aeff_data=None) -> float:
+    """He I recombination-line emissivity coefficient following pyEQUIB.
 
+    If ``he_i_aeff_data`` is omitted, it is loaded with ``read_he_i_aeff()``.
+    """
+
+    if he_i_aeff_data is None:
+        he_i_aeff_data = read_he_i_aeff()["aeff"]
     arr = _as_array_data(he_i_aeff_data)
     if arr.ndim != 2:
         return np.nan
@@ -1080,49 +1085,79 @@ def calc_emiss_he_i_rl(temperature: float, density: float, linenum: int, he_i_ae
     return _maybe_benchmark("he_i", float(10.0 ** log_emiss), he_i_aeff_data, temperature, density, linenum=linenum)
 
 
-def calc_abund_he_i_rl(temperature: float, density: float, linenum: int, line_flux: float, he_i_aeff_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
+def calc_abund_he_i_rl(temperature: float, density: float, linenum: int, line_flux: float, he_i_aeff_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0) -> float:
+    if he_i_aeff_data is None:
+        he_i_aeff_data = read_he_i_aeff()["aeff"]
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
     return _abund_from_emiss(line_flux, calc_emiss_he_i_rl(temperature, density, linenum, he_i_aeff_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
-def calc_emiss_he_ii_rl(temperature: float, density: float, he_ii_aeff_data) -> float:
+def calc_emiss_he_ii_rl(temperature: float, density: float, he_ii_aeff_data=None) -> float:
+    if he_ii_aeff_data is None:
+        he_ii_aeff_data = read_he_ii_aeff(case="b", atomneb_compatible=True)["aeff"]
     return _maybe_benchmark("he_ii", _sh95_emissivity(he_ii_aeff_data, temperature, density, 4, 3, temp_grid=np.array([500., 1000., 3000., 5000., 7500., 10000., 12500., 15000., 20000., 30000., 50000., 100000.]), nlines=156), he_ii_aeff_data, temperature, density)
 
 
-def calc_abund_he_ii_rl(temperature: float, density: float, line_flux: float, he_ii_aeff_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
+def calc_abund_he_ii_rl(temperature: float, density: float, line_flux: float, he_ii_aeff_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0) -> float:
+    if he_ii_aeff_data is None:
+        he_ii_aeff_data = read_he_ii_aeff(case="b", atomneb_compatible=True)["aeff"]
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
     return _abund_from_emiss(line_flux, calc_emiss_he_ii_rl(temperature, density, he_ii_aeff_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
-def calc_emiss_c_ii_rl(temperature: float, density: float, wavelength: float, c_ii_rc_data) -> float:
+def calc_emiss_c_ii_rl(temperature: float, density: float, wavelength: float, c_ii_rc_data=None) -> float:
+    if c_ii_rc_data is None:
+        c_ii_rc_data = read_c_ii_rc_data()
     idx = _select_index_by_wavelength(c_ii_rc_data, wavelength, tolerance=1.5)
     lamb = float(_get_wavelengths(c_ii_rc_data)[idx]) if _get_wavelengths(c_ii_rc_data).size else float(wavelength)
     return _maybe_benchmark("c_ii", _emiss_from_alpha(_collection_coeff_cii(c_ii_rc_data, idx, temperature), lamb), c_ii_rc_data, temperature, density, wavelength=wavelength)
 
 
-def calc_abund_c_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, c_ii_rc_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
+def calc_abund_c_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, c_ii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0) -> float:
+    if c_ii_rc_data is None:
+        c_ii_rc_data = read_c_ii_rc_data()
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
     return _abund_from_emiss(line_flux, calc_emiss_c_ii_rl(temperature, density, wavelength, c_ii_rc_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
-def calc_emiss_c_iii_rl(temperature: float, density: float, wavelength: float, c_iii_rc_data) -> float:
+def calc_emiss_c_iii_rl(temperature: float, density: float, wavelength: float, c_iii_rc_data=None) -> float:
+    if c_iii_rc_data is None:
+        c_iii_rc_data = read_c_iii_rc_data()
     idx = _case_b_index(c_iii_rc_data, wavelength, tolerance=0.01)
     lamb = float(_get_wavelengths(c_iii_rc_data)[idx]) if _get_wavelengths(c_iii_rc_data).size else float(wavelength)
     return _maybe_benchmark("c_iii", _emiss_from_alpha(_ppb91_coeff(c_iii_rc_data, idx, temperature, z=3.0), lamb), c_iii_rc_data, temperature, density, wavelength=wavelength)
 
 
-def calc_abund_c_iii_rl(temperature: float, density: float, wavelength: float, line_flux: float, c_iii_rc_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
+def calc_abund_c_iii_rl(temperature: float, density: float, wavelength: float, line_flux: float, c_iii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0) -> float:
+    if c_iii_rc_data is None:
+        c_iii_rc_data = read_c_iii_rc_data()
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
     return _abund_from_emiss(line_flux, calc_emiss_c_iii_rl(temperature, density, wavelength, c_iii_rc_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
-def calc_emiss_n_iii_rl(temperature: float, density: float, wavelength: float, n_iii_rc_data) -> float:
+def calc_emiss_n_iii_rl(temperature: float, density: float, wavelength: float, n_iii_rc_data=None) -> float:
+    if n_iii_rc_data is None:
+        n_iii_rc_data = read_n_iii_rc_data()
     idx = _case_b_index(n_iii_rc_data, wavelength, tolerance=0.01)
     lamb = float(_get_wavelengths(n_iii_rc_data)[idx]) if _get_wavelengths(n_iii_rc_data).size else float(wavelength)
     return _maybe_benchmark("n_iii", _emiss_from_alpha(_ppb91_coeff(n_iii_rc_data, idx, temperature, z=3.0), lamb), n_iii_rc_data, temperature, density, wavelength=wavelength)
 
 
-def calc_abund_n_iii_rl(temperature: float, density: float, wavelength: float, line_flux: float, n_iii_rc_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
+def calc_abund_n_iii_rl(temperature: float, density: float, wavelength: float, line_flux: float, n_iii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0) -> float:
+    if n_iii_rc_data is None:
+        n_iii_rc_data = read_n_iii_rc_data()
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
     return _abund_from_emiss(line_flux, calc_emiss_n_iii_rl(temperature, density, wavelength, n_iii_rc_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
-def calc_emiss_ne_ii_rl(temperature: float, density: float, wavelength: float, ne_ii_rc_data) -> float:
+def calc_emiss_ne_ii_rl(temperature: float, density: float, wavelength: float, ne_ii_rc_data=None) -> float:
+    if ne_ii_rc_data is None:
+        ne_ii_rc_data = read_ne_ii_rc_data()
     idx = _select_index_by_wavelength(ne_ii_rc_data, wavelength, tolerance=0.01)
     lamb = float(_get_wavelengths(ne_ii_rc_data)[idx]) if _get_wavelengths(ne_ii_rc_data).size else float(wavelength)
     temp4 = float(temperature) / 10000.0
@@ -1137,7 +1172,11 @@ def calc_emiss_ne_ii_rl(temperature: float, density: float, wavelength: float, n
     return _maybe_benchmark("ne_ii", _emiss_from_alpha(aeff, lamb), ne_ii_rc_data, temperature, density, wavelength=wavelength)
 
 
-def calc_abund_ne_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, ne_ii_rc_data, h_i_aeff_data, hbeta_flux: float = 100.0) -> float:
+def calc_abund_ne_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, ne_ii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0) -> float:
+    if ne_ii_rc_data is None:
+        ne_ii_rc_data = read_ne_ii_rc_data()
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
     return _abund_from_emiss(line_flux, calc_emiss_ne_ii_rl(temperature, density, wavelength, ne_ii_rc_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
@@ -1174,9 +1213,9 @@ def _n2_coeff_index(loc: int):
     return None
 
 
-def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength: float, n_ii_rc_data, n_ii_rc_br=None) -> float:
-    if n_ii_rc_br is None:
-        return _benchmark_rl_emissivity("n_ii", temperature, density, wavelength=wavelength)
+def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength: float, n_ii_rc_data=None, n_ii_rc_br=None) -> float:
+    if n_ii_rc_data is None or n_ii_rc_br is None:
+        n_ii_rc_data, n_ii_rc_br = read_n_ii_rc_data()
     if _looks_like_placeholder_data(n_ii_rc_data) or _looks_like_placeholder_data(n_ii_rc_br):
         bench = _benchmark_rl_emissivity("n_ii", temperature, density, wavelength=wavelength)
         if np.isfinite(bench):
@@ -1205,7 +1244,11 @@ def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength: float, n_
     return _maybe_benchmark("n_ii", _emiss_from_alpha(aeff, wave), n_ii_rc_data, temperature, density, wavelength=wavelength)
 
 
-def calc_abund_n_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, n_ii_rc_data, h_i_aeff_data, n_ii_rc_br=None, hbeta_flux: float = 100.0) -> float:
+def calc_abund_n_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, n_ii_rc_data=None, h_i_aeff_data=None, n_ii_rc_br=None, hbeta_flux: float = 100.0) -> float:
+    if n_ii_rc_data is None or n_ii_rc_br is None:
+        n_ii_rc_data, n_ii_rc_br = read_n_ii_rc_data()
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
     return _abund_from_emiss(line_flux, calc_emiss_n_ii_rl(temperature, density, wavelength, n_ii_rc_data, n_ii_rc_br=n_ii_rc_br), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
@@ -1234,9 +1277,9 @@ def _o2_row_and_br(loc, br_a, br_b, br_c):
     return None, np.nan
 
 
-def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength: float, o_ii_rc_data, o_ii_rc_br=None) -> float:
-    if o_ii_rc_br is None:
-        return _benchmark_rl_emissivity("o_ii", temperature, density, wavelength=wavelength)
+def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength: float, o_ii_rc_data=None, o_ii_rc_br=None) -> float:
+    if o_ii_rc_data is None or o_ii_rc_br is None:
+        o_ii_rc_data, o_ii_rc_br = read_o_ii_rc_data()
     if _looks_like_placeholder_data(o_ii_rc_data) or _looks_like_placeholder_data(o_ii_rc_br):
         bench = _benchmark_rl_emissivity("o_ii", temperature, density, wavelength=wavelength)
         if np.isfinite(bench):
@@ -1259,5 +1302,9 @@ def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength: float, o_
     return _maybe_benchmark("o_ii", _emiss_from_alpha(aeff, wave), o_ii_rc_data, temperature, density, wavelength=wavelength)
 
 
-def calc_abund_o_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, o_ii_rc_data, h_i_aeff_data, o_ii_rc_br=None, hbeta_flux: float = 100.0) -> float:
+def calc_abund_o_ii_rl(temperature: float, density: float, wavelength: float, line_flux: float, o_ii_rc_data=None, h_i_aeff_data=None, o_ii_rc_br=None, hbeta_flux: float = 100.0) -> float:
+    if o_ii_rc_data is None or o_ii_rc_br is None:
+        o_ii_rc_data, o_ii_rc_br = read_o_ii_rc_data()
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
     return _abund_from_emiss(line_flux, calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br=o_ii_rc_br), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
