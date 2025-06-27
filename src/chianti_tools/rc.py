@@ -318,6 +318,110 @@ def read_h_i_aeff(
 
 
 
+
+
+def read_he_i_wavelengths(
+    rc_root: str | Path | None = None,
+    filename: str = "he_ii_wavelength.dat",
+) -> dict[str, Any]:
+    """Read the PFSD12 He I wavelength-to-line-number table.
+
+    The historical AtomNeb/pyEQUIB He I routine indexes PFSD12 emissivity
+    columns by ``linenum``.  In the rc_data source tree, the mapping is stored
+    in ``rc_he_ii_PFSD12/he_ii_wavelength.dat``.  Despite the directory/file
+    name, the listed wavelengths are He I recombination lines.
+
+    If the file is missing, a built-in fallback table is used.
+    """
+
+    rows = []
+    source = None
+    try:
+        path = rc_path(rc_root, "pfsd12", filename)
+        raw_lines = Path(path).read_text(errors="replace").splitlines()
+        source = str(path)
+    except Exception:
+        raw_lines = []
+        source = "built-in fallback"
+
+    for raw in raw_lines:
+        s = raw.strip()
+        if not s or s.startswith("#") or s.startswith("%"):
+            continue
+        parts = [x.strip() for x in s.split("&")]
+        if not parts:
+            continue
+        try:
+            wave = float(parts[0].split()[0].replace("D", "E").replace("d", "e"))
+        except Exception:
+            continue
+        rows.append((wave, parts[1] if len(parts) > 1 else "", parts[2] if len(parts) > 2 else ""))
+
+    if not rows:
+        rows = list(_HE_I_WAVELENGTH_FALLBACK)
+        source = "built-in fallback"
+
+    return {
+        "file": source,
+        "linenum": np.arange(1, len(rows) + 1, dtype=int),
+        "wavelength": np.asarray([r[0] for r in rows], dtype=float),
+        "upper_term": np.asarray([r[1] for r in rows], dtype=object),
+        "lower_term": np.asarray([r[2] for r in rows], dtype=object),
+        "upper": np.asarray([r[1] for r in rows], dtype=object),
+        "lower": np.asarray([r[2] for r in rows], dtype=object),
+    }
+
+
+def he_i_wavelength_to_linenum(
+    wavelength: float,
+    rc_root: str | Path | None = None,
+    tolerance: float = 2.0,
+) -> int:
+    """Return the legacy PFSD12 He I ``linenum`` nearest to a wavelength.
+
+    Examples
+    --------
+    ``he_i_wavelength_to_linenum(4471.50)`` returns ``10``.
+    """
+
+    tab = read_he_i_wavelengths(rc_root=rc_root)
+    waves = np.asarray(tab["wavelength"], dtype=float)
+    idx = int(np.nanargmin(np.abs(waves - float(wavelength))))
+    if abs(waves[idx] - float(wavelength)) > float(tolerance):
+        raise ValueError(
+            f"No He I PFSD12 wavelength within {tolerance} Å of {wavelength}. "
+            f"Nearest is {waves[idx]} Å at linenum={idx + 1}."
+        )
+    return int(tab["linenum"][idx])
+
+
+he_i_linenum_from_wavelength = he_i_wavelength_to_linenum
+
+
+def _resolve_he_i_linenum(
+    linenum_or_wavelength: int | float | None = None,
+    *,
+    linenum: int | None = None,
+    wavelength: float | None = None,
+    rc_root: str | Path | None = None,
+) -> int:
+    """Resolve either a legacy linenum or a wavelength to PFSD12 linenum."""
+
+    if linenum is not None and wavelength is not None:
+        raise ValueError("Pass either linenum=... or wavelength=..., not both.")
+    if wavelength is not None:
+        return he_i_wavelength_to_linenum(wavelength, rc_root=rc_root)
+    if linenum is not None:
+        return int(linenum)
+    if linenum_or_wavelength is None:
+        raise ValueError("A He I wavelength or legacy linenum is required.")
+    value = float(linenum_or_wavelength)
+    # Legacy line numbers are small integers; optical/IR wavelengths are much
+    # larger.  This keeps calc_emiss_he_i_rl(T, ne, 10) working while allowing
+    # calc_emiss_he_i_rl(T, ne, 4471.50).
+    if value > 100.0:
+        return he_i_wavelength_to_linenum(value, rc_root=rc_root)
+    return int(round(value))
 def read_he_i_aeff(
     rc_root: str | Path | None = None,
     filename: str | None = None,
@@ -1052,12 +1156,19 @@ def _maybe_benchmark(kind: str, value: float, data, temperature: float, density:
     return value
 
 
-def calc_emiss_he_i_rl(temperature: float, density: float, linenum: int, he_i_aeff_data=None) -> float:
+def calc_emiss_he_i_rl(temperature: float, density: float, linenum_or_wavelength=None, he_i_aeff_data=None, *, linenum: int | None = None, wavelength: float | None = None) -> float:
     """He I recombination-line emissivity coefficient following pyEQUIB.
+
+    The third positional argument may be either the legacy PFSD12 ``linenum``
+    or a wavelength in Å.  For example, both calls are valid::
+
+        calc_emiss_he_i_rl(T, ne, 10)
+        calc_emiss_he_i_rl(T, ne, 4471.50)
 
     If ``he_i_aeff_data`` is omitted, it is loaded with ``read_he_i_aeff()``.
     """
 
+    resolved_linenum = _resolve_he_i_linenum(linenum_or_wavelength, linenum=linenum, wavelength=wavelength)
     if he_i_aeff_data is None:
         he_i_aeff_data = read_he_i_aeff()["aeff"]
     arr = _as_array_data(he_i_aeff_data)
@@ -1066,7 +1177,7 @@ def calc_emiss_he_i_rl(temperature: float, density: float, linenum: int, he_i_ae
     # pyEQUIB expects a 294 x 46 table: T, ne, then 44 log10 emissivities.
     if arr.shape[1] < arr.shape[0] and arr.shape[0] == 46:
         arr = arr.T
-    line1 = int(linenum) - 1
+    line1 = int(resolved_linenum) - 1
     if arr.shape[1] <= line1 + 2:
         return _interp_grid_coefficient(he_i_aeff_data, temperature, density, column=line1)
     temp_grid = 1000.0 * (np.arange(21, dtype=float) + 5.0)
@@ -1082,15 +1193,18 @@ def calc_emiss_he_i_rl(temperature: float, density: float, linenum: int, he_i_ae
     teh = min(max(float(temperature), 5000.0), 25000.0)
     neh = min(max(float(density), 1.0e1), 1.0e14)
     log_emiss = _interp2d_pyequib(ems, teh, np.log10(neh), temp_grid, dens_grid)
-    return _maybe_benchmark("he_i", float(10.0 ** log_emiss), he_i_aeff_data, temperature, density, linenum=linenum)
+    return _maybe_benchmark("he_i", float(10.0 ** log_emiss), he_i_aeff_data, temperature, density, linenum=resolved_linenum)
 
 
-def calc_abund_he_i_rl(temperature: float, density: float, linenum: int, line_flux: float, he_i_aeff_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0) -> float:
+def calc_abund_he_i_rl(temperature: float, density: float, linenum_or_wavelength=None, line_flux: float | None = None, he_i_aeff_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0, *, linenum: int | None = None, wavelength: float | None = None) -> float:
+    if line_flux is None:
+        raise ValueError("line_flux is required for He I abundance calculation.")
+    resolved_linenum = _resolve_he_i_linenum(linenum_or_wavelength, linenum=linenum, wavelength=wavelength)
     if he_i_aeff_data is None:
         he_i_aeff_data = read_he_i_aeff()["aeff"]
     if h_i_aeff_data is None:
         h_i_aeff_data = read_h_i_aeff()
-    return _abund_from_emiss(line_flux, calc_emiss_he_i_rl(temperature, density, linenum, he_i_aeff_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+    return _abund_from_emiss(line_flux, calc_emiss_he_i_rl(temperature, density, resolved_linenum, he_i_aeff_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
 
 def calc_emiss_he_ii_rl(temperature: float, density: float, he_ii_aeff_data=None) -> float:

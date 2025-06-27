@@ -864,3 +864,73 @@ is kept.  A new simplified example was added:
 ```text
 examples/simple_recombination.py
 ```
+
+
+## v0.1.17 He I wavelength input
+
+He I PFSD12 functions now support wavelength input.  The legacy pyEQUIB-style
+one-based `linenum` input is still supported.
+
+Preferred new style:
+
+```python
+rc.calc_emiss_he_i_rl(temperature, density, wavelength=4471.50)
+
+rc.calc_abund_he_i_rl(
+    temperature,
+    density,
+    wavelength=4471.50,
+    line_flux=2.104,
+)
+```
+
+Legacy style still works:
+
+```python
+rc.calc_emiss_he_i_rl(temperature, density, 10)
+rc.calc_abund_he_i_rl(temperature, density, 10, 2.104)
+```
+
+For convenience, a third positional value greater than 100 is interpreted as a
+wavelength:
+
+```python
+rc.calc_emiss_he_i_rl(temperature, density, 4471.50)
+```
+
+The wavelength-to-line-number mapping is read from:
+
+```text
+rc_data/rc_he_ii_PFSD12/he_ii_wavelength.dat
+```
+
+which is the historical AtomNeb/PFSD12 filename for the He I wavelength table.
+If that file is missing, a built-in fallback table is used.  New helpers:
+
+```python
+rc.read_he_i_wavelengths()
+rc.he_i_linenum_from_wavelength(4471.50)
+```
+
+For the common optical lines, the mapping includes:
+
+```text
+4120.84 -> linenum 7
+4387.93 -> linenum 8
+4437.55 -> linenum 9
+4471.50 -> linenum 10
+4713.17 -> linenum 11
+4921.93 -> linenum 12
+5015.68 -> linenum 13
+5047.74 -> linenum 14
+5875.66 -> linenum 15
+6678.16 -> linenum 16
+7065.25 -> linenum 17
+7281.35 -> linenum 18
+```
+
+A new example was added:
+
+```text
+examples/he_i_wavelength_linenum.py
+```

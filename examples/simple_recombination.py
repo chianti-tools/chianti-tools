@@ -23,11 +23,11 @@ def main() -> None:
     temperature = np.float64(10000.0)
     density = np.float64(5000.0)
 
-    linenum = 10  # He I 4471.50 in the pyEQUIB examples
+    he_i_4471 = np.float64(4471.50)
     he_i_4471_flux = np.float64(2.104)
-    print("He I emissivity:", rc.calc_emiss_he_i_rl(temperature, density, linenum))
+    print("He I emissivity:", rc.calc_emiss_he_i_rl(temperature, density, wavelength=he_i_4471))
     print("N(He+)/N(H+):", rc.calc_abund_he_i_rl(
-        temperature, density, linenum, he_i_4471_flux
+        temperature, density, wavelength=he_i_4471, line_flux=he_i_4471_flux
     ))
 
     he_ii_4686_flux = np.float64(135.833)

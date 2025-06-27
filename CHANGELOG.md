@@ -1,6 +1,23 @@
 # CHANGELOG
 
-## v0.1.16 — 2026-06-26
+## v0.1.17 — 2025-06-27
+
+### Added
+
+- Added He I PFSD12 wavelength input support for:
+  - `rc.calc_emiss_he_i_rl(...)`
+  - `rc.calc_abund_he_i_rl(...)`
+- Added `rc.read_he_i_wavelengths()`.
+- Added `rc.he_i_linenum_from_wavelength(...)`.
+- Added `examples/he_i_wavelength_linenum.py`.
+
+### Changed
+
+- Updated `examples/simple_recombination.py` to use He I wavelength input.
+- Kept legacy `linenum` input for pyEQUIB compatibility.
+
+
+## v0.1.16 — 2025-06-26
 
 ### Added
 
