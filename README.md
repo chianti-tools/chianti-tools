@@ -934,3 +934,57 @@ A new example was added:
 ```text
 examples/he_i_wavelength_linenum.py
 ```
+
+
+## v0.1.18 He I source and wavelength selection
+
+He I recombination now uses PFSD13 by default when available:
+
+```python
+rc.calc_emiss_he_i_rl(temperature, density, 4471.50)
+rc.calc_abund_he_i_rl(temperature, density, 4471.50, he_i_4471_flux)
+```
+
+The third argument can be either a wavelength in Angstroms or the legacy
+PFSD-style `linenum`.  Legacy use is preserved:
+
+```python
+rc.calc_emiss_he_i_rl(temperature, density, 10)
+rc.calc_abund_he_i_rl(temperature, density, 10, he_i_4471_flux)
+```
+
+Explicit keyword style is also supported:
+
+```python
+rc.calc_emiss_he_i_rl(temperature, density, wavelength=4471.50)
+rc.calc_emiss_he_i_rl(temperature, density, linenum=10)
+```
+
+Selectable He I sources:
+
+```python
+rc.calc_emiss_he_i_rl(temperature, density, 4471.50, he_i_source="PFSD13")  # default
+rc.calc_emiss_he_i_rl(temperature, density, 4471.50, he_i_source="PFSD12")
+rc.calc_emiss_he_i_rl(temperature, density, 4471.50, he_i_source="S96")
+rc.calc_emiss_he_i_rl(temperature, density, 4471.50, he_i_source="PPB91")
+```
+
+The reader can also be used directly:
+
+```python
+rc.read_he_i_aeff(source="PFSD13")
+rc.read_he_i_aeff(source="PFSD12")
+rc.read_he_i_aeff(source="S96")
+rc.read_he_i_aeff(source="PPB91")
+```
+
+PFSD13/PFSD12 use files such as:
+
+```text
+rc_he_ii_PFSD12/he_ii_aeff_PFSD13.dat
+rc_he_ii_PFSD12/he_ii_aeff_PFSD12.dat
+rc_he_ii_PFSD12/he_ii_wavelength.dat
+```
+
+The historical file/directory names say `he_ii`, but these tables are used for
+He I recombination lines of He+.

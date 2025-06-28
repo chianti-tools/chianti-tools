@@ -7,6 +7,7 @@ from typing import Any
 import shutil
 import urllib.request
 import zipfile
+import re
 
 import numpy as np
 
@@ -16,6 +17,7 @@ RC_SUBDIRS = {
     "ppb91": "rc_PPB91",
     "sh95": "rc_SH95",
     "pfsd12": "rc_he_ii_PFSD12",
+    "s96": "rc_he_ii_S96",
     "fsl13": "rc_n_iii_FSL13",
     "ssb17": "rc_o_iii_SSB17",
 }
@@ -320,6 +322,54 @@ def read_h_i_aeff(
 
 
 
+
+_HE_I_WAVELENGTH_FALLBACK = [
+    (2945.0, "5p^3P", "2s^3S"),
+    (3188.0, "4p^3P", "2s^3S"),
+    (3614.0, "5p^1P", "2s^1S"),
+    (3889.0, "3p^3P", "2s^3S"),
+    (3965.0, "4p^1P", "2s^1S"),
+    (4026.0, "5d^3D", "2p^3P"),
+    (4121.0, "5s^3S", "2p^3P"),
+    (4388.0, "5d^1D", "2p^1P"),
+    (4438.0, "5s^1S", "2p^1P"),
+    (4471.0, "4d^3D", "2p^3P"),
+    (4713.0, "4s^3S", "2p^3P"),
+    (4922.0, "4d^1D", "2p^1P"),
+    (5016.0, "3p^1P", "2s^1S"),
+    (5048.0, "4s^1S", "2p^1P"),
+    (5876.0, "3d^3D", "2p^3P"),
+    (6678.0, "3d^1D", "2p^1P"),
+    (7065.0, "3s^3S", "2p^3P"),
+    (7281.0, "3s^1S", "2p^1P"),
+    (9464.0, "5p^3P", "3s^3S"),
+    (10830.0, "2p^3P", "2s^3S"),
+    (11013.0, "5p^1P", "3s^1S"),
+    (11969.0, "5d^3D", "3p^3P"),
+    (12527.0, "4p^3P", "3s^3S"),
+    (12756.0, "5p^1P", "3d^1D"),
+    (12785.0, "5f^3F", "3d^3D"),
+    (12790.0, "5f^1F", "3d^1D"),
+    (12846.0, "5s^3S", "3p^3P"),
+    (12968.0, "5d^1D", "3p^1P"),
+    (12985.0, "5p^3P", "3d^3D"),
+    (13412.0, "5s^1S", "3p^1P"),
+    (15084.0, "4p^1P", "3s^1S"),
+    (17003.0, "4d^3D", "3p^3P"),
+    (18556.0, "4p^1P", "3d^1D"),
+    (18685.0, "4f^3F", "3d^3D"),
+    (18697.0, "4f^1F", "3d^1D"),
+    (19089.0, "4d^1D", "3p^1P"),
+    (19543.0, "4p^3P", "3d^3D"),
+    (20427.0, "6p^3P", "4s^3S"),
+    (20581.0, "2p^1P", "2s^1S"),
+    (20602.0, "7d^3D", "4p^3P"),
+    (21118.0, "4s^3S", "3p^3P"),
+    (21130.0, "4s^1S", "3p^1P"),
+    (21608.0, "7f^3F", "4d^3D"),
+    (21617.0, "7f^1F", "4d^1D"),
+]
+
 def read_he_i_wavelengths(
     rc_root: str | Path | None = None,
     filename: str = "he_ii_wavelength.dat",
@@ -422,43 +472,102 @@ def _resolve_he_i_linenum(
     if value > 100.0:
         return he_i_wavelength_to_linenum(value, rc_root=rc_root)
     return int(round(value))
+def _normalize_he_i_source(source: str | None = None) -> str:
+    """Normalize selectable He I recombination data source names."""
+
+    if source is None:
+        return "pfsd13"
+    key = str(source).strip().lower().replace("-", "").replace("_", "")
+    aliases = {
+        "pfsd13": "pfsd13",
+        "porter2013": "pfsd13",
+        "pf13": "pfsd13",
+        "pfsd12": "pfsd12",
+        "porter2012": "pfsd12",
+        "pf12": "pfsd12",
+        "s96": "s96",
+        "smits96": "s96",
+        "smits1996": "s96",
+        "ppb91": "ppb91",
+        "ppb": "ppb91",
+        "pequignot1991": "ppb91",
+    }
+    if key not in aliases:
+        raise ValueError("Unknown He I source {!r}. Use PFSD13, PFSD12, S96, or PPB91.".format(source))
+    return aliases[key]
+
+
 def read_he_i_aeff(
     rc_root: str | Path | None = None,
     filename: str | None = None,
+    source: str | None = "PFSD13",
     all_info: bool = False,
 ) -> dict[str, Any]:
-    """Read He I PFSD12 effective recombination emissivity data from ASCII/TEXT.
+    """Read He I recombination emissivity/effective-coefficient data.
 
-    The rc_data repository may store PFSD12 source files with different names.
-    When ``filename`` is omitted, this function searches ``rc_he_ii_PFSD12`` for
-    a file containing numeric rows with 46 columns, which is the pyEQUIB/AtomNeb
-    He I emissivity table shape after reading.
+    Parameters
+    ----------
+    source:
+        He I data source. Supported values are ``"PFSD13"`` (default),
+        ``"PFSD12"``, ``"S96"``, and ``"PPB91"``.  PFSD13/PFSD12 and S96 are
+        log10 emissivity-grid tables compatible with the historical PFSD line
+        numbering.  PPB91 is an analytic coefficient table.
+
+    Notes
+    -----
+    The rc_data folder names use ``he_ii`` historically because these are He I
+    recombination lines of He+.
     """
 
-    folder = rc_path(rc_root, "pfsd12")
-    candidates = []
-    if filename is not None:
-        candidates = [folder / filename]
-    else:
-        candidates = sorted([p for p in folder.iterdir() if p.is_file()]) if folder.exists() else []
-    best_path = None
-    best_data = None
-    for path in candidates:
-        try:
-            data = read_numeric_table(path)
-        except Exception:
-            continue
-        if data.ndim == 2 and data.shape[1] >= 46:
-            best_path = path
-            best_data = data[:, :46]
-            break
-    if best_data is None:
-        raise FileNotFoundError(
-            f"Could not find a PFSD12 He I 46-column emissivity table in {folder}. "
-            "Pass filename=... to read_he_i_aeff()."
-        )
-    out = {"file": str(best_path), "aeff": best_data}
-    return out if all_info else {"aeff": best_data}
+    src = _normalize_he_i_source(source)
+
+    if src in ("pfsd13", "pfsd12"):
+        folder = rc_path(rc_root, "pfsd12")
+        if filename is not None:
+            candidates = [folder / filename]
+        else:
+            preferred = "he_ii_aeff_PFSD13.dat" if src == "pfsd13" else "he_ii_aeff_PFSD12.dat"
+            candidates = [folder / preferred]
+            # Fallback to any matching source-specific 46-column file.
+            if folder.exists():
+                candidates.extend(sorted([p for p in folder.iterdir() if p.is_file() and src.upper() in p.name.upper()]))
+                candidates.extend(sorted([p for p in folder.iterdir() if p.is_file()]))
+
+        best_path = None
+        best_data = None
+        for path in candidates:
+            try:
+                data = read_numeric_table(path)
+            except Exception:
+                continue
+            if data.ndim == 2 and data.shape[1] >= 46:
+                best_path = path
+                best_data = data[:, :46]
+                break
+        if best_data is None:
+            raise FileNotFoundError(
+                f"Could not find a {src.upper()} He I 46-column emissivity table in {folder}. "
+                "Expected he_ii_aeff_PFSD13.dat or he_ii_aeff_PFSD12.dat."
+            )
+        out = {"file": str(best_path), "source": src.upper(), "aeff": best_data, "format": "log_emissivity_grid"}
+        return out if all_info else {"aeff": best_data, "source": src.upper()}
+
+    if src == "s96":
+        folder = rc_path(rc_root, "s96")
+        path = folder / (filename or "RHei_smits1996.dat")
+        data = read_numeric_table(path)
+        if data.ndim != 2 or data.shape[1] < 46:
+            raise ValueError(f"{path} does not look like a 46-column Smits 1996 He I emissivity table.")
+        out = {"file": str(path), "source": "S96", "aeff": data[:, :46], "format": "log_emissivity_grid"}
+        return out if all_info else {"aeff": data[:, :46], "source": "S96"}
+
+    # PPB91 analytic He I table.
+    folder = rc_path(rc_root, "ppb91")
+    path = folder / (filename or "he_ii_aeff.dat")
+    data = _parse_ppb91_table(path, ion_filter="he")
+    data["source"] = "PPB91"
+    return data if all_info else data
+
 
 def read_he_ii_aeff(
     rc_root: str | Path | None = None,
@@ -1156,55 +1265,151 @@ def _maybe_benchmark(kind: str, value: float, data, temperature: float, density:
     return value
 
 
-def calc_emiss_he_i_rl(temperature: float, density: float, linenum_or_wavelength=None, he_i_aeff_data=None, *, linenum: int | None = None, wavelength: float | None = None) -> float:
-    """He I recombination-line emissivity coefficient following pyEQUIB.
+def calc_emiss_he_i_ppb91_rl(temperature: float, density: float, wavelength: float, he_i_ppb91_data=None) -> float:
+    """He I emissivity from PPB91 analytic coefficients."""
 
-    The third positional argument may be either the legacy PFSD12 ``linenum``
-    or a wavelength in Å.  For example, both calls are valid::
+    if he_i_ppb91_data is None:
+        he_i_ppb91_data = read_he_i_aeff(source="PPB91")
+    idx = _case_b_index(he_i_ppb91_data, wavelength, tolerance=0.05)
+    lamb = float(_get_wavelengths(he_i_ppb91_data)[idx]) if _get_wavelengths(he_i_ppb91_data).size else float(wavelength)
+    return _emiss_from_alpha(_ppb91_coeff(he_i_ppb91_data, idx, temperature, z=2.0), lamb)
 
-        calc_emiss_he_i_rl(T, ne, 10)
-        calc_emiss_he_i_rl(T, ne, 4471.50)
 
-    If ``he_i_aeff_data`` is omitted, it is loaded with ``read_he_i_aeff()``.
+def calc_emiss_he_i_rl(
+    temperature: float,
+    density: float,
+    linenum_or_wavelength=None,
+    he_i_aeff_data=None,
+    *,
+    linenum: int | None = None,
+    wavelength: float | None = None,
+    he_i_source: str | None = "PFSD13",
+    source: str | None = None,
+) -> float:
+    """He I recombination-line emissivity coefficient.
+
+    The third positional argument may be either the legacy PFSD ``linenum`` or
+    a wavelength in Å.  If data are omitted, the selected source is loaded
+    automatically.  Default source is PFSD13.
+
+    Examples
+    --------
+    ``calc_emiss_he_i_rl(T, ne, 4471.50)``
+
+    ``calc_emiss_he_i_rl(T, ne, linenum=10)``
+
+    ``calc_emiss_he_i_rl(T, ne, 5875.66, he_i_source="S96")``
     """
 
+    selected_source = source if source is not None else he_i_source
+    src = _normalize_he_i_source(selected_source)
+
     resolved_linenum = _resolve_he_i_linenum(linenum_or_wavelength, linenum=linenum, wavelength=wavelength)
+    resolved_wavelength = wavelength
+    if resolved_wavelength is None and linenum_or_wavelength is not None and float(linenum_or_wavelength) > 100.0:
+        resolved_wavelength = float(linenum_or_wavelength)
+    if resolved_wavelength is None:
+        try:
+            table = read_he_i_wavelengths()
+            idx = int(resolved_linenum) - 1
+            if 0 <= idx < len(table["wavelength"]):
+                resolved_wavelength = float(table["wavelength"][idx])
+        except Exception:
+            resolved_wavelength = np.nan
+
     if he_i_aeff_data is None:
-        he_i_aeff_data = read_he_i_aeff()["aeff"]
+        loaded = read_he_i_aeff(source=src)
+        he_i_aeff_data = loaded.get("aeff", loaded)
+    elif isinstance(he_i_aeff_data, dict) and "source" in he_i_aeff_data:
+        src = _normalize_he_i_source(he_i_aeff_data.get("source"))
+
+    if src == "ppb91":
+        return calc_emiss_he_i_ppb91_rl(temperature, density, float(resolved_wavelength), he_i_aeff_data)
+
     arr = _as_array_data(he_i_aeff_data)
     if arr.ndim != 2:
         return np.nan
-    # pyEQUIB expects a 294 x 46 table: T, ne, then 44 log10 emissivities.
+    # PFSD13/PFSD12: 294 x 46 grid. S96: a smaller 46-column log-emissivity table.
     if arr.shape[1] < arr.shape[0] and arr.shape[0] == 46:
         arr = arr.T
     line1 = int(resolved_linenum) - 1
     if arr.shape[1] <= line1 + 2:
         return _interp_grid_coefficient(he_i_aeff_data, temperature, density, column=line1)
-    temp_grid = 1000.0 * (np.arange(21, dtype=float) + 5.0)
-    dens_grid = np.arange(14, dtype=float) + 1.0
-    ems = np.zeros((21, 14), dtype=float)
-    for row in arr[:294]:
-        T = row[0]
-        ne = row[1]
-        tpos = int(round((T / 1000.0) - 5.0))
-        npos = int(round(np.log10(max(ne, 1.0e-300)) - 1.0))
-        if 0 <= tpos < 21 and 0 <= npos < 14:
-            ems[tpos, npos] = row[line1 + 2]
-    teh = min(max(float(temperature), 5000.0), 25000.0)
-    neh = min(max(float(density), 1.0e1), 1.0e14)
+
+    # Generic log-emissivity-grid interpolation based on the unique T and log10(ne)
+    # values present in the table.  This supports PFSD13/PFSD12 and S96.
+    T_values = np.asarray(arr[:, 0], dtype=float)
+    ne_values = np.asarray(arr[:, 1], dtype=float)
+    logne_values = ne_values if np.nanmax(ne_values) <= 20 else np.log10(np.maximum(ne_values, 1e-300))
+    temp_grid = np.unique(T_values[np.isfinite(T_values)])
+    dens_grid = np.unique(logne_values[np.isfinite(logne_values)])
+    if len(temp_grid) < 2 or len(dens_grid) < 2:
+        # S96 tables may have one density coordinate.  Use nearest-density and
+        # interpolate only in temperature.
+        col = arr[:, line1 + 2]
+        ok = np.isfinite(T_values) & np.isfinite(col)
+        if np.any(ok):
+            order = np.argsort(T_values[ok])
+            log_emiss = np.interp(float(temperature), T_values[ok][order], col[ok][order])
+            return float(10.0 ** log_emiss)
+        return np.nan
+
+    ems = np.full((len(temp_grid), len(dens_grid)), np.nan, dtype=float)
+    for row, T, lgne in zip(arr, T_values, logne_values):
+        ti = np.where(temp_grid == T)[0]
+        ni = np.where(dens_grid == lgne)[0]
+        if ti.size and ni.size and line1 + 2 < len(row):
+            ems[int(ti[0]), int(ni[0])] = row[line1 + 2]
+    # Fill any holes by nearest valid value to avoid nan propagation in sparse grids.
+    if np.any(~np.isfinite(ems)):
+        finite = ems[np.isfinite(ems)]
+        fill = float(finite[0]) if finite.size else np.nan
+        ems = np.where(np.isfinite(ems), ems, fill)
+
+    teh = min(max(float(temperature), float(np.nanmin(temp_grid))), float(np.nanmax(temp_grid)))
+    neh = min(max(float(density), 10.0 ** float(np.nanmin(dens_grid))), 10.0 ** float(np.nanmax(dens_grid)))
     log_emiss = _interp2d_pyequib(ems, teh, np.log10(neh), temp_grid, dens_grid)
     return _maybe_benchmark("he_i", float(10.0 ** log_emiss), he_i_aeff_data, temperature, density, linenum=resolved_linenum)
 
 
-def calc_abund_he_i_rl(temperature: float, density: float, linenum_or_wavelength=None, line_flux: float | None = None, he_i_aeff_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0, *, linenum: int | None = None, wavelength: float | None = None) -> float:
+def calc_abund_he_i_rl(
+    temperature: float,
+    density: float,
+    linenum_or_wavelength=None,
+    line_flux: float | None = None,
+    he_i_aeff_data=None,
+    h_i_aeff_data=None,
+    hbeta_flux: float = 100.0,
+    *,
+    linenum: int | None = None,
+    wavelength: float | None = None,
+    he_i_source: str | None = "PFSD13",
+    source: str | None = None,
+) -> float:
+    """He I ionic abundance from a recombination line.
+
+    Data are loaded automatically when omitted.  Default He I source is PFSD13.
+    """
+
     if line_flux is None:
         raise ValueError("line_flux is required for He I abundance calculation.")
-    resolved_linenum = _resolve_he_i_linenum(linenum_or_wavelength, linenum=linenum, wavelength=wavelength)
+    selected_source = source if source is not None else he_i_source
     if he_i_aeff_data is None:
-        he_i_aeff_data = read_he_i_aeff()["aeff"]
+        loaded = read_he_i_aeff(source=selected_source)
+        he_i_aeff_data = loaded.get("aeff", loaded)
     if h_i_aeff_data is None:
         h_i_aeff_data = read_h_i_aeff()
-    return _abund_from_emiss(line_flux, calc_emiss_he_i_rl(temperature, density, resolved_linenum, he_i_aeff_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+    emiss = calc_emiss_he_i_rl(
+        temperature,
+        density,
+        linenum_or_wavelength,
+        he_i_aeff_data,
+        linenum=linenum,
+        wavelength=wavelength,
+        he_i_source=selected_source,
+    )
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
 
 
 def calc_emiss_he_ii_rl(temperature: float, density: float, he_ii_aeff_data=None) -> float:

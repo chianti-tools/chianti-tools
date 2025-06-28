@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.1.18 — 2025-06-28
+
+### Added
+
+- Added He I data-source selection for recombination emissivity and abundance
+  helpers: `PFSD13`, `PFSD12`, `S96`, and `PPB91`.
+- Added PFSD13 as the default He I source when data objects are omitted.
+- Added direct support for `rc.read_he_i_aeff(source=...)`.
+- Added PPB91 analytic He I helper `rc.calc_emiss_he_i_ppb91_rl(...)`.
+
+### Changed
+
+- He I helper calls can use wavelength or legacy `linenum`.
+- Updated examples to show optional He I source selection.
+
+
 ## v0.1.17 — 2025-06-27
 
 ### Added
