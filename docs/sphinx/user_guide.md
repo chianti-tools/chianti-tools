@@ -988,3 +988,29 @@ rc_he_ii_PFSD12/he_ii_wavelength.dat
 
 The historical file/directory names say `he_ii`, but these tables are used for
 He I recombination lines of He+.
+
+
+## v0.1.19 PPB91 He I correction
+
+The PPB91 parser now uses the final numeric column as the branching/intensity
+factor `br`, matching the AtomNeb/pyEQUIB PPB91 convention.
+
+For example, in:
+
+```text
+He+ | A | 4471.5000 | 0.429 | -0.530 | 1.505 | 0.779 | 0.790 | A | 0.135
+```
+
+the factor used by the emissivity formula is now:
+
+```text
+br = 0.135
+```
+
+not:
+
+```text
+br = 0.790
+```
+
+This fixes the He I PPB91 4471 emissivity, which was too large in v0.1.18.

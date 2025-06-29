@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v0.1.19 — 2025-06-29
+
+### Fixed
+
+- Fixed PPB91 parsing for He I and other PPB91 rows with extra columns.
+- The parser now uses the final numeric column as the PPB91 branching/intensity
+  factor `br`, matching AtomNeb/pyEQUIB behavior.
+- This fixes the He I 4471 PPB91 emissivity, which was too large when the
+  intermediate numeric column was incorrectly used as `br`.
+
+
 ## v0.1.18 — 2025-06-28
 
 ### Added

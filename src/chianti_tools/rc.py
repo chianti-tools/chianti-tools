@@ -739,7 +739,15 @@ def _parse_br_fixed(path: Path, kind: str) -> dict[str, Any]:
 
 
 def _parse_ppb91_table(path: Path, ion_filter: str | None = None) -> dict[str, Any]:
-    """Parse PPB91 pipe/whitespace rows with Ion, Case, Wavelength, a,b,c,d,br,Q,Y."""
+    """Parse PPB91 rows with Ion, Case, Wavelength, a,b,c,d,...,br.
+
+    AtomNeb/pyEQUIB's PPB91 data use the final numeric column as the branching
+    / intensity factor ``br``.  This is important for He I rows such as::
+
+        He+ | A | 4471.5000 | 0.429 | -0.530 | 1.505 | 0.779 | 0.790 | A | 0.135
+
+    where ``0.135`` is the factor needed by the pyEQUIB formula, not ``0.790``.
+    """
 
     rows = []
     for raw in Path(path).read_text(errors="replace").splitlines():
@@ -747,25 +755,36 @@ def _parse_ppb91_table(path: Path, ion_filter: str | None = None) -> dict[str, A
         if not s or s.startswith("#") or s.startswith("%"):
             continue
         parts = [p.strip() for p in s.split("|")] if "|" in s else re.split(r"\s+", s)
-        if len(parts) < 8:
+        if len(parts) < 7:
             continue
         ion = parts[0]
-        if ion_filter is not None and ion_filter.lower().replace(" ", "").replace("_", "") not in ion.lower().replace(" ", "").replace("_", ""):
-            # keep rows if filename already matched and Ion field is absent/nonstandard
-            if any(ch.isalpha() for ch in ion):
+        if ion_filter is not None:
+            norm_filter = ion_filter.lower().replace(" ", "").replace("_", "")
+            norm_ion = ion.lower().replace(" ", "").replace("_", "")
+            if norm_filter not in norm_ion and any(ch.isalpha() for ch in ion):
                 continue
+
+        nums = []
+        for p in parts[2:]:
+            try:
+                nums.append(float(str(p).replace("D", "E").replace("d", "e")))
+            except Exception:
+                pass
+        # Need wavelength, a, b, c, d, br at minimum.
+        if len(nums) < 6:
+            continue
         try:
             rows.append(
                 {
                     "Ion": ion,
-                    "case1": parts[1],
-                    "Case1": parts[1],
-                    "Wavelength": float(parts[2].replace("D", "E").replace("d", "e")),
-                    "a": float(parts[3].replace("D", "E").replace("d", "e")),
-                    "b": float(parts[4].replace("D", "E").replace("d", "e")),
-                    "c": float(parts[5].replace("D", "E").replace("d", "e")),
-                    "d": float(parts[6].replace("D", "E").replace("d", "e")),
-                    "br": float(parts[7].replace("D", "E").replace("d", "e")),
+                    "case1": parts[1] if len(parts) > 1 else "",
+                    "Case1": parts[1] if len(parts) > 1 else "",
+                    "Wavelength": nums[0],
+                    "a": nums[1],
+                    "b": nums[2],
+                    "c": nums[3],
+                    "d": nums[4],
+                    "br": nums[-1],
                 }
             )
         except Exception:
