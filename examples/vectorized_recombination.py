@@ -19,6 +19,10 @@ def main() -> None:
         temperature, density, wavelength=he_wavelengths, line_flux=he_fluxes
     ))
 
+    print("He II emissivities:", rc.calc_emiss_he_ii_rl(
+        temperature, density, wavelength=[4686.0, 3203.17, 6560.09]
+    ))
+
     print("C II emissivities:", rc.calc_emiss_c_ii_rl(
         temperature, density, [6151.43]
     ))

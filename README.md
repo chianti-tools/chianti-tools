@@ -1060,3 +1060,109 @@ rc.calc_abund_ne_ii_rl(temperature, density, [3777.14], line_flux=[0.056])
 ```
 
 Scalar calls continue to work unchanged.
+
+
+## v0.1.21 He II wavelength support
+
+`rc.calc_emiss_he_ii_rl()` now accepts a wavelength.  The default remains the
+legacy 4686 line:
+
+```python
+rc.calc_emiss_he_ii_rl(temperature, density)
+rc.calc_emiss_he_ii_rl(temperature=temperature, wavelength=4686)
+```
+
+Other He II wavelengths are read from:
+
+```text
+rc_PPB91/he_iii_aeff.dat
+```
+
+For example:
+
+```python
+rc.calc_emiss_he_ii_rl(temperature, density, wavelength=3203.17)
+rc.calc_emiss_he_ii_rl(temperature, density, wavelength=6560.09)
+rc.calc_emiss_he_ii_rl(temperature, density, wavelength=[4686, 3203.17, 6560.09])
+```
+
+`rc.calc_abund_he_ii_rl()` also accepts `wavelength=`:
+
+```python
+rc.calc_abund_he_ii_rl(
+    temperature,
+    density,
+    he_ii_flux,
+    wavelength=4686,
+)
+
+rc.calc_abund_he_ii_rl(
+    temperature,
+    density,
+    line_flux=[he_ii_4686_flux, he_ii_3203_flux],
+    wavelength=[4686, 3203.17],
+)
+```
+
+A new helper is available:
+
+```python
+rc.read_he_ii_line_data()
+```
+
+The 4686 default uses the existing SH95 grid for backward-compatible results.
+Non-4686 He II wavelengths use the coefficients in `he_iii_aeff.dat`.
+
+
+## v0.1.22 He II SH95/PPB91 source selection and wavelength lists
+
+He II recombination now supports explicit source selection:
+
+```python
+rc.calc_emiss_he_ii_rl(temperature, density, wavelength=4686, he_ii_source="SH95")
+rc.calc_emiss_he_ii_rl(temperature, density, wavelength=3203.17, he_ii_source="SH95")
+rc.calc_emiss_he_ii_rl(temperature, density, wavelength=3203.17, he_ii_source="PPB91")
+```
+
+Aliases also work:
+
+```python
+rc.calc_emiss_he_ii_rl(temperature, density, wavelength=6560.09, source="SH95")
+rc.calc_abund_he_ii_rl(temperature, density, line_flux=flux, wavelength=6560.09, source="PPB91")
+```
+
+`SH95` is the default source and maps the requested wavelength to the nearest
+hydrogenic He II transition with `n_upper <= 25`, then reads the corresponding
+coefficient from `he_iii_aeff_b.dat` by default.  `PPB91` reads the explicitly
+listed wavelengths in:
+
+```text
+rc_PPB91/he_iii_aeff.dat
+```
+
+New wavelength-list helpers:
+
+```python
+rc.get_he_i_wavelengths(source="PFSD13")
+rc.get_he_i_wavelengths(source="PFSD12")
+rc.get_he_i_wavelengths(source="S96")
+rc.get_he_i_wavelengths(source="PPB91")
+
+rc.get_he_ii_wavelengths(source="SH95")
+rc.get_he_ii_wavelengths(source="PPB91")
+```
+
+Use `return_info=True` to get metadata:
+
+```python
+info = rc.get_he_ii_wavelengths("SH95", return_info=True)
+print(info["wavelength"])
+print(info["upper"])
+print(info["lower"])
+```
+
+The He II transition mapper is also available:
+
+```python
+upper, lower = rc.he_ii_wavelength_to_transition(4686, source="SH95")
+```

@@ -1,5 +1,46 @@
 # CHANGELOG
 
+## v0.1.22 — 2025-07-02
+
+### Added
+
+- Added explicit He II source selection:
+  - `he_ii_source="SH95"` / `source="SH95"`
+  - `he_ii_source="PPB91"` / `source="PPB91"`
+- Added SH95 support for all hydrogenic He II transition wavelengths with
+  `n_upper <= 25`.
+- Added wavelength-list helpers:
+  - `rc.get_he_i_wavelengths(...)`
+  - `rc.available_he_i_wavelengths(...)`
+  - `rc.get_he_ii_wavelengths(...)`
+  - `rc.available_he_ii_wavelengths(...)`
+- Added `rc.he_ii_wavelength_to_transition(...)`.
+
+### Changed
+
+- He II defaults to SH95 source for wavelength-based calculations.
+- PPB91 remains available for the explicitly tabulated `he_iii_aeff.dat`
+  wavelengths.
+
+
+## v0.1.21 — 2025-07-02
+
+### Added
+
+- `rc.calc_emiss_he_ii_rl()` now accepts `wavelength=...`, defaulting to the
+  legacy 4686 line when omitted.
+- `rc.calc_abund_he_ii_rl()` now accepts `wavelength=...`.
+- Added wavelength-array support for He II emissivity and abundance helpers.
+- Added `rc.read_he_ii_line_data()` for `rc_PPB91/he_iii_aeff.dat`.
+
+### Preserved
+
+- The legacy 4686 result still uses the SH95 grid for backward-compatible
+  pyEQUIB-style output.
+- Legacy positional data input for `he_ii_aeff_data` remains supported.
+
+
+
 ## v0.1.20 — 2025-07-01
 
 ### Added

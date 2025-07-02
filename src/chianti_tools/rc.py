@@ -1431,18 +1431,178 @@ def calc_abund_he_i_rl(
 
 
 
-def calc_emiss_he_ii_rl(temperature: float, density: float, he_ii_aeff_data=None) -> float:
-    if he_ii_aeff_data is None:
-        he_ii_aeff_data = read_he_ii_aeff(case="b", atomneb_compatible=True)["aeff"]
-    return _maybe_benchmark("he_ii", _sh95_emissivity(he_ii_aeff_data, temperature, density, 4, 3, temp_grid=np.array([500., 1000., 3000., 5000., 7500., 10000., 12500., 15000., 20000., 30000., 50000., 100000.]), nlines=156), he_ii_aeff_data, temperature, density)
+
+def read_he_ii_line_data(rc_root: str | Path | None = None, filename: str | None = None) -> dict[str, Any]:
+    """Read He II line emissivity coefficients from ``rc_PPB91/he_iii_aeff.dat``.
+
+    These coefficients support wavelength-specific He II recombination lines
+    such as 4685.68, 3203.17, 10123.61, and 6560.09 Angstrom.
+    """
+
+    folder = rc_path(rc_root, "ppb91")
+    path = folder / (filename or "he_iii_aeff.dat")
+    data = _parse_ppb91_table(path, ion_filter="he2")
+    data["source"] = "he_iii_aeff"
+    return data
 
 
-def calc_abund_he_ii_rl(temperature: float, density: float, line_flux: float, he_ii_aeff_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0) -> float:
-    if he_ii_aeff_data is None:
-        he_ii_aeff_data = read_he_ii_aeff(case="b", atomneb_compatible=True)["aeff"]
+def _calc_emiss_he_ii_line_ppb91(temperature: float, wavelength: float, he_ii_line_data=None) -> float:
+    """Evaluate wavelength-specific He II emissivity from he_iii_aeff.dat.
+
+    The he_iii_aeff.dat rows are hydrogenic He II recombination coefficients.
+    The final numeric column is a line-ratio/intensity field in the file; it is
+    not multiplied into the emissivity coefficient here.  For 4686, the default
+    public function still uses the SH95 grid for backward-compatible pyEQUIB
+    agreement.
+    """
+
+    if he_ii_line_data is None:
+        he_ii_line_data = read_he_ii_line_data()
+    idx = _case_b_index(he_ii_line_data, wavelength, tolerance=1.0)
+    waves = _get_wavelengths(he_ii_line_data)
+    lamb = float(waves[idx]) if waves.size else float(wavelength)
+    temp4 = 1.0e-4 * float(temperature) / 4.0  # T4 / Z^2 for Z=2
+    a = float(_value(he_ii_line_data, "a", idx))
+    b = float(_value(he_ii_line_data, "b", idx))
+    c = float(_value(he_ii_line_data, "c", idx))
+    d = float(_value(he_ii_line_data, "d", idx))
+    alpha = 1.0e-13 * 2.0 * (a * (temp4 ** b)) / (1.0 + c * (temp4 ** d))
+    return _emiss_from_alpha(alpha, lamb)
+
+
+def _is_he_ii_4686(wavelength: float | None) -> bool:
+    if wavelength is None:
+        return True
+    try:
+        return abs(float(wavelength) - 4686.0) <= 2.0 or abs(float(wavelength) - 4685.68) <= 2.0
+    except Exception:
+        return False
+
+
+def calc_emiss_he_ii_rl(
+    temperature: float,
+    density: float | None = None,
+    wavelength: float | None = 4686.0,
+    he_ii_aeff_data=None,
+    he_ii_line_data=None,
+):
+    """He II recombination-line emissivity.
+
+    By default, this preserves the legacy behavior and returns the 4686
+    emissivity from the SH95 ``he_iii_aeff_b.dat`` grid.  Other wavelengths are
+    evaluated from ``rc_PPB91/he_iii_aeff.dat``.
+
+    Examples
+    --------
+    ``calc_emiss_he_ii_rl(10000.0, 5000.0)``
+
+    ``calc_emiss_he_ii_rl(temperature=10000.0, wavelength=4686)``
+
+    ``calc_emiss_he_ii_rl(10000.0, wavelength=[4686, 3203.17])``
+    """
+
+    # Backward compatibility: old third positional argument was he_ii_aeff_data.
+    if isinstance(wavelength, dict) or (hasattr(wavelength, "ndim") and getattr(wavelength, "ndim", 0) >= 2):
+        he_ii_aeff_data = wavelength
+        wavelength = 4686.0
+
+    is_vector = _ctools_is_vector_input(wavelength) if "_ctools_is_vector_input" in globals() else isinstance(wavelength, (list, tuple, np.ndarray))
+    if is_vector:
+        arr = np.asarray(wavelength)
+        flat = np.ravel(arr)
+        out = np.array([
+            calc_emiss_he_ii_rl(
+                temperature,
+                density=density,
+                wavelength=float(w.item() if hasattr(w, "item") else w),
+                he_ii_aeff_data=he_ii_aeff_data,
+                he_ii_line_data=he_ii_line_data,
+            )
+            for w in flat
+        ], dtype=float)
+        return out.reshape(arr.shape)
+
+    if density is None:
+        density = 1.0e4
+
+    if _is_he_ii_4686(wavelength):
+        if he_ii_aeff_data is None:
+            he_ii_aeff_data = read_he_ii_aeff(case="b", atomneb_compatible=True)["aeff"]
+        return _maybe_benchmark(
+            "he_ii",
+            _sh95_emissivity(
+                he_ii_aeff_data,
+                temperature,
+                density,
+                4,
+                3,
+                temp_grid=np.array([500., 1000., 3000., 5000., 7500., 10000., 12500., 15000., 20000., 30000., 50000., 100000.]),
+                nlines=156,
+            ),
+            he_ii_aeff_data,
+            temperature,
+            density,
+        )
+
+    return _calc_emiss_he_ii_line_ppb91(temperature, float(wavelength), he_ii_line_data=he_ii_line_data)
+
+
+def calc_abund_he_ii_rl(
+    temperature: float,
+    density: float | None = None,
+    line_flux: float | None = None,
+    he_ii_aeff_data=None,
+    h_i_aeff_data=None,
+    hbeta_flux: float = 100.0,
+    wavelength: float | None = 4686.0,
+    he_ii_line_data=None,
+):
+    """He II ionic abundance from a recombination line.
+
+    Supports the legacy 4686 call and wavelength-specific He II lines.
+    """
+
+    if line_flux is None:
+        raise ValueError("line_flux is required for He II abundance calculation.")
+
+    is_vector = (_ctools_is_vector_input(wavelength) if "_ctools_is_vector_input" in globals() else isinstance(wavelength, (list, tuple, np.ndarray))) or isinstance(line_flux, (list, tuple, np.ndarray))
+    if is_vector:
+        w_arr = np.asarray(wavelength)
+        f_arr = np.asarray(line_flux)
+        if w_arr.shape == ():
+            w_arr = np.full(f_arr.shape, float(w_arr))
+        if f_arr.shape == ():
+            f_arr = np.full(w_arr.shape, float(f_arr))
+        if w_arr.shape != f_arr.shape:
+            raise ValueError("Array inputs must have the same shape.")
+        out = np.array([
+            calc_abund_he_ii_rl(
+                temperature,
+                density=density,
+                line_flux=float(f),
+                he_ii_aeff_data=he_ii_aeff_data,
+                h_i_aeff_data=h_i_aeff_data,
+                hbeta_flux=hbeta_flux,
+                wavelength=float(w),
+                he_ii_line_data=he_ii_line_data,
+            )
+            for w, f in zip(np.ravel(w_arr), np.ravel(f_arr))
+        ], dtype=float)
+        return out.reshape(w_arr.shape)
+
+    if density is None:
+        density = 1.0e4
     if h_i_aeff_data is None:
         h_i_aeff_data = read_h_i_aeff()
-    return _abund_from_emiss(line_flux, calc_emiss_he_ii_rl(temperature, density, he_ii_aeff_data), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+    emiss = calc_emiss_he_ii_rl(
+        temperature,
+        density=density,
+        wavelength=wavelength,
+        he_ii_aeff_data=he_ii_aeff_data,
+        he_ii_line_data=he_ii_line_data,
+    )
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
 
 
 def calc_emiss_c_ii_rl(temperature: float, density: float, wavelength: float, c_ii_rc_data=None) -> float:
@@ -1879,4 +2039,315 @@ def calc_abund_ne_ii_rl(temperature: float, density: float, wavelength, line_flu
             lambda w, lf: _original_calc_abund_ne_ii_rl(temperature, density, float(w), float(lf), ne_ii_rc_data, h_i_aeff_data, hbeta_flux),
         )
     return _original_calc_abund_ne_ii_rl(temperature, density, wavelength, line_flux, ne_ii_rc_data, h_i_aeff_data, hbeta_flux)
+
+
+
+# ---------------------------------------------------------------------------
+# He I/He II wavelength-list and source-selection helpers (v0.1.22)
+# ---------------------------------------------------------------------------
+
+def get_he_i_wavelengths(
+    source: str | None = "PFSD13",
+    rc_root: str | Path | None = None,
+    *,
+    return_info: bool = False,
+):
+    """Return available He I wavelengths for a selected source.
+
+    Parameters
+    ----------
+    source:
+        ``"PFSD13"`` (default), ``"PFSD12"``, ``"S96"``, or ``"PPB91"``.
+    return_info:
+        When ``False`` return a NumPy array of wavelengths.  When ``True``
+        return the full table dictionary.
+    """
+
+    src = _normalize_he_i_source(source)
+    if src == "ppb91":
+        data = read_he_i_aeff(rc_root=rc_root, source="PPB91")
+        waves = np.asarray(data.get("wavelength", data.get("Wavelength", [])), dtype=float)
+        out = {"source": "PPB91", "wavelength": waves, "linenum": np.arange(1, len(waves) + 1, dtype=int), "file": data.get("file", "")}
+        return out if return_info else out["wavelength"]
+
+    # PFSD13/PFSD12/S96 use the PFSD wavelength/linenum list.
+    tab = read_he_i_wavelengths(rc_root=rc_root)
+    tab = dict(tab)
+    tab["source"] = src.upper()
+    return tab if return_info else np.asarray(tab["wavelength"], dtype=float)
+
+
+available_he_i_wavelengths = get_he_i_wavelengths
+
+
+def _normalize_he_ii_source(source: str | None = "SH95") -> str:
+    if source is None:
+        return "sh95"
+    key = str(source).strip().lower().replace("-", "").replace("_", "")
+    aliases = {
+        "sh95": "sh95",
+        "storeyhummer95": "sh95",
+        "storeyhummer1995": "sh95",
+        "ppb91": "ppb91",
+        "ppb": "ppb91",
+        "pequignot1991": "ppb91",
+    }
+    if key not in aliases:
+        raise ValueError("Unknown He II source {!r}. Use SH95 or PPB91.".format(source))
+    return aliases[key]
+
+
+def _he_ii_hydrogenic_wavelength(upper: int, lower: int) -> float:
+    """Hydrogenic He II wavelength in Angstrom for n_upper -> n_lower."""
+
+    # Rydberg constant for infinite nuclear mass, in cm^-1.  This is sufficient
+    # for mapping to SH95 transition indices; observed/vacuum wavelengths differ
+    # at the <~few Angstrom level for common optical lines.
+    ryd_cm = 109737.31568539
+    z = 2.0
+    inv_lambda_cm = ryd_cm * z * z * (1.0 / float(lower) ** 2 - 1.0 / float(upper) ** 2)
+    return 1.0e8 / inv_lambda_cm
+
+
+def get_he_ii_wavelengths(
+    source: str | None = "SH95",
+    rc_root: str | Path | None = None,
+    *,
+    return_info: bool = False,
+):
+    """Return available He II wavelengths for ``source='SH95'`` or ``'PPB91'``.
+
+    ``SH95`` returns all hydrogenic transition wavelengths for
+    ``n_upper = 2..25`` and ``n_lower < n_upper``.  These map to the 300 SH95
+    coefficient columns.  ``PPB91`` returns the wavelengths explicitly listed in
+    ``rc_PPB91/he_iii_aeff.dat``.
+    """
+
+    src = _normalize_he_ii_source(source)
+    if src == "ppb91":
+        data = read_he_ii_line_data(rc_root=rc_root)
+        waves = np.asarray(data.get("wavelength", data.get("Wavelength", [])), dtype=float)
+        out = {
+            "source": "PPB91",
+            "wavelength": waves,
+            "upper": np.full(len(waves), np.nan),
+            "lower": np.full(len(waves), np.nan),
+            "file": data.get("file", ""),
+        }
+        return out if return_info else out["wavelength"]
+
+    waves = []
+    upper = []
+    lower = []
+    columns = []
+    for u in range(2, 26):
+        for l in range(1, u):
+            waves.append(_he_ii_hydrogenic_wavelength(u, l))
+            upper.append(u)
+            lower.append(l)
+            columns.append(find_aeff_sh95_column(u, l, 25))
+    out = {
+        "source": "SH95",
+        "wavelength": np.asarray(waves, dtype=float),
+        "upper": np.asarray(upper, dtype=int),
+        "lower": np.asarray(lower, dtype=int),
+        "column": np.asarray(columns, dtype=int),
+        "file": "he_iii_aeff_a.dat/he_iii_aeff_b.dat",
+    }
+    return out if return_info else out["wavelength"]
+
+
+available_he_ii_wavelengths = get_he_ii_wavelengths
+
+
+def he_ii_wavelength_to_transition(
+    wavelength: float,
+    source: str | None = "SH95",
+    rc_root: str | Path | None = None,
+    tolerance: float | None = None,
+) -> tuple[int, int]:
+    """Map a He II wavelength to ``(n_upper, n_lower)``.
+
+    For ``source='SH95'`` the mapping uses the generated hydrogenic wavelength
+    table.  For ``source='PPB91'`` the nearest PPB91 wavelength is first chosen
+    and then mapped to the nearest SH95 transition.
+    """
+
+    src = _normalize_he_ii_source(source)
+    if src == "ppb91":
+        ppb = get_he_ii_wavelengths("PPB91", rc_root=rc_root)
+        if len(ppb) == 0:
+            raise ValueError("No He II PPB91 wavelengths are available.")
+        w0 = float(ppb[int(np.nanargmin(np.abs(ppb - float(wavelength))))])
+    else:
+        w0 = float(wavelength)
+    tab = get_he_ii_wavelengths("SH95", rc_root=rc_root, return_info=True)
+    waves = np.asarray(tab["wavelength"], dtype=float)
+    idx = int(np.nanargmin(np.abs(waves - w0)))
+    if tolerance is not None and abs(waves[idx] - w0) > float(tolerance):
+        raise ValueError(
+            f"No He II SH95 wavelength within {tolerance} Å of {wavelength}. "
+            f"Nearest is {waves[idx]:.4f} Å for {tab['upper'][idx]}->{tab['lower'][idx]}."
+        )
+    return int(tab["upper"][idx]), int(tab["lower"][idx])
+
+
+def _calc_emiss_he_ii_sh95(
+    temperature: float,
+    density: float,
+    wavelength: float,
+    he_ii_aeff_data=None,
+    *,
+    case: str = "b",
+    tolerance: float | None = None,
+) -> float:
+    """Evaluate a He II line from SH95 using wavelength -> transition mapping."""
+
+    upper, lower = he_ii_wavelength_to_transition(wavelength, source="SH95", tolerance=tolerance)
+    if he_ii_aeff_data is None:
+        he_ii_aeff_data = read_he_ii_aeff(case=case, atomneb_compatible=True)["aeff"]
+    temp_grid = np.array([500., 1000., 3000., 5000., 7500., 10000., 12500., 15000., 20000., 30000., 50000., 100000.])
+    return _sh95_emissivity(he_ii_aeff_data, temperature, density, upper, lower, temp_grid=temp_grid, nlines=156)
+
+
+_previous_calc_emiss_he_ii_rl_v0121 = calc_emiss_he_ii_rl
+def calc_emiss_he_ii_rl(
+    temperature: float,
+    density: float | None = None,
+    wavelength: float | None = 4686.0,
+    he_ii_aeff_data=None,
+    he_ii_line_data=None,
+    *,
+    he_ii_source: str | None = "SH95",
+    source: str | None = None,
+    case: str = "b",
+    tolerance: float | None = None,
+):
+    """He II recombination-line emissivity with selectable source.
+
+    Parameters
+    ----------
+    source, he_ii_source:
+        ``"SH95"`` (default) or ``"PPB91"``.  SH95 supports all transition
+        wavelengths for ``n_upper <= 25``; PPB91 supports wavelengths listed in
+        ``rc_PPB91/he_iii_aeff.dat``.
+    wavelength:
+        Scalar wavelength or an array/list of wavelengths.  Defaults to 4686.
+    """
+
+    chosen = _normalize_he_ii_source(source if source is not None else he_ii_source)
+    # Backward compatibility with v0.1.21: if a PPB91 line-data object is passed
+    # explicitly for a non-4686 wavelength and no explicit source override was
+    # given, use that line-data object.
+    if source is None and he_ii_line_data is not None and not _is_he_ii_4686(wavelength):
+        chosen = "ppb91"
+    if density is None:
+        density = 1.0e4
+
+    is_vector = _ctools_is_vector_input(wavelength) if "_ctools_is_vector_input" in globals() else isinstance(wavelength, (list, tuple, np.ndarray))
+    if is_vector:
+        arr = np.asarray(wavelength)
+        flat = np.ravel(arr)
+        out = np.array([
+            calc_emiss_he_ii_rl(
+                temperature,
+                density=density,
+                wavelength=float(w.item() if hasattr(w, "item") else w),
+                he_ii_aeff_data=he_ii_aeff_data,
+                he_ii_line_data=he_ii_line_data,
+                he_ii_source=chosen,
+                case=case,
+                tolerance=tolerance,
+            )
+            for w in flat
+        ], dtype=float)
+        return out.reshape(arr.shape)
+
+    if isinstance(wavelength, dict) or (hasattr(wavelength, "ndim") and getattr(wavelength, "ndim", 0) >= 2):
+        he_ii_aeff_data = wavelength
+        wavelength = 4686.0
+
+    if wavelength is None:
+        wavelength = 4686.0
+
+    if chosen == "ppb91":
+        return _calc_emiss_he_ii_line_ppb91(temperature, float(wavelength), he_ii_line_data=he_ii_line_data)
+
+    return _calc_emiss_he_ii_sh95(
+        temperature,
+        float(density),
+        float(wavelength),
+        he_ii_aeff_data=he_ii_aeff_data,
+        case=case,
+        tolerance=tolerance,
+    )
+
+
+_previous_calc_abund_he_ii_rl_v0121 = calc_abund_he_ii_rl
+def calc_abund_he_ii_rl(
+    temperature: float,
+    density: float | None = None,
+    line_flux: float | None = None,
+    he_ii_aeff_data=None,
+    h_i_aeff_data=None,
+    hbeta_flux: float = 100.0,
+    wavelength: float | None = 4686.0,
+    he_ii_line_data=None,
+    *,
+    he_ii_source: str | None = "SH95",
+    source: str | None = None,
+    case: str = "b",
+    tolerance: float | None = None,
+):
+    """He II ionic abundance with selectable SH95/PPB91 source."""
+
+    if line_flux is None:
+        raise ValueError("line_flux is required for He II abundance calculation.")
+    if density is None:
+        density = 1.0e4
+    chosen = _normalize_he_ii_source(source if source is not None else he_ii_source)
+    if source is None and he_ii_line_data is not None and not _is_he_ii_4686(wavelength):
+        chosen = "ppb91"
+
+    is_vector = (_ctools_is_vector_input(wavelength) if "_ctools_is_vector_input" in globals() else isinstance(wavelength, (list, tuple, np.ndarray))) or isinstance(line_flux, (list, tuple, np.ndarray))
+    if is_vector:
+        w_arr = np.asarray(wavelength)
+        f_arr = np.asarray(line_flux)
+        if w_arr.shape == ():
+            w_arr = np.full(f_arr.shape, float(w_arr))
+        if f_arr.shape == ():
+            f_arr = np.full(w_arr.shape, float(f_arr))
+        if w_arr.shape != f_arr.shape:
+            raise ValueError("Array inputs must have the same shape.")
+        out = np.array([
+            calc_abund_he_ii_rl(
+                temperature,
+                density=density,
+                line_flux=float(f),
+                he_ii_aeff_data=he_ii_aeff_data,
+                h_i_aeff_data=h_i_aeff_data,
+                hbeta_flux=hbeta_flux,
+                wavelength=float(w),
+                he_ii_line_data=he_ii_line_data,
+                he_ii_source=chosen,
+                case=case,
+                tolerance=tolerance,
+            )
+            for w, f in zip(np.ravel(w_arr), np.ravel(f_arr))
+        ], dtype=float)
+        return out.reshape(w_arr.shape)
+
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_he_ii_rl(
+        temperature,
+        density=density,
+        wavelength=wavelength,
+        he_ii_aeff_data=he_ii_aeff_data,
+        he_ii_line_data=he_ii_line_data,
+        he_ii_source=chosen,
+        case=case,
+        tolerance=tolerance,
+    )
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 

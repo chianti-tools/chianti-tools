@@ -35,6 +35,15 @@ def main() -> None:
     print("N(He2+)/N(H+):", rc.calc_abund_he_ii_rl(
         temperature, density, he_ii_4686_flux
     ))
+    print("He II 3203 emissivity SH95:", rc.calc_emiss_he_ii_rl(
+        temperature=temperature, density=density, wavelength=3203.17, he_ii_source="SH95"
+    ))
+    print("He II 3203 emissivity PPB91:", rc.calc_emiss_he_ii_rl(
+        temperature=temperature, density=density, wavelength=3203.17, he_ii_source="PPB91"
+    ))
+    print("Available He I PFSD13 wavelengths:", rc.get_he_i_wavelengths("PFSD13")[:5], "...")
+    print("Available He II SH95 wavelengths:", rc.get_he_ii_wavelengths("SH95")[:5], "...")
+    print("Available He II PPB91 wavelengths:", rc.get_he_ii_wavelengths("PPB91"))
 
     wavelength = np.float64(6151.43)
     print("C II emissivity:", rc.calc_emiss_c_ii_rl(temperature, density, wavelength))
