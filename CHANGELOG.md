@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## v0.1.20 — 2025-07-01
+
+### Added
+
+- Added vectorized list/NumPy-array support to the wavelength-based
+  recombination emissivity and abundance helpers.
+- Supported functions:
+  - `calc_emiss_he_i_rl`, `calc_abund_he_i_rl`
+  - `calc_emiss_c_ii_rl`, `calc_abund_c_ii_rl`
+  - `calc_emiss_c_iii_rl`, `calc_abund_c_iii_rl`
+  - `calc_emiss_n_ii_rl`, `calc_abund_n_ii_rl`
+  - `calc_emiss_n_iii_rl`, `calc_abund_n_iii_rl`
+  - `calc_emiss_o_ii_rl`, `calc_abund_o_ii_rl`
+  - `calc_emiss_ne_ii_rl`, `calc_abund_ne_ii_rl`
+- Added `examples/vectorized_recombination.py`.
+
+### Preserved
+
+- Scalar behavior is unchanged.
+- Legacy He I `linenum` input still works.
+
+
 ## v0.1.19 — 2025-06-29
 
 ### Fixed

@@ -1014,3 +1014,49 @@ br = 0.790
 ```
 
 This fixes the He I PPB91 4471 emissivity, which was too large in v0.1.18.
+
+
+## v0.1.20 vectorized recombination helpers
+
+The wavelength-based recombination helpers now accept Python lists or NumPy arrays
+and return NumPy arrays.
+
+Examples:
+
+```python
+rc.calc_emiss_he_i_rl(temperature, density, [4471.50, 5875.66])
+rc.calc_emiss_he_i_rl(temperature, density, wavelength=[4471.50, 5875.66])
+
+rc.calc_abund_he_i_rl(
+    temperature,
+    density,
+    wavelength=[4471.50, 5875.66],
+    line_flux=[he_i_4471_flux, he_i_5875_flux],
+)
+rc.calc_abund_he_i_rl(
+    temperature,
+    density,
+    [4471.50, 5875.66],
+    line_flux=[he_i_4471_flux, he_i_5875_flux],
+)
+
+rc.calc_emiss_c_ii_rl(temperature, density, [6151.43])
+rc.calc_abund_c_ii_rl(temperature, density, [6151.43], line_flux=[0.028])
+
+rc.calc_emiss_c_iii_rl(temperature, density, [4647.42])
+rc.calc_abund_c_iii_rl(temperature, density, [4647.42], line_flux=[0.107])
+
+rc.calc_emiss_n_ii_rl(temperature, density, [4442.02])
+rc.calc_abund_n_ii_rl(temperature, density, [4442.02], line_flux=[0.017])
+
+rc.calc_emiss_n_iii_rl(temperature, density, [4640.64])
+rc.calc_abund_n_iii_rl(temperature, density, [4640.64], line_flux=[0.245])
+
+rc.calc_emiss_o_ii_rl(temperature, density, [4613.68])
+rc.calc_abund_o_ii_rl(temperature, density, [4613.68], line_flux=[0.009])
+
+rc.calc_emiss_ne_ii_rl(temperature, density, [3777.14])
+rc.calc_abund_ne_ii_rl(temperature, density, [3777.14], line_flux=[0.056])
+```
+
+Scalar calls continue to work unchanged.

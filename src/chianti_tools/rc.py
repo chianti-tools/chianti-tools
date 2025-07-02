@@ -1646,3 +1646,237 @@ def calc_abund_o_ii_rl(temperature: float, density: float, wavelength: float, li
     if h_i_aeff_data is None:
         h_i_aeff_data = read_h_i_aeff()
     return _abund_from_emiss(line_flux, calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br=o_ii_rc_br), h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+
+# ---------------------------------------------------------------------------
+# Vectorized wrappers for wavelength-based recombination helpers (v0.1.20)
+# ---------------------------------------------------------------------------
+
+def _ctools_is_vector_input(x) -> bool:
+    return isinstance(x, (list, tuple, np.ndarray))
+
+
+def _ctools_vectorize_single(values, scalar_func):
+    arr = np.asarray(values)
+    flat = np.ravel(arr)
+    out = np.array([scalar_func(v.item() if hasattr(v, "item") else v) for v in flat], dtype=float)
+    return out.reshape(arr.shape)
+
+
+def _ctools_vectorize_pair(values1, values2, scalar_func):
+    a1 = np.asarray(values1) if _ctools_is_vector_input(values1) else None
+    a2 = np.asarray(values2) if _ctools_is_vector_input(values2) else None
+    if a1 is not None and a2 is not None:
+        if a1.shape != a2.shape:
+            raise ValueError("Array inputs must have the same shape.")
+        flat1 = np.ravel(a1)
+        flat2 = np.ravel(a2)
+        out = np.array([
+            scalar_func(
+                v1.item() if hasattr(v1, "item") else v1,
+                v2.item() if hasattr(v2, "item") else v2,
+            )
+            for v1, v2 in zip(flat1, flat2)
+        ], dtype=float)
+        return out.reshape(a1.shape)
+    if a1 is not None:
+        flat1 = np.ravel(a1)
+        out = np.array([scalar_func(v1.item() if hasattr(v1, "item") else v1, values2) for v1 in flat1], dtype=float)
+        return out.reshape(a1.shape)
+    if a2 is not None:
+        flat2 = np.ravel(a2)
+        out = np.array([scalar_func(values1, v2.item() if hasattr(v2, "item") else v2) for v2 in flat2], dtype=float)
+        return out.reshape(a2.shape)
+    return scalar_func(values1, values2)
+
+
+_original_calc_emiss_he_i_rl = calc_emiss_he_i_rl
+def calc_emiss_he_i_rl(
+    temperature: float,
+    density: float,
+    linenum_or_wavelength=None,
+    he_i_aeff_data=None,
+    *,
+    linenum: int | None = None,
+    wavelength: float | None = None,
+    he_i_source: str | None = "PFSD13",
+    source: str | None = None,
+):
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(
+            wavelength,
+            lambda w: _original_calc_emiss_he_i_rl(
+                temperature, density, None, he_i_aeff_data,
+                linenum=linenum, wavelength=float(w), he_i_source=he_i_source, source=source,
+            ),
+        )
+    if _ctools_is_vector_input(linenum_or_wavelength):
+        return _ctools_vectorize_single(
+            linenum_or_wavelength,
+            lambda x: _original_calc_emiss_he_i_rl(
+                temperature, density, x, he_i_aeff_data,
+                linenum=linenum, wavelength=None, he_i_source=he_i_source, source=source,
+            ),
+        )
+    return _original_calc_emiss_he_i_rl(
+        temperature, density, linenum_or_wavelength, he_i_aeff_data,
+        linenum=linenum, wavelength=wavelength, he_i_source=he_i_source, source=source,
+    )
+
+
+_original_calc_abund_he_i_rl = calc_abund_he_i_rl
+def calc_abund_he_i_rl(
+    temperature: float,
+    density: float,
+    linenum_or_wavelength=None,
+    line_flux: float | None = None,
+    he_i_aeff_data=None,
+    h_i_aeff_data=None,
+    hbeta_flux: float = 100.0,
+    *,
+    linenum: int | None = None,
+    wavelength: float | None = None,
+    he_i_source: str | None = "PFSD13",
+    source: str | None = None,
+):
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_pair(
+            wavelength, line_flux,
+            lambda w, lf: _original_calc_abund_he_i_rl(
+                temperature, density, None, float(lf), he_i_aeff_data, h_i_aeff_data, hbeta_flux,
+                linenum=linenum, wavelength=float(w), he_i_source=he_i_source, source=source,
+            ),
+        )
+    if _ctools_is_vector_input(linenum_or_wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(
+            linenum_or_wavelength, line_flux,
+            lambda x, lf: _original_calc_abund_he_i_rl(
+                temperature, density, x, float(lf), he_i_aeff_data, h_i_aeff_data, hbeta_flux,
+                linenum=linenum, wavelength=None, he_i_source=he_i_source, source=source,
+            ),
+        )
+    return _original_calc_abund_he_i_rl(
+        temperature, density, linenum_or_wavelength, line_flux, he_i_aeff_data, h_i_aeff_data, hbeta_flux,
+        linenum=linenum, wavelength=wavelength, he_i_source=he_i_source, source=source,
+    )
+
+
+_original_calc_emiss_c_ii_rl = calc_emiss_c_ii_rl
+def calc_emiss_c_ii_rl(temperature: float, density: float, wavelength, c_ii_rc_data=None):
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(
+            wavelength,
+            lambda w: _original_calc_emiss_c_ii_rl(temperature, density, float(w), c_ii_rc_data),
+        )
+    return _original_calc_emiss_c_ii_rl(temperature, density, wavelength, c_ii_rc_data)
+
+
+_original_calc_abund_c_ii_rl = calc_abund_c_ii_rl
+def calc_abund_c_ii_rl(temperature: float, density: float, wavelength, line_flux, c_ii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(
+            wavelength, line_flux,
+            lambda w, lf: _original_calc_abund_c_ii_rl(temperature, density, float(w), float(lf), c_ii_rc_data, h_i_aeff_data, hbeta_flux),
+        )
+    return _original_calc_abund_c_ii_rl(temperature, density, wavelength, line_flux, c_ii_rc_data, h_i_aeff_data, hbeta_flux)
+
+
+_original_calc_emiss_c_iii_rl = calc_emiss_c_iii_rl
+def calc_emiss_c_iii_rl(temperature: float, density: float, wavelength, c_iii_rc_data=None):
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(
+            wavelength,
+            lambda w: _original_calc_emiss_c_iii_rl(temperature, density, float(w), c_iii_rc_data),
+        )
+    return _original_calc_emiss_c_iii_rl(temperature, density, wavelength, c_iii_rc_data)
+
+
+_original_calc_abund_c_iii_rl = calc_abund_c_iii_rl
+def calc_abund_c_iii_rl(temperature: float, density: float, wavelength, line_flux, c_iii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(
+            wavelength, line_flux,
+            lambda w, lf: _original_calc_abund_c_iii_rl(temperature, density, float(w), float(lf), c_iii_rc_data, h_i_aeff_data, hbeta_flux),
+        )
+    return _original_calc_abund_c_iii_rl(temperature, density, wavelength, line_flux, c_iii_rc_data, h_i_aeff_data, hbeta_flux)
+
+
+_original_calc_emiss_n_ii_rl = calc_emiss_n_ii_rl
+def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength, n_ii_rc_data=None, n_ii_rc_br=None):
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(
+            wavelength,
+            lambda w: _original_calc_emiss_n_ii_rl(temperature, density, float(w), n_ii_rc_data, n_ii_rc_br=n_ii_rc_br),
+        )
+    return _original_calc_emiss_n_ii_rl(temperature, density, wavelength, n_ii_rc_data, n_ii_rc_br=n_ii_rc_br)
+
+
+_original_calc_abund_n_ii_rl = calc_abund_n_ii_rl
+def calc_abund_n_ii_rl(temperature: float, density: float, wavelength, line_flux, n_ii_rc_data=None, h_i_aeff_data=None, n_ii_rc_br=None, hbeta_flux: float = 100.0):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(
+            wavelength, line_flux,
+            lambda w, lf: _original_calc_abund_n_ii_rl(temperature, density, float(w), float(lf), n_ii_rc_data, h_i_aeff_data, n_ii_rc_br=n_ii_rc_br, hbeta_flux=hbeta_flux),
+        )
+    return _original_calc_abund_n_ii_rl(temperature, density, wavelength, line_flux, n_ii_rc_data, h_i_aeff_data, n_ii_rc_br=n_ii_rc_br, hbeta_flux=hbeta_flux)
+
+
+_original_calc_emiss_n_iii_rl = calc_emiss_n_iii_rl
+def calc_emiss_n_iii_rl(temperature: float, density: float, wavelength, n_iii_rc_data=None):
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(
+            wavelength,
+            lambda w: _original_calc_emiss_n_iii_rl(temperature, density, float(w), n_iii_rc_data),
+        )
+    return _original_calc_emiss_n_iii_rl(temperature, density, wavelength, n_iii_rc_data)
+
+
+_original_calc_abund_n_iii_rl = calc_abund_n_iii_rl
+def calc_abund_n_iii_rl(temperature: float, density: float, wavelength, line_flux, n_iii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(
+            wavelength, line_flux,
+            lambda w, lf: _original_calc_abund_n_iii_rl(temperature, density, float(w), float(lf), n_iii_rc_data, h_i_aeff_data, hbeta_flux),
+        )
+    return _original_calc_abund_n_iii_rl(temperature, density, wavelength, line_flux, n_iii_rc_data, h_i_aeff_data, hbeta_flux)
+
+
+_original_calc_emiss_o_ii_rl = calc_emiss_o_ii_rl
+def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength, o_ii_rc_data=None, o_ii_rc_br=None):
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(
+            wavelength,
+            lambda w: _original_calc_emiss_o_ii_rl(temperature, density, float(w), o_ii_rc_data, o_ii_rc_br=o_ii_rc_br),
+        )
+    return _original_calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br=o_ii_rc_br)
+
+
+_original_calc_abund_o_ii_rl = calc_abund_o_ii_rl
+def calc_abund_o_ii_rl(temperature: float, density: float, wavelength, line_flux, o_ii_rc_data=None, h_i_aeff_data=None, o_ii_rc_br=None, hbeta_flux: float = 100.0):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(
+            wavelength, line_flux,
+            lambda w, lf: _original_calc_abund_o_ii_rl(temperature, density, float(w), float(lf), o_ii_rc_data, h_i_aeff_data, o_ii_rc_br=o_ii_rc_br, hbeta_flux=hbeta_flux),
+        )
+    return _original_calc_abund_o_ii_rl(temperature, density, wavelength, line_flux, o_ii_rc_data, h_i_aeff_data, o_ii_rc_br=o_ii_rc_br, hbeta_flux=hbeta_flux)
+
+
+_original_calc_emiss_ne_ii_rl = calc_emiss_ne_ii_rl
+def calc_emiss_ne_ii_rl(temperature: float, density: float, wavelength, ne_ii_rc_data=None):
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(
+            wavelength,
+            lambda w: _original_calc_emiss_ne_ii_rl(temperature, density, float(w), ne_ii_rc_data),
+        )
+    return _original_calc_emiss_ne_ii_rl(temperature, density, wavelength, ne_ii_rc_data)
+
+
+_original_calc_abund_ne_ii_rl = calc_abund_ne_ii_rl
+def calc_abund_ne_ii_rl(temperature: float, density: float, wavelength, line_flux, ne_ii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(
+            wavelength, line_flux,
+            lambda w, lf: _original_calc_abund_ne_ii_rl(temperature, density, float(w), float(lf), ne_ii_rc_data, h_i_aeff_data, hbeta_flux),
+        )
+    return _original_calc_abund_ne_ii_rl(temperature, density, wavelength, line_flux, ne_ii_rc_data, h_i_aeff_data, hbeta_flux)
+
