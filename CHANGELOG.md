@@ -1,6 +1,43 @@
 # CHANGELOG
 
-## v0.1.22 — 2025-07-02
+## v0.1.23 — 2025-07-03
+
+### Documentation
+
+- Rebuilt `docs/user_guide.md` to cover the current package features:
+  CHIANTI readers, data downloads, root discovery, CEL diagnostics,
+  recombination-data readers, He I/He II source selection, wavelength lists,
+  vectorized recombination calls, examples, and Sphinx documentation.
+- Synced `docs/sphinx/user_guide.md` with `docs/user_guide.md`.
+- Replaced the outdated `docs/latex/user_guide.tex` with a current LaTeX guide
+  aligned with the Markdown user guide.
+- Synced `README.md` with the current user guide.
+
+### Examples
+
+- Updated `examples/README.md`.
+- Added `examples/roots_and_available_data.py`.
+- Added `examples/he_wavelength_sources.py`.
+- Kept and documented:
+  - `download_data.py`
+  - `read_o3.py`
+  - `atomneb_compatible_omij.py`
+  - `diagnostics_o3.py`
+  - `equib_like_diagnostics.py`
+  - `temperature_density_abundance_examples.py`
+  - `simple_recombination.py`
+  - `equib_like_recombination.py`
+  - `vectorized_recombination.py`
+  - `he_i_wavelength_linenum.py`
+
+### Packaging
+
+- Bumped package version to `0.1.23`.
+- Exported He I/He II wavelength-list helpers from the top-level package.
+
+
+
+## v0.1.22 — 2025-07-01
 
 ### Added
 
@@ -23,7 +60,7 @@
   wavelengths.
 
 
-## v0.1.21 — 2025-07-02
+## v0.1.21 — 2025-07-01
 
 ### Added
 

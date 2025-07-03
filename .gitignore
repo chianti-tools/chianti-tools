@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 chianti_tools.egg-info/
+.pytest_cache/
 
 # LaTeX build/output files
 *.aux

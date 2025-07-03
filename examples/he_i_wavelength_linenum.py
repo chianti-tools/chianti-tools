@@ -14,7 +14,7 @@ def main() -> None:
         if 4000.0 <= wave <= 7300.0:
             print(f"{linenum:2d}  {wave:9.2f} A  {upper} -> {lower}")
 
-    print("linenum for 4471.50:", rc.he_i_linenum_from_wavelength(4471.50))
+    print("linenum for 4471.50:", rc.he_i_wavelength_to_linenum(4471.50))
 
 
 if __name__ == "__main__":

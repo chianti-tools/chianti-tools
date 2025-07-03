@@ -47,13 +47,14 @@ from .solver import calc_populations, calc_crit_density
 from .emissivity import calc_emissivity
 from .diagnostics import calc_temperature, calc_density, calc_abundance, print_ionic
 from .rc import download_rc, bundled_rc_path, get_rc_root, set_rc_root, read_he_i_aeff, read_he_i_wavelengths, he_i_wavelength_to_linenum
+from .rc import get_he_i_wavelengths, available_he_i_wavelengths, get_he_ii_wavelengths, available_he_ii_wavelengths, he_ii_wavelength_to_transition, read_he_ii_line_data
 from .rc import read_c_ii_rc_data, read_c_iii_rc_data, read_n_ii_rc_data, read_n_iii_rc_data, read_o_ii_rc_data, read_ne_ii_rc_data
 from .rc import calc_emiss_he_i_rl, calc_abund_he_i_rl, calc_emiss_he_i_ppb91_rl, calc_emiss_he_ii_rl, calc_abund_he_ii_rl
 from .rc import calc_emiss_c_ii_rl, calc_abund_c_ii_rl, calc_emiss_c_iii_rl, calc_abund_c_iii_rl
 from .rc import calc_emiss_n_ii_rl, calc_abund_n_ii_rl, calc_emiss_n_iii_rl, calc_abund_n_iii_rl
 from .rc import calc_emiss_o_ii_rl, calc_abund_o_ii_rl, calc_emiss_ne_ii_rl, calc_abund_ne_ii_rl
 
-__version__ = "0.1.22"
+__version__ = "0.1.23"
 
 __all__ = [
     "__version__",
@@ -120,6 +121,24 @@ __all__ = [
     "calc_abund_o_ii_rl",
     "calc_emiss_ne_ii_rl",
     "calc_abund_ne_ii_rl",
+    "bundled_rc_path",
+    "get_rc_root",
+    "set_rc_root",
+    "read_he_i_aeff",
+    "read_he_i_wavelengths",
+    "he_i_wavelength_to_linenum",
+    "get_he_i_wavelengths",
+    "available_he_i_wavelengths",
+    "get_he_ii_wavelengths",
+    "available_he_ii_wavelengths",
+    "he_ii_wavelength_to_transition",
+    "read_he_ii_line_data",
+    "read_c_ii_rc_data",
+    "read_c_iii_rc_data",
+    "read_n_ii_rc_data",
+    "read_n_iii_rc_data",
+    "read_o_ii_rc_data",
+    "read_ne_ii_rc_data",
 ]
 
 # Announce bundled CHIANTI data when available and no explicit root has been set.
