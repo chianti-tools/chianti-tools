@@ -2351,3 +2351,161 @@ def calc_abund_he_ii_rl(
     )
     return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
 
+
+
+# ---------------------------------------------------------------------------
+# Generic recombination-line dispatchers (v0.1.24)
+# ---------------------------------------------------------------------------
+
+def _normalize_rl_ion(ion: str) -> str:
+    """Normalize recombination-line ion names such as 'He I', 'he_i', or 'he1'."""
+
+    key = str(ion).strip().lower().replace("-", "_").replace(" ", "_")
+    roman_map = {
+        "1": "i", "2": "ii", "3": "iii", "4": "iv",
+        "i": "i", "ii": "ii", "iii": "iii", "iv": "iv",
+    }
+    if "_" not in key:
+        m = re.match(r"^([a-z]+)([0-9]+|iv|iii|ii|i)$", key)
+        if m:
+            key = f"{m.group(1)}_{roman_map.get(m.group(2), m.group(2))}"
+    aliases = {
+        "hei": "he_i", "he1": "he_i", "he_i": "he_i",
+        "heii": "he_ii", "he2": "he_ii", "he_ii": "he_ii",
+        "cii": "c_ii", "c2": "c_ii", "c_ii": "c_ii",
+        "ciii": "c_iii", "c3": "c_iii", "c_iii": "c_iii",
+        "nii": "n_ii", "n2": "n_ii", "n_ii": "n_ii",
+        "niii": "n_iii", "n3": "n_iii", "n_iii": "n_iii",
+        "oii": "o_ii", "o2": "o_ii", "o_ii": "o_ii",
+        "neii": "ne_ii", "ne2": "ne_ii", "ne_ii": "ne_ii",
+    }
+    key2 = key.replace("_", "")
+    if key in aliases:
+        return aliases[key]
+    if key2 in aliases:
+        return aliases[key2]
+    raise ValueError(f"Unsupported recombination-line ion {ion!r}. Supported ions: he_i, he_ii, c_ii, c_iii, n_ii, n_iii, o_ii, ne_ii.")
+
+
+def calc_emiss_rl(ion: str, temperature: float, density: float, wavelength=None, *args, **kwargs):
+    """Generic recombination-line emissivity dispatcher.
+
+    Examples
+    --------
+    ``calc_emiss_rl("he_i", temperature, density, 4471.50)`` is equivalent to
+    ``calc_emiss_he_i_rl(temperature, density, 4471.50)``.
+    """
+
+    ion_key = _normalize_rl_ion(ion)
+    if wavelength is None and "wavelength" in kwargs:
+        wavelength = kwargs.pop("wavelength")
+
+    if ion_key == "he_i":
+        return calc_emiss_he_i_rl(temperature, density, wavelength, *args, **kwargs)
+    if ion_key == "he_ii":
+        if wavelength is None:
+            wavelength = 4686.0
+        return calc_emiss_he_ii_rl(temperature, density, wavelength=wavelength, *args, **kwargs)
+    if wavelength is None:
+        raise ValueError(f"wavelength is required for {ion_key} recombination emissivity.")
+    if ion_key == "c_ii":
+        return calc_emiss_c_ii_rl(temperature, density, wavelength, *args, **kwargs)
+    if ion_key == "c_iii":
+        return calc_emiss_c_iii_rl(temperature, density, wavelength, *args, **kwargs)
+    if ion_key == "n_ii":
+        return calc_emiss_n_ii_rl(temperature, density, wavelength, *args, **kwargs)
+    if ion_key == "n_iii":
+        return calc_emiss_n_iii_rl(temperature, density, wavelength, *args, **kwargs)
+    if ion_key == "o_ii":
+        return calc_emiss_o_ii_rl(temperature, density, wavelength, *args, **kwargs)
+    if ion_key == "ne_ii":
+        return calc_emiss_ne_ii_rl(temperature, density, wavelength, *args, **kwargs)
+    raise ValueError(f"Unsupported recombination-line ion {ion!r}.")
+
+
+def calc_abund_rl(ion: str, temperature: float, density: float, wavelength=None, line_flux=None, *args, **kwargs):
+    """Generic recombination-line ionic-abundance dispatcher."""
+
+    ion_key = _normalize_rl_ion(ion)
+    if wavelength is None and "wavelength" in kwargs:
+        wavelength = kwargs.pop("wavelength")
+    if line_flux is None and "flux" in kwargs:
+        line_flux = kwargs.pop("flux")
+    if line_flux is None and "line_flux" in kwargs:
+        line_flux = kwargs.pop("line_flux")
+    if line_flux is None:
+        raise ValueError("line_flux is required for recombination abundance calculation.")
+
+    if ion_key == "he_i":
+        return calc_abund_he_i_rl(temperature, density, wavelength, line_flux=line_flux, *args, **kwargs)
+    if ion_key == "he_ii":
+        if wavelength is None:
+            wavelength = 4686.0
+        return calc_abund_he_ii_rl(temperature, density, line_flux=line_flux, wavelength=wavelength, *args, **kwargs)
+    if wavelength is None:
+        raise ValueError(f"wavelength is required for {ion_key} recombination abundance.")
+    if ion_key == "c_ii":
+        return calc_abund_c_ii_rl(temperature, density, wavelength, line_flux=line_flux, *args, **kwargs)
+    if ion_key == "c_iii":
+        return calc_abund_c_iii_rl(temperature, density, wavelength, line_flux=line_flux, *args, **kwargs)
+    if ion_key == "n_ii":
+        return calc_abund_n_ii_rl(temperature, density, wavelength, line_flux=line_flux, *args, **kwargs)
+    if ion_key == "n_iii":
+        return calc_abund_n_iii_rl(temperature, density, wavelength, line_flux=line_flux, *args, **kwargs)
+    if ion_key == "o_ii":
+        return calc_abund_o_ii_rl(temperature, density, wavelength, line_flux=line_flux, *args, **kwargs)
+    if ion_key == "ne_ii":
+        return calc_abund_ne_ii_rl(temperature, density, wavelength, line_flux=line_flux, *args, **kwargs)
+    raise ValueError(f"Unsupported recombination-line ion {ion!r}.")
+
+
+def _wavelengths_from_data_object(data) -> np.ndarray:
+    """Extract wavelength array from a recombination data dictionary."""
+
+    if isinstance(data, tuple):
+        data = data[1] if len(data) > 1 else data[0]
+    if isinstance(data, dict):
+        for key in ("wavelength", "Wavelength", "wave", "Wave"):
+            if key in data:
+                return np.asarray(data[key], dtype=float)
+        arr = np.asarray(data.get("data", []), dtype=float)
+    else:
+        arr = np.asarray(data, dtype=float)
+    if arr.ndim == 2 and arr.shape[1] > 0:
+        return np.asarray(arr[:, 0], dtype=float)
+    return np.asarray([], dtype=float)
+
+
+def get_rl_wavelengths(ion: str, source: str | None = None, rc_root: str | Path | None = None, *, return_info: bool = False):
+    """Return available recombination-line wavelengths for an ion.
+
+    Supported ions are ``he_i``, ``he_ii``, ``c_ii``, ``c_iii``, ``n_ii``,
+    ``n_iii``, ``o_ii``, and ``ne_ii``.
+    """
+
+    ion_key = _normalize_rl_ion(ion)
+
+    if ion_key == "he_i":
+        return get_he_i_wavelengths(source=source or "PFSD13", rc_root=rc_root, return_info=return_info)
+    if ion_key == "he_ii":
+        return get_he_ii_wavelengths(source=source or "SH95", rc_root=rc_root, return_info=return_info)
+
+    readers = {
+        "c_ii": read_c_ii_rc_data,
+        "c_iii": read_c_iii_rc_data,
+        "n_ii": read_n_ii_rc_data,
+        "n_iii": read_n_iii_rc_data,
+        "o_ii": read_o_ii_rc_data,
+        "ne_ii": read_ne_ii_rc_data,
+    }
+    data = readers[ion_key](rc_root=rc_root)
+    waves = _wavelengths_from_data_object(data)
+    if return_info:
+        return {"ion": ion_key, "source": source or "rc_data", "wavelength": waves, "data": data}
+    return waves
+
+
+# Common typo/compatibility alias requested during development.
+get_rel_wavelengths = get_rl_wavelengths
+available_rl_wavelengths = get_rl_wavelengths
+

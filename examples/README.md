@@ -48,3 +48,10 @@ python examples/he_wavelength_sources.py
 `vectorized_recombination.py` shows list/NumPy-array wavelength inputs.
 
 `he_wavelength_sources.py` prints available He I and He II wavelengths for selected sources.
+
+## Generic recombination and reddening
+
+```bash
+python examples/generic_recombination_dispatch.py
+python examples/reddening_extinction.py
+```

@@ -666,6 +666,124 @@ rc.calc_abund_ne_ii_rl(temperature, density, [3777.14], line_flux=[0.056])
 
 If both wavelength and line flux are arrays, they must have the same shape.
 
+
+
+## Generic recombination dispatchers
+
+The ion-specific recombination functions remain available, but v0.1.24 adds
+generic dispatchers:
+
+```python
+rc.calc_emiss_rl("he_i", temperature, density, 4471.50)
+rc.calc_emiss_rl("he_ii", temperature, density, 4686.0)
+rc.calc_emiss_rl("c_ii", temperature, density, 6151.43)
+rc.calc_emiss_rl("c_iii", temperature, density, 4647.42)
+rc.calc_emiss_rl("n_ii", temperature, density, 4442.02)
+rc.calc_emiss_rl("n_iii", temperature, density, 4640.64)
+rc.calc_emiss_rl("o_ii", temperature, density, 4613.68)
+rc.calc_emiss_rl("ne_ii", temperature, density, 3777.14)
+```
+
+Generic abundance calls:
+
+```python
+rc.calc_abund_rl("he_i", temperature, density, 4471.50, line_flux=2.104)
+rc.calc_abund_rl("he_ii", temperature, density, 4686.0, line_flux=135.833)
+rc.calc_abund_rl("c_ii", temperature, density, 6151.43, line_flux=0.028)
+```
+
+Generic wavelength discovery:
+
+```python
+rc.get_rl_wavelengths("he_i")
+rc.get_rl_wavelengths("he_ii")
+rc.get_rl_wavelengths("c_ii")
+rc.get_rl_wavelengths("c_iii")
+rc.get_rl_wavelengths("n_ii")
+rc.get_rl_wavelengths("n_iii")
+rc.get_rl_wavelengths("o_ii")
+rc.get_rl_wavelengths("ne_ii")
+```
+
+The typo-compatible alias requested during development is also available:
+
+```python
+rc.get_rel_wavelengths("he_ii")
+```
+
+## Reddening/extinction unit
+
+v0.1.24 adds:
+
+```python
+from chianti_tools import ext
+```
+
+The `ext` module provides a lightweight Reddening Unit with pyEQUIB-like names:
+
+```python
+ext.redlaw(wavelength, ext_law="GAL")
+ext.redlaw_ccm(wavelength, rv=3.1)
+ext.redlaw_gal(wavelength, rv=3.1)
+ext.redlaw_gal2(wavelength)
+ext.redlaw_jbk(wavelength)
+ext.redlaw_fm(wavelength, rv=3.1)
+ext.redlaw_smc(wavelength)
+ext.redlaw_lmc(wavelength)
+```
+
+Deredden absolute fluxes:
+
+```python
+flux_dered = ext.deredden_flux(
+    wavelength=6563.0,
+    flux=1.0,
+    m_ext=1.0,
+    ext_law="GAL",
+)
+```
+
+Deredden H-beta-relative fluxes:
+
+```python
+rel_dered = ext.deredden_relflux(
+    wavelength=6563.0,
+    relflux=286.0,
+    m_ext=1.0,
+    ext_law="GAL",
+)
+```
+
+Estimate c(Hbeta) from a Balmer ratio:
+
+```python
+c_hbeta = ext.c_hbeta_from_balmer(
+    observed_ratio=4.0,
+    intrinsic_ratio=2.86,
+    wavelength_num=6563.0,
+    wavelength_den=4861.0,
+)
+```
+
+Convert between c(Hbeta) and E(B-V):
+
+```python
+ebv = ext.ebv_from_c_hbeta(c_hbeta)
+c_hbeta = ext.c_hbeta_from_ebv(ebv)
+```
+
+The reddening law is normalized as:
+
+```text
+f(lambda) = A(lambda) / A(Hbeta) - 1
+```
+
+so `f(Hbeta) = 0`, and relative fluxes use:
+
+```text
+I(lambda) = F(lambda) * 10**(c(Hbeta) * f(lambda))
+```
+
 ## Data-cleaning utilities
 
 After downloading a full CHIANTI database, you can remove files not needed by
@@ -716,6 +834,8 @@ equib_like_recombination.py
 vectorized_recombination.py
 he_i_wavelength_linenum.py
 he_wavelength_sources.py
+generic_recombination_dispatch.py
+reddening_extinction.py
 ```
 
 Run, for example:
@@ -726,4 +846,6 @@ python examples/equib_like_diagnostics.py
 python examples/simple_recombination.py
 python examples/vectorized_recombination.py
 python examples/he_wavelength_sources.py
+generic_recombination_dispatch.py
+reddening_extinction.py
 ```

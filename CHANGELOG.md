@@ -1,5 +1,34 @@
 # CHANGELOG
 
+## v0.1.24 — 2025-07-04
+
+### Added
+
+- Added generic recombination-line dispatchers:
+  - `rc.calc_emiss_rl(ion, temperature, density, wavelength, ...)`
+  - `rc.calc_abund_rl(ion, temperature, density, wavelength, line_flux=..., ...)`
+- Added generic recombination wavelength discovery:
+  - `rc.get_rl_wavelengths(ion, ...)`
+  - `rc.available_rl_wavelengths(ion, ...)`
+  - typo-compatible alias `rc.get_rel_wavelengths(ion, ...)`
+- Generic RL dispatch supports:
+  - `he_i`, `he_ii`, `c_ii`, `c_iii`, `n_ii`, `n_iii`, `o_ii`, `ne_ii`
+- Added `src/chianti_tools/ext.py`, a lightweight Reddening/Extinction Unit with
+  pyEQUIB-like function names:
+  - `redlaw`, `redlaw_ccm`, `redlaw_gal`, `redlaw_gal2`, `redlaw_jbk`,
+    `redlaw_fm`, `redlaw_smc`, `redlaw_lmc`
+  - `deredden_flux`, `deredden_relflux`
+  - `c_hbeta_from_balmer`, `ebv_from_c_hbeta`, `c_hbeta_from_ebv`
+- Added examples:
+  - `examples/generic_recombination_dispatch.py`
+  - `examples/reddening_extinction.py`
+
+### Documentation
+
+- Updated Markdown, Sphinx, and LaTeX user guides for generic RL dispatchers and
+  the new Reddening/Extinction Unit.
+
+
 ## v0.1.23 — 2025-07-03
 
 ### Documentation

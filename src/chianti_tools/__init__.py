@@ -10,7 +10,7 @@ data access and custom post-processing workflows across CHIANTI 6--11 and
 Cloudy-converted CHIANTI 9-style data.
 """
 
-from . import atom, convert, diagnostics, emissivity, io, rc, solver, xray
+from . import atom, convert, diagnostics, emissivity, ext, io, rc, solver, xray
 from .data import CHIANTI_DATABASE_URLS, CHIANTI_VERSION_ALIASES, resolve_chianti_version
 
 from .io import (
@@ -53,8 +53,10 @@ from .rc import calc_emiss_he_i_rl, calc_abund_he_i_rl, calc_emiss_he_i_ppb91_rl
 from .rc import calc_emiss_c_ii_rl, calc_abund_c_ii_rl, calc_emiss_c_iii_rl, calc_abund_c_iii_rl
 from .rc import calc_emiss_n_ii_rl, calc_abund_n_ii_rl, calc_emiss_n_iii_rl, calc_abund_n_iii_rl
 from .rc import calc_emiss_o_ii_rl, calc_abund_o_ii_rl, calc_emiss_ne_ii_rl, calc_abund_ne_ii_rl
+from .rc import calc_emiss_rl, calc_abund_rl, get_rl_wavelengths, get_rel_wavelengths, available_rl_wavelengths
+from .ext import redlaw, redlaw_ccm, redlaw_gal, deredden_flux, deredden_relflux
 
-__version__ = "0.1.23"
+__version__ = "0.1.24"
 
 __all__ = [
     "__version__",
@@ -139,6 +141,17 @@ __all__ = [
     "read_n_iii_rc_data",
     "read_o_ii_rc_data",
     "read_ne_ii_rc_data",
+    "ext",
+    "calc_emiss_rl",
+    "calc_abund_rl",
+    "get_rl_wavelengths",
+    "get_rel_wavelengths",
+    "available_rl_wavelengths",
+    "redlaw",
+    "redlaw_ccm",
+    "redlaw_gal",
+    "deredden_flux",
+    "deredden_relflux",
 ]
 
 # Announce bundled CHIANTI data when available and no explicit root has been set.
@@ -149,3 +162,4 @@ try:
         _chianti_tools_announce_root(_bundled)
 except Exception:
     pass
+

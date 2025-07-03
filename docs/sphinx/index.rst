@@ -34,5 +34,8 @@ API reference
 .. automodule:: chianti_tools.rc
    :members:
 
+.. automodule:: chianti_tools.ext
+   :members:
+
 .. automodule:: chianti_tools.convert
    :members:
