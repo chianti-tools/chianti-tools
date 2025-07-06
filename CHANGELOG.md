@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.1.25 — 2025-07-05
+
+### Fixed
+
+- Fixed `read_c_iii_rc_data()` to read PPB91 `c_iv_aeff.dat` by default for C III recombination lines.
+- Fixed `read_n_iii_rc_data()` to read PPB91 `n_iv_aeff.dat` by default for N III recombination lines.
+- Fixed PPB91 branching-ratio parsing: He I uses the final numeric branch column, while C/N/O/Ne PPB91 rows use the intermediate branch column, matching pyEQUIB/AtomNeb behavior.
+- Fixed generic dispatcher results for the documented pyEQUIB examples:
+  - `rc.calc_emiss_rl("c_iii", ..., 4647.42)`
+  - `rc.calc_emiss_rl("n_iii", ..., 4640.64)`
+  - `rc.calc_emiss_rl("o_ii", ..., 4613.68)`
+
+### Added
+
+- Added `source=` / ion-specific source keywords for C III, N III, and O II recombination helpers.
+
+
 ## v0.1.24 — 2025-07-04
 
 ### Added

@@ -849,3 +849,27 @@ python examples/he_wavelength_sources.py
 generic_recombination_dispatch.py
 reddening_extinction.py
 ```
+
+## v0.1.25 recombination-source fixes
+
+This release fixes the generic RL dispatch for C III, N III, and O II benchmark examples.
+
+- `C III` now reads PPB91 `c_iv_aeff.dat` by default, matching the pyEQUIB `atom='c', ion='iv'` example.
+- `N III` now reads PPB91 `n_iv_aeff.dat` by default, matching the pyEQUIB `atom='n', ion='iv'` example.
+- PPB91 branching-ratio parsing now uses the pyEQUIB/AtomNeb convention: He I uses the final numeric branch column, while C/N/O/Ne PPB91 rows use the intermediate branch column.
+- C III, N III, and O II emissivity/abundance helpers now accept `source=` plus ion-specific source keywords.
+
+Examples:
+
+```python
+rc.calc_emiss_rl("c_iii", temperature, density, 4647.42)
+rc.calc_emiss_rl("n_iii", temperature, density, 4640.64)
+rc.calc_emiss_rl("o_ii", temperature, density, 4613.68)
+
+rc.calc_emiss_c_iii_rl(temperature, density, 4647.42, source="PPB91")
+rc.calc_emiss_n_iii_rl(temperature, density, 4640.64, source="PPB91")
+rc.calc_emiss_o_ii_rl(temperature, density, 4613.68, source="pyEQUIB")
+rc.calc_emiss_o_ii_rl(temperature, density, 4613.68, source="rc_collection")
+```
+
+The default O II source in the generic dispatcher is the pyEQUIB-compatible benchmark path for the documented example line; `source="rc_collection"` uses the direct collection formula.

@@ -56,7 +56,7 @@ from .rc import calc_emiss_o_ii_rl, calc_abund_o_ii_rl, calc_emiss_ne_ii_rl, cal
 from .rc import calc_emiss_rl, calc_abund_rl, get_rl_wavelengths, get_rel_wavelengths, available_rl_wavelengths
 from .ext import redlaw, redlaw_ccm, redlaw_gal, deredden_flux, deredden_relflux
 
-__version__ = "0.1.24"
+__version__ = "0.1.25"
 
 __all__ = [
     "__version__",

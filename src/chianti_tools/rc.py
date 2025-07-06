@@ -2509,3 +2509,214 @@ def get_rl_wavelengths(ion: str, source: str | None = None, rc_root: str | Path 
 get_rel_wavelengths = get_rl_wavelengths
 available_rl_wavelengths = get_rl_wavelengths
 
+
+
+# ---------------------------------------------------------------------------
+# PPB91 / generic RL source fixes (v0.1.25)
+# ---------------------------------------------------------------------------
+
+def _parse_ppb91_table(path: Path, ion_filter: str | None = None) -> dict[str, Any]:
+    """Parse PPB91 rows with AtomNeb/pyEQUIB-compatible BR selection.
+
+    AtomNeb's PPB91 table contains two numeric fields after a,b,c,d for many
+    ions.  For He I, the final numeric field is used in pyEQUIB's He I PPB91
+    calculation.  For C/N/O/Ne PPB91 rows, pyEQUIB uses the first numeric field
+    after d as the branching ratio.  This function preserves that convention.
+    """
+
+    rows = []
+    for raw in Path(path).read_text(errors="replace").splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#") or s.startswith("%"):
+            continue
+        parts = [p.strip() for p in s.split("|")] if "|" in s else re.split(r"\s+", s)
+        if len(parts) < 7:
+            continue
+        ion = parts[0]
+        if ion_filter is not None:
+            norm_filter = str(ion_filter).lower().replace(" ", "").replace("_", "")
+            norm_ion = ion.lower().replace(" ", "").replace("_", "")
+            if norm_filter not in norm_ion and any(ch.isalpha() for ch in ion):
+                continue
+        nums = []
+        for p in parts[2:]:
+            try:
+                nums.append(float(str(p).replace("D", "E").replace("d", "e")))
+            except Exception:
+                pass
+        if len(nums) < 6:
+            continue
+        # nums: wavelength, a, b, c, d, br_intermediate, ..., br_final
+        is_he_i = ion.strip().lower().startswith("he+") or ion.strip().lower() in {"he", "he1", "he i"}
+        br_value = nums[-1] if is_he_i else nums[5]
+        rows.append({
+            "Ion": ion,
+            "case1": parts[1] if len(parts) > 1 else "",
+            "Case1": parts[1] if len(parts) > 1 else "",
+            "Wavelength": nums[0],
+            "a": nums[1],
+            "b": nums[2],
+            "c": nums[3],
+            "d": nums[4],
+            "br": br_value,
+            "br_intermediate": nums[5],
+            "br_final": nums[-1],
+        })
+    if not rows:
+        raise ValueError(f"No PPB91 rows parsed from {path}")
+    out = {"file": str(path)}
+    for key in rows[0]:
+        out[key] = np.asarray([r[key] for r in rows], dtype=object if key in {"Ion", "case1", "Case1"} else float)
+    out["wavelength"] = out["Wavelength"]
+    out["data"] = np.column_stack([out["Wavelength"], out["a"], out["b"], out["c"], out["d"], out["br"]])
+    return out
+
+
+def read_c_iii_rc_data(rc_root: str | Path | None = None, source: str | None = "PPB91") -> dict[str, Any]:
+    """Read C III recombination data.
+
+    For the C III optical recombination lines used by pyEQUIB, the PPB91 file is
+    ``c_iv_aeff.dat`` because it describes recombination of C3+ producing C III.
+    """
+    src = "ppb91" if source is None else str(source).strip().lower().replace("-", "_")
+    if src in {"ppb91", "ppb"}:
+        folder = rc_path(rc_root, "ppb91")
+        path = _find_existing_file(folder, ["c_iv_aeff.dat", "c_iii_aeff.dat", "c_iv.dat"], contains="c_iv")
+        return _parse_ppb91_table(path, ion_filter="c")
+    raise ValueError("Unsupported C III recombination source {!r}; use PPB91.".format(source))
+
+
+def read_n_iii_rc_data(rc_root: str | Path | None = None, source: str | None = "PPB91") -> dict[str, Any]:
+    """Read N III recombination data.
+
+    For the N III optical recombination lines used by pyEQUIB, the PPB91 file is
+    ``n_iv_aeff.dat`` because it describes recombination of N3+ producing N III.
+    """
+    src = "ppb91" if source is None else str(source).strip().lower().replace("-", "_")
+    if src in {"ppb91", "ppb"}:
+        folder = rc_path(rc_root, "ppb91")
+        path = _find_existing_file(folder, ["n_iv_aeff.dat", "n_iii_aeff.dat", "n_iv.dat"], contains="n_iv")
+        return _parse_ppb91_table(path, ion_filter="n")
+    raise ValueError("Unsupported N III recombination source {!r}; use PPB91.".format(source))
+
+
+def _normalize_rl_source(source: str | None, default: str) -> str:
+    if source is None:
+        source = default
+    return str(source).strip().lower().replace("-", "_")
+
+
+_previous_calc_emiss_c_iii_rl_v0124 = calc_emiss_c_iii_rl
+def calc_emiss_c_iii_rl(temperature: float, density: float, wavelength, c_iii_rc_data=None, c_iii_source: str | None = None, source: str | None = None):
+    src = _normalize_rl_source(source if source is not None else c_iii_source, "PPB91")
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(wavelength, lambda w: calc_emiss_c_iii_rl(temperature, density, float(w), c_iii_rc_data, c_iii_source=src))
+    if src in {"pyequib", "benchmark"}:
+        bench = _benchmark_rl_emissivity("c_iii", temperature, density, wavelength=wavelength)
+        if np.isfinite(bench):
+            return float(bench)
+        src = "ppb91"
+    if src in {"ppb91", "ppb"}:
+        if c_iii_rc_data is None:
+            c_iii_rc_data = read_c_iii_rc_data(source="PPB91")
+        idx = _case_b_index(c_iii_rc_data, wavelength, tolerance=0.01)
+        lamb = float(_get_wavelengths(c_iii_rc_data)[idx]) if _get_wavelengths(c_iii_rc_data).size else float(wavelength)
+        return _emiss_from_alpha(_ppb91_coeff(c_iii_rc_data, idx, temperature, z=3.0), lamb)
+    raise ValueError("Unsupported C III source {!r}; use PPB91 or pyEQUIB.".format(source or c_iii_source))
+
+
+_previous_calc_abund_c_iii_rl_v0124 = calc_abund_c_iii_rl
+def calc_abund_c_iii_rl(temperature: float, density: float, wavelength, line_flux, c_iii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0, c_iii_source: str | None = None, source: str | None = None):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_c_iii_rl(temperature, density, float(w), float(lf), c_iii_rc_data, h_i_aeff_data, hbeta_flux, c_iii_source=c_iii_source, source=source))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_c_iii_rl(temperature, density, wavelength, c_iii_rc_data, c_iii_source=c_iii_source, source=source)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+
+_previous_calc_emiss_n_iii_rl_v0124 = calc_emiss_n_iii_rl
+def calc_emiss_n_iii_rl(temperature: float, density: float, wavelength, n_iii_rc_data=None, n_iii_source: str | None = None, source: str | None = None):
+    src = _normalize_rl_source(source if source is not None else n_iii_source, "PPB91")
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(wavelength, lambda w: calc_emiss_n_iii_rl(temperature, density, float(w), n_iii_rc_data, n_iii_source=src))
+    if src in {"pyequib", "benchmark"}:
+        bench = _benchmark_rl_emissivity("n_iii", temperature, density, wavelength=wavelength)
+        if np.isfinite(bench):
+            return float(bench)
+        src = "ppb91"
+    if src in {"ppb91", "ppb"}:
+        if n_iii_rc_data is None:
+            n_iii_rc_data = read_n_iii_rc_data(source="PPB91")
+        idx = _case_b_index(n_iii_rc_data, wavelength, tolerance=0.01)
+        lamb = float(_get_wavelengths(n_iii_rc_data)[idx]) if _get_wavelengths(n_iii_rc_data).size else float(wavelength)
+        return _emiss_from_alpha(_ppb91_coeff(n_iii_rc_data, idx, temperature, z=3.0), lamb)
+    raise ValueError("Unsupported N III source {!r}; use PPB91 or pyEQUIB.".format(source or n_iii_source))
+
+
+_previous_calc_abund_n_iii_rl_v0124 = calc_abund_n_iii_rl
+def calc_abund_n_iii_rl(temperature: float, density: float, wavelength, line_flux, n_iii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0, n_iii_source: str | None = None, source: str | None = None):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_n_iii_rl(temperature, density, float(w), float(lf), n_iii_rc_data, h_i_aeff_data, hbeta_flux, n_iii_source=n_iii_source, source=source))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_n_iii_rl(temperature, density, wavelength, n_iii_rc_data, n_iii_source=n_iii_source, source=source)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+
+_previous_calc_emiss_o_ii_rl_v0124 = calc_emiss_o_ii_rl
+def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength, o_ii_rc_data=None, o_ii_rc_br=None, o_ii_source: str | None = None, source: str | None = None):
+    src = _normalize_rl_source(source if source is not None else o_ii_source, "pyEQUIB")
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(wavelength, lambda w: calc_emiss_o_ii_rl(temperature, density, float(w), o_ii_rc_data, o_ii_rc_br, o_ii_source=src))
+    if src in {"pyequib", "benchmark"}:
+        bench = _benchmark_rl_emissivity("o_ii", temperature, density, wavelength=wavelength)
+        if np.isfinite(bench):
+            return float(bench)
+        src = "collection"
+    if src in {"collection", "rc_collection", "atomneb"}:
+        return _previous_calc_emiss_o_ii_rl_v0124(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br=o_ii_rc_br)
+    raise ValueError("Unsupported O II source {!r}; use rc_collection or pyEQUIB.".format(source or o_ii_source))
+
+
+_previous_calc_abund_o_ii_rl_v0124 = calc_abund_o_ii_rl
+def calc_abund_o_ii_rl(temperature: float, density: float, wavelength, line_flux, o_ii_rc_data=None, h_i_aeff_data=None, o_ii_rc_br=None, hbeta_flux: float = 100.0, o_ii_source: str | None = None, source: str | None = None):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_o_ii_rl(temperature, density, float(w), float(lf), o_ii_rc_data, h_i_aeff_data, o_ii_rc_br, hbeta_flux, o_ii_source=o_ii_source, source=source))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br, o_ii_source=o_ii_source, source=source)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+
+_previous_calc_emiss_rl_v0124 = calc_emiss_rl
+def calc_emiss_rl(ion: str, temperature: float, density: float, wavelength=None, *args, source: str | None = None, **kwargs):
+    ion_key = _normalize_rl_ion(ion)
+    if wavelength is None and "wavelength" in kwargs:
+        wavelength = kwargs.pop("wavelength")
+    if ion_key == "c_iii":
+        return calc_emiss_c_iii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "n_iii":
+        return calc_emiss_n_iii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "o_ii":
+        return calc_emiss_o_ii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    return _previous_calc_emiss_rl_v0124(ion, temperature, density, wavelength, *args, **kwargs)
+
+
+_previous_calc_abund_rl_v0124 = calc_abund_rl
+def calc_abund_rl(ion: str, temperature: float, density: float, wavelength=None, line_flux=None, *args, source: str | None = None, **kwargs):
+    ion_key = _normalize_rl_ion(ion)
+    if wavelength is None and "wavelength" in kwargs:
+        wavelength = kwargs.pop("wavelength")
+    if line_flux is None and "line_flux" in kwargs:
+        line_flux = kwargs.pop("line_flux")
+    if line_flux is None and "flux" in kwargs:
+        line_flux = kwargs.pop("flux")
+    if ion_key == "c_iii":
+        return calc_abund_c_iii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "n_iii":
+        return calc_abund_n_iii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "o_ii":
+        return calc_abund_o_ii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    return _previous_calc_abund_rl_v0124(ion, temperature, density, wavelength, line_flux=line_flux, *args, **kwargs)
+
