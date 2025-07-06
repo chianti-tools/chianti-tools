@@ -669,6 +669,26 @@ he_i_wavelength_linenum.py
 he_wavelength_sources.py
 generic_recombination_dispatch.py
 reddening_extinction.py
+benchmark_chiantipy.py
 \end{lstlisting}
+
+\section{v0.1.26 ChiantiPy Benchmark Example}
+
+Version 0.1.26 adds \texttt{examples/benchmark\_chiantipy.py}, an optional validation script comparing \texttt{chianti-tools} with ChiantiPy on the same CHIANTI database. It requires ChiantiPy and the standard ChiantiPy \texttt{XUVTOP} environment variable.
+
+\begin{lstlisting}[language=bash]
+export XUVTOP=/path/to/CHIANTI_11.0.2_database
+python examples/benchmark_chiantipy.py
+\end{lstlisting}
+
+The benchmark compares [S II] temperature, [S II] density, O III 5007 emissivity, and S II level populations. It matches ChiantiPy lines by 1-based CHIANTI level pairs rather than relying only on wavelength indexing.
+
+ChiantiPy \texttt{ion.emiss()} values are converted to the \texttt{chianti-tools} nebular coefficient convention with:
+
+\begin{lstlisting}[language=Python]
+chiantipy_coeff = chiantipy_emiss * 4.0 * np.pi / density
+\end{lstlisting}
+
+With ChiantiPy 0.16.0 and CHIANTI 11.0.2, the benchmark gives excellent agreement for the tested diagnostics and O III emissivity after this conversion.
 
 \end{document}

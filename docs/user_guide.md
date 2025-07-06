@@ -836,6 +836,7 @@ he_i_wavelength_linenum.py
 he_wavelength_sources.py
 generic_recombination_dispatch.py
 reddening_extinction.py
+benchmark_chiantipy.py
 ```
 
 Run, for example:
@@ -848,6 +849,7 @@ python examples/vectorized_recombination.py
 python examples/he_wavelength_sources.py
 generic_recombination_dispatch.py
 reddening_extinction.py
+benchmark_chiantipy.py
 ```
 
 ## v0.1.25 recombination-source fixes

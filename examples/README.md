@@ -55,3 +55,13 @@ python examples/he_wavelength_sources.py
 python examples/generic_recombination_dispatch.py
 python examples/reddening_extinction.py
 ```
+
+
+## Optional ChiantiPy benchmark
+
+```bash
+export XUVTOP=/path/to/CHIANTI_11.0.2_database
+python examples/benchmark_chiantipy.py
+```
+
+`benchmark_chiantipy.py` requires ChiantiPy as an optional dependency. It compares [S II] temperature, [S II] density, O III 5007 emissivity, and S II populations against ChiantiPy using the same CHIANTI database. The O III comparison converts ChiantiPy `ion.emiss()` values to the chianti-tools nebular coefficient convention using `4*pi/Ne`.

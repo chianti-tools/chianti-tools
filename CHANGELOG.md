@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v0.1.26 — 2025-07-06
+
+### Added
+
+- Added `examples/benchmark_chiantipy.py`, an optional ChiantiPy validation script.
+- The benchmark compares [S II] temperature, [S II] density, O III 5007 emissivity, and S II populations using the same `XUVTOP` CHIANTI database for ChiantiPy and `chianti-tools`.
+- Added level-pair-safe ChiantiPy emissivity extraction using `lvl1`/`lvl2` arrays and the `4*pi/Ne` conversion needed to compare ChiantiPy `ion.emiss()` values with `chianti_tools.calc_emissivity()`.
+
+### Documentation
+
+- Updated `README.md`, `docs/user_guide.md`, `docs/sphinx/user_guide.md`, `docs/latex/user_guide.tex`, and `examples/README.md` for the new benchmark example.
+
+
 ## v0.1.25 — 2025-07-05
 
 ### Fixed
