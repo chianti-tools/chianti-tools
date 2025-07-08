@@ -5,7 +5,7 @@ import chianti_tools as ct
 
 
 def test_version_bumped():
-    assert ct.__version__ in {"0.1.23", "0.1.24", "0.1.25", "0.1.26"}
+    assert ct.__version__ in {"0.1.23", "0.1.24", "0.1.25", "0.1.26", "0.1.27"}
 
 
 def test_docs_are_current_and_synced():

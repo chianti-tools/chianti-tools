@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v0.1.27 — 2025-07-07
+
+### Updated
+
+- Updated `examples/benchmark_chiantipy.py` so the [S II] critical-density section now prints numerical ChiantiPy-derived values instead of only the placeholder note.
+- The ChiantiPy critical-density comparison is obtained indirectly from a density-grid population-turnover criterion: each excited level is followed over a log-density grid, its low-density linear population extrapolation is estimated, and the reported density is where the population falls to half of that extrapolation.
+- The benchmark now prints the chianti-tools values, ChiantiPy population-turnover estimates, absolute differences, and relative differences.
+
+### Documentation
+
+- Updated README, user guides, and examples README to describe the indirect ChiantiPy critical-density comparison.
+
+
 ## v0.1.26 — 2025-07-06
 
 ### Added
