@@ -674,7 +674,7 @@ benchmark_chiantipy.py
 
 \section{v0.1.26 ChiantiPy Benchmark Example}
 
-Version 0.1.27 updates \texttt{examples/benchmark\_chiantipy.py}, an optional validation script comparing \texttt{chianti-tools} with ChiantiPy on the same CHIANTI database. It requires ChiantiPy and the standard ChiantiPy \texttt{XUVTOP} environment variable. In addition to temperature, density, emissivity, and population comparisons, it now prints numerical [S II] critical-density proxy values from ChiantiPy. These are obtained indirectly from density-grid population turnover rather than from a direct ChiantiPy critical-density API.
+Version 0.1.28 updates \texttt{examples/benchmark\_chiantipy.py}, an optional validation script comparing \texttt{chianti-tools} with ChiantiPy on the same CHIANTI database. It requires ChiantiPy and the standard ChiantiPy \texttt{XUVTOP} environment variable. In addition to temperature, density, emissivity, and population comparisons, it prints the direct \texttt{chianti-tools} [S II] critical densities and explains that no direct public ChiantiPy critical-density API is used. Density-grid ChiantiPy population calculations confirm the same density-sensitive level behavior, but population-turnover densities are not formal critical densities and should not be compared element-by-element.
 
 \begin{lstlisting}[language=bash]
 export XUVTOP=/path/to/CHIANTI_11.0.2_database

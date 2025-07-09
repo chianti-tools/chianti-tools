@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v0.1.28 — 2025-07-08
+
+### Updated
+
+- Updated `examples/benchmark_chiantipy.py` so the [S II] critical-density section prints only the direct `chianti-tools` critical densities and a clear ChiantiPy note.
+- Removed the misleading ChiantiPy population-turnover proxy values, absolute differences, and relative differences from the benchmark output.
+- The benchmark now states that no direct public ChiantiPy critical-density API is used here; density-grid population calculations confirm density-sensitive behavior, but population-turnover densities are not formal critical densities and should not be compared element-by-element.
+
+### Documentation
+
+- Updated the examples README and user guide wording for the corrected critical-density note.
+
+
 ## v0.1.27 — 2025-07-07
 
 ### Updated

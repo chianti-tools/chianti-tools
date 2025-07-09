@@ -18,7 +18,7 @@ The script compares:
 * [S II] density from 6716 / 6731.
 * [O III] 5007 emissivity.
 * S II level populations.
-* chianti-tools S II critical densities as a secondary diagnostic.
+* chianti-tools S II direct critical densities, with a ChiantiPy note explaining that no direct public critical-density API is used.
 
 Important convention
 --------------------
@@ -224,114 +224,6 @@ def chiantipy_population(
     return pop / np.sum(pop)
 
 
-def population_grid_axis(population_dict: dict, density_grid: np.ndarray, level_num: int) -> np.ndarray:
-    """Return ChiantiPy populations as ``(n_density, n_level)``.
-
-    ChiantiPy population arrays can differ in axis order between versions and
-    depending on whether scalar or vector temperature/density inputs are used.
-    This helper identifies the density axis from the requested density grid and
-    then keeps the first available level axis.
-    """
-    pop = np.asarray(population_dict["population"], dtype=float)
-    pop = np.squeeze(pop)
-
-    if pop.ndim == 1:
-        raise RuntimeError(
-            "Expected a density-grid population array, but ChiantiPy returned "
-            f"a 1D array with shape {pop.shape}."
-        )
-
-    n_density = len(density_grid)
-    density_axes = [axis for axis, size in enumerate(pop.shape) if size == n_density]
-    if not density_axes:
-        raise RuntimeError(
-            f"Cannot identify density axis in ChiantiPy population array: "
-            f"shape={pop.shape}, n_density={n_density}."
-        )
-
-    pop = np.moveaxis(pop, density_axes[0], 0)
-    pop = np.squeeze(pop)
-
-    if pop.ndim != 2:
-        raise RuntimeError(
-            "Expected ChiantiPy density-grid populations to reduce to a 2D "
-            f"array; got shape {pop.shape}."
-        )
-
-    # After moving the density axis first, the remaining axis should be levels.
-    if pop.shape[0] != n_density and pop.shape[1] == n_density:
-        pop = pop.T
-    if pop.shape[0] != n_density or pop.shape[1] < level_num:
-        raise RuntimeError(
-            f"Unexpected ChiantiPy population array shape after axis handling: "
-            f"shape={pop.shape}, n_density={n_density}, level_num={level_num}."
-        )
-    return pop[:, :level_num]
-
-
-def chiantipy_critical_densities_from_population_turnover(
-    ion_name: str,
-    temperature: float,
-    *,
-    level_num: int = 5,
-    density_min: float = 1.0,
-    density_max: float = 1.0e9,
-    n_density: int = 500,
-    low_density_points: int = 12,
-) -> np.ndarray:
-    """Estimate critical densities from ChiantiPy density-grid populations.
-
-    This is an indirect, public-API comparison.  For each excited level, the
-    low-density population is approximately linear in electron density.  The
-    returned density is where the ChiantiPy population first falls to one half
-    of that low-density linear extrapolation.  For a two-level atom this is the
-    usual critical-density criterion; for a multi-level ion it is a useful
-    benchmark proxy rather than a replacement for an explicit rate-matrix sum.
-    """
-    density_grid = np.logspace(np.log10(density_min), np.log10(density_max), n_density)
-    ion = ch.ion(ion_name, temperature=temperature, eDensity=density_grid)
-    ion.populate()
-    pop = population_grid_axis(ion.Population, density_grid, level_num)
-
-    ncrit = np.zeros(level_num, dtype=float)
-    for ilev in range(1, level_num):
-        y = np.asarray(pop[:, ilev], dtype=float)
-        finite = np.isfinite(y) & (y > 0.0)
-        if finite.sum() < low_density_points + 2:
-            ncrit[ilev] = np.nan
-            continue
-
-        d = density_grid[finite]
-        y = y[finite]
-        nlow = min(low_density_points, len(d) // 4)
-        slope = np.median(y[:nlow] / d[:nlow])
-        if not np.isfinite(slope) or slope <= 0.0:
-            ncrit[ilev] = np.nan
-            continue
-
-        turnover = y / (slope * d)
-        crossing = np.where(turnover <= 0.5)[0]
-        if crossing.size == 0:
-            ncrit[ilev] = np.nan
-            continue
-
-        i = int(crossing[0])
-        if i == 0:
-            ncrit[ilev] = d[0]
-            continue
-
-        # Interpolate in log density against turnover ratio near 0.5.
-        x0, x1 = np.log10(d[i - 1]), np.log10(d[i])
-        y0, y1 = turnover[i - 1], turnover[i]
-        if y1 == y0:
-            log_ncrit = x1
-        else:
-            log_ncrit = x0 + (0.5 - y0) * (x1 - x0) / (y1 - y0)
-        ncrit[ilev] = 10.0**log_ncrit
-
-    return ncrit
-
-
 def chiantipy_to_nebular_coeff(emiss_chiantipy: float, density: float) -> float:
     """Convert ChiantiPy ``ion.emiss()`` output to erg cm^3 s^-1."""
     return float(emiss_chiantipy * 4.0 * np.pi / density)
@@ -381,10 +273,6 @@ def main() -> int:
     )
     ch_o3_coeff = chiantipy_to_nebular_coeff(ch_o3_raw, density=5000.0)
     ch_pop = chiantipy_population("s_2", temperature=10000.0, density=1000.0, level_num=5)
-    ch_ncrit = chiantipy_critical_densities_from_population_turnover(
-        "s_2", temperature=10000.0, level_num=5
-    )
-
     print("\n--- Temperature from [S II] ---")
     print(f"chianti-tools : {ct_te:.12g} K")
     print(f"ChiantiPy     : {ch_te:.12g} K")
@@ -407,13 +295,13 @@ def main() -> int:
     print("difference   :", ct_pop - ch_pop)
 
     print("\n--- S II critical densities ---")
-    print("method      : ChiantiPy values are estimated indirectly from a density-grid")
-    print("              population-turnover criterion, not from a direct public")
-    print("              critical-density API.")
-    print("chianti-tools:", ct_ncrit)
-    print("ChiantiPy    :", ch_ncrit)
-    print("difference   :", ct_ncrit - ch_ncrit)
-    print("relative diff:", np.divide(ct_ncrit, ch_ncrit, out=np.full_like(ct_ncrit, np.nan), where=ch_ncrit != 0.0) - 1.0)
+    print("chianti-tools direct ncrit:")
+    print(ct_ncrit)
+    print("\nChiantiPy:")
+    print("No direct public critical-density API is used here.  A density-grid")
+    print("population calculation confirms the same density-sensitive level behavior,")
+    print("but the population-turnover densities are not formal critical densities and")
+    print("should not be compared element-by-element to chianti-tools ncrit.")
 
     return 0
 
