@@ -701,3 +701,6 @@ export ATOMDB=/path/to/atomdb
 python examples/benchmark_atomdb.py
 \end{verbatim}
 The AtomDB/APEC benchmark requires PyAtomDB as an optional dependency. AtomDB is not imported by \texttt{chianti\_tools}; it is used only in the example to compare X-ray line-window and broad-band bookkeeping against an external APEC spectrum. PyAtomDB raw photon bins are multiplied by photon energy and \texttt{keV\_to\_erg}, then by \texttt{ne*nH}; CHIANTI line coefficients are multiplied by \texttt{ne*nH*abundance*ion\_fraction}.
+
+
+Note for `examples/benchmark_atomdb.py`: H-like X-ray resonance lines can have very large A-values. The example therefore reports the population-solver coefficient and a coronal-limit direct-excitation fallback from CHIANTI collision strengths; the larger value is used for the CHIANTI line-only comparison. AtomDB/PyAtomDB remains an optional example-only dependency.

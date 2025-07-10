@@ -11,7 +11,7 @@ against external spectral packages such as AtomDB/APEC.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 import numpy as np
 
@@ -286,26 +286,172 @@ def atomdb_volume_emissivity(
     return float(out) if np.ndim(out) == 0 else out
 
 
+def _collision_pair_set(omij_data: Mapping[str, Sequence[float]] | None) -> set[tuple[int, int]]:
+    """Return normalized lower/upper collision pairs from ``read_omij`` data."""
+
+    if omij_data is None:
+        return set()
+    try:
+        l1 = np.asarray(omij_data.get("level1", []), dtype=int)
+        l2 = np.asarray(omij_data.get("level2", []), dtype=int)
+    except Exception:
+        return set()
+    out: set[tuple[int, int]] = set()
+    for a, b in zip(l1, l2):
+        lo, up = sorted((int(a), int(b)))
+        if lo > 0 and up > 0 and lo != up:
+            out.add((lo, up))
+    return out
+
+
 def match_transition_by_wavelength(
     aij_data: Mapping[str, Sequence[float]],
     wavelength_A: float,
     tolerance_A: float = 0.05,
+    *,
+    omij_data: Mapping[str, Sequence[float]] | None = None,
+    prefer_collisional: bool = True,
+    max_matches: int | None = None,
 ) -> list[tuple[int, int, float]]:
     """Return CHIANTI transition level pairs matching a wavelength window.
 
     Returned tuples are ``(lower_level, upper_level, wavelength_A)`` using the
     1-based CHIANTI level numbers stored in ``.wgfa``/``read_aij`` outputs.
+
+    If ``omij_data`` is supplied, transitions with matching electron-impact
+    collision data are sorted first.  This is important for H-like/He-like
+    X-ray complexes where several radiative fine-structure components may fall
+    inside one wavelength window but not all components have a direct excitation
+    record in the CHIANTI collision file.
     """
 
     level1 = np.asarray(aij_data.get("level1", []), dtype=int)
     level2 = np.asarray(aij_data.get("level2", []), dtype=int)
     wave = np.asarray(aij_data.get("wavelength", []), dtype=float)
+    aval = np.asarray(aij_data.get("a_value", np.zeros_like(wave)), dtype=float)
     if level1.size == 0 or level2.size == 0 or wave.size == 0:
         return []
     m = np.isfinite(wave) & (np.abs(wave - float(wavelength_A)) <= float(tolerance_A))
     idx = np.where(m)[0]
-    return [(int(level1[i]), int(level2[i]), float(wave[i])) for i in idx]
+    coll_pairs = _collision_pair_set(omij_data)
+    rows: list[tuple[float, int, int, float, float, bool, bool]] = []
+    for i in idx:
+        lo = int(level1[i])
+        up = int(level2[i])
+        pair = tuple(sorted((lo, up)))
+        direct = pair in coll_pairs
+        upper_has = any((p[1] == up or p[0] == up) for p in coll_pairs)
+        rows.append((abs(float(wave[i]) - float(wavelength_A)), lo, up, float(wave[i]), float(aval[i]), direct, upper_has))
+    if prefer_collisional and coll_pairs:
+        rows.sort(key=lambda x: (0 if x[5] else 1, 0 if x[6] else 1, x[0], -x[4]))
+    else:
+        rows.sort(key=lambda x: (x[0], -x[4]))
+    if max_matches is not None:
+        rows = rows[: int(max_matches)]
+    return [(lo, up, wav) for _, lo, up, wav, _aval, _direct, _upper_has in rows]
 
+
+def direct_excitation_line_coeff(
+    temperature: float,
+    lower: int,
+    upper: int,
+    wavelength_A: float,
+    elj_data: Mapping[str, Any],
+    omij_data: Mapping[str, Any],
+    *,
+    lower_population: float = 1.0,
+) -> float:
+    """Return the coronal-limit direct-excitation line coefficient.
+
+    The returned value is ``p_lower * q_lu(T) * h nu`` in erg cm^3 s^-1 per ion
+    per electron.  It is useful for very high-A X-ray resonance transitions for
+    which an n-level population matrix may numerically underflow the tiny upper
+    population even though the physical coronal-limit emissivity is finite.
+    """
+
+    from .solver import COLL_COEFF, HC_ERG_A, _omega_for_transition
+
+    T = max(float(temperature), 1.0e-300)
+    lo = int(lower)
+    up = int(upper)
+    wav = float(wavelength_A)
+    if lo < 1 or up < 1 or wav <= 0:
+        return 0.0
+    ups = _omega_for_transition(dict(omij_data), lo, up, T)
+    if not np.isfinite(ups) or ups <= 0.0:
+        return 0.0
+    g = np.asarray(elj_data.get("g", []), dtype=float)
+    e = np.asarray(elj_data.get("ej", []), dtype=float)
+    if lo > g.size or up > e.size or lo > e.size:
+        return 0.0
+    gl = max(float(g[lo - 1]), 1.0e-300)
+    de_cm = max(float(e[up - 1] - e[lo - 1]), 0.0)
+    de_over_k = 1.438776877 * de_cm
+    boltz = np.exp(-de_over_k / T) if de_over_k > 0.0 else 1.0
+    q_lu = COLL_COEFF * float(ups) / (gl * np.sqrt(T)) * boltz
+    coeff = max(float(lower_population), 0.0) * q_lu * HC_ERG_A / wav
+    return float(coeff) if np.isfinite(coeff) and coeff > 0.0 else 0.0
+
+
+def chianti_line_coeff_with_coronal_fallback(
+    ion: str,
+    temperature: float,
+    density: float,
+    wavelength_A: float,
+    *,
+    tolerance_A: float = 0.05,
+    level_num: int = 80,
+    root: str | None = None,
+    sum_matches: bool = True,
+) -> tuple[float, list[tuple[int, int, float]], float, float]:
+    """Return a CHIANTI line coefficient with an X-ray coronal fallback.
+
+    The function first uses ``calc_emissivity`` for the wavelength-matched
+    transition group.  It also computes a coronal-limit direct-excitation
+    coefficient for the same matched transitions and returns the larger value.
+    This protects H-like resonance lines such as O VIII Ly-alpha from becoming
+    exactly zero when the population solver loses extremely small upper-level
+    populations in the presence of very large A-values.
+
+    Returns ``(coefficient, pairs, population_solver_coefficient,
+    direct_excitation_coefficient)``.  All coefficients are in erg cm^3 s^-1 per
+    ion per electron.
+    """
+
+    from . import io
+    from .emissivity import calc_emissivity
+    from .solver import calc_populations
+
+    elj = io.read_elj(ion, root=root, level_num=level_num)
+    aij = io.read_aij(ion, root=root, level_num=level_num)
+    omij = io.read_omij(ion, root=root, level_num=level_num)
+    pairs = match_transition_by_wavelength(
+        aij,
+        wavelength_A,
+        tolerance_A,
+        omij_data=omij,
+        prefer_collisional=True,
+        max_matches=None if sum_matches else 1,
+    )
+    if not pairs:
+        return 0.0, [], 0.0, 0.0
+    levels = levels_string_from_pairs(pairs)
+    pop_coeff = calc_emissivity(
+        ion,
+        temperature=temperature,
+        density=density,
+        atomic_levels=levels,
+        level_num=level_num,
+        root=root,
+    )
+    nlevels = min(int(level_num), max(max(lo, up) for lo, up, _ in pairs))
+    pops = calc_populations(temperature, density, elj, omij, aij, nlevels=nlevels)
+    direct = 0.0
+    for lo, up, wav in pairs:
+        p_lower = float(pops[lo - 1]) if 0 <= lo - 1 < len(pops) else 1.0
+        direct += direct_excitation_line_coeff(temperature, lo, up, wav, elj, omij, lower_population=p_lower)
+    coeff = max(float(pop_coeff), float(direct))
+    return coeff, pairs, float(pop_coeff), float(direct)
 
 def levels_string_from_pairs(pairs: Sequence[tuple[int, int, float] | tuple[int, int]]) -> str:
     """Build an ``atomic_levels`` string such as ``"1,3,1,2/"`` from pairs."""

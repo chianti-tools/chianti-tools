@@ -877,3 +877,6 @@ rc.calc_emiss_o_ii_rl(temperature, density, 4613.68, source="rc_collection")
 ```
 
 The default O II source in the generic dispatcher is the pyEQUIB-compatible benchmark path for the documented example line; `source="rc_collection"` uses the direct collection formula.
+
+
+Note for `examples/benchmark_atomdb.py`: H-like X-ray resonance lines can have very large A-values. The example therefore reports the population-solver coefficient and a coronal-limit direct-excitation fallback from CHIANTI collision strengths; the larger value is used for the CHIANTI line-only comparison. AtomDB/PyAtomDB remains an optional example-only dependency.

@@ -97,19 +97,17 @@ def atomdb_cie_ion_fraction(pyatomdb, Z, charge, temperature):
 
 
 def chianti_line_coeff(line: BenchmarkLine, temperature, density):
-    aij = ct.read_aij(line.ion, level_num=line.level_num)
-    pairs = xray.match_transition_by_wavelength(aij, line.wavelength_A, line.window_A)
-    if not pairs:
-        raise RuntimeError(f"No CHIANTI transition found for {line.name} near {line.wavelength_A} A")
-    levels = xray.levels_string_from_pairs(pairs)
-    coeff = ct.calc_emissivity(
+    coeff, pairs, pop_coeff, direct_coeff = xray.chianti_line_coeff_with_coronal_fallback(
         line.ion,
-        temperature=temperature,
-        density=density,
-        atomic_levels=levels,
+        temperature,
+        density,
+        line.wavelength_A,
+        tolerance_A=line.window_A,
         level_num=line.level_num,
     )
-    return coeff, pairs
+    if not pairs:
+        raise RuntimeError(f"No CHIANTI transition found for {line.name} near {line.wavelength_A} A")
+    return coeff, pairs, pop_coeff, direct_coeff
 
 
 def main() -> int:
@@ -145,10 +143,12 @@ def main() -> int:
     print("--- O VIII Ly-alpha line-window comparison ---")
     print("AtomDB window values include all APEC photons in the wavelength window.")
     print("CHIANTI values are line-only and use AtomDB CIE ion fraction only for volume scaling.")
+    print("For high-A H-like resonance lines, the CHIANTI coefficient uses a coronal-limit")
+    print("direct-excitation fallback if the n-level population solve returns a smaller value.")
     chianti_line_eps = {}
     line_waves = {}
     for line in LINES:
-        coeff_ch, pairs = chianti_line_coeff(line, temperature, ne)
+        coeff_ch, pairs, coeff_pop, coeff_direct = chianti_line_coeff(line, temperature, ne)
         fion = atomdb_cie_ion_fraction(pyatomdb, line.element_Z, line.charge, temperature)
         eps_ch = xray.line_volume_emissivity(coeff_ch, ne, nH, oxygen_abundance, fion)
         m = xray.line_window_mask(emids, line.wavelength_A, line.window_A)
@@ -162,6 +162,8 @@ def main() -> int:
         print(f"  CHIANTI pairs: {pair_text}")
         print(f"  AtomDB window coeff : {coeff_adb:.6e} erg cm^3 s^-1")
         print(f"  CHIANTI line coeff  : {coeff_ch:.6e} erg cm^3 s^-1 per ion per electron")
+        print(f"    population solver : {coeff_pop:.6e}")
+        print(f"    direct fallback   : {coeff_direct:.6e}")
         print(f"  AtomDB CIE f_ion    : {fion:.6e}")
         print(f"  eps_CHIANTI / eps_AtomDB_window = {ratio:.6e}")
     print()
