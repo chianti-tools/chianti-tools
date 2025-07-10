@@ -692,3 +692,12 @@ chiantipy_coeff = chiantipy_emiss * 4.0 * np.pi / density
 With ChiantiPy 0.16.0 and CHIANTI 11.0.2, the benchmark gives excellent agreement for the tested diagnostics and O III emissivity after this conversion.
 
 \end{document}
+
+
+\subsection*{Optional AtomDB/APEC X-ray benchmark}
+\begin{verbatim}
+export XUVTOP=/path/to/CHIANTI_11.0.2_database
+export ATOMDB=/path/to/atomdb
+python examples/benchmark_atomdb.py
+\end{verbatim}
+The AtomDB/APEC benchmark requires PyAtomDB as an optional dependency. AtomDB is not imported by \texttt{chianti\_tools}; it is used only in the example to compare X-ray line-window and broad-band bookkeeping against an external APEC spectrum. PyAtomDB raw photon bins are multiplied by photon energy and \texttt{keV\_to\_erg}, then by \texttt{ne*nH}; CHIANTI line coefficients are multiplied by \texttt{ne*nH*abundance*ion\_fraction}.

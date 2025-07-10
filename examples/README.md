@@ -65,3 +65,14 @@ python examples/benchmark_chiantipy.py
 ```
 
 `benchmark_chiantipy.py` requires ChiantiPy as an optional dependency. It compares [S II] temperature, [S II] density, O III 5007 emissivity, and S II populations against ChiantiPy using the same CHIANTI database. The O III comparison converts ChiantiPy `ion.emiss()` values to the chianti-tools nebular coefficient convention using `4*pi/Ne`. The benchmark also prints chianti-tools direct [S II] critical densities and explains that no direct public ChiantiPy critical-density API is used; density-grid ChiantiPy populations confirm the same density-sensitive behavior, but population-turnover densities are not formal critical densities and are not compared element-by-element.
+
+
+## Optional AtomDB/APEC X-ray benchmark
+
+```bash
+export XUVTOP=/path/to/CHIANTI_11.0.2_database
+export ATOMDB=/path/to/atomdb
+python examples/benchmark_atomdb.py
+```
+
+`benchmark_atomdb.py` requires PyAtomDB as an optional dependency.  AtomDB is not imported by `chianti_tools`; it is used only in this example to validate X-ray line-window and band-integration bookkeeping against an external APEC spectrum.  The example follows the same normalization used in the superwind post-processing script: CHIANTI line coefficients are scaled by `ne*nH*abundance*ion_fraction`, while PyAtomDB raw photon spectra are multiplied by photon energy and `keV_to_erg` and then by `ne*nH`.

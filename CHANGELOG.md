@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## v0.1.29 — 2025-07-09
+
+### Added
+
+- Added `examples/benchmark_atomdb.py`, an optional PyAtomDB/APEC X-ray comparison example.
+- The example keeps AtomDB out of `chianti_tools` itself and uses PyAtomDB only as an external benchmark dependency.
+- The benchmark mirrors the superwind post-processing X-ray bookkeeping: CHIANTI line coefficients are scaled as `ne*nH*abundance*ion_fraction*j_line`, while AtomDB raw photon spectra are converted with `E_keV*keV_to_erg` and then scaled by `ne*nH`.
+
+### Updated
+
+- Expanded `chianti_tools.xray` with reusable X-ray band/window helpers: canonical `XRAY_*` bands, band-list parsing, wavelength-window to energy-window conversion, line-window masks, photon-to-energy spectrum conversion, spectrum band integration, CHIANTI line-volume emissivity scaling, AtomDB-style volume emissivity scaling, and wavelength-based transition matching helpers.
+- Added tests for the new X-ray/AtomDB benchmark helper functions.
+
+
 ## v0.1.28 — 2025-07-08
 
 ### Updated

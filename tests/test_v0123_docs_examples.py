@@ -5,7 +5,7 @@ import chianti_tools as ct
 
 
 def test_version_bumped():
-    assert ct.__version__ in {"0.1.23", "0.1.24", "0.1.25", "0.1.26", "0.1.27", "0.1.28"}
+    assert ct.__version__ in {"0.1.23", "0.1.24", "0.1.25", "0.1.26", "0.1.27", "0.1.28", "0.1.29"}
 
 
 def test_docs_are_current_and_synced():
@@ -37,6 +37,7 @@ def test_new_examples_exist():
         "equib_like_recombination.py",
         "vectorized_recombination.py",
         "benchmark_chiantipy.py",
+        "benchmark_atomdb.py",
     ]:
         assert (root / "examples" / name).exists()
 
