@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Optional X-ray benchmark against AtomDB/APEC via PyAtomDB.
+"""Optional CIE X-ray benchmark against AtomDB/APEC via PyAtomDB.
 
 This example keeps AtomDB out of :mod:`chianti_tools` itself.  PyAtomDB is used
 only here as an optional external validation/comparison package.
@@ -22,8 +22,10 @@ The calculation mirrors the X-ray bookkeeping used in
 
 Because CHIANTI and AtomDB/APEC are independent atomic databases, broad AtomDB
 bands include lines + continuum and should not be expected to equal CHIANTI
-line-only band sums exactly.  This script is mainly a units, windowing, and
-normalization check.
+line-only band sums exactly.  This script is mainly a CIE units, windowing, and
+normalization check.  The AtomDB side intentionally uses ``CIESession`` and
+``return_ionbal``; NEI spectra are not used here because this example is meant
+to compare against CHIANTI equilibrium line bookkeeping.
 """
 
 from __future__ import annotations
@@ -50,8 +52,11 @@ class BenchmarkLine:
 
 
 LINES = [
-    BenchmarkLine("OVIII_Lya1", "o_viii", 8, 7, 18.9671, 80, 0.03),
-    BenchmarkLine("OVIII_Lya2", "o_viii", 8, 7, 18.9725, 80, 0.03),
+    # One benchmark window for the full O VIII Ly-alpha fine-structure complex.
+    # The center is between Ly-alpha1 and Ly-alpha2; the 0.03 A half-width is
+    # deliberately broad enough to include the CHIANTI components near
+    # 18.967--18.973 A and the corresponding AtomDB/APEC photons.
+    BenchmarkLine("OVIII_Lya_complex", "o_viii", 8, 7, 18.9698, 80, 0.03),
 ]
 BANDS = ["XRAY_0p5_2p0", "XRAY_0p6_1p0"]
 
@@ -126,6 +131,9 @@ def main() -> int:
     print(f"T            : {temperature:.6e} K")
     print(f"ne, nH       : {ne:.6e}, {nH:.6e} cm^-3")
     print(f"O/H for CHIANTI volume scaling: {oxygen_abundance:.6e}")
+    print("AtomDB mode  : CIE/APEC equilibrium spectrum via PyAtomDB CIESession")
+    print("Ion fractions: AtomDB CIE ion balance via pyatomdb.apec.return_ionbal")
+    print("NEI note     : NEI/APEC is intentionally not used in this benchmark.")
     print()
 
     emids, atomdb_spec_erg = atomdb_cie_spectrum(pyatomdb, temperature, BANDS, LINES, elements=(8,))
@@ -140,7 +148,7 @@ def main() -> int:
         print(f"{band:14s} ({lo:g}-{hi:g} keV): coeff={coeff:.6e} erg cm^3 s^-1, eps={eps:.6e} erg cm^-3 s^-1")
     print()
 
-    print("--- O VIII Ly-alpha line-window comparison ---")
+    print("--- O VIII Ly-alpha complex line-window comparison ---")
     print("AtomDB window values include all APEC photons in the wavelength window.")
     print("CHIANTI values are line-only and use AtomDB CIE ion fraction only for volume scaling.")
     print("For high-A H-like resonance lines, the CHIANTI coefficient uses a coronal-limit")
@@ -158,7 +166,10 @@ def main() -> int:
         chianti_line_eps[line.name] = float(eps_ch)
         line_waves[line.name] = line.wavelength_A
         pair_text = ", ".join([f"{lo}->{up}@{w:.4f}A" for lo, up, w in pairs])
-        print(f"{line.name:12s} {line.wavelength_A:8.4f} A")
+        if line.name == "OVIII_Lya_complex":
+            print(f"{line.name:18s} 18.967-18.973 A")
+        else:
+            print(f"{line.name:18s} {line.wavelength_A:8.4f} A")
         print(f"  CHIANTI pairs: {pair_text}")
         print(f"  AtomDB window coeff : {coeff_adb:.6e} erg cm^3 s^-1")
         print(f"  CHIANTI line coeff  : {coeff_ch:.6e} erg cm^3 s^-1 per ion per electron")

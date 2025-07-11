@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v0.1.31 — 2025-07-10
+
+### Updated
+
+- Clarified that `examples/benchmark_atomdb.py` is a CIE/APEC benchmark and intentionally uses PyAtomDB `CIESession` plus AtomDB CIE ion fractions.
+- The AtomDB benchmark now prints the CIE mode explicitly and notes that NEI/APEC spectra are not used for this CHIANTI comparison.
+- Combined the duplicated O VIII Ly-alpha1/Ly-alpha2 benchmark rows into one `OVIII_Lya_complex` window spanning the full 18.967--18.973 A complex.
+- The example now compares one AtomDB/APEC CIE wavelength window against the matched CHIANTI Ly-alpha line complex, making the output consistent with the CHIANTI-vs-AtomDB CIE validation plots.
+
+
+## v0.1.30 — 2025-07-09
+
+### Fixed
+
+- Added a coronal-limit direct-excitation fallback for high-A H-like X-ray resonance lines in `chianti_tools.xray`.
+- Updated `examples/benchmark_atomdb.py` to report both the population-solver coefficient and the direct-excitation fallback, using the larger value for the CHIANTI line-only comparison.
+
+
 ## v0.1.29 — 2025-07-09
 
 ### Added
