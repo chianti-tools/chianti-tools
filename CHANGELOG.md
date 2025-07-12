@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.32 — 2025-07-11
+
+- Simplified `examples/benchmark_atomdb.py` to benchmark one narrow O VIII Ly-alpha CIE/APEC line window rather than broad X-ray bands.
+- Removed the broad-band AtomDB coefficient section and CHIANTI selected-line band sums from the example output to avoid mixing a line-window validation with total-band line+continuum emission.
+- The example still uses PyAtomDB only as an optional external benchmark dependency and keeps AtomDB/NEI out of `chianti_tools` itself.
+
+
 ## v0.1.31 — 2025-07-10
 
 ### Updated
