@@ -36,3 +36,28 @@ def test_match_transition_by_wavelength_and_levels_string():
     pairs = xray.match_transition_by_wavelength(aij, 20.01, 0.05)
     assert pairs == [(1, 3, 20.0)]
     assert xray.levels_string_from_pairs(pairs) == "1,3/"
+
+
+def test_atomdb_linelist_helpers():
+    rows = np.array(
+        [
+            (18.9725, 1.0e-15, 8, 8, 3, 1),
+            (18.9671, 2.0e-15, 8, 8, 4, 1),
+            (18.9700, 9.0e-15, 8, 7, 100, 20),
+        ],
+        dtype=[
+            ("Lambda", "f8"),
+            ("Epsilon", "f8"),
+            ("Element", "i4"),
+            ("Ion", "i4"),
+            ("UpperLev", "i4"),
+            ("LowerLev", "i4"),
+        ],
+    )
+    mask = xray.atomdb_linelist_mask(rows, element=8, ion=8, lower_level=1, wavelength_min_A=18.96, wavelength_max_A=18.98)
+    assert mask.tolist() == [True, True, False]
+    coeff = xray.atomdb_linelist_energy_coeff(rows, mask=mask)
+    expected = np.sum(rows["Epsilon"][:2] * xray.wavelength_to_energy_keV(rows["Lambda"][:2]) * xray.KEV_TO_ERG)
+    assert np.isclose(coeff, expected)
+    summary = xray.summarize_atomdb_linelist(rows, mask=mask)
+    assert [(r[4], r[5]) for r in summary] == [(4, 1), (3, 1)]

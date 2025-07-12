@@ -14,18 +14,18 @@ The calculation mirrors the X-ray line-window bookkeeping used in
 
   where ``j_line`` is in erg cm^3 s^-1 per electron per ion.
 
-* AtomDB/APEC raw spectrum from PyAtomDB:
+* AtomDB/APEC line list from PyAtomDB:
 
-      coeff_bin = photon_bin * E_keV * keV_to_erg
-      eps_window = ne * nH * sum(coeff_bin in the line window)
+      coeff_line = sum(Epsilon * E_keV * keV_to_erg)
+      eps_line = ne * nH * coeff_line
 
-  where the raw PyAtomDB spectrum is in photon cm^3 s^-1 bin^-1.
+  where ``Epsilon`` from ``CIESession.return_linelist`` is in
+  photon cm^3 s^-1 for each AtomDB line.
 
-The comparison is intentionally one narrow CIE line window, not a broad-band
-comparison.  Broad AtomDB bands include many lines plus continuum and should
-not be expected to equal a selected CHIANTI line complex.  The AtomDB side uses
-``CIESession`` and ``return_ionbal``; NEI spectra are not used because this
-example is meant to compare against CHIANTI equilibrium line bookkeeping.
+The comparison is intentionally one CIE line-list complex, not a broad-band or
+spectrum-window comparison.  The AtomDB side uses ``CIESession.return_linelist``
+and ``return_ionbal``; NEI spectra are not used because this example is meant
+to compare against CHIANTI equilibrium line bookkeeping.
 """
 
 from __future__ import annotations
@@ -71,24 +71,16 @@ def require_optional_inputs():
     return root, pyatomdb
 
 
-def atomdb_cie_spectrum_for_lines(pyatomdb, temperature, lines, nbins=2400, elements=(8,)):
-    energy_ranges = [xray.wavelength_window_to_energy_range(l.wavelength_A, l.window_A) for l in lines]
-    emin = 0.98 * min(a for a, _ in energy_ranges)
-    emax = 1.02 * max(b for _, b in energy_ranges)
-    ebins = np.linspace(emin, emax, int(nbins) + 1)
-    emids = 0.5 * (ebins[:-1] + ebins[1:])
+def atomdb_cie_linelist_for_line(pyatomdb, temperature, line: BenchmarkLine):
+    """Return the PyAtomDB CIE line list around the benchmark wavelength."""
 
+    session = pyatomdb.spectrum.CIESession()
+    lam_min = line.wavelength_A - line.window_A
+    lam_max = line.wavelength_A + line.window_A
     try:
-        session = pyatomdb.spectrum.CIESession(elements=list(elements))
-    except TypeError:  # older PyAtomDB fallback
-        session = pyatomdb.spectrum.CIESession()
-    session.set_response(ebins, raw=True)
-    try:
-        spec_ph = np.asarray(session.return_spectrum(temperature, teunit="K", log_interp=True), dtype=float)
+        return session.return_linelist(temperature, [lam_min, lam_max], teunit="K")
     except TypeError:
-        spec_ph = np.asarray(session.return_spectrum(temperature, teunit="K"), dtype=float)
-    spec_erg = xray.photon_spectrum_to_energy_spectrum(spec_ph, emids)
-    return emids, spec_erg
+        return session.return_linelist(temperature, [lam_min, lam_max])
 
 
 def atomdb_cie_ion_fraction(pyatomdb, Z, charge, temperature):
@@ -129,16 +121,14 @@ def main() -> int:
     print(f"T            : {temperature:.6e} K")
     print(f"ne, nH       : {ne:.6e}, {nH:.6e} cm^-3")
     print(f"O/H for CHIANTI volume scaling: {oxygen_abundance:.6e}")
-    print("AtomDB mode  : CIE/APEC equilibrium spectrum via PyAtomDB CIESession")
+    print("AtomDB mode  : CIE/APEC equilibrium line list via PyAtomDB CIESession")
     print("Ion fractions: AtomDB CIE ion balance via pyatomdb.apec.return_ionbal")
     print("NEI note     : NEI/APEC is intentionally not used in this benchmark.")
-    print("Scope        : one O VIII Ly-alpha line window, not a broad-band comparison.")
+    print("Scope        : one O VIII Ly-alpha line-list complex, not a broad-band comparison.")
     print()
 
-    emids, atomdb_spec_erg = atomdb_cie_spectrum_for_lines(pyatomdb, temperature, LINES, elements=(8,))
-
-    print("--- O VIII Ly-alpha complex line-window comparison ---")
-    print("AtomDB window values include all APEC photons in the narrow wavelength window.")
+    print("--- O VIII Ly-alpha complex line-list comparison ---")
+    print("AtomDB values are summed from CIE/APEC return_linelist rows for the selected ion/levels.")
     print("CHIANTI values are line-only and use AtomDB CIE ion fraction only for volume scaling.")
     print("For high-A H-like resonance lines, the CHIANTI coefficient uses a coronal-limit")
     print("direct-excitation fallback if the n-level population solve returns a smaller value.")
@@ -146,24 +136,41 @@ def main() -> int:
         coeff_ch, pairs, coeff_pop, coeff_direct = chianti_line_coeff(line, temperature, ne)
         fion = atomdb_cie_ion_fraction(pyatomdb, line.element_Z, line.charge, temperature)
         eps_ch = xray.line_volume_emissivity(coeff_ch, ne, nH, oxygen_abundance, fion)
-        m = xray.line_window_mask(emids, line.wavelength_A, line.window_A)
-        coeff_adb = xray.integrate_energy_spectrum(emids, atomdb_spec_erg, mask=m)
+        linelist = atomdb_cie_linelist_for_line(pyatomdb, temperature, line)
+        lam_min = line.wavelength_A - line.window_A
+        lam_max = line.wavelength_A + line.window_A
+        # For O VIII Ly-alpha, keep only the H-like oxygen lines that decay to
+        # the ground level.  The same wavelength interval also contains many
+        # lower-ion satellite/blend lines in AtomDB; those are intentionally
+        # excluded for this one-line-complex benchmark.
+        atomdb_mask = xray.atomdb_linelist_mask(
+            linelist,
+            element=line.element_Z,
+            ion=line.charge + 1,
+            lower_level=1,
+            wavelength_min_A=lam_min,
+            wavelength_max_A=lam_max,
+        )
+        coeff_adb = xray.atomdb_linelist_energy_coeff(linelist, mask=atomdb_mask)
         eps_adb = xray.atomdb_volume_emissivity(coeff_adb, ne, nH)
+        adb_rows = xray.summarize_atomdb_linelist(linelist, mask=atomdb_mask)
         ratio = eps_ch / eps_adb if eps_adb > 0 else np.nan
         pair_text = ", ".join([f"{lo}->{up}@{w:.4f}A" for lo, up, w in pairs])
         if line.name == "OVIII_Lya_complex":
             print(f"{line.name:18s} 18.967-18.973 A")
         else:
             print(f"{line.name:18s} {line.wavelength_A:8.4f} A")
+        adb_text = ", ".join([f"{up}->{lo}@{lam:.4f}A" for lam, _eps, _Z, _ion, up, lo in adb_rows])
         print(f"  CHIANTI pairs: {pair_text}")
-        print(f"  AtomDB window coeff : {coeff_adb:.6e} erg cm^3 s^-1")
-        print(f"  AtomDB window eps   : {eps_adb:.6e} erg cm^-3 s^-1")
+        print(f"  AtomDB lines  : {adb_text}")
+        print(f"  AtomDB line-list coeff : {coeff_adb:.6e} erg cm^3 s^-1")
+        print(f"  AtomDB line-list eps   : {eps_adb:.6e} erg cm^-3 s^-1")
         print(f"  CHIANTI line coeff  : {coeff_ch:.6e} erg cm^3 s^-1 per ion per electron")
         print(f"    population solver : {coeff_pop:.6e}")
         print(f"    direct fallback   : {coeff_direct:.6e}")
         print(f"  AtomDB CIE f_ion    : {fion:.6e}")
         print(f"  CHIANTI line eps    : {eps_ch:.6e} erg cm^-3 s^-1")
-        print(f"  eps_CHIANTI / eps_AtomDB_window = {ratio:.6e}")
+        print(f"  eps_CHIANTI / eps_AtomDB_line_list = {ratio:.6e}")
 
     return 0
 

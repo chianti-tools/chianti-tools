@@ -235,6 +235,118 @@ def photon_spectrum_to_energy_spectrum(
     return np.asarray(photon_spectrum, dtype=float) * np.asarray(energy_keV, dtype=float) * float(kev_to_erg)
 
 
+
+
+def atomdb_linelist_mask(
+    linelist: Any,
+    *,
+    element: int | None = None,
+    ion: int | None = None,
+    lower_level: int | None = None,
+    upper_level: int | None = None,
+    wavelength_min_A: float | None = None,
+    wavelength_max_A: float | None = None,
+) -> np.ndarray:
+    """Return a mask for a PyAtomDB structured line list.
+
+    The helper only inspects common field names returned by
+    ``CIESession.return_linelist`` (``Lambda``, ``Epsilon``, ``Element``,
+    ``Ion``, ``UpperLev``, and ``LowerLev``).  It does not import PyAtomDB and
+    is safe to use in optional examples.
+    """
+
+    arr = np.asarray(linelist)
+    if arr.dtype.names is None:
+        raise ValueError("linelist must be a structured array with AtomDB line fields")
+    names = set(arr.dtype.names)
+    m = np.ones(arr.shape, dtype=bool)
+    if wavelength_min_A is not None or wavelength_max_A is not None:
+        if "Lambda" not in names:
+            raise ValueError("linelist is missing required field 'Lambda'")
+        lam = np.asarray(arr["Lambda"], dtype=float)
+        if wavelength_min_A is not None:
+            m &= lam >= float(wavelength_min_A)
+        if wavelength_max_A is not None:
+            m &= lam <= float(wavelength_max_A)
+    if element is not None:
+        if "Element" not in names:
+            raise ValueError("linelist is missing required field 'Element'")
+        m &= np.asarray(arr["Element"], dtype=int) == int(element)
+    if ion is not None:
+        if "Ion" not in names:
+            raise ValueError("linelist is missing required field 'Ion'")
+        m &= np.asarray(arr["Ion"], dtype=int) == int(ion)
+    if lower_level is not None:
+        if "LowerLev" not in names:
+            raise ValueError("linelist is missing required field 'LowerLev'")
+        m &= np.asarray(arr["LowerLev"], dtype=int) == int(lower_level)
+    if upper_level is not None:
+        if "UpperLev" not in names:
+            raise ValueError("linelist is missing required field 'UpperLev'")
+        m &= np.asarray(arr["UpperLev"], dtype=int) == int(upper_level)
+    return m
+
+
+def atomdb_linelist_energy_coeff(
+    linelist: Any,
+    *,
+    mask: Sequence[bool] | None = None,
+    kev_to_erg: float = KEV_TO_ERG,
+) -> float:
+    """Convert selected AtomDB line-list photon emissivities to an energy coefficient.
+
+    PyAtomDB ``return_linelist`` stores line photon emissivities in the
+    ``Epsilon`` field [ph cm^3 s^-1].  This helper returns
+    ``sum(Epsilon * E_keV * keV_to_erg)`` in erg cm^3 s^-1 for the selected
+    rows.
+    """
+
+    arr = np.asarray(linelist)
+    if arr.dtype.names is None or "Lambda" not in arr.dtype.names or "Epsilon" not in arr.dtype.names:
+        raise ValueError("linelist must contain 'Lambda' and 'Epsilon' fields")
+    if mask is None:
+        m = np.ones(arr.shape, dtype=bool)
+    else:
+        m = np.asarray(mask, dtype=bool)
+    lam = np.asarray(arr["Lambda"], dtype=float)[m]
+    eps_ph = np.asarray(arr["Epsilon"], dtype=float)[m]
+    good = np.isfinite(lam) & (lam > 0.0) & np.isfinite(eps_ph)
+    if not np.any(good):
+        return 0.0
+    return float(np.nansum(eps_ph[good] * wavelength_to_energy_keV(lam[good]) * float(kev_to_erg)))
+
+
+def summarize_atomdb_linelist(
+    linelist: Any,
+    *,
+    mask: Sequence[bool] | None = None,
+) -> list[tuple[float, float, int, int, int, int]]:
+    """Return compact AtomDB line-list rows for printing.
+
+    Each tuple is ``(wavelength_A, epsilon_photon, element, ion, upper, lower)``.
+    """
+
+    arr = np.asarray(linelist)
+    required = {"Lambda", "Epsilon", "Element", "Ion", "UpperLev", "LowerLev"}
+    if arr.dtype.names is None or not required.issubset(set(arr.dtype.names)):
+        raise ValueError("linelist is missing one or more required AtomDB fields")
+    if mask is None:
+        rows = arr
+    else:
+        rows = arr[np.asarray(mask, dtype=bool)]
+    out: list[tuple[float, float, int, int, int, int]] = []
+    for row in rows:
+        out.append((
+            float(row["Lambda"]),
+            float(row["Epsilon"]),
+            int(row["Element"]),
+            int(row["Ion"]),
+            int(row["UpperLev"]),
+            int(row["LowerLev"]),
+        ))
+    out.sort(key=lambda r: (r[0], r[4], r[5]))
+    return out
+
 def spectrum_band_coefficients(
     energy_keV: Sequence[float],
     photon_spectrum: Sequence[float],

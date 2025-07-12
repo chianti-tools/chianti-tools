@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.33 — 2025-07-12
+
+- Updated `examples/benchmark_atomdb.py` to compare against AtomDB/APEC CIE `return_linelist` rows rather than a spectrum-integrated wavelength window.
+- Added AtomDB line-list helper utilities in `chianti_tools.xray` for filtering structured PyAtomDB line lists and converting photon line emissivities to energy coefficients.
+- The AtomDB benchmark now filters the O VIII Ly-alpha complex to H-like oxygen lines decaying to the ground level and explicitly excludes lower-ion satellite/blend rows in the same wavelength interval.
+
+
 ## v0.1.32 — 2025-07-11
 
 - Simplified `examples/benchmark_atomdb.py` to benchmark one narrow O VIII Ly-alpha CIE/APEC line window rather than broad X-ray bands.
