@@ -61,3 +61,19 @@ def test_atomdb_linelist_helpers():
     assert np.isclose(coeff, expected)
     summary = xray.summarize_atomdb_linelist(rows, mask=mask)
     assert [(r[4], r[5]) for r in summary] == [(4, 1), (3, 1)]
+
+
+def test_atomdb_matched_chianti_subset_logic_matches_upper_levels():
+    pairs = [(1, 2, 18.9723), (1, 3, 18.9725), (1, 4, 18.9671)]
+    atomdb_rows = [
+        (18.9671, 1.0e-15, 8, 8, 4, 1),
+        (18.9725, 1.0e-15, 8, 8, 3, 1),
+    ]
+    atomdb_uppers = {row[4] for row in atomdb_rows}
+    subset = [pair for pair in pairs if pair[1] in atomdb_uppers]
+    assert subset == [(1, 3, 18.9725), (1, 4, 18.9671)]
+    assert xray.levels_string_from_pairs(subset) == "1,3,1,4/"
+
+
+def test_explicit_pair_coefficient_helper_is_importable():
+    assert hasattr(xray, "chianti_coeff_for_pairs_with_coronal_fallback")

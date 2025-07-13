@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.1.34 — 2025-07-13
+
+- Updated `examples/benchmark_atomdb.py` to report clearer CHIANTI coefficient labels: `n-level population-solver coeff`, `coronal direct-excitation coeff`, and `selected CHIANTI coeff`.
+- The AtomDB benchmark now prints both the full CHIANTI O VIII Ly-alpha wavelength-matched complex and the CHIANTI subset matching the selected AtomDB upper levels.
+- Restored the AtomDB/APEC CIE broad-band benchmark in addition to the line-list benchmark, while clearly stating that AtomDB bands are full line+continuum CIE/APEC bands and CHIANTI band sums include only the selected O VIII Ly-alpha complex.
+- Added `xray.chianti_coeff_for_pairs_with_coronal_fallback()` for explicit CHIANTI transition-pair coefficient comparisons.
+
+
 ## v0.1.33 — 2025-07-12
 
 - Updated `examples/benchmark_atomdb.py` to compare against AtomDB/APEC CIE `return_linelist` rows rather than a spectrum-integrated wavelength window.

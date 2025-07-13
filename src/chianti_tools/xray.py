@@ -505,6 +505,55 @@ def direct_excitation_line_coeff(
     return float(coeff) if np.isfinite(coeff) and coeff > 0.0 else 0.0
 
 
+def chianti_coeff_for_pairs_with_coronal_fallback(
+    ion: str,
+    temperature: float,
+    density: float,
+    pairs: Sequence[tuple[int, int, float]],
+    *,
+    level_num: int = 80,
+    root: str | None = None,
+) -> tuple[float, float, float]:
+    """Return CHIANTI coefficients for an explicit transition-pair list.
+
+    ``pairs`` are ``(lower_level, upper_level, wavelength_A)`` using CHIANTI
+    1-based level numbers.  The returned tuple is
+    ``(selected_coefficient, n_level_population_solver_coefficient,
+    coronal_direct_excitation_coefficient)`` in erg cm^3 s^-1 per ion per
+    electron.  The selected coefficient is the larger of the population-solver
+    and coronal direct-excitation values.
+    """
+
+    from . import io
+    from .emissivity import calc_emissivity
+    from .solver import calc_populations
+
+    clean_pairs = [(int(lo), int(up), float(wav)) for lo, up, wav in pairs]
+    if not clean_pairs:
+        return 0.0, 0.0, 0.0
+
+    elj = io.read_elj(ion, root=root, level_num=level_num)
+    aij = io.read_aij(ion, root=root, level_num=level_num)
+    omij = io.read_omij(ion, root=root, level_num=level_num)
+    levels = levels_string_from_pairs(clean_pairs)
+    pop_coeff = calc_emissivity(
+        ion,
+        temperature=temperature,
+        density=density,
+        atomic_levels=levels,
+        level_num=level_num,
+        root=root,
+    )
+    nlevels = min(int(level_num), max(max(lo, up) for lo, up, _ in clean_pairs))
+    pops = calc_populations(temperature, density, elj, omij, aij, nlevels=nlevels)
+    direct = 0.0
+    for lo, up, wav in clean_pairs:
+        p_lower = float(pops[lo - 1]) if 0 <= lo - 1 < len(pops) else 1.0
+        direct += direct_excitation_line_coeff(temperature, lo, up, wav, elj, omij, lower_population=p_lower)
+    coeff = max(float(pop_coeff), float(direct))
+    return float(coeff), float(pop_coeff), float(direct)
+
+
 def chianti_line_coeff_with_coronal_fallback(
     ion: str,
     temperature: float,
@@ -518,23 +567,21 @@ def chianti_line_coeff_with_coronal_fallback(
 ) -> tuple[float, list[tuple[int, int, float]], float, float]:
     """Return a CHIANTI line coefficient with an X-ray coronal fallback.
 
-    The function first uses ``calc_emissivity`` for the wavelength-matched
-    transition group.  It also computes a coronal-limit direct-excitation
-    coefficient for the same matched transitions and returns the larger value.
-    This protects H-like resonance lines such as O VIII Ly-alpha from becoming
-    exactly zero when the population solver loses extremely small upper-level
-    populations in the presence of very large A-values.
+    The function first identifies wavelength-matched CHIANTI transitions, then
+    reports both the n-level population-solver coefficient and a coronal-limit
+    direct-excitation coefficient for the same transition group.  The selected
+    coefficient is the larger value.  This protects H-like resonance lines such
+    as O VIII Ly-alpha from becoming exactly zero when the population solver
+    loses extremely small upper-level populations in the presence of very large
+    A-values.
 
-    Returns ``(coefficient, pairs, population_solver_coefficient,
-    direct_excitation_coefficient)``.  All coefficients are in erg cm^3 s^-1 per
-    ion per electron.
+    Returns ``(selected_coefficient, pairs, n_level_population_solver_coefficient,
+    coronal_direct_excitation_coefficient)``.  All coefficients are in
+    erg cm^3 s^-1 per ion per electron.
     """
 
     from . import io
-    from .emissivity import calc_emissivity
-    from .solver import calc_populations
 
-    elj = io.read_elj(ion, root=root, level_num=level_num)
     aij = io.read_aij(ion, root=root, level_num=level_num)
     omij = io.read_omij(ion, root=root, level_num=level_num)
     pairs = match_transition_by_wavelength(
@@ -547,23 +594,15 @@ def chianti_line_coeff_with_coronal_fallback(
     )
     if not pairs:
         return 0.0, [], 0.0, 0.0
-    levels = levels_string_from_pairs(pairs)
-    pop_coeff = calc_emissivity(
+    coeff, pop_coeff, direct = chianti_coeff_for_pairs_with_coronal_fallback(
         ion,
-        temperature=temperature,
-        density=density,
-        atomic_levels=levels,
+        temperature,
+        density,
+        pairs,
         level_num=level_num,
         root=root,
     )
-    nlevels = min(int(level_num), max(max(lo, up) for lo, up, _ in pairs))
-    pops = calc_populations(temperature, density, elj, omij, aij, nlevels=nlevels)
-    direct = 0.0
-    for lo, up, wav in pairs:
-        p_lower = float(pops[lo - 1]) if 0 <= lo - 1 < len(pops) else 1.0
-        direct += direct_excitation_line_coeff(temperature, lo, up, wav, elj, omij, lower_population=p_lower)
-    coeff = max(float(pop_coeff), float(direct))
-    return coeff, pairs, float(pop_coeff), float(direct)
+    return coeff, pairs, pop_coeff, direct
 
 def levels_string_from_pairs(pairs: Sequence[tuple[int, int, float] | tuple[int, int]]) -> str:
     """Build an ``atomic_levels`` string such as ``"1,3,1,2/"`` from pairs."""
