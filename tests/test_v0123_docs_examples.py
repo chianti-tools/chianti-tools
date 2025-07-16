@@ -5,7 +5,7 @@ import chianti_tools as ct
 
 
 def test_version_bumped():
-    assert ct.__version__ in {"0.1.23", "0.1.24", "0.1.25", "0.1.26", "0.1.27", "0.1.28", "0.1.29", "0.1.30", "0.1.31", "0.1.32", "0.1.33", "0.1.34"}
+    assert ct.__version__ in {"0.1.23", "0.1.24", "0.1.25", "0.1.26", "0.1.27", "0.1.28", "0.1.29", "0.1.30", "0.1.31", "0.1.32", "0.1.33", "0.1.34", "0.1.35", "0.1.36", "0.1.37"}
 
 
 def test_docs_are_current_and_synced():
@@ -18,8 +18,11 @@ def test_docs_are_current_and_synced():
     for needle in [
         "He II",
         "he_ii_source",
+        "get_h_i_wavelengths",
+        "calc_emiss_h_i_rl",
         "get_he_i_wavelengths",
         "get_he_ii_wavelengths",
+        "get_rl_energies",
         "Vectorized recombination",
         "download_chianti",
         "download_rc",
@@ -33,11 +36,14 @@ def test_new_examples_exist():
     for name in [
         "roots_and_available_data.py",
         "he_wavelength_sources.py",
+        "h_i_recombination.py",
+        "h_i_series_recombination.py",
         "simple_recombination.py",
         "equib_like_recombination.py",
         "vectorized_recombination.py",
         "benchmark_chiantipy.py",
         "benchmark_atomdb.py",
+        "xray_helpers.py",
     ]:
         assert (root / "examples" / name).exists()
 
@@ -49,5 +55,9 @@ def test_top_level_wavelength_exports():
         "get_he_ii_wavelengths",
         "available_he_ii_wavelengths",
         "he_ii_wavelength_to_transition",
+        "get_h_i_wavelengths",
+        "get_h_i_energies",
+        "calc_emiss_h_i_rl",
+        "get_rl_energies",
     ]:
         assert hasattr(ct, name)

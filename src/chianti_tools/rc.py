@@ -2720,3 +2720,380 @@ def calc_abund_rl(ion: str, temperature: float, density: float, wavelength=None,
         return calc_abund_o_ii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
     return _previous_calc_abund_rl_v0124(ion, temperature, density, wavelength, line_flux=line_flux, *args, **kwargs)
 
+
+# ---------------------------------------------------------------------------
+# H I recombination lines and wavelength/energy unit helpers (v0.1.36)
+# ---------------------------------------------------------------------------
+
+_ANGSTROM_UNIT_ALIASES = {
+    "a", "angstrom", "angstroms", "aa", "å", "Å"
+}
+_MICRON_UNIT_ALIASES = {"um", "micron", "microns", "micrometer", "micrometers", "micrometre", "micrometres", "mum", "µm"}
+_CM_UNIT_ALIASES = {"cm", "centimeter", "centimeters", "centimetre", "centimetres"}
+_EV_UNIT_ALIASES = {"ev", "electronvolt", "electronvolts"}
+_KEV_UNIT_ALIASES = {"kev", "kiloelectronvolt", "kiloelectronvolts"}
+
+
+def _normalize_spectral_unit(unit: str | None, default: str = "A") -> str:
+    """Normalize a wavelength/energy unit name."""
+
+    if unit is None:
+        unit = default
+    key = str(unit).strip().lower().replace(" ", "").replace("-", "")
+    if key in _ANGSTROM_UNIT_ALIASES:
+        return "A"
+    if key in _MICRON_UNIT_ALIASES:
+        return "um"
+    if key in _CM_UNIT_ALIASES:
+        return "cm"
+    if key in _EV_UNIT_ALIASES:
+        return "eV"
+    if key in _KEV_UNIT_ALIASES:
+        return "keV"
+    raise ValueError("Unknown spectral unit {!r}. Use A/Angstrom, um, cm, eV, or keV.".format(unit))
+
+
+def _convert_angstrom_values(values, unit: str | None = "A"):
+    """Convert wavelengths in Angstrom to wavelength or photon-energy units."""
+
+    unit_norm = _normalize_spectral_unit(unit, default="A")
+    arr = np.asarray(values, dtype=float)
+    if unit_norm == "A":
+        out = arr
+    elif unit_norm == "um":
+        out = arr * 1.0e-4
+    elif unit_norm == "cm":
+        out = arr * 1.0e-8
+    elif unit_norm == "eV":
+        out = 12398.419843320026 / arr
+    elif unit_norm == "keV":
+        out = 12.398419843320026 / arr
+    else:  # pragma: no cover
+        out = arr
+    if np.isscalar(values):
+        return float(out)
+    return out
+
+
+def _copy_info_with_converted_wavelength(info: dict[str, Any], unit: str | None = "A") -> dict[str, Any]:
+    out = dict(info)
+    if "wavelength" in out:
+        out["wavelength"] = _convert_angstrom_values(out["wavelength"], unit=unit)
+        out["unit"] = _normalize_spectral_unit(unit, default="A")
+    return out
+
+
+def _normalize_h_i_source(source: str | None = "SH95") -> str:
+    if source is None:
+        return "sh95"
+    key = str(source).strip().lower().replace("-", "").replace("_", "")
+    aliases = {
+        "sh95": "sh95",
+        "storeyhummer95": "sh95",
+        "storeyhummer1995": "sh95",
+        "ppb91": "ppb91",
+        "ppb": "ppb91",
+        "pequignot1991": "ppb91",
+    }
+    if key not in aliases:
+        raise ValueError("Unknown H I source {!r}. Use SH95 or PPB91.".format(source))
+    return aliases[key]
+
+
+_previous_read_h_i_aeff_v0135 = read_h_i_aeff
+
+def read_h_i_aeff(
+    rc_root: str | Path | None = None,
+    case: str = "b",
+    atomneb_compatible: bool = False,
+    all_info: bool = False,
+    source: str | None = "SH95",
+) -> dict[str, Any]:
+    """Read H I recombination data.
+
+    ``source='SH95'`` reads Storey & Hummer (1995) grid files
+    ``rc_SH95/h_ii_aeff_a.dat`` or ``h_ii_aeff_b.dat``.  ``source='PPB91'``
+    reads wavelength-specific analytic coefficients from ``rc_PPB91`` when a
+    compatible ``h_ii_aeff`` table is available.
+    """
+
+    src = _normalize_h_i_source(source)
+    if src == "sh95":
+        return _previous_read_h_i_aeff_v0135(
+            rc_root=rc_root,
+            case=case,
+            atomneb_compatible=atomneb_compatible,
+            all_info=all_info,
+        )
+    folder = rc_path(rc_root, "ppb91")
+    path = _find_existing_file(folder, ["h_ii_aeff.dat", "h_i_aeff.dat", "hii_aeff.dat", "hi_aeff.dat"], contains="h")
+    data = _parse_ppb91_table(path, ion_filter="h")
+    data["source"] = "PPB91"
+    return data if all_info else data
+
+
+def _h_i_hydrogenic_wavelength(upper: int, lower: int) -> float:
+    """Hydrogenic H I wavelength in Angstrom for n_upper -> n_lower."""
+
+    ryd_cm = 109737.31568539
+    inv_lambda_cm = ryd_cm * (1.0 / float(lower) ** 2 - 1.0 / float(upper) ** 2)
+    return 1.0e8 / inv_lambda_cm
+
+
+def get_h_i_wavelengths(
+    source: str | None = "SH95",
+    rc_root: str | Path | None = None,
+    *,
+    unit: str | None = "A",
+    return_info: bool = False,
+):
+    """Return available H I recombination-line wavelengths.
+
+    By default, ``source='SH95'`` returns all hydrogenic transitions with
+    ``n_upper = 2..25`` and ``n_lower < n_upper`` mapped to the SH95 coefficient
+    columns.  ``source='PPB91'`` returns wavelengths explicitly listed in the
+    PPB91 H I table, when available.  Wavelength units may be ``A``/``Angstrom``
+    (default), ``um``, or ``cm``; energy units ``eV`` and ``keV`` are also
+    accepted and return the equivalent photon energy.
+    """
+
+    src = _normalize_h_i_source(source)
+    if src == "ppb91":
+        data = read_h_i_aeff(rc_root=rc_root, source="PPB91")
+        waves = np.asarray(data.get("wavelength", data.get("Wavelength", [])), dtype=float)
+        out = {
+            "source": "PPB91",
+            "wavelength": waves,
+            "upper": np.full(len(waves), np.nan),
+            "lower": np.full(len(waves), np.nan),
+            "file": data.get("file", ""),
+        }
+        return _copy_info_with_converted_wavelength(out, unit=unit) if return_info else _convert_angstrom_values(waves, unit=unit)
+
+    waves = []
+    upper = []
+    lower = []
+    columns = []
+    for u in range(2, 26):
+        for l in range(1, u):
+            waves.append(_h_i_hydrogenic_wavelength(u, l))
+            upper.append(u)
+            lower.append(l)
+            columns.append(find_aeff_sh95_column(u, l, 25))
+    out = {
+        "source": "SH95",
+        "wavelength": np.asarray(waves, dtype=float),
+        "upper": np.asarray(upper, dtype=int),
+        "lower": np.asarray(lower, dtype=int),
+        "column": np.asarray(columns, dtype=int),
+        "file": "h_ii_aeff_a.dat/h_ii_aeff_b.dat",
+    }
+    return _copy_info_with_converted_wavelength(out, unit=unit) if return_info else _convert_angstrom_values(out["wavelength"], unit=unit)
+
+
+available_h_i_wavelengths = get_h_i_wavelengths
+
+
+def h_i_wavelength_to_transition(
+    wavelength: float,
+    source: str | None = "SH95",
+    rc_root: str | Path | None = None,
+    tolerance: float | None = None,
+) -> tuple[int, int]:
+    """Map an H I wavelength in Angstrom to ``(n_upper, n_lower)``."""
+
+    info = get_h_i_wavelengths(source="SH95", rc_root=rc_root, return_info=True)
+    waves = np.asarray(info["wavelength"], dtype=float)
+    idx = int(np.nanargmin(np.abs(waves - float(wavelength))))
+    diff = abs(float(waves[idx]) - float(wavelength))
+    if tolerance is not None and diff > float(tolerance):
+        raise ValueError("No H I transition within tolerance of wavelength {} A.".format(wavelength))
+    return int(np.asarray(info["upper"])[idx]), int(np.asarray(info["lower"])[idx])
+
+
+def _calc_emiss_h_i_sh95(temperature: float, density: float, wavelength: float, h_i_aeff_data=None, case: str = "b") -> float:
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff(case=case, atomneb_compatible=True, source="SH95")["aeff"]
+    upper, lower = h_i_wavelength_to_transition(wavelength)
+    return _sh95_emissivity(h_i_aeff_data, temperature, density, upper, lower)
+
+
+def _calc_emiss_h_i_ppb91(temperature: float, wavelength: float, h_i_ppb91_data=None) -> float:
+    if h_i_ppb91_data is None:
+        h_i_ppb91_data = read_h_i_aeff(source="PPB91")
+    idx = _case_b_index(h_i_ppb91_data, wavelength, tolerance=1.0)
+    waves = _get_wavelengths(h_i_ppb91_data)
+    lamb = float(waves[idx]) if waves.size else float(wavelength)
+    # PPB91 H I is hydrogenic, so Z=1.
+    return _emiss_from_alpha(_ppb91_coeff(h_i_ppb91_data, idx, temperature, z=1.0), lamb)
+
+
+def calc_emiss_h_i_rl(
+    temperature: float,
+    density: float,
+    wavelength: float | None = 4861.33,
+    h_i_aeff_data=None,
+    *,
+    h_i_source: str | None = "SH95",
+    source: str | None = None,
+    case: str = "b",
+):
+    """H I recombination-line emissivity coefficient.
+
+    Default is H beta using SH95 case B data:
+    ``calc_emiss_h_i_rl(temperature, density)``.  Supply a wavelength in
+    Angstrom for other H I transitions, or use ``h_i_source='PPB91'`` for PPB91
+    analytic coefficients when those data are available.
+    """
+
+    if wavelength is None:
+        wavelength = 4861.33
+    if _ctools_is_vector_input(wavelength):
+        arr = np.asarray(wavelength)
+        flat = np.ravel(arr)
+        out = np.array([
+            calc_emiss_h_i_rl(
+                temperature,
+                density,
+                float(w.item() if hasattr(w, "item") else w),
+                h_i_aeff_data=h_i_aeff_data,
+                h_i_source=h_i_source,
+                source=source,
+                case=case,
+            )
+            for w in flat
+        ], dtype=float)
+        return out.reshape(arr.shape)
+
+    selected_source = source if source is not None else h_i_source
+    src = _normalize_h_i_source(selected_source)
+    if src == "ppb91":
+        return _calc_emiss_h_i_ppb91(float(temperature), float(wavelength), h_i_ppb91_data=h_i_aeff_data)
+    return _calc_emiss_h_i_sh95(float(temperature), float(density), float(wavelength), h_i_aeff_data=h_i_aeff_data, case=case)
+
+
+def calc_emiss_h_beta(temperature: float, density: float, h_i_aeff_data=None):
+    """H beta 4861.33 A emissivity from H I recombination data."""
+
+    return calc_emiss_h_i_rl(temperature, density, wavelength=4861.33, h_i_aeff_data=h_i_aeff_data, h_i_source="SH95")
+
+
+def calc_emiss_h_alpha(temperature: float, density: float, h_i_aeff_data=None):
+    """H alpha 6562.8 A emissivity from H I recombination data."""
+
+    return calc_emiss_h_i_rl(temperature, density, wavelength=6562.8, h_i_aeff_data=h_i_aeff_data, h_i_source="SH95")
+
+
+# Save the latest source-aware He/metal dispatchers and then extend them for H I.
+_previous_normalize_rl_ion_v0135 = _normalize_rl_ion
+
+def _normalize_rl_ion(ion: str) -> str:
+    key = str(ion).strip().lower().replace(" ", "_").replace("-", "_")
+    key2 = key.replace("_", "")
+    if key in {"h_i", "hi", "h1"} or key2 in {"hi", "h1"}:
+        return "h_i"
+    return _previous_normalize_rl_ion_v0135(ion)
+
+
+_previous_calc_emiss_rl_v0135 = calc_emiss_rl
+
+def calc_emiss_rl(ion: str, temperature: float, density: float, wavelength=None, *args, source: str | None = None, **kwargs):
+    """Generic recombination-line emissivity dispatcher including H I."""
+
+    ion_key = _normalize_rl_ion(ion)
+    if wavelength is None and "wavelength" in kwargs:
+        wavelength = kwargs.pop("wavelength")
+    if ion_key == "h_i":
+        if wavelength is None:
+            wavelength = 4861.33
+        return calc_emiss_h_i_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    return _previous_calc_emiss_rl_v0135(ion, temperature, density, wavelength, *args, source=source, **kwargs)
+
+
+_previous_get_he_i_wavelengths_v0135 = get_he_i_wavelengths
+
+def get_he_i_wavelengths(
+    source: str | None = "PFSD13",
+    rc_root: str | Path | None = None,
+    *,
+    unit: str | None = "A",
+    return_info: bool = False,
+):
+    out = _previous_get_he_i_wavelengths_v0135(source=source, rc_root=rc_root, return_info=return_info)
+    if return_info:
+        return _copy_info_with_converted_wavelength(out, unit=unit)
+    return _convert_angstrom_values(out, unit=unit)
+
+
+available_he_i_wavelengths = get_he_i_wavelengths
+
+_previous_get_he_ii_wavelengths_v0135 = get_he_ii_wavelengths
+
+def get_he_ii_wavelengths(
+    source: str | None = "SH95",
+    rc_root: str | Path | None = None,
+    *,
+    unit: str | None = "A",
+    return_info: bool = False,
+):
+    out = _previous_get_he_ii_wavelengths_v0135(source=source, rc_root=rc_root, return_info=return_info)
+    if return_info:
+        return _copy_info_with_converted_wavelength(out, unit=unit)
+    return _convert_angstrom_values(out, unit=unit)
+
+
+available_he_ii_wavelengths = get_he_ii_wavelengths
+
+_previous_get_rl_wavelengths_v0135 = get_rl_wavelengths
+
+def get_rl_wavelengths(
+    ion: str,
+    source: str | None = None,
+    rc_root: str | Path | None = None,
+    *,
+    unit: str | None = "A",
+    return_info: bool = False,
+):
+    """Return recombination-line wavelengths or equivalent photon energies.
+
+    ``unit`` defaults to Angstrom.  Accepted values are ``A``/``Angstrom``,
+    ``um``, ``cm``, ``eV``, and ``keV``.
+    """
+
+    ion_key = _normalize_rl_ion(ion)
+    if ion_key == "h_i":
+        return get_h_i_wavelengths(source=source or "SH95", rc_root=rc_root, unit=unit, return_info=return_info)
+    if ion_key == "he_i":
+        return get_he_i_wavelengths(source=source or "PFSD13", rc_root=rc_root, unit=unit, return_info=return_info)
+    if ion_key == "he_ii":
+        return get_he_ii_wavelengths(source=source or "SH95", rc_root=rc_root, unit=unit, return_info=return_info)
+    out = _previous_get_rl_wavelengths_v0135(ion, source=source, rc_root=rc_root, return_info=return_info)
+    if return_info:
+        return _copy_info_with_converted_wavelength(out, unit=unit)
+    return _convert_angstrom_values(out, unit=unit)
+
+
+get_rel_wavelengths = get_rl_wavelengths
+available_rl_wavelengths = get_rl_wavelengths
+
+
+def get_h_i_energies(source: str | None = "SH95", rc_root: str | Path | None = None, *, unit: str | None = "eV", return_info: bool = False):
+    return get_h_i_wavelengths(source=source, rc_root=rc_root, unit=unit, return_info=return_info)
+
+
+def get_he_i_energies(source: str | None = "PFSD13", rc_root: str | Path | None = None, *, unit: str | None = "eV", return_info: bool = False):
+    return get_he_i_wavelengths(source=source, rc_root=rc_root, unit=unit, return_info=return_info)
+
+
+def get_he_ii_energies(source: str | None = "SH95", rc_root: str | Path | None = None, *, unit: str | None = "eV", return_info: bool = False):
+    return get_he_ii_wavelengths(source=source, rc_root=rc_root, unit=unit, return_info=return_info)
+
+
+def get_rl_energies(ion: str, source: str | None = None, rc_root: str | Path | None = None, *, unit: str | None = "eV", return_info: bool = False):
+    return get_rl_wavelengths(ion, source=source, rc_root=rc_root, unit=unit, return_info=return_info)
+
+
+available_h_i_energies = get_h_i_energies
+available_he_i_energies = get_he_i_energies
+available_he_ii_energies = get_he_ii_energies
+available_rl_energies = get_rl_energies

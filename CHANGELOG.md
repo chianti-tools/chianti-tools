@@ -1,5 +1,40 @@
 # CHANGELOG
 
+## v0.1.37 — 2025-07-15
+
+### Added
+
+- Added `examples/h_i_series_recombination.py`, demonstrating H I SH95 case-B emissivities for multiple Balmer and Paschen lines, vectorized H I wavelength calls, generic `calc_emiss_rl("h_i", ...)` usage, and optional PPB91 H I wavelength handling.
+- Expanded `examples/h_i_recombination.py` to include selected H gamma, H delta, and Paschen-line examples in addition to H alpha/H beta.
+
+### Documentation
+
+- Updated the H I recombination sections in `docs/user_guide.md`, `docs/sphinx/user_guide.md`, `docs/latex/user_guide.tex`, `README.md`, and `examples/README.md` to point to the new multi-line H I example.
+
+## v0.1.36 — 2025-07-14
+
+### Added
+
+- Added H I recombination-line helpers: `read_h_i_aeff()`, `calc_emiss_h_i_rl()`, `calc_emiss_h_beta()`, `calc_emiss_h_alpha()`, `get_h_i_wavelengths()`, and `get_h_i_energies()`.
+- The generic recombination dispatcher now supports `h_i`, so `calc_emiss_rl("h_i", T, ne, 4861.33)`, `get_rl_wavelengths("h_i")`, and `get_rl_energies("h_i")` work.
+- Added wavelength/energy unit conversion support to `get_h_i_wavelengths`, `get_he_i_wavelengths`, `get_he_ii_wavelengths`, and `get_rl_wavelengths`: `unit="A"`/`"Angstrom"`, `"um"`, `"cm"`, `"eV"`, and `"keV"`.
+- Added energy convenience wrappers: `get_h_i_energies`, `get_he_i_energies`, `get_he_ii_energies`, and `get_rl_energies`; default energy unit is eV.
+
+### Notes
+
+- The H I default source is SH95 case B (`rc_SH95/h_ii_aeff_b.dat`), matching pyEQUIB's H beta/H alpha SH95-grid convention. PPB91 H I support is available when a compatible `rc_PPB91/h_ii_aeff.dat` table exists in the local `rc_data` tree.
+
+## v0.1.35 — 2025-07-14
+
+### Documentation and validation
+
+- Added `examples/xray_helpers.py`, a compact example for `xray.line_volume_emissivity(...)`, `xray.chianti_coeff_for_pairs_with_coronal_fallback(...)`, `xray.atomdb_linelist_energy_coeff(...)`, and `xray.spectrum_band_coefficients(...)`.
+- Added a dedicated X-ray line and band helper section to `docs/user_guide.md` and `docs/sphinx/user_guide.md`, with short usage snippets for CHIANTI line scaling, coronal direct-excitation fallback, AtomDB line-list conversion, and binned spectrum band integration.
+- Added `docs/validation_report.md`, summarizing the current ChiantiPy and AtomDB/APEC CIE validation state based on the latest local benchmark logs.
+- Updated `examples/benchmark_atomdb.py` to include a second H-like X-ray benchmark line, Ne X Ly-alpha, alongside the O VIII Ly-alpha complex.
+- Updated README and examples documentation to point users to the ChiantiPy and AtomDB validation examples and to the new validation report.
+
+
 ## v0.1.34 — 2025-07-13
 
 - Updated `examples/benchmark_atomdb.py` to report clearer CHIANTI coefficient labels: `n-level population-solver coeff`, `coronal direct-excitation coeff`, and `selected CHIANTI coeff`.

@@ -806,6 +806,79 @@ VERSION
 
 It does not remove content from the package `masterlist` directory.
 
+
+## X-ray line and band helper examples
+
+The `chianti_tools.xray` module contains lightweight helpers for X-ray line and band bookkeeping.  These helpers do not make AtomDB a package dependency; AtomDB/PyAtomDB arrays can be passed in by optional examples or user scripts.
+
+A CHIANTI line coefficient can be converted to a local optically thin volume emissivity with `xray.line_volume_emissivity(...)`:
+
+```python
+from chianti_tools import xray
+
+emissivity = xray.line_volume_emissivity(
+    emissivity_coeff=1.0e-20,     # erg cm^3 s^-1 per ion per electron
+    electron_density=1.0,         # cm^-3
+    hydrogen_density=1.0,         # cm^-3
+    abundance=4.9e-4,             # O/H
+    ion_fraction=0.36,
+)
+```
+
+For high-A H-like X-ray resonance lines, the ordinary n-level population solver may return a numerically tiny or zero upper-level population.  The helper `xray.chianti_coeff_for_pairs_with_coronal_fallback(...)` reports both the n-level coefficient and a coronal direct-excitation coefficient, then selects the larger coefficient for the comparison:
+
+```python
+pairs = [(1, 3, 18.9725), (1, 4, 18.9671)]  # CHIANTI lower, upper, wavelength
+coeff, pop_coeff, direct_coeff = xray.chianti_coeff_for_pairs_with_coronal_fallback(
+    "o_viii",
+    temperature=3.0e6,
+    density=1.0,
+    pairs=pairs,
+    level_num=80,
+)
+```
+
+PyAtomDB line lists can be converted without importing PyAtomDB inside `chianti_tools`.  Pass the structured array returned by `CIESession.return_linelist()` to `xray.atomdb_linelist_energy_coeff(...)` after masking the rows you want:
+
+```python
+mask = xray.atomdb_linelist_mask(
+    linelist,
+    element=8,
+    ion=8,
+    lower_level=1,
+    wavelength_min_A=18.967,
+    wavelength_max_A=18.973,
+)
+coeff_atomdb = xray.atomdb_linelist_energy_coeff(linelist, mask=mask)
+```
+
+For binned spectra, use `xray.spectrum_band_coefficients(...)` to convert raw photon bins to energy coefficients and integrate them over named or custom bands:
+
+```python
+coeffs = xray.spectrum_band_coefficients(
+    energy_keV,
+    photon_spectrum,
+    ["XRAY_0p5_2p0", "0.6-1.0"],
+)
+```
+
+See `examples/xray_helpers.py` for a compact self-contained demonstration of these four helper paths.
+
+## Validation examples and report
+
+The validation examples are:
+
+```bash
+python examples/benchmark_chiantipy.py
+python examples/benchmark_atomdb.py
+```
+
+`benchmark_chiantipy.py` validates the optical/nebular solver against ChiantiPy using the same CHIANTI database.  It compares [S II] temperature, [S II] density, O III 5007 emissivity, and S II populations.  The O III comparison converts ChiantiPy emissivities to the `chianti-tools` coefficient convention with `4*pi/Ne`.
+
+`benchmark_atomdb.py` is an optional PyAtomDB CIE/APEC validation example.  It compares H-like Ly-alpha line-list complexes, currently O VIII and Ne X, and also prints a broad-band CIE/APEC check.  AtomDB is used only in the example; `chianti_tools` itself does not depend on AtomDB/PyAtomDB.  NEI/APEC spectra are intentionally not used for this CHIANTI equilibrium comparison.
+
+A short interpretation of the current validation state is included in `docs/validation_report.md`.
+
 ## Sphinx documentation
 
 Build HTML docs from the Sphinx directory:
@@ -816,6 +889,92 @@ make html
 ```
 
 The documentation uses `sphinx-rtd-theme` when installed.
+
+
+## H I recombination lines and wavelength/energy units
+
+Version 0.1.36 adds H I recombination-line helpers alongside the existing He I,
+He II, and heavy-element recombination-line functions. The default H I source is
+Storey & Hummer (1995; `SH95`) case B, using `rc_SH95/h_ii_aeff_b.dat`; case A
+uses `rc_SH95/h_ii_aeff_a.dat`.  PPB91 H I rows can also be used when the
+corresponding `rc_PPB91/h_ii_aeff.dat` table is available in the local `rc_data`
+tree.
+
+```python
+from chianti_tools import rc
+
+# Read H I SH95 case-B data explicitly.
+h_i_aeff_data = rc.read_h_i_aeff(case="b")
+
+# H beta is the default H I line.
+j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0)
+
+# Explicit H beta and H alpha wavelengths, in Angstrom.
+j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=4861.33)
+j_halpha = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=6562.8)
+
+# Legacy-style convenience names.
+j_hbeta = rc.calc_emiss_h_beta(10000.0, 5000.0)
+j_halpha = rc.calc_emiss_h_alpha(10000.0, 5000.0)
+
+# Generic recombination dispatcher.
+j_hbeta = rc.calc_emiss_rl("h_i", 10000.0, 5000.0, 4861.33)
+
+# PPB91, if an H I PPB91 table is present.
+j_hbeta_ppb91 = rc.calc_emiss_h_i_rl(
+    10000.0, 5000.0, wavelength=4861.33, h_i_source="PPB91"
+)
+```
+
+The wavelength-list helpers now accept common wavelength and energy units.  The
+default is Angstrom (`unit="A"` or `unit="Angstrom"`).  Other accepted units are
+`"um"`, `"cm"`, `"eV"`, and `"keV"`.
+
+```python
+rc.get_h_i_wavelengths()                  # Angstrom, SH95 by default
+rc.get_h_i_wavelengths(unit="um")          # micrometers
+rc.get_h_i_wavelengths(unit="cm")          # centimeters
+rc.get_h_i_wavelengths(source="PPB91")     # PPB91 wavelengths if available
+
+rc.get_he_i_wavelengths(unit="um")
+rc.get_he_ii_wavelengths(unit="keV")
+rc.get_rl_wavelengths("h_i", unit="um")
+rc.get_rl_wavelengths("he_ii", unit="eV")
+
+rc.get_h_i_energies()                     # eV by default
+rc.get_h_i_energies(unit="keV")
+rc.get_he_i_energies(unit="eV")
+rc.get_he_ii_energies(unit="keV")
+rc.get_rl_energies("h_i")
+```
+
+`get_h_i_energies`, `get_he_i_energies`, `get_he_ii_energies`, and
+`get_rl_energies` are convenience wrappers whose default unit is `"eV"`; they
+also accept wavelength units such as `"A"`, `"um"`, and `"cm"` when an equivalent
+wavelength list is desired.
+
+### Multiple H I lines
+
+The SH95 H I helper can also be used for other hydrogenic transitions in the
+SH95 grid, not only H beta and H alpha.  For example:
+
+```python
+for label, wave in [
+    ("H alpha", 6562.77),
+    ("H beta", 4861.33),
+    ("H gamma", 4340.47),
+    ("H delta", 4101.74),
+    ("P10", 9014.91),
+]:
+    upper, lower = rc.h_i_wavelength_to_transition(wave)
+    emiss = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=wave)
+    print(label, upper, lower, emiss)
+```
+
+The example `examples/h_i_series_recombination.py` loops over selected Balmer
+and Paschen lines, demonstrates vectorized H I emissivity calls, and prints the
+corresponding wavelength/energy helper outputs.
+
 
 ## Examples
 
@@ -834,10 +993,12 @@ equib_like_recombination.py
 vectorized_recombination.py
 he_i_wavelength_linenum.py
 he_wavelength_sources.py
-generic_recombination_dispatch.py
-reddening_extinction.py
-benchmark_chiantipy.py
-benchmark_atomdb.py
+h_i_recombination.py
+python examples/generic_recombination_dispatch.py
+python examples/reddening_extinction.py
+python examples/benchmark_chiantipy.py
+python examples/benchmark_atomdb.py
+python examples/xray_helpers.py
 ```
 
 Run, for example:
@@ -848,10 +1009,13 @@ python examples/equib_like_diagnostics.py
 python examples/simple_recombination.py
 python examples/vectorized_recombination.py
 python examples/he_wavelength_sources.py
-generic_recombination_dispatch.py
-reddening_extinction.py
-benchmark_chiantipy.py
-benchmark_atomdb.py
+python examples/h_i_recombination.py
+h_i_recombination.py
+python examples/generic_recombination_dispatch.py
+python examples/reddening_extinction.py
+python examples/benchmark_chiantipy.py
+python examples/benchmark_atomdb.py
+python examples/xray_helpers.py
 ```
 
 ## v0.1.25 recombination-source fixes
@@ -879,4 +1043,4 @@ rc.calc_emiss_o_ii_rl(temperature, density, 4613.68, source="rc_collection")
 The default O II source in the generic dispatcher is the pyEQUIB-compatible benchmark path for the documented example line; `source="rc_collection"` uses the direct collection formula.
 
 
-Note for `examples/benchmark_atomdb.py`: this is a CIE/APEC benchmark using PyAtomDB as an optional example-only dependency.  The primary comparison uses AtomDB `CIESession.return_linelist` rows for the O VIII Ly-alpha complex, filtered to H-like oxygen lines decaying to the ground level; lower-ion satellite/blend rows in the same wavelength interval are excluded.  AtomDB has two selected O VIII Ly-alpha line-list components in this interval, while CHIANTI finds three wavelength-matched components, so the example reports both the full CHIANTI complex and the subset matching the AtomDB upper levels.  H-like X-ray resonance lines can have very large A-values, so the example prints the n-level population-solver coefficient, the coronal direct-excitation coefficient, and the selected CHIANTI coefficient used for the comparison.  The example also includes a broad-band CIE/APEC check; AtomDB bands are full line+continuum bands, while CHIANTI band sums include only the selected O VIII Ly-alpha line complex.  NEI/APEC spectra are intentionally not used for this CHIANTI comparison.
+Note for `examples/benchmark_atomdb.py`: this is a CIE/APEC benchmark using PyAtomDB as an optional example-only dependency. The line-list comparison now includes H-like O VIII Ly-alpha and Ne X Ly-alpha complexes. AtomDB `CIESession.return_linelist` rows are filtered to the selected element/ion and ground-state decays; lower-ion satellite/blend rows in the same wavelength intervals are excluded. For O VIII, AtomDB has two selected line-list components while CHIANTI finds three wavelength-matched components, so the example reports both the full CHIANTI complex and the subset matching the AtomDB upper levels. H-like X-ray resonance lines can have very large A-values, so the example prints the n-level population-solver coefficient, the coronal direct-excitation coefficient, and the selected CHIANTI coefficient used for the comparison. The example also includes a broad-band CIE/APEC check; AtomDB bands are full line+continuum bands, while CHIANTI band sums include only the selected Ly-alpha complexes. NEI/APEC spectra are intentionally not used for this CHIANTI comparison.

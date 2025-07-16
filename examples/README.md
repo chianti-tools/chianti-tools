@@ -78,4 +78,24 @@ python examples/benchmark_atomdb.py
 `benchmark_atomdb.py` requires PyAtomDB as an optional dependency.  AtomDB is not imported by `chianti_tools`; it is used only in this example to validate X-ray line-list bookkeeping against external APEC data.  The example follows the same normalization used in the superwind post-processing script: CHIANTI line coefficients are scaled by `ne*nH*abundance*ion_fraction`, while PyAtomDB line-list photon emissivities are multiplied by photon energy and `keV_to_erg` and then by `ne*nH`.
 
 
-Note for `examples/benchmark_atomdb.py`: this is a CIE/APEC benchmark using PyAtomDB as an optional example-only dependency.  The primary comparison uses AtomDB `CIESession.return_linelist` rows for the O VIII Ly-alpha complex, filtered to H-like oxygen lines decaying to the ground level; lower-ion satellite/blend rows in the same wavelength interval are excluded.  AtomDB has two selected O VIII Ly-alpha line-list components in this interval, while CHIANTI finds three wavelength-matched components, so the example reports both the full CHIANTI complex and the subset matching the AtomDB upper levels.  H-like X-ray resonance lines can have very large A-values, so the example prints the n-level population-solver coefficient, the coronal direct-excitation coefficient, and the selected CHIANTI coefficient used for the comparison.  The example also includes a broad-band CIE/APEC check; AtomDB bands are full line+continuum bands, while CHIANTI band sums include only the selected O VIII Ly-alpha line complex.  NEI/APEC spectra are intentionally not used for this CHIANTI comparison.
+Note for `examples/benchmark_atomdb.py`: this is a CIE/APEC benchmark using PyAtomDB as an optional example-only dependency. The line-list comparison includes H-like O VIII Ly-alpha and Ne X Ly-alpha complexes. AtomDB `CIESession.return_linelist` rows are filtered to the selected element/ion and ground-state decays; lower-ion satellite/blend rows in the same wavelength intervals are excluded. For O VIII, AtomDB has two selected line-list components while CHIANTI finds three wavelength-matched components, so the example reports both the full CHIANTI complex and the subset matching the AtomDB upper levels. H-like X-ray resonance lines can have very large A-values, so the example prints the n-level population-solver coefficient, the coronal direct-excitation coefficient, and the selected CHIANTI coefficient used for the comparison. The example also includes a broad-band CIE/APEC check; AtomDB bands are full line+continuum bands, while CHIANTI band sums include only the selected Ly-alpha complexes. NEI/APEC spectra are intentionally not used for this CHIANTI comparison.
+
+
+## X-ray helper-function example
+
+```bash
+export XUVTOP=/path/to/CHIANTI_11.0.2_database
+python examples/xray_helpers.py
+```
+
+`xray_helpers.py` demonstrates `xray.line_volume_emissivity(...)`, `xray.chianti_coeff_for_pairs_with_coronal_fallback(...)`, `xray.atomdb_linelist_energy_coeff(...)`, and `xray.spectrum_band_coefficients(...)`. The AtomDB line-list part uses a small structured mock array, so PyAtomDB is not required for this helper demonstration.
+
+See `docs/validation_report.md` for a concise interpretation of the current ChiantiPy and AtomDB/APEC validation examples.
+
+
+### H I recombination helpers (v0.1.36)
+
+The recombination module now includes H I helpers: `rc.read_h_i_aeff()`, `rc.calc_emiss_h_i_rl()`, `rc.calc_emiss_h_beta()`, `rc.calc_emiss_h_alpha()`, `rc.get_h_i_wavelengths()`, and `rc.get_h_i_energies()`.  The generic dispatcher also supports `rc.calc_emiss_rl("h_i", T, ne, 4861.33)`, `rc.get_rl_wavelengths("h_i")`, and `rc.get_rl_energies("h_i")`. Wavelength helpers accept `unit="A"`, `"um"`, `"cm"`, `"eV"`, or `"keV"`; energy helpers default to eV.
+
+- `h_i_recombination.py` — H I SH95 case-B H alpha/H beta emissivities, selected Balmer/Paschen lines, and wavelength/energy unit helpers.
+- `h_i_series_recombination.py` — loops over several H I Balmer and Paschen lines, demonstrates vectorized H I calls, and shows SH95/PPB91 wavelength helper usage.

@@ -1,0 +1,111 @@
+# chianti-tools validation report
+
+This report summarizes the current validation state of `chianti-tools` v0.1.35.  It is based on the local benchmark output generated with CHIANTI 11.0.2, ChiantiPy 0.16.0, and PyAtomDB/APEC CIE mode.
+
+## Scope
+
+The package itself reads CHIANTI atomic data directly and does not depend on ChiantiPy or AtomDB.  The external packages are used only in examples:
+
+```bash
+python examples/benchmark_chiantipy.py
+python examples/benchmark_atomdb.py
+```
+
+The ChiantiPy benchmark validates the nebular/statistical-equilibrium parts of the package.  The AtomDB benchmark validates X-ray CIE line-list and broad-band bookkeeping against APEC-style data products.
+
+## ChiantiPy benchmark
+
+The ChiantiPy benchmark uses the same CHIANTI 11.0.2 database for both packages.  The latest benchmark log reports:
+
+```text
+Temperature from [S II]
+  chianti-tools : 8221.17314721 K
+  ChiantiPy     : 8219.40906979 K
+  relative diff : +2.146e-04
+
+Density from [S II]
+  chianti-tools : 3006.6394138 cm^-3
+  ChiantiPy     : 3021.23902102 cm^-3
+  relative diff : -4.832e-03
+
+O III 5007 emissivity
+  chianti-tools coefficient      : 3.539486123588e-21 erg cm^3 s^-1
+  ChiantiPy converted coefficient: 3.539552624066e-21 erg cm^3 s^-1
+  ratio chianti-tools / ChiantiPy: 0.99998121218
+```
+
+The O III comparison converts the raw ChiantiPy emissivity convention to the `chianti-tools` nebular coefficient convention using `4*pi/Ne`.  With that conversion, O III 5007 agrees at the `~2e-5` level.  The [S II] temperature and density diagnostics agree to better than one percent.
+
+The benchmark also prints the first five S II populations from both packages and their differences.  The populations agree closely.  `chianti-tools` prints direct S II critical densities, while the ChiantiPy side is described qualitatively because no direct public critical-density API is used in this example.  Density-grid ChiantiPy populations confirm the same density-sensitive behavior, but population-turnover densities are not formal critical densities and are not compared element-by-element.
+
+## AtomDB/APEC CIE benchmark
+
+The AtomDB benchmark intentionally uses CIE/APEC equilibrium mode, not NEI/APEC, because the goal is to compare against CHIANTI equilibrium line bookkeeping.  The current benchmark uses:
+
+```text
+T      = 3.0e6 K
+ne,nH  = 1, 1 cm^-3
+O/H    = 4.9e-4 for CHIANTI volume scaling
+mode   = PyAtomDB CIESession + AtomDB CIE ion balance
+```
+
+The v0.1.35 example compares H-like Ly-alpha line-list complexes.  O VIII Ly-alpha remains the reference detailed comparison because the latest local log gives explicit values:
+
+```text
+AtomDB line-list coeff    : 3.886383e-24 erg cm^3 s^-1
+AtomDB line-list eps      : 3.886383e-24 erg cm^-3 s^-1
+
+Full CHIANTI complex:
+  selected CHIANTI coeff  : 1.367585e-20 erg cm^3 s^-1 per ion per electron
+  CHIANTI line eps        : 2.415988e-24 erg cm^-3 s^-1
+  eps_CHIANTI / eps_AtomDB_line_list = 6.216546e-01
+
+AtomDB-matched CHIANTI subset:
+  selected CHIANTI coeff  : 1.138011e-20 erg cm^3 s^-1 per ion per electron
+  CHIANTI line eps        : 2.010422e-24 erg cm^-3 s^-1
+  eps_CHIANTI_matched / eps_AtomDB_line_list = 5.172989e-01
+```
+
+AtomDB selects two O VIII Ly-alpha line-list components in the 18.967--18.973 A interval, while CHIANTI finds three wavelength-matched components.  The benchmark therefore reports both the full CHIANTI complex and the subset matching the AtomDB upper levels.  The remaining factor-of-order-two difference is interpreted as a difference in database atomic data, line emissivity conventions, and level representation rather than a unit-conversion error.
+
+For high-A H-like resonance lines, the n-level population-solver coefficient can be numerically zero at low density because the excited-state populations are extremely small.  The benchmark therefore reports:
+
+```text
+n-level population-solver coeff
+coronal direct-excitation coeff
+selected CHIANTI coeff
+```
+
+The selected CHIANTI coefficient is the larger of the population-solver and coronal direct-excitation values.  This is the physically stable coronal-limit comparison for H-like X-ray resonance lines.
+
+The benchmark also prints broad-band checks.  AtomDB bands are full CIE/APEC line+continuum bands, while CHIANTI band sums include only the selected Ly-alpha complexes used in the line-list benchmark.  The latest local O VIII-only log reported:
+
+```text
+XRAY_0p5_2p0:
+  AtomDB total-band eps       = 9.588671e-24
+  CHIANTI full-complex eps    = 2.415988e-24
+  ratio                       = 2.519627e-01
+
+XRAY_0p6_1p0:
+  AtomDB total-band eps       = 6.253336e-24
+  CHIANTI full-complex eps    = 2.415988e-24
+  ratio                       = 3.863518e-01
+```
+
+These broad-band ratios are not expected to be unity because the AtomDB values include all CIE/APEC line and continuum photons in the band, while the CHIANTI side includes only selected line complexes.
+
+## Recommended interpretation
+
+- Use `examples/benchmark_chiantipy.py` as the main validation of nebular CEL diagnostics, emissivity units, and n-level populations.
+- Use `examples/benchmark_atomdb.py` as an external CIE/APEC comparison for X-ray line-list and band-bookkeeping conventions.
+- Treat the AtomDB comparison as a consistency check, not an expectation of exact equality.  CHIANTI and AtomDB/APEC use different atomic datasets, level conventions, and line emissivity tables.
+- For H-like X-ray resonance lines, prefer the coronal direct-excitation coefficient when the n-level population-solver coefficient underflows to zero.
+
+## Files to inspect
+
+```text
+examples/benchmark_chiantipy.py
+examples/benchmark_atomdb.py
+examples/xray_helpers.py
+src/chianti_tools/xray.py
+```

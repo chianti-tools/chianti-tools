@@ -650,6 +650,80 @@ make html
 
 The documentation uses \texttt{sphinx-rtd-theme} when installed.
 
+
+
+\section{H I recombination lines and wavelength/energy units}
+
+Version 0.1.36 adds H I recombination-line helpers alongside the existing He I,
+He II, and heavy-element recombination-line functions.  The default H I source is
+Storey \& Hummer (1995; \texttt{SH95}) case B, using
+\texttt{rc\_SH95/h\_ii\_aeff\_b.dat}; case A uses
+\texttt{rc\_SH95/h\_ii\_aeff\_a.dat}.  PPB91 H I rows can also be used when the
+corresponding \texttt{rc\_PPB91/h\_ii\_aeff.dat} table is available in the local
+\texttt{rc\_data} tree.
+
+\begin{verbatim}
+from chianti_tools import rc
+
+h_i_aeff_data = rc.read_h_i_aeff(case="b")
+j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0)
+j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=4861.33)
+j_halpha = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=6562.8)
+j_hbeta = rc.calc_emiss_h_beta(10000.0, 5000.0)
+j_halpha = rc.calc_emiss_h_alpha(10000.0, 5000.0)
+j_hbeta = rc.calc_emiss_rl("h_i", 10000.0, 5000.0, 4861.33)
+
+j_hbeta_ppb91 = rc.calc_emiss_h_i_rl(
+    10000.0, 5000.0, wavelength=4861.33, h_i_source="PPB91"
+)
+\end{verbatim}
+
+The wavelength-list helpers now accept common wavelength and energy units.  The
+default is Angstrom (\texttt{unit="A"} or \texttt{unit="Angstrom"}).  Other
+accepted units are \texttt{"um"}, \texttt{"cm"}, \texttt{"eV"}, and
+\texttt{"keV"}.
+
+\begin{verbatim}
+rc.get_h_i_wavelengths()
+rc.get_h_i_wavelengths(unit="um")
+rc.get_h_i_wavelengths(unit="cm")
+rc.get_h_i_wavelengths(source="PPB91")
+rc.get_he_i_wavelengths(unit="um")
+rc.get_he_ii_wavelengths(unit="keV")
+rc.get_rl_wavelengths("h_i", unit="um")
+rc.get_rl_wavelengths("he_ii", unit="eV")
+
+rc.get_h_i_energies()
+rc.get_h_i_energies(unit="keV")
+rc.get_he_i_energies(unit="eV")
+rc.get_he_ii_energies(unit="keV")
+rc.get_rl_energies("h_i")
+\end{verbatim}
+
+\texttt{get\_h\_i\_energies}, \texttt{get\_he\_i\_energies},
+\texttt{get\_he\_ii\_energies}, and \texttt{get\_rl\_energies} are convenience
+wrappers whose default unit is \texttt{"eV"}; they also accept wavelength units
+such as \texttt{"A"}, \texttt{"um"}, and \texttt{"cm"} when an equivalent
+wavelength list is desired.
+
+\subsection{Multiple H I lines}
+
+The SH95 H I helper can also be used for other hydrogenic transitions in the
+SH95 grid, not only H beta and H alpha.  The example
+\texttt{examples/h\_i\_series\_recombination.py} loops over selected Balmer and
+Paschen lines such as H alpha, H beta, H gamma, H delta, and P10; demonstrates
+vectorized H I emissivity calls; and prints wavelength/energy helper outputs.
+
+\begin{verbatim}
+for label, wave in [("H alpha", 6562.77), ("H beta", 4861.33),
+                    ("H gamma", 4340.47), ("H delta", 4101.74),
+                    ("P10", 9014.91)]:
+    upper, lower = rc.h_i_wavelength_to_transition(wave)
+    emiss = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=wave)
+    print(label, upper, lower, emiss)
+\end{verbatim}
+
+
 \section{Examples}
 
 The \texttt{examples/} directory includes:
@@ -670,37 +744,62 @@ he_wavelength_sources.py
 generic_recombination_dispatch.py
 reddening_extinction.py
 benchmark_chiantipy.py
+benchmark_atomdb.py
+xray_helpers.py
 \end{lstlisting}
 
-\section{v0.1.26 ChiantiPy Benchmark Example}
+\section{ChiantiPy Benchmark Example}
 
-Version 0.1.28 updates \texttt{examples/benchmark\_chiantipy.py}, an optional validation script comparing \texttt{chianti-tools} with ChiantiPy on the same CHIANTI database. It requires ChiantiPy and the standard ChiantiPy \texttt{XUVTOP} environment variable. In addition to temperature, density, emissivity, and population comparisons, it prints the direct \texttt{chianti-tools} [S II] critical densities and explains that no direct public ChiantiPy critical-density API is used. Density-grid ChiantiPy population calculations confirm the same density-sensitive level behavior, but population-turnover densities are not formal critical densities and should not be compared element-by-element.
+\texttt{examples/benchmark\_chiantipy.py} is an optional validation script comparing \texttt{chianti-tools} with ChiantiPy on the same CHIANTI database. It requires ChiantiPy and the standard ChiantiPy \texttt{XUVTOP} environment variable.
 
 \begin{lstlisting}[language=bash]
 export XUVTOP=/path/to/CHIANTI_11.0.2_database
 python examples/benchmark_chiantipy.py
 \end{lstlisting}
 
-The benchmark compares [S II] temperature, [S II] density, O III 5007 emissivity, and S II level populations. It matches ChiantiPy lines by 1-based CHIANTI level pairs rather than relying only on wavelength indexing.
-
-ChiantiPy \texttt{ion.emiss()} values are converted to the \texttt{chianti-tools} nebular coefficient convention with:
+The benchmark compares [S II] temperature, [S II] density, O III 5007 emissivity, and S II level populations. It matches ChiantiPy lines by 1-based CHIANTI level pairs rather than relying only on wavelength indexing. ChiantiPy \texttt{ion.emiss()} values are converted to the \texttt{chianti-tools} nebular coefficient convention with:
 
 \begin{lstlisting}[language=Python]
 chiantipy_coeff = chiantipy_emiss * 4.0 * np.pi / density
 \end{lstlisting}
 
-With ChiantiPy 0.16.0 and CHIANTI 11.0.2, the benchmark gives excellent agreement for the tested diagnostics and O III emissivity after this conversion.
+The benchmark also prints direct \texttt{chianti-tools} [S II] critical densities and explains that no direct public ChiantiPy critical-density API is used. Density-grid ChiantiPy population calculations confirm the same density-sensitive behavior, but population-turnover densities are not formal critical densities and should not be compared element-by-element.
 
-\end{document}
+\section{X-ray Helper Functions and AtomDB/APEC Benchmark}
 
+The \texttt{chianti\_tools.xray} module contains helper functions for CHIANTI line-volume scaling, high-A H-like coronal direct-excitation fallbacks, AtomDB/PyAtomDB line-list energy conversion, and binned spectrum band integration.
 
-\subsection*{Optional AtomDB/APEC X-ray benchmark}
-\begin{verbatim}
+\begin{lstlisting}[language=Python]
+from chianti_tools import xray
+
+emissivity = xray.line_volume_emissivity(
+    emissivity_coeff=1.0e-20,
+    electron_density=1.0,
+    hydrogen_density=1.0,
+    abundance=4.9e-4,
+    ion_fraction=0.36,
+)
+
+pairs = [(1, 3, 18.9725), (1, 4, 18.9671)]
+coeff, pop_coeff, direct_coeff = xray.chianti_coeff_for_pairs_with_coronal_fallback(
+    "o_viii", 3.0e6, 1.0, pairs, level_num=80
+)
+\end{lstlisting}
+
+\texttt{examples/xray\_helpers.py} gives a compact demonstration of \texttt{xray.line\_volume\_emissivity(...)}, \texttt{xray.chianti\_coeff\_for\_pairs\_with\_coronal\_fallback(...)}, \texttt{xray.atomdb\_linelist\_energy\_coeff(...)}, and \texttt{xray.spectrum\_band\_coefficients(...)}.
+
+\texttt{examples/benchmark\_atomdb.py} requires PyAtomDB as an optional dependency. AtomDB is not imported by \texttt{chianti\_tools}; it is used only in the example to validate X-ray line-list and band bookkeeping against external APEC data.
+
+\begin{lstlisting}[language=bash]
 export XUVTOP=/path/to/CHIANTI_11.0.2_database
 export ATOMDB=/path/to/atomdb
 python examples/benchmark_atomdb.py
-\end{verbatim}
-The AtomDB/APEC benchmark requires PyAtomDB as an optional dependency. AtomDB is not imported by \texttt{chianti\_tools}; it is used only in the example to compare X-ray line-window bookkeeping against an external APEC spectrum. PyAtomDB raw photon bins are multiplied by photon energy and \texttt{keV\_to\_erg}, then by \texttt{ne*nH}; CHIANTI line coefficients are multiplied by \texttt{ne*nH*abundance*ion\_fraction}.
+\end{lstlisting}
 
+The AtomDB/APEC benchmark uses CIE/APEC mode, not NEI/APEC. The line-list comparison includes H-like O VIII Ly-alpha and Ne X Ly-alpha complexes. AtomDB \texttt{CIESession.return\_linelist} rows are filtered to the selected element/ion and ground-state decays; lower-ion satellite/blend rows in the same wavelength intervals are excluded. For O VIII, AtomDB has two selected line-list components while CHIANTI finds three wavelength-matched components, so the example reports both the full CHIANTI complex and the subset matching the AtomDB upper levels.
 
-Note for \texttt{examples/benchmark\_atomdb.py}: this is a CIE/APEC benchmark using PyAtomDB as an optional example-only dependency.  The primary comparison uses AtomDB \texttt{CIESession.return\_linelist} rows for the O VIII Ly-alpha complex, filtered to H-like oxygen lines decaying to the ground level; lower-ion satellite/blend rows in the same wavelength interval are excluded.  AtomDB has two selected O VIII Ly-alpha line-list components in this interval, while CHIANTI finds three wavelength-matched components, so the example reports both the full CHIANTI complex and the subset matching the AtomDB upper levels.  H-like X-ray resonance lines can have very large A-values, so the example prints the n-level population-solver coefficient, the coronal direct-excitation coefficient, and the selected CHIANTI coefficient used for the comparison.  The example also includes a broad-band CIE/APEC check; AtomDB bands are full line+continuum bands, while CHIANTI band sums include only the selected O VIII Ly-alpha line complex.  NEI/APEC spectra are intentionally not used for this CHIANTI comparison.
+H-like X-ray resonance lines can have very large A-values, so the example prints the n-level population-solver coefficient, the coronal direct-excitation coefficient, and the selected CHIANTI coefficient used for the comparison. The example also includes a broad-band CIE/APEC check; AtomDB bands are full line+continuum bands, while CHIANTI band sums include only the selected Ly-alpha complexes.
+
+A short interpretation of the current validation state is given in \texttt{docs/validation\_report.md}.
+
+\end{document}

@@ -6,6 +6,7 @@ chianti-tools documentation
    :caption: Contents:
 
    user_guide
+   validation_report
 
 API reference
 -------------
