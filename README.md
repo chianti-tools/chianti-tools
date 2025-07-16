@@ -772,6 +772,29 @@ ebv = ext.ebv_from_c_hbeta(c_hbeta)
 c_hbeta = ext.c_hbeta_from_ebv(ebv)
 ```
 
+Use H I recombination emissivities to compute a temperature- and density-dependent intrinsic Balmer decrement instead of a fixed value:
+
+```python
+from chianti_tools import ext, rc
+
+T_e = 10000.0
+n_e = 1000.0
+observed_ha_hb = 4.0
+
+j_halpha = rc.calc_emiss_h_i_rl(T_e, n_e, wavelength=6562.77)
+j_hbeta = rc.calc_emiss_h_i_rl(T_e, n_e, wavelength=4861.33)
+intrinsic_ha_hb = j_halpha / j_hbeta
+
+c_hbeta = ext.c_hbeta_from_balmer(
+    observed_ratio=observed_ha_hb,
+    intrinsic_ratio=intrinsic_ha_hb,
+    wavelength_num=6562.77,
+    wavelength_den=4861.33,
+)
+```
+
+The example `examples/reddening_extinction.py` prints both the common fixed `Halpha/Hbeta = 2.86` calculation and the SH95 H I case-B value from `rc.calc_emiss_h_i_rl(...)` for the chosen `T_e` and `n_e`.
+
 The reddening law is normalized as:
 
 ```text

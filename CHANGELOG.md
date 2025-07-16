@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.1.38 — 2025-07-16
+
+- Updated `examples/reddening_extinction.py` so it demonstrates both a fixed intrinsic Balmer decrement (`Halpha/Hbeta = 2.86`) and a temperature/density-dependent decrement computed from SH95 H I recombination emissivities with `rc.calc_emiss_h_i_rl(...)`.
+- Updated `README.md`, `docs/user_guide.md`, `docs/sphinx/user_guide.md`, `docs/latex/user_guide.tex`, and `examples/README.md` to document using H I recombination emissivities for Balmer-decrement reddening estimates.
+
+
 ## v0.1.37 — 2025-07-15
 
 ### Added

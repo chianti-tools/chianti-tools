@@ -56,6 +56,8 @@ python examples/generic_recombination_dispatch.py
 python examples/reddening_extinction.py
 ```
 
+`reddening_extinction.py` demonstrates both a fixed intrinsic Balmer decrement (`Halpha/Hbeta = 2.86`) and a temperature/density-dependent decrement computed from SH95 H I recombination emissivities with `rc.calc_emiss_h_i_rl(...)`.
+
 
 ## Optional ChiantiPy benchmark
 

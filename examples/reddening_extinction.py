@@ -1,10 +1,21 @@
 #!/usr/bin/env python3
-"""Reddening/extinction examples."""
+"""Reddening/extinction examples.
+
+This example shows two ways to set the intrinsic Balmer decrement used to
+estimate c(Hbeta) from an observed Halpha/Hbeta ratio:
+
+1. the common fixed case-B approximation, Halpha/Hbeta = 2.86; and
+2. a temperature- and density-dependent value from the H I recombination
+   emissivities in ``chianti_tools.rc``.
+
+The H I recombination example requires AtomNeb/rc2atomneb ``rc_data``.  Use a
+bundled ``rc_data`` folder, ``rc.set_rc_root(...)``, or ``ct.download_rc()``.
+"""
 
 from __future__ import annotations
 
 import numpy as np
-from chianti_tools import ext
+from chianti_tools import ext, rc
 
 
 def main() -> None:
@@ -17,15 +28,44 @@ def main() -> None:
     print("deredden relative flux:", ext.deredden_relflux(waves, relflux, c_hbeta))
 
     obs_ha_hb = 4.0
-    int_ha_hb = 2.86
-    c = ext.c_hbeta_from_balmer(
+
+    print("\nBalmer decrement from a fixed intrinsic ratio")
+    int_ha_hb_fixed = 2.86
+    c_fixed = ext.c_hbeta_from_balmer(
         observed_ratio=obs_ha_hb,
-        intrinsic_ratio=int_ha_hb,
-        wavelength_num=6563.0,
-        wavelength_den=4861.0,
+        intrinsic_ratio=int_ha_hb_fixed,
+        wavelength_num=6562.77,
+        wavelength_den=4861.33,
     )
-    print("c(Hbeta) from Halpha/Hbeta:", c)
-    print("E(B-V):", ext.ebv_from_c_hbeta(c))
+    print(f"observed Halpha/Hbeta  : {obs_ha_hb:.4f}")
+    print(f"intrinsic Halpha/Hbeta : {int_ha_hb_fixed:.4f}  (fixed case-B approximation)")
+    print("c(Hbeta):", c_fixed)
+    print("E(B-V):", ext.ebv_from_c_hbeta(c_fixed))
+
+    print("\nBalmer decrement from H I recombination emissivities")
+    temperature = 10000.0
+    density = 1000.0
+    try:
+        j_halpha = rc.calc_emiss_h_i_rl(temperature, density, wavelength=6562.77)
+        j_hbeta = rc.calc_emiss_h_i_rl(temperature, density, wavelength=4861.33)
+    except ValueError as exc:
+        print("H I recombination data are not available:", exc)
+        print("Use a bundled rc_data folder, rc.set_rc_root(...), or ct.download_rc().")
+        return
+
+    int_ha_hb_hi = j_halpha / j_hbeta
+    c_hi = ext.c_hbeta_from_balmer(
+        observed_ratio=obs_ha_hb,
+        intrinsic_ratio=int_ha_hb_hi,
+        wavelength_num=6562.77,
+        wavelength_den=4861.33,
+    )
+    print(f"T_e, n_e              : {temperature:.1f} K, {density:.1f} cm^-3")
+    print(f"Halpha emissivity     : {j_halpha:.6e} erg cm^3 s^-1")
+    print(f"Hbeta emissivity      : {j_hbeta:.6e} erg cm^3 s^-1")
+    print(f"intrinsic Halpha/Hbeta: {int_ha_hb_hi:.6f}  (SH95 H I case-B emissivities)")
+    print("c(Hbeta):", c_hi)
+    print("E(B-V):", ext.ebv_from_c_hbeta(c_hi))
 
 
 if __name__ == "__main__":
