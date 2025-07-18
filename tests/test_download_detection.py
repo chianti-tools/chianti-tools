@@ -18,3 +18,35 @@ def test_find_extracted_chianti_dir_accepts_nested(tmp_path: Path):
     (db / "VERSION").write_text("test-version\n")
     (db / "o" / "o_3").mkdir(parents=True)
     assert _find_extracted_chianti_dir(tmp_path) == db
+
+
+def test_prompt_download_chianti_noninteractive_noop(monkeypatch, tmp_path: Path):
+    import chianti_tools.io as cio
+
+    monkeypatch.setattr(cio, "bundled_chianti_path", lambda: tmp_path / "missing_chianti")
+    monkeypatch.setattr(cio, "_DEFAULT_CHIANTI_ROOT", None)
+    assert cio.prompt_download_chianti_if_missing(enabled=False) is None
+
+
+def test_prompt_download_chianti_accepts_yes(monkeypatch, tmp_path: Path):
+    import builtins
+    import chianti_tools.io as cio
+
+    dest = tmp_path / "chianti"
+    called = {}
+
+    def fake_download(version="latest", *, dest=None, clean=False, overwrite=False):
+        called["version"] = version
+        called["dest"] = dest
+        called["clean"] = clean
+        return Path(dest)
+
+    monkeypatch.setattr(cio, "bundled_chianti_path", lambda: dest)
+    monkeypatch.setattr(cio, "_DEFAULT_CHIANTI_ROOT", None)
+    monkeypatch.setattr(builtins, "input", lambda prompt: "y")
+    monkeypatch.setattr(cio, "download_chianti", fake_download)
+    out = cio.prompt_download_chianti_if_missing(enabled=True)
+    assert out == dest
+    assert called["version"] == "latest"
+    assert called["dest"] == dest
+    assert called["clean"] is False

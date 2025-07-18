@@ -24,6 +24,8 @@ from typing import Iterable, Optional, Sequence
 import math
 import re
 import warnings
+import os
+import sys
 import urllib.request
 import tarfile
 import shutil
@@ -111,6 +113,58 @@ def _find_default_chianti_root() -> Path | None:
     bundled = bundled_chianti_path()
     if bundled.exists() and bundled.is_dir():
         return bundled
+    return None
+
+
+def _interactive_download_prompts_enabled() -> bool:
+    """Return True when import-time download prompts are allowed."""
+
+    value = os.environ.get("CHIANTI_TOOLS_NO_PROMPT", "").strip().lower()
+    if value in {"1", "true", "yes", "y", "on"}:
+        return False
+    return bool(getattr(sys.stdin, "isatty", lambda: False)())
+
+
+def prompt_download_chianti_if_missing(
+    version: str | int | None = "latest",
+    *,
+    enabled: bool | None = None,
+) -> Path | None:
+    """Interactively offer to download bundled CHIANTI data when missing.
+
+    This helper is used at import time by :mod:`chianti_tools`.  It is
+    deliberately conservative: it returns immediately when a CHIANTI root is
+    already configured or bundled data exist, and it does not prompt in
+    non-interactive sessions.  Set ``CHIANTI_TOOLS_NO_PROMPT=1`` to suppress
+    import-time prompts explicitly.
+    """
+
+    found = _find_default_chianti_root()
+    if found is not None:
+        return found
+
+    if enabled is None:
+        enabled = _interactive_download_prompts_enabled()
+    if not enabled:
+        return None
+
+    dest = bundled_chianti_path()
+    try:
+        ans = input(
+            "chianti-tools: bundled CHIANTI data were not found at "
+            f"{dest}. Download CHIANTI {version or 'latest'} now? [y/N] "
+        ).strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print("chianti-tools: CHIANTI data download skipped.")
+        return None
+
+    if ans in {"y", "yes"}:
+        return download_chianti(version, dest=dest, clean=False)
+
+    print(
+        "chianti-tools: CHIANTI data download skipped. "
+        "Use chianti_tools.download_chianti('11') or chianti_tools.set_root(...) later."
+    )
     return None
 
 

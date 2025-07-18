@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 import shutil
+import os
+import sys
 import urllib.request
 import zipfile
 import re
@@ -76,6 +78,54 @@ def _find_default_rc_root() -> Path | None:
     bundled = bundled_rc_path()
     if _is_rc_data_root(bundled):
         return bundled
+    return None
+
+
+def _interactive_download_prompts_enabled() -> bool:
+    """Return True when import-time rc_data download prompts are allowed."""
+
+    value = os.environ.get("CHIANTI_TOOLS_NO_PROMPT", "").strip().lower()
+    if value in {"1", "true", "yes", "y", "on"}:
+        return False
+    return bool(getattr(sys.stdin, "isatty", lambda: False)())
+
+
+def prompt_download_rc_if_missing(*, enabled: bool | None = None) -> Path | None:
+    """Interactively offer to download bundled AtomNeb/rc2atomneb rc_data.
+
+    This helper is safe for import-time use: it returns immediately when an
+    rc_data root is already configured or bundled data exist, and it does not
+    prompt in non-interactive sessions.  Set ``CHIANTI_TOOLS_NO_PROMPT=1`` to
+    suppress import-time prompts explicitly.
+    """
+
+    found = _find_default_rc_root()
+    if found is not None:
+        return found
+
+    if enabled is None:
+        enabled = _interactive_download_prompts_enabled()
+    if not enabled:
+        return None
+
+    dest = bundled_rc_path()
+    try:
+        ans = input(
+            "chianti-tools: bundled recombination rc_data were not found at "
+            f"{dest}. Download AtomNeb/rc2atomneb rc_data now? [y/N] "
+        ).strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print("chianti-tools: recombination data download skipped.")
+        return None
+
+    if ans in {"y", "yes"}:
+        return download_rc(dest=dest)
+
+    print(
+        "chianti-tools: recombination data download skipped. "
+        "Use chianti_tools.rc.download_rc(), chianti_tools.download_rc(), or "
+        "chianti_tools.rc.set_rc_root(...) later."
+    )
     return None
 
 

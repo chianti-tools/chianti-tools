@@ -74,6 +74,18 @@ If the bundled `chianti` directory already exists and `ct.set_root(...)` was not
 called, the package uses the bundled directory automatically and prints the
 path and version when available.
 
+In interactive Python sessions, `import chianti_tools as ct` also checks for
+`chianti-tools/chianti`.  If the bundled database is missing, it asks whether to
+download the latest saved CHIANTI database.  Reply `y` or `yes` to download it
+into the bundled path.  No prompt is shown in non-interactive scripts, tests, or
+batch jobs; set `CHIANTI_TOOLS_NO_PROMPT=1` to suppress the prompt explicitly.
+
+The same behavior is available programmatically:
+
+```python
+ct.prompt_download_chianti_if_missing()
+```
+
 You can also set an external CHIANTI root:
 
 ```python
@@ -96,6 +108,21 @@ rc.download_rc()
 
 If the bundled `rc_data` directory exists and `rc.set_rc_root(...)` was not
 called, `chianti_tools.rc` uses it automatically and prints the full path.
+
+In interactive Python sessions, importing `chianti_tools` or
+`from chianti_tools import rc` also checks for `chianti-tools/rc_data`.  If the
+bundled recombination data are missing, it asks whether to download the
+AtomNeb/rc2atomneb `rc_data` tree.  Reply `y` or `yes` to install it into the
+bundled path.  No prompt is shown in non-interactive scripts, tests, or batch
+jobs; set `CHIANTI_TOOLS_NO_PROMPT=1` to suppress the prompt explicitly.
+
+The same behavior is available programmatically:
+
+```python
+rc.prompt_download_rc_if_missing()
+# or, through the top-level namespace
+ct.prompt_download_rc_if_missing()
+```
 
 Set an external `rc_data` root with:
 

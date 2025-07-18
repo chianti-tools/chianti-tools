@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.1.39 — 2025-07-17
+
+- Added conservative interactive import-time data checks.
+- `import chianti_tools as ct` now checks whether the bundled `chianti-tools/chianti` directory is available.  In an interactive session, if it is missing, the package asks whether to download the latest saved CHIANTI database.
+- `from chianti_tools import rc` / importing `chianti_tools.rc` now checks whether bundled `chianti-tools/rc_data` is available.  In an interactive session, if it is missing, the package asks whether to download AtomNeb/rc2atomneb `rc_data`.
+- The prompts are disabled automatically in non-interactive scripts, tests, and batch jobs, and can be suppressed explicitly with `CHIANTI_TOOLS_NO_PROMPT=1`.
+- Added public helpers `ct.prompt_download_chianti_if_missing()` and `rc.prompt_download_rc_if_missing()` / `ct.prompt_download_rc_if_missing()`.
+- Added tests for non-interactive no-op behavior and accepted interactive downloads without performing network access during tests.
+
 ## v0.1.38 — 2025-07-16
 
 - Updated `examples/reddening_extinction.py` so it demonstrates both a fixed intrinsic Balmer decrement (`Halpha/Hbeta = 2.86`) and a temperature/density-dependent decrement computed from SH95 H I recombination emissivities with `rc.calc_emiss_h_i_rl(...)`.

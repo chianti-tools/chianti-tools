@@ -10,6 +10,11 @@ Use bundled downloads:
 python examples/download_data.py
 ```
 
+In interactive Python sessions, `import chianti_tools as ct` offers to download
+missing bundled CHIANTI data, and `from chianti_tools import rc` offers to
+download missing bundled `rc_data`.  Set `CHIANTI_TOOLS_NO_PROMPT=1` to suppress
+these prompts.
+
 or set external data roots:
 
 ```bash
