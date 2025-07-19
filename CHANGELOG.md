@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.41 — 2025-07-18
+
+- Shortened the CHIANTI cleaning confirmation prompt to: `Remove unnecessary files from the CHIANTI folder and keep only .elvlc, .wgfa, .scups/.splups?`
+- Added lightweight terminal progress indicators to `ct.download_chianti(...)` and `rc.download_rc()` / `ct.download_rc()`.
+- Kept the v0.1.40 persistent `datapath` behavior: interactive downloads ask for a destination, Enter accepts the saved/default path, and chosen paths are remembered for later imports.
+
+
 ## v0.1.40 — 2025-07-18
 
 - Added persistent data-root tracking through a small `chianti-tools/datapath` file.  The file stores saved `chianti=...` and `rc_data=...` paths so later imports can find externally downloaded data automatically.
