@@ -107,6 +107,42 @@ def _prompt_download_destination(kind: str, default: Path) -> Path:
     return Path(ans).expanduser() if ans else default
 
 
+def _download_with_progress(url: str, destination: Path, *, label: str = "download") -> None:
+    """Download a URL with a lightweight terminal progress indicator."""
+
+    destination = Path(destination)
+    last_value = {"value": -1}
+
+    def reporthook(blocknum: int, blocksize: int, totalsize: int) -> None:
+        downloaded = blocknum * blocksize
+        if totalsize and totalsize > 0:
+            downloaded = min(downloaded, totalsize)
+            percent = int(downloaded * 100 / totalsize)
+            if percent == last_value["value"] and percent < 100:
+                return
+            last_value["value"] = percent
+            width = 28
+            filled = int(width * percent / 100)
+            bar = "#" * filled + "-" * (width - filled)
+            sys.stdout.write(
+                f"\rchianti-tools: {label} [{bar}] {percent:3d}% "
+                f"({downloaded / 1024**2:.1f}/{totalsize / 1024**2:.1f} MB)"
+            )
+        else:
+            mib = int(downloaded / 1024**2)
+            if mib == last_value["value"]:
+                return
+            last_value["value"] = mib
+            sys.stdout.write(f"\rchianti-tools: {label} downloaded {downloaded / 1024**2:.1f} MB")
+        sys.stdout.flush()
+
+    try:
+        urllib.request.urlretrieve(url, destination, reporthook=reporthook)
+    finally:
+        sys.stdout.write("\n")
+        sys.stdout.flush()
+
+
 def _is_rc_data_root(path: str | Path) -> bool:
     """Return True if a directory looks like AtomNeb/rc2atomneb rc_data."""
 
@@ -268,7 +304,7 @@ def download_rc(
 
     archive = tmpdir / "rc2atomneb-main.zip"
     print(f"chianti-tools: downloading recombination line data from {url}")
-    urllib.request.urlretrieve(url, archive)
+    _download_with_progress(url, archive, label="downloading rc_data")
 
     print(f"chianti-tools: unpacking {archive}")
     with zipfile.ZipFile(archive, "r") as z:

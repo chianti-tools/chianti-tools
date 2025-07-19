@@ -97,7 +97,10 @@ the package uses it automatically. In interactive Python sessions,
 \texttt{import chianti\_tools as ct} also checks for
 \texttt{chianti-tools/chianti}. If the bundled database is missing, it asks
 whether to download the latest saved CHIANTI database; reply \texttt{y} or
-\texttt{yes} to download it. No prompt is shown in non-interactive scripts,
+\texttt{yes} to download it. Direct interactive downloads ask for the target
+path, use the saved/default path when Enter is pressed, show a lightweight
+terminal progress indicator, and remember the chosen path in \texttt{datapath}.
+No prompt is shown in non-interactive scripts,
 tests, or batch jobs. Set \texttt{CHIANTI\_TOOLS\_NO\_PROMPT=1} to suppress
 the prompt explicitly. The same behavior is available programmatically with
 \texttt{ct.prompt\_download\_chianti\_if\_missing()}.
@@ -125,7 +128,10 @@ it automatically. In interactive Python sessions, importing
 \texttt{chianti\_tools} or \texttt{from chianti\_tools import rc} also checks for
 \texttt{chianti-tools/rc\_data}. If the bundled recombination data are missing,
 it asks whether to download AtomNeb/rc2atomneb \texttt{rc\_data}; reply
-\texttt{y} or \texttt{yes} to download it. No prompt is shown in
+\texttt{y} or \texttt{yes} to download it. Direct interactive downloads ask for
+the target path, use the saved/default path when Enter is pressed, show a
+lightweight terminal progress indicator, and remember the chosen path in
+\texttt{datapath}. No prompt is shown in
 non-interactive scripts, tests, or batch jobs. Set
 \texttt{CHIANTI\_TOOLS\_NO\_PROMPT=1} to suppress the prompt explicitly. The
 same behavior is available programmatically with

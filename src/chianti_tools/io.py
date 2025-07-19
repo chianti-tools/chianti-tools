@@ -151,6 +151,42 @@ def _prompt_download_destination(kind: str, default: Path) -> Path:
     return Path(ans).expanduser() if ans else default
 
 
+def _download_with_progress(url: str, destination: Path, *, label: str = "download") -> None:
+    """Download a URL with a lightweight terminal progress indicator."""
+
+    destination = Path(destination)
+    last_value = {"value": -1}
+
+    def reporthook(blocknum: int, blocksize: int, totalsize: int) -> None:
+        downloaded = blocknum * blocksize
+        if totalsize and totalsize > 0:
+            downloaded = min(downloaded, totalsize)
+            percent = int(downloaded * 100 / totalsize)
+            if percent == last_value["value"] and percent < 100:
+                return
+            last_value["value"] = percent
+            width = 28
+            filled = int(width * percent / 100)
+            bar = "#" * filled + "-" * (width - filled)
+            sys.stdout.write(
+                f"\rchianti-tools: {label} [{bar}] {percent:3d}% "
+                f"({downloaded / 1024**2:.1f}/{totalsize / 1024**2:.1f} MB)"
+            )
+        else:
+            mib = int(downloaded / 1024**2)
+            if mib == last_value["value"]:
+                return
+            last_value["value"] = mib
+            sys.stdout.write(f"\rchianti-tools: {label} downloaded {downloaded / 1024**2:.1f} MB")
+        sys.stdout.flush()
+
+    try:
+        urllib.request.urlretrieve(url, destination, reporthook=reporthook)
+    finally:
+        sys.stdout.write("\n")
+        sys.stdout.flush()
+
+
 def _read_chianti_version(root: str | Path) -> str | None:
     """Read CHIANTI version text from VERSION if present."""
 
@@ -257,7 +293,7 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
     if not yes:
         ans = input(
             "Remove unnecessary files from the CHIANTI folder and keep only "
-            ".elvlc, .wgfa, .scups/.splups plus top-level README_CHIANTI and VERSION? [y/N] "
+            ".elvlc, .wgfa, .scups/.splups? [y/N] "
         ).strip().lower()
         if ans not in ("y", "yes"):
             print("chianti-tools: leaving CHIANTI folder unchanged.")
@@ -416,7 +452,7 @@ def download_chianti(
 
     archive = tmpdir / Path(url).name
     print(f"chianti-tools: downloading CHIANTI {ver} from {url}")
-    urllib.request.urlretrieve(url, archive)
+    _download_with_progress(url, archive, label=f"downloading CHIANTI {ver}")
 
     print(f"chianti-tools: unpacking {archive}")
     with tarfile.open(archive, "r:gz") as tar:

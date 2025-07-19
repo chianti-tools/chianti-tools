@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.1.42 — 2025-07-19
+
+- Fixed interactive download defaults so stale pytest temporary paths stored in `datapath` are ignored.  If no valid saved data root exists, CHIANTI downloads default to `chianti-tools/chianti` and rc_data downloads default to `chianti-tools/rc_data`.
+- Prevented pytest temporary roots from being written back to the packaged `datapath` file when tests call `set_root(...)` or `set_rc_root(...)`.
+- Shipped a clean template `datapath` file with no machine-specific entries.
+- Updated README and user-guide wording to say that only valid saved data roots are used as defaults.
+
+
 ## v0.1.41 — 2025-07-18
 
 - Shortened the CHIANTI cleaning confirmation prompt to: `Remove unnecessary files from the CHIANTI folder and keep only .elvlc, .wgfa, .scups/.splups?`

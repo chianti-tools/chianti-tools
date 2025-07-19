@@ -68,8 +68,9 @@ ct.download_chianti("latest")
 ```
 
 In an interactive session, `ct.download_chianti("latest")` asks where to place
-the database; pressing Enter uses the default path.  After extraction it also
-asks whether to clean the database down to the files needed by `chianti-tools`.
+the database; pressing Enter uses the default path.  A lightweight terminal progress indicator is shown during the download.
+After extraction it also asks whether to clean the database down to the files
+needed by `chianti-tools`.
 Version aliases are supported, for example `"latest"`, `"11"`, `"10"`, `"9"`,
 `"8"`, `"7"`, and `"6"`.
 
