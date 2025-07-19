@@ -47,6 +47,66 @@ def bundled_rc_path() -> Path:
     return _package_root() / "rc_data"
 
 
+def datapath_file() -> Path:
+    """Return the small text file used to remember downloaded data roots."""
+
+    return _package_root() / "datapath"
+
+
+def _read_datapath_entries() -> dict[str, str]:
+    path = datapath_file()
+    if not path.exists():
+        return {}
+    entries: dict[str, str] = {}
+    for raw in path.read_text(errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip()
+        if key and value:
+            entries[key] = value
+    return entries
+
+
+def _write_datapath_entry(key: str, value: str | Path) -> None:
+    path = datapath_file()
+    entries = _read_datapath_entries()
+    entries[key] = str(Path(value).expanduser())
+    lines = [
+        "# chianti-tools data paths",
+        "# Edit manually if you move the downloaded data folders.",
+    ]
+    for k in sorted(entries):
+        lines.append(f"{k}={entries[k]}")
+    try:
+        path.write_text("\n".join(lines) + "\n")
+    except Exception:
+        # Package roots can be read-only in some installations.  Failing to
+        # persist the path should not prevent explicit set_root/download use.
+        pass
+
+
+def _saved_rc_path() -> Path | None:
+    value = _read_datapath_entries().get("rc_data")
+    return Path(value).expanduser() if value else None
+
+
+def _prompt_download_destination(kind: str, default: Path) -> Path:
+    if not _interactive_download_prompts_enabled():
+        return default
+    try:
+        ans = input(
+            f"chianti-tools: where should {kind} data be downloaded? "
+            f"[{default}] "
+        ).strip()
+    except (EOFError, KeyboardInterrupt):
+        print(f"\nchianti-tools: using default {kind} data path {default}")
+        return default
+    return Path(ans).expanduser() if ans else default
+
+
 def _is_rc_data_root(path: str | Path) -> bool:
     """Return True if a directory looks like AtomNeb/rc2atomneb rc_data."""
 
@@ -71,10 +131,13 @@ def _announce_rc_root(root: str | Path) -> None:
 
 
 def _find_default_rc_root() -> Path | None:
-    """Return configured root or bundled rc_data when available."""
+    """Return configured, saved, or bundled rc_data when available."""
 
     if _DEFAULT_RC_ROOT is not None:
         return _DEFAULT_RC_ROOT
+    saved = _saved_rc_path()
+    if saved is not None and _is_rc_data_root(saved):
+        return saved
     bundled = bundled_rc_path()
     if _is_rc_data_root(bundled):
         return bundled
@@ -108,18 +171,17 @@ def prompt_download_rc_if_missing(*, enabled: bool | None = None) -> Path | None
     if not enabled:
         return None
 
-    dest = bundled_rc_path()
     try:
         ans = input(
-            "chianti-tools: bundled recombination rc_data were not found at "
-            f"{dest}. Download AtomNeb/rc2atomneb rc_data now? [y/N] "
+            "chianti-tools: recombination rc_data were not found. "
+            "Download AtomNeb/rc2atomneb rc_data now? [y/N] "
         ).strip().lower()
     except (EOFError, KeyboardInterrupt):
         print("chianti-tools: recombination data download skipped.")
         return None
 
     if ans in {"y", "yes"}:
-        return download_rc(dest=dest)
+        return download_rc(dest=None)
 
     print(
         "chianti-tools: recombination data download skipped. "
@@ -177,7 +239,9 @@ def download_rc(
     Parameters
     ----------
     dest:
-        Destination directory. Defaults to ``<package>/rc_data``.
+        Destination directory. Defaults to the saved ``datapath`` entry when
+        valid, otherwise ``<package>/rc_data``.  In interactive sessions,
+        ``dest=None`` asks for the destination and Enter accepts the default.
     overwrite:
         Replace an existing destination when ``True``. When ``False`` and the
         destination already exists, no download is performed.
@@ -185,7 +249,11 @@ def download_rc(
         ZIP archive URL. Defaults to the main branch of atomneb/rc2atomneb.
     """
 
-    dest = Path(dest).expanduser() if dest is not None else bundled_rc_path()
+    if dest is None:
+        default_dest = _saved_rc_path() or bundled_rc_path()
+        dest = _prompt_download_destination("rc_data", default_dest)
+    else:
+        dest = Path(dest).expanduser()
 
     if _is_rc_data_root(dest) and not overwrite:
         print(f"chianti-tools: recombination line data already exists at {dest}; not downloading again.")
@@ -222,6 +290,7 @@ def set_rc_root(rc_root: str | Path) -> Path:
 
     global _DEFAULT_RC_ROOT
     _DEFAULT_RC_ROOT = Path(rc_root).expanduser()
+    _write_datapath_entry("rc_data", _DEFAULT_RC_ROOT)
     _announce_rc_root(_DEFAULT_RC_ROOT)
     return _DEFAULT_RC_ROOT
 

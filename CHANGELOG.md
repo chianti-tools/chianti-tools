@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.1.40 — 2025-07-18
+
+- Added persistent data-root tracking through a small `chianti-tools/datapath` file.  The file stores saved `chianti=...` and `rc_data=...` paths so later imports can find externally downloaded data automatically.
+- Updated `ct.download_chianti("latest")` so interactive calls ask for the download destination; pressing Enter uses the saved path when available, otherwise `chianti-tools/chianti`.  The existing clean prompt is now the default behavior for direct interactive downloads.
+- Updated `rc.download_rc()` / `ct.download_rc()` so interactive calls ask for the `rc_data` destination; pressing Enter uses the saved path when available, otherwise `chianti-tools/rc_data`.
+- Import-time download prompts now use the same destination-selection behavior and save the chosen paths in `datapath`.
+- Updated examples to use `../chianti` instead of the older `../chianti11` default path.
+- Updated README, user guide, Sphinx user guide, LaTeX guide, examples README, and tests for the new data-path behavior.
+
+
 ## v0.1.39 — 2025-07-17
 
 - Added conservative interactive import-time data checks.
@@ -8,6 +18,7 @@
 - The prompts are disabled automatically in non-interactive scripts, tests, and batch jobs, and can be suppressed explicitly with `CHIANTI_TOOLS_NO_PROMPT=1`.
 - Added public helpers `ct.prompt_download_chianti_if_missing()` and `rc.prompt_download_rc_if_missing()` / `ct.prompt_download_rc_if_missing()`.
 - Added tests for non-interactive no-op behavior and accepted interactive downloads without performing network access during tests.
+
 
 ## v0.1.38 — 2025-07-16
 

@@ -81,6 +81,76 @@ def bundled_chianti_path() -> Path:
     return package_root() / "chianti"
 
 
+def datapath_file() -> Path:
+    """Return the small text file used to remember downloaded data roots.
+
+    The file lives at ``<package>/datapath`` and stores one ``key=value`` pair
+    per line, currently ``chianti=...`` and ``rc_data=...``.
+    """
+
+    return package_root() / "datapath"
+
+
+def _read_datapath_entries() -> dict[str, str]:
+    path = datapath_file()
+    if not path.exists():
+        return {}
+    entries: dict[str, str] = {}
+    for raw in path.read_text(errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip()
+        if key and value:
+            entries[key] = value
+    return entries
+
+
+def _write_datapath_entry(key: str, value: str | Path) -> None:
+    path = datapath_file()
+    entries = _read_datapath_entries()
+    entries[key] = str(Path(value).expanduser())
+    lines = [
+        "# chianti-tools data paths",
+        "# Edit manually if you move the downloaded data folders.",
+    ]
+    for k in sorted(entries):
+        lines.append(f"{k}={entries[k]}")
+    try:
+        path.write_text("\n".join(lines) + "\n")
+    except Exception:
+        # Package roots can be read-only in some installations.  Failing to
+        # persist the path should not prevent explicit set_root/download use.
+        pass
+
+
+def _saved_chianti_path() -> Path | None:
+    value = _read_datapath_entries().get("chianti")
+    return Path(value).expanduser() if value else None
+
+
+def _prompt_download_destination(kind: str, default: Path) -> Path:
+    """Ask for a download destination in interactive sessions.
+
+    Pressing Enter chooses ``default``.  In non-interactive sessions the default
+    is used without prompting.
+    """
+
+    if not _interactive_download_prompts_enabled():
+        return default
+    try:
+        ans = input(
+            f"chianti-tools: where should {kind} data be downloaded? "
+            f"[{default}] "
+        ).strip()
+    except (EOFError, KeyboardInterrupt):
+        print(f"\nchianti-tools: using default {kind} data path {default}")
+        return default
+    return Path(ans).expanduser() if ans else default
+
+
 def _read_chianti_version(root: str | Path) -> str | None:
     """Read CHIANTI version text from VERSION if present."""
 
@@ -106,10 +176,13 @@ def _announce_chianti_root(root: str | Path) -> None:
 
 
 def _find_default_chianti_root() -> Path | None:
-    """Return configured root or bundled ``chianti`` directory when available."""
+    """Return configured, saved, or bundled ``chianti`` directory when available."""
 
     if _DEFAULT_CHIANTI_ROOT is not None:
         return _DEFAULT_CHIANTI_ROOT
+    saved = _saved_chianti_path()
+    if saved is not None and _is_chianti_root_candidate(saved):
+        return saved
     bundled = bundled_chianti_path()
     if bundled.exists() and bundled.is_dir():
         return bundled
@@ -148,22 +221,22 @@ def prompt_download_chianti_if_missing(
     if not enabled:
         return None
 
-    dest = bundled_chianti_path()
+    default_dest = bundled_chianti_path()
     try:
         ans = input(
-            "chianti-tools: bundled CHIANTI data were not found at "
-            f"{dest}. Download CHIANTI {version or 'latest'} now? [y/N] "
+            "chianti-tools: CHIANTI data were not found. "
+            f"Download CHIANTI {version or 'latest'} now? [y/N] "
         ).strip().lower()
     except (EOFError, KeyboardInterrupt):
         print("chianti-tools: CHIANTI data download skipped.")
         return None
 
     if ans in {"y", "yes"}:
-        return download_chianti(version, dest=dest, clean=False)
+        return download_chianti(version, dest=None, clean=None)
 
     print(
         "chianti-tools: CHIANTI data download skipped. "
-        "Use chianti_tools.download_chianti('11') or chianti_tools.set_root(...) later."
+        "Use chianti_tools.download_chianti('latest') or chianti_tools.set_root(...) later."
     )
     return None
 
@@ -310,7 +383,9 @@ def download_chianti(
         Exact version such as ``"11.0.2"`` or major-version alias such as
         ``"11"``.  Major aliases use the newest saved release for that series.
     dest:
-        Destination directory.  Defaults to ``<package>/chianti``.
+        Destination directory.  Defaults to the saved ``datapath`` entry when
+        valid, otherwise ``<package>/chianti``.  In interactive sessions,
+        ``dest=None`` asks for the destination and Enter accepts the default.
     clean:
         ``True`` cleans without prompting, ``False`` skips cleaning, and
         ``None`` asks interactively before removing unnecessary files.
@@ -322,7 +397,11 @@ def download_chianti(
     from .data import resolve_chianti_version
 
     ver, url = resolve_chianti_version(version)
-    dest = Path(dest).expanduser() if dest is not None else bundled_chianti_path()
+    if dest is None:
+        default_dest = _saved_chianti_path() or bundled_chianti_path()
+        dest = _prompt_download_destination("CHIANTI", default_dest)
+    else:
+        dest = Path(dest).expanduser()
 
     if dest.exists() and any(dest.iterdir()) and not overwrite:
         print(f"chianti-tools: CHIANTI data already exists at {dest}; not downloading again.")
@@ -380,6 +459,7 @@ def set_root(root: str | Path) -> Path:
 
     global _DEFAULT_CHIANTI_ROOT
     _DEFAULT_CHIANTI_ROOT = Path(root).expanduser()
+    _write_datapath_entry("chianti", _DEFAULT_CHIANTI_ROOT)
     _announce_chianti_root(_DEFAULT_CHIANTI_ROOT)
     return _DEFAULT_CHIANTI_ROOT
 
@@ -400,7 +480,7 @@ def _require_root(root: str | Path | None = None) -> Path:
         return found
     raise ValueError(
         "CHIANTI data are not available. Pass root=..., call chianti_tools.set_root(...), "
-        "or install a bundled database with chianti_tools.download_chianti('11'). "
+        "or install a bundled database with chianti_tools.download_chianti('latest'). "
         "If you want a different version, choose one of the saved CHIANTI database URLs "
         "in chianti_tools.data.CHIANTI_DATABASE_URLS."
     )

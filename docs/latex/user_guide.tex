@@ -87,7 +87,7 @@ Cloudy-converted CHIANTI 9-style & \texttt{.elvlc} & \texttt{.wgfa} & \texttt{.s
 
 \begin{lstlisting}[language=Python]
 import chianti_tools as ct
-ct.download_chianti("11")
+ct.download_chianti("latest")
 \end{lstlisting}
 
 Aliases such as \texttt{"11"}, \texttt{"10"}, \texttt{"9"},
@@ -143,7 +143,7 @@ rc.set_rc_root("/path/to/rc_data")
 \begin{lstlisting}[language=Python]
 import chianti_tools as ct
 
-ct.set_root("../chianti11")
+ct.set_root("../chianti")
 
 elj = ct.read_elj("O III", level_num=5)
 aij = ct.read_aij("o_iii", level_num=5)
@@ -164,13 +164,13 @@ Accepted ion-name forms include:
 Override the root per call:
 
 \begin{lstlisting}[language=Python]
-aij = ct.read_aij("o_iii", level_num=5, root="../chianti11")
+aij = ct.read_aij("o_iii", level_num=5, root="../chianti")
 \end{lstlisting}
 
 The explicit older form remains supported:
 
 \begin{lstlisting}[language=Python]
-aij = ct.read_aij("../chianti11", "o", "iii", level_num=5)
+aij = ct.read_aij("../chianti", "o", "iii", level_num=5)
 \end{lstlisting}
 
 \section{Compact Readers and \texttt{all\_info=True}}

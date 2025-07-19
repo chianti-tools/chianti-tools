@@ -9,7 +9,7 @@ from chianti_tools import rc
 
 
 def main() -> None:
-    ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti11"))
+    ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti"))
     rc.set_rc_root(os.environ.get("RC_ROOT", "../rc_data"))
 
     # New compact call: atomic and H I recombination data are read internally.

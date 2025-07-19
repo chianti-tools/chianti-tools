@@ -9,7 +9,7 @@ import chianti_tools as ct
 
 
 def main() -> None:
-    ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti11"))
+    ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti"))
 
     elj = ct.read_elj("o_iii", level_num=6)
     print("J values:", elj["j_v"])

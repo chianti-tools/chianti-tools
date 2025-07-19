@@ -8,7 +8,7 @@ import chianti_tools as ct
 
 
 def main() -> None:
-    ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti11"))
+    ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti"))
 
     omij = ct.read_omij_atomneb("o_iii")
     print("level1[:5] =", omij["level1"][:5])

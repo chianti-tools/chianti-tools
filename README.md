@@ -58,27 +58,32 @@ pytest
 
 ### CHIANTI
 
-Download a supported CHIANTI release into the bundled package path
-`chianti-tools/chianti`:
+Download a supported CHIANTI release.  The default target is the saved
+`datapath` entry when available, otherwise `chianti-tools/chianti`:
 
 ```python
 import chianti_tools as ct
 
-ct.download_chianti("11")
+ct.download_chianti("latest")
 ```
 
-Version aliases are supported, for example `"11"`, `"10"`, `"9"`, `"8"`, `"7"`,
-and `"6"`.  When `"11"` is requested, the latest saved CHIANTI 11 URL is used.
+In an interactive session, `ct.download_chianti("latest")` asks where to place
+the database; pressing Enter uses the default path.  After extraction it also
+asks whether to clean the database down to the files needed by `chianti-tools`.
+Version aliases are supported, for example `"latest"`, `"11"`, `"10"`, `"9"`,
+`"8"`, `"7"`, and `"6"`.
 
-If the bundled `chianti` directory already exists and `ct.set_root(...)` was not
-called, the package uses the bundled directory automatically and prints the
-path and version when available.
+The chosen CHIANTI data root is saved in a small `chianti-tools/datapath` file,
+so the next `import chianti_tools as ct` can find the database automatically.
+If no saved path is available, but `chianti-tools/chianti` exists, that bundled
+path is used.
 
-In interactive Python sessions, `import chianti_tools as ct` also checks for
-`chianti-tools/chianti`.  If the bundled database is missing, it asks whether to
-download the latest saved CHIANTI database.  Reply `y` or `yes` to download it
-into the bundled path.  No prompt is shown in non-interactive scripts, tests, or
-batch jobs; set `CHIANTI_TOOLS_NO_PROMPT=1` to suppress the prompt explicitly.
+In interactive Python sessions, `import chianti_tools as ct` also checks for a
+saved or bundled CHIANTI database.  If none is available, it asks whether to
+download the latest saved CHIANTI database.  Reply `y` or `yes`, then press
+Enter to accept the default target path or type a different destination.  No
+prompt is shown in non-interactive scripts, tests, or batch jobs; set
+`CHIANTI_TOOLS_NO_PROMPT=1` to suppress the prompt explicitly.
 
 The same behavior is available programmatically:
 
@@ -94,8 +99,8 @@ ct.set_root("/path/to/chianti")
 
 ### Recombination data
 
-Download AtomNeb/rc2atomneb recombination data into the bundled path
-`chianti-tools/rc_data`:
+Download AtomNeb/rc2atomneb recombination data.  The default target is the
+saved `datapath` entry when available, otherwise `chianti-tools/rc_data`:
 
 ```python
 import chianti_tools as ct
@@ -106,15 +111,17 @@ ct.download_rc()
 rc.download_rc()
 ```
 
-If the bundled `rc_data` directory exists and `rc.set_rc_root(...)` was not
-called, `chianti_tools.rc` uses it automatically and prints the full path.
+In an interactive session, `rc.download_rc()` asks where to place the data;
+pressing Enter uses the default path.  The chosen `rc_data` root is saved in
+`chianti-tools/datapath`, so later imports can find it automatically.
 
 In interactive Python sessions, importing `chianti_tools` or
-`from chianti_tools import rc` also checks for `chianti-tools/rc_data`.  If the
-bundled recombination data are missing, it asks whether to download the
-AtomNeb/rc2atomneb `rc_data` tree.  Reply `y` or `yes` to install it into the
-bundled path.  No prompt is shown in non-interactive scripts, tests, or batch
-jobs; set `CHIANTI_TOOLS_NO_PROMPT=1` to suppress the prompt explicitly.
+`from chianti_tools import rc` also checks for a saved or bundled `rc_data`
+root.  If none is available, it asks whether to download the AtomNeb/rc2atomneb
+`rc_data` tree.  Reply `y` or `yes`, then press Enter to accept the default
+target path or type a different destination.  No prompt is shown in
+non-interactive scripts, tests, or batch jobs; set `CHIANTI_TOOLS_NO_PROMPT=1`
+to suppress the prompt explicitly.
 
 The same behavior is available programmatically:
 
@@ -137,7 +144,7 @@ Set the CHIANTI root once:
 ```python
 import chianti_tools as ct
 
-ct.set_root("../chianti11")
+ct.set_root("../chianti")
 
 elj = ct.read_elj("O III", level_num=5)
 aij = ct.read_aij("o_iii", level_num=5)
@@ -158,13 +165,13 @@ The following ion-name forms are accepted and equivalent:
 Override the root per call:
 
 ```python
-aij = ct.read_aij("o_iii", level_num=5, root="../chianti11")
+aij = ct.read_aij("o_iii", level_num=5, root="../chianti")
 ```
 
 The older explicit form remains supported:
 
 ```python
-aij = ct.read_aij("../chianti11", "o", "iii", level_num=5)
+aij = ct.read_aij("../chianti", "o", "iii", level_num=5)
 ```
 
 ## Compact readers and `all_info=True`

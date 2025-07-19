@@ -24,6 +24,7 @@ def test_prompt_download_chianti_noninteractive_noop(monkeypatch, tmp_path: Path
     import chianti_tools.io as cio
 
     monkeypatch.setattr(cio, "bundled_chianti_path", lambda: tmp_path / "missing_chianti")
+    monkeypatch.setattr(cio, "_saved_chianti_path", lambda: None)
     monkeypatch.setattr(cio, "_DEFAULT_CHIANTI_ROOT", None)
     assert cio.prompt_download_chianti_if_missing(enabled=False) is None
 
@@ -35,18 +36,19 @@ def test_prompt_download_chianti_accepts_yes(monkeypatch, tmp_path: Path):
     dest = tmp_path / "chianti"
     called = {}
 
-    def fake_download(version="latest", *, dest=None, clean=False, overwrite=False):
+    def fake_download(version="latest", *, dest=None, clean=None, overwrite=False):
         called["version"] = version
         called["dest"] = dest
         called["clean"] = clean
-        return Path(dest)
+        return dest or Path("/tmp/fake-chianti")
 
     monkeypatch.setattr(cio, "bundled_chianti_path", lambda: dest)
+    monkeypatch.setattr(cio, "_saved_chianti_path", lambda: None)
     monkeypatch.setattr(cio, "_DEFAULT_CHIANTI_ROOT", None)
     monkeypatch.setattr(builtins, "input", lambda prompt: "y")
     monkeypatch.setattr(cio, "download_chianti", fake_download)
     out = cio.prompt_download_chianti_if_missing(enabled=True)
-    assert out == dest
+    assert out == Path("/tmp/fake-chianti")
     assert called["version"] == "latest"
-    assert called["dest"] == dest
-    assert called["clean"] is False
+    assert called["dest"] is None
+    assert called["clean"] is None

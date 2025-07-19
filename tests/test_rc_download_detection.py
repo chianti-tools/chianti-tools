@@ -24,6 +24,7 @@ def test_find_extracted_rc_data_nested(tmp_path: Path):
 
 def test_prompt_download_rc_noninteractive_noop(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(rc, "bundled_rc_path", lambda: tmp_path / "missing_rc_data")
+    monkeypatch.setattr(rc, "_saved_rc_path", lambda: None)
     monkeypatch.setattr(rc, "_DEFAULT_RC_ROOT", None)
     assert rc.prompt_download_rc_if_missing(enabled=False) is None
 
@@ -36,12 +37,13 @@ def test_prompt_download_rc_accepts_yes(monkeypatch, tmp_path: Path):
 
     def fake_download(*, dest=None, overwrite=False, url=rc.RC_DATA_ZIP_URL):
         called["dest"] = dest
-        return Path(dest)
+        return dest or Path("/tmp/fake-rc-data")
 
     monkeypatch.setattr(rc, "bundled_rc_path", lambda: dest)
+    monkeypatch.setattr(rc, "_saved_rc_path", lambda: None)
     monkeypatch.setattr(rc, "_DEFAULT_RC_ROOT", None)
     monkeypatch.setattr(builtins, "input", lambda prompt: "y")
     monkeypatch.setattr(rc, "download_rc", fake_download)
     out = rc.prompt_download_rc_if_missing(enabled=True)
-    assert out == dest
-    assert called["dest"] == dest
+    assert out == Path("/tmp/fake-rc-data")
+    assert called["dest"] is None
