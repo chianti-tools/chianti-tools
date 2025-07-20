@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.1.43 — 2025-07-20
+
+- Added CEL wavelength and photon-energy listing helpers: `ct.get_wavelengths()` and `ct.get_energies()`.
+- Added `available_wavelengths` and `available_energies` aliases.
+- Added unit conversion support for CEL listings: `A`/`Angstrom`, `um`, `cm`, `eV`, and `keV`.
+- Added `return_info=True` metadata output with lower/upper level numbers and A-values.
+- Added `examples/cel_wavelengths.py` and updated user-guide documentation.
+
+
 ## v0.1.42 — 2025-07-19
 
 - Fixed interactive download defaults so stale pytest temporary paths stored in `datapath` are ignored.  If no valid saved data root exists, CHIANTI downloads default to `chianti-tools/chianti` and rc_data downloads default to `chianti-tools/rc_data`.

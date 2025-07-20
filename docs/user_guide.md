@@ -58,7 +58,7 @@ pytest
 
 ### CHIANTI
 
-Download a supported CHIANTI release.  The default target is the saved
+Download a supported CHIANTI release.  The default target is a valid saved
 `datapath` entry when available, otherwise `chianti-tools/chianti`:
 
 ```python
@@ -76,7 +76,9 @@ Version aliases are supported, for example `"latest"`, `"11"`, `"10"`, `"9"`,
 
 The chosen CHIANTI data root is saved in a small `chianti-tools/datapath` file,
 so the next `import chianti_tools as ct` can find the database automatically.
-If no saved path is available, but `chianti-tools/chianti` exists, that bundled
+Invalid or stale pytest temporary paths are ignored, so packaged source trees default back to `chianti-tools/chianti`.
+
+If no valid saved path is available, but `chianti-tools/chianti` exists, that bundled
 path is used.
 
 In interactive Python sessions, `import chianti_tools as ct` also checks for a
@@ -101,7 +103,7 @@ ct.set_root("/path/to/chianti")
 ### Recombination data
 
 Download AtomNeb/rc2atomneb recombination data.  The default target is the
-saved `datapath` entry when available, otherwise `chianti-tools/rc_data`:
+valid saved `datapath` entry when available, otherwise `chianti-tools/rc_data`:
 
 ```python
 import chianti_tools as ct
@@ -114,7 +116,7 @@ rc.download_rc()
 
 In an interactive session, `rc.download_rc()` asks where to place the data;
 pressing Enter uses the default path.  The chosen `rc_data` root is saved in
-`chianti-tools/datapath`, so later imports can find it automatically.
+`chianti-tools/datapath`, so later imports can find it automatically. Invalid or stale pytest temporary paths are ignored, so packaged source trees default back to `chianti-tools/rc_data`.
 
 In interactive Python sessions, importing `chianti_tools` or
 `from chianti_tools import rc` also checks for a saved or bundled `rc_data`

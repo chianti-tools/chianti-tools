@@ -106,3 +106,5 @@ The recombination module now includes H I helpers: `rc.read_h_i_aeff()`, `rc.cal
 
 - `h_i_recombination.py` — H I SH95 case-B H alpha/H beta emissivities, selected Balmer/Paschen lines, and wavelength/energy unit helpers.
 - `h_i_series_recombination.py` — loops over several H I Balmer and Paschen lines, demonstrates vectorized H I calls, and shows SH95/PPB91 wavelength helper usage.
+
+- `cel_wavelengths.py` — list available CHIANTI CEL wavelengths and photon energies with `ct.get_wavelengths()` and `ct.get_energies()`.

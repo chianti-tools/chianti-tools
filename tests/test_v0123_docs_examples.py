@@ -5,7 +5,7 @@ import chianti_tools as ct
 
 
 def test_version_bumped():
-    assert ct.__version__ in {"0.1.23", "0.1.24", "0.1.25", "0.1.26", "0.1.27", "0.1.28", "0.1.29", "0.1.30", "0.1.31", "0.1.32", "0.1.33", "0.1.34", "0.1.35", "0.1.36", "0.1.37", "0.1.38", "0.1.39", "0.1.40", "0.1.41"}
+    assert ct.__version__ in {"0.1.23", "0.1.24", "0.1.25", "0.1.26", "0.1.27", "0.1.28", "0.1.29", "0.1.30", "0.1.31", "0.1.32", "0.1.33", "0.1.34", "0.1.35", "0.1.36", "0.1.37", "0.1.38", "0.1.39", "0.1.40", "0.1.41", "0.1.42", "0.1.43"}
 
 
 def test_docs_are_current_and_synced():
@@ -44,6 +44,7 @@ def test_new_examples_exist():
         "benchmark_chiantipy.py",
         "benchmark_atomdb.py",
         "xray_helpers.py",
+        "cel_wavelengths.py",
     ]:
         assert (root / "examples" / name).exists()
 
@@ -59,5 +60,7 @@ def test_top_level_wavelength_exports():
         "get_h_i_energies",
         "calc_emiss_h_i_rl",
         "get_rl_energies",
+        "get_wavelengths",
+        "get_energies",
     ]:
         assert hasattr(ct, name)

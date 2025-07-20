@@ -13,6 +13,7 @@ chianti_tools.egg-info/
 *.pdf
 *.ps
 *.synctex.gz
+*.toc
 
 # gcc build output
 *.so

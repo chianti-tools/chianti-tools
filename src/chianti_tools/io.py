@@ -108,16 +108,30 @@ def _read_datapath_entries() -> dict[str, str]:
     return entries
 
 
+def _is_pytest_temp_path(path: str | Path) -> bool:
+    """Return True for pytest temporary paths that must not be persisted."""
+
+    text = str(Path(path).expanduser())
+    return "/pytest-of-" in text or "/pytest-" in text
+
+
 def _write_datapath_entry(key: str, value: str | Path) -> None:
+    path_value = Path(value).expanduser()
+    if _is_pytest_temp_path(path_value):
+        return
+
     path = datapath_file()
     entries = _read_datapath_entries()
-    entries[key] = str(Path(value).expanduser())
+    entries[key] = str(path_value)
     lines = [
         "# chianti-tools data paths",
         "# Edit manually if you move the downloaded data folders.",
     ]
     for k in sorted(entries):
-        lines.append(f"{k}={entries[k]}")
+        value_text = entries[k]
+        if _is_pytest_temp_path(value_text):
+            continue
+        lines.append(f"{k}={value_text}")
     try:
         path.write_text("\n".join(lines) + "\n")
     except Exception:
@@ -128,7 +142,10 @@ def _write_datapath_entry(key: str, value: str | Path) -> None:
 
 def _saved_chianti_path() -> Path | None:
     value = _read_datapath_entries().get("chianti")
-    return Path(value).expanduser() if value else None
+    if not value or _is_pytest_temp_path(value):
+        return None
+    path = Path(value).expanduser()
+    return path if _is_chianti_root_candidate(path) else None
 
 
 def _prompt_download_destination(kind: str, default: Path) -> Path:
@@ -996,6 +1013,142 @@ def read_aij(
     }
     return _trim_info(data, {"level1", "level2", "wavelength", "a_value", "aij"}, all_info)
 
+
+
+# ---------------------------------------------------------------------------
+# CEL wavelength/energy listing helpers
+# ---------------------------------------------------------------------------
+
+_ANGSTROM_UNIT_ALIASES = {"a", "angstrom", "angstroms", "aa", "å", "Å"}
+_MICRON_UNIT_ALIASES = {"um", "micron", "microns", "micrometer", "micrometers", "micrometre", "micrometres", "mum", "µm"}
+_CM_UNIT_ALIASES = {"cm", "centimeter", "centimeters", "centimetre", "centimetres"}
+_EV_UNIT_ALIASES = {"ev", "electronvolt", "electronvolts"}
+_KEV_UNIT_ALIASES = {"kev", "kiloelectronvolt", "kiloelectronvolts"}
+
+
+def _normalize_spectral_unit(unit: str | None, default: str = "A") -> str:
+    """Normalize wavelength/energy units used by listing helpers."""
+
+    if unit is None:
+        unit = default
+    key = str(unit).strip().lower().replace(" ", "").replace("-", "")
+    if key in _ANGSTROM_UNIT_ALIASES:
+        return "A"
+    if key in _MICRON_UNIT_ALIASES:
+        return "um"
+    if key in _CM_UNIT_ALIASES:
+        return "cm"
+    if key in _EV_UNIT_ALIASES:
+        return "eV"
+    if key in _KEV_UNIT_ALIASES:
+        return "keV"
+    raise ValueError("Unknown spectral unit {!r}. Use A/Angstrom, um, cm, eV, or keV.".format(unit))
+
+
+def _convert_angstrom_values(values, unit: str | None = "A"):
+    """Convert wavelengths in Angstrom to wavelength or photon-energy units."""
+
+    unit_norm = _normalize_spectral_unit(unit, default="A")
+    arr = np.asarray(values, dtype=float)
+    if unit_norm == "A":
+        out = arr
+    elif unit_norm == "um":
+        out = arr * 1.0e-4
+    elif unit_norm == "cm":
+        out = arr * 1.0e-8
+    elif unit_norm == "eV":
+        out = 12398.419843320026 / arr
+    elif unit_norm == "keV":
+        out = 12.398419843320026 / arr
+    else:  # pragma: no cover
+        out = arr
+    if np.isscalar(values):
+        return float(out)
+    return out
+
+
+def _copy_transition_info_with_converted_wavelength(info: dict, unit: str | None = "A") -> dict:
+    out = dict(info)
+    if "wavelength" in out:
+        out["wavelength"] = _convert_angstrom_values(out["wavelength"], unit=unit)
+        out["unit"] = _normalize_spectral_unit(unit, default="A")
+    return out
+
+
+def get_wavelengths(
+    ion_or_root: str | Path,
+    atom: str | None = None,
+    ion: str | int | None = None,
+    level_num: Optional[int] = None,
+    root: str | Path | None = None,
+    *,
+    unit: str | None = "A",
+    return_info: bool = False,
+):
+    """Return available CHIANTI CEL transition wavelengths for an ion.
+
+    Examples
+    --------
+    ``get_wavelengths("o_iii")`` returns all wavelengths listed in the
+    CHIANTI ``.wgfa`` file.  ``get_wavelengths("o_iii", level_num=5)``
+    restricts the list to transitions whose lower and upper levels are both
+    within the first five levels.  The default unit is Angstrom; supported
+    units are ``A``/``Angstrom``, ``um``, ``cm``, ``eV``, and ``keV``.
+
+    Set ``return_info=True`` to also return lower/upper level numbers and
+    A-values.
+    """
+
+    data = read_aij(ion_or_root, atom=atom, ion=ion, level_num=level_num, root=root, all_info=True)
+    waves = np.asarray(data.get("wavelength", []), dtype=float)
+    finite = np.isfinite(waves) & (waves > 0.0)
+    if return_info:
+        out = {
+            "atom": data.get("atom"),
+            "ion": data.get("ion"),
+            "wavelength": waves[finite],
+            "level1": np.asarray(data.get("level1", []), dtype=int)[finite],
+            "level2": np.asarray(data.get("level2", []), dtype=int)[finite],
+            "a_value": np.asarray(data.get("a_value", []), dtype=float)[finite],
+            "file": data.get("file", ""),
+        }
+        if "label" in data:
+            out["label"] = np.asarray(data.get("label", []), dtype=object)[finite]
+        if "reference" in data:
+            out["reference"] = data.get("reference")
+        return _copy_transition_info_with_converted_wavelength(out, unit=unit)
+    return _convert_angstrom_values(waves[finite], unit=unit)
+
+
+def get_energies(
+    ion_or_root: str | Path,
+    atom: str | None = None,
+    ion: str | int | None = None,
+    level_num: Optional[int] = None,
+    root: str | Path | None = None,
+    *,
+    unit: str | None = "eV",
+    return_info: bool = False,
+):
+    """Return available CHIANTI CEL transition photon energies for an ion.
+
+    The default unit is ``eV``.  ``unit="keV"`` returns keV.  Wavelength
+    units accepted by :func:`get_wavelengths` are also allowed.
+    """
+
+    return get_wavelengths(
+        ion_or_root,
+        atom=atom,
+        ion=ion,
+        level_num=level_num,
+        root=root,
+        unit=unit,
+        return_info=return_info,
+    )
+
+
+available_wavelengths = get_wavelengths
+available_energies = get_energies
 
 def _read_n_floats(lines: Sequence[str], start: int, n: int) -> tuple[np.ndarray, int]:
     vals: list[float] = []

@@ -70,16 +70,30 @@ def _read_datapath_entries() -> dict[str, str]:
     return entries
 
 
+def _is_pytest_temp_path(path: str | Path) -> bool:
+    """Return True for pytest temporary paths that must not be persisted."""
+
+    text = str(Path(path).expanduser())
+    return "/pytest-of-" in text or "/pytest-" in text
+
+
 def _write_datapath_entry(key: str, value: str | Path) -> None:
+    path_value = Path(value).expanduser()
+    if _is_pytest_temp_path(path_value):
+        return
+
     path = datapath_file()
     entries = _read_datapath_entries()
-    entries[key] = str(Path(value).expanduser())
+    entries[key] = str(path_value)
     lines = [
         "# chianti-tools data paths",
         "# Edit manually if you move the downloaded data folders.",
     ]
     for k in sorted(entries):
-        lines.append(f"{k}={entries[k]}")
+        value_text = entries[k]
+        if _is_pytest_temp_path(value_text):
+            continue
+        lines.append(f"{k}={value_text}")
     try:
         path.write_text("\n".join(lines) + "\n")
     except Exception:
@@ -90,7 +104,10 @@ def _write_datapath_entry(key: str, value: str | Path) -> None:
 
 def _saved_rc_path() -> Path | None:
     value = _read_datapath_entries().get("rc_data")
-    return Path(value).expanduser() if value else None
+    if not value or _is_pytest_temp_path(value):
+        return None
+    path = Path(value).expanduser()
+    return path if _is_rc_data_root(path) else None
 
 
 def _prompt_download_destination(kind: str, default: Path) -> Path:
