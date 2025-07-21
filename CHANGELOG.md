@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.44 — 2025-07-20
+
+- Expanded `ct.get_wavelengths()` / `ct.get_energies()` documentation in the Markdown, Sphinx, and LaTeX user guides.
+- Added explicit CEL wavelength/energy helper examples showing `level_num`, unit conversion, metadata output, and aliases.
+- Corrected the LaTeX reddening/extinction wording for `examples/reddening_extinction.py`, including escaped underscores and H$\alpha$/H$\beta$ notation.
+
+
 ## v0.1.43 — 2025-07-20
 
 - Added CEL wavelength and photon-energy listing helpers: `ct.get_wavelengths()` and `ct.get_energies()`.

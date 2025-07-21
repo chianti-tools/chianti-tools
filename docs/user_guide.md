@@ -380,6 +380,55 @@ hi = rc.read_h_i_aeff()
 ct.print_ionic(10000.0, 1000.0, elj, omij, aij, h_i_aeff_data=hi)
 ```
 
+
+## CEL wavelength and energy helpers
+
+Use `ct.get_wavelengths()` and `ct.get_energies()` to list available CHIANTI
+collisional-excitation line wavelengths or equivalent photon energies without
+running `ct.print_ionic()`.  The list is read from the CHIANTI `.wgfa`
+transition data.  If `level_num` is supplied, only transitions within those
+levels are returned.
+
+```python
+waves = ct.get_wavelengths("o_iii")
+waves_5 = ct.get_wavelengths("o_iii", level_num=5)
+waves_um = ct.get_wavelengths("o_iii", level_num=5, unit="um")
+waves_cm = ct.get_wavelengths("o_iii", level_num=5, unit="cm")
+energies_ev = ct.get_energies("o_iii", level_num=5)
+energies_kev = ct.get_energies("o_iii", level_num=5, unit="keV")
+```
+
+The default wavelength unit is Angstrom. Supported wavelength/energy output
+units are:
+
+```text
+A / Angstrom
+um
+cm
+eV
+keV
+```
+
+Use `return_info=True` to get transition metadata with lower/upper level
+numbers and A-values:
+
+```python
+info = ct.get_wavelengths("o_iii", level_num=5, return_info=True)
+print(info["wavelength"])
+print(info["level1"])   # lower level
+print(info["level2"])   # upper level
+print(info["a_value"])
+```
+
+Aliases are also available:
+
+```python
+ct.available_wavelengths("o_iii", level_num=5)
+ct.available_energies("o_iii", level_num=5)
+```
+
+See `examples/cel_wavelengths.py`.
+
 ## Recombination data readers
 
 The `rc` submodule reads ASCII/TEXT data from AtomNeb/rc2atomneb `rc_data`.

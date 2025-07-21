@@ -340,6 +340,48 @@ hi = rc.read_h_i_aeff()
 ct.print_ionic(10000.0, 1000.0, elj, omij, aij, h_i_aeff_data=hi)
 \end{lstlisting}
 
+
+\section{CEL Wavelength and Energy Helpers}
+
+Use \texttt{ct.get\_wavelengths()} and \texttt{ct.get\_energies()} to list
+available CHIANTI collisional-excitation line wavelengths or equivalent photon
+energies without running \texttt{ct.print\_ionic()}. The list is read from the
+CHIANTI \texttt{.wgfa} transition data. If \texttt{level\_num} is supplied,
+only transitions within those levels are returned.
+
+\begin{lstlisting}[language=Python]
+waves = ct.get_wavelengths("o_iii")
+waves_5 = ct.get_wavelengths("o_iii", level_num=5)
+waves_um = ct.get_wavelengths("o_iii", level_num=5, unit="um")
+waves_cm = ct.get_wavelengths("o_iii", level_num=5, unit="cm")
+energies_ev = ct.get_energies("o_iii", level_num=5)
+energies_kev = ct.get_energies("o_iii", level_num=5, unit="keV")
+\end{lstlisting}
+
+The default wavelength unit is Angstrom. Supported wavelength/energy output
+units are \texttt{A}/\texttt{Angstrom}, \texttt{um}, \texttt{cm}, \texttt{eV},
+and \texttt{keV}.
+
+Use \texttt{return\_info=True} to get transition metadata with lower/upper level
+numbers and A-values:
+
+\begin{lstlisting}[language=Python]
+info = ct.get_wavelengths("o_iii", level_num=5, return_info=True)
+print(info["wavelength"])
+print(info["level1"])   # lower level
+print(info["level2"])   # upper level
+print(info["a_value"])
+\end{lstlisting}
+
+Aliases are also available:
+
+\begin{lstlisting}[language=Python]
+ct.available_wavelengths("o_iii", level_num=5)
+ct.available_energies("o_iii", level_num=5)
+\end{lstlisting}
+
+See \texttt{examples/cel\_wavelengths.py}.
+
 \section{Recombination Data Readers}
 
 \subsection{H I, He I, and He II}
@@ -661,7 +703,7 @@ c_hbeta = ext.c_hbeta_from_balmer(
 )
 \end{lstlisting}
 
-The example \texttt{examples/reddening_extinction.py} prints both the common fixed \texttt{Halpha/Hbeta = 2.86} calculation and the SH95 H I case-B value from \texttt{rc.calc_emiss_h_i_rl(...)} for the chosen \texttt{T_e} and \texttt{n_e}.
+The example \texttt{examples/reddening\_extinction.py} prints both the common fixed H$\alpha$/H$\beta = 2.86$ calculation and the SH95 H I case-B value from \texttt{rc.calc\_emiss\_h\_i\_rl(...)} for the chosen $T_{\rm e}$ and $n_{\rm e}$.
 
 The reddening law is normalized as:
 
