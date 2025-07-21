@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.1.46 — 2025-07-21
+
+- Updated the LaTeX Python listings style to hide line numbers in code examples.
+- Kept Python syntax highlighting, frames, wrapping, background shading, and quote handling unchanged.
+
+
 ## v0.1.45 — 2025-07-21
 
 ### Changed
