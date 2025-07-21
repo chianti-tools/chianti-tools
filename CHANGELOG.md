@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.1.45 — 2025-07-21
+
+### Changed
+
+- Updated the LaTeX user guide listings configuration with a dedicated Python syntax-highlighted style.
+- Python code examples in `docs/latex/user_guide.tex` now use the highlighted `ctpython` listings style, while shell and plain-text listings remain available for non-Python blocks.
+
+
 ## v0.1.44 — 2025-07-20
 
 - Expanded `ct.get_wavelengths()` / `ct.get_energies()` documentation in the Markdown, Sphinx, and LaTeX user guides.
