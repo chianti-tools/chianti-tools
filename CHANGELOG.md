@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.1.47 — 2025-07-22
+
+- Added `examples/benchmark_pyneb.py` as an optional PyNeb comparison for O III `print_ionic`-style output.
+- The PyNeb benchmark compares level populations, critical densities, and transition emissivity coefficients for `ct.print_ionic("o_iii", 10000, 1000, level_num=5)` against `pn.Atom("O", 3).printIonic(...)`.
+- The example prints PyNeb's default O III atom/collision files and notes that typical defaults use `o_iii_atom_FFT04-SZ00.dat` and `o_iii_coll_SSB14.dat`, so small differences from CHIANTI 11 results are expected atomic-data differences.
+- Updated README, examples README, Markdown/Sphinx/LaTeX user guides, and validation reports to point to the new PyNeb benchmark.
+
+
 ## v0.1.46 — 2025-07-21
 
 - Updated the LaTeX Python listings style to hide line numbers in code examples.

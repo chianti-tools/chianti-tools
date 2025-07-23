@@ -863,6 +863,7 @@ he_wavelength_sources.py
 generic_recombination_dispatch.py
 reddening_extinction.py
 benchmark_chiantipy.py
+benchmark_pyneb.py
 benchmark_atomdb.py
 xray_helpers.py
 \end{lstlisting}
@@ -883,6 +884,31 @@ chiantipy_coeff = chiantipy_emiss * 4.0 * np.pi / density
 \end{lstlisting}
 
 The benchmark also prints direct \texttt{chianti-tools} [S II] critical densities and explains that no direct public ChiantiPy critical-density API is used. Density-grid ChiantiPy population calculations confirm the same density-sensitive behavior, but population-turnover densities are not formal critical densities and should not be compared element-by-element.
+
+
+\section{PyNeb O III \texttt{print\_ionic} Benchmark Example}
+
+\texttt{examples/benchmark\_pyneb.py} is an optional validation script comparing O III \texttt{print\_ionic}-style output from \texttt{chianti-tools} with PyNeb. It requires PyNeb and, for a same-version CHIANTI comparison, an \texttt{XUVTOP} path or saved \texttt{chianti-tools} CHIANTI root.
+
+\begin{lstlisting}[language=bash]
+export XUVTOP=/path/to/CHIANTI_11.0.2_database
+python examples/benchmark_pyneb.py
+\end{lstlisting}
+
+The script compares level populations, critical densities, and transition emissivity coefficients for
+
+\begin{lstlisting}[style=ctpython]
+ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
+\end{lstlisting}
+
+against
+
+\begin{lstlisting}[style=ctpython]
+O3 = pn.Atom("O", 3)
+O3.printIonic(tem=10000.0, den=1e3, printA=True, printPop=True, printCrit=True)
+\end{lstlisting}
+
+The benchmark prints PyNeb's default O III atomic-data files. A typical PyNeb setup reports \texttt{o\_iii\_atom\_FFT04-SZ00.dat} and \texttt{o\_iii\_coll\_SSB14.dat}, using transition probabilities from Storey and Zeippen (2000) plus Froese Fischer et al. (2004), and collision strengths from Storey, Sochi, and Badnell (2014). \texttt{chianti-tools} uses the selected CHIANTI files, such as CHIANTI 11. Therefore small differences in wavelengths, A-values, collision strengths, populations, and emissivities should be interpreted as atomic-data differences rather than a normalization error.
 
 \section{X-ray Helper Functions and AtomDB/APEC Benchmark}
 

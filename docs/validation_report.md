@@ -1,6 +1,6 @@
 # chianti-tools validation report
 
-This report summarizes the current validation state of `chianti-tools` v0.1.35.  It is based on the local benchmark output generated with CHIANTI 11.0.2, ChiantiPy 0.16.0, and PyAtomDB/APEC CIE mode.
+This report summarizes the current validation state of `chianti-tools` v0.1.47.  It is based on the local benchmark output generated with CHIANTI 11.0.2, ChiantiPy 0.16.0, PyNeb, and PyAtomDB/APEC CIE mode.
 
 ## Scope
 
@@ -8,10 +8,11 @@ The package itself reads CHIANTI atomic data directly and does not depend on Chi
 
 ```bash
 python examples/benchmark_chiantipy.py
+python examples/benchmark_pyneb.py
 python examples/benchmark_atomdb.py
 ```
 
-The ChiantiPy benchmark validates the nebular/statistical-equilibrium parts of the package.  The AtomDB benchmark validates X-ray CIE line-list and broad-band bookkeeping against APEC-style data products.
+The ChiantiPy benchmark validates the nebular/statistical-equilibrium parts of the package against ChiantiPy using the same CHIANTI database.  The PyNeb benchmark compares O III `print_ionic`-style output against PyNeb default O III data, highlighting expected differences from different atomic datasets.  The AtomDB benchmark validates X-ray CIE line-list and broad-band bookkeeping against APEC-style data products.
 
 ## ChiantiPy benchmark
 
@@ -37,6 +38,26 @@ O III 5007 emissivity
 The O III comparison converts the raw ChiantiPy emissivity convention to the `chianti-tools` nebular coefficient convention using `4*pi/Ne`.  With that conversion, O III 5007 agrees at the `~2e-5` level.  The [S II] temperature and density diagnostics agree to better than one percent.
 
 The benchmark also prints the first five S II populations from both packages and their differences.  The populations agree closely.  `chianti-tools` prints direct S II critical densities, while the ChiantiPy side is described qualitatively because no direct public critical-density API is used in this example.  Density-grid ChiantiPy populations confirm the same density-sensitive behavior, but population-turnover densities are not formal critical densities and are not compared element-by-element.
+
+
+## PyNeb O III benchmark
+
+The PyNeb benchmark compares the O III quantities printed by:
+
+```python
+ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
+```
+
+against:
+
+```python
+O3 = pn.Atom("O", 3)
+O3.printIonic(tem=10000.0, den=1e3, printA=True, printPop=True, printCrit=True)
+```
+
+The example prints PyNeb's default O III atom/collision files before the comparison.  A typical PyNeb setup reports `o_iii_atom_FFT04-SZ00.dat` and `o_iii_coll_SSB14.dat`, with transition probabilities from Storey and Zeippen (2000) plus Froese Fischer et al. (2004), and collision strengths from Storey, Sochi, and Badnell (2014).  `chianti-tools` uses the selected CHIANTI data files, for example CHIANTI 11.0.2.  Therefore small differences in wavelengths, A-values, critical densities, populations, and emissivities are expected and should be interpreted as atomic-data differences rather than unit-convention errors.
+
+The example reports numerical tables for level populations, critical densities, and transition emissivity coefficients, then prints both `ct.print_ionic(...)` and `PyNeb.printIonic(...)` output for side-by-side inspection.
 
 ## AtomDB/APEC CIE benchmark
 
@@ -97,6 +118,7 @@ These broad-band ratios are not expected to be unity because the AtomDB values i
 ## Recommended interpretation
 
 - Use `examples/benchmark_chiantipy.py` as the main validation of nebular CEL diagnostics, emissivity units, and n-level populations.
+- Use `examples/benchmark_pyneb.py` as an O III `print_ionic` comparison against PyNeb default atomic data.
 - Use `examples/benchmark_atomdb.py` as an external CIE/APEC comparison for X-ray line-list and band-bookkeeping conventions.
 - Treat the AtomDB comparison as a consistency check, not an expectation of exact equality.  CHIANTI and AtomDB/APEC use different atomic datasets, level conventions, and line emissivity tables.
 - For H-like X-ray resonance lines, prefer the coronal direct-excitation coefficient when the n-level population-solver coefficient underflows to zero.
@@ -105,6 +127,7 @@ These broad-band ratios are not expected to be unity because the AtomDB values i
 
 ```text
 examples/benchmark_chiantipy.py
+examples/benchmark_pyneb.py
 examples/benchmark_atomdb.py
 examples/xray_helpers.py
 src/chianti_tools/xray.py

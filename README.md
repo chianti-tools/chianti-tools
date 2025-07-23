@@ -930,10 +930,14 @@ The validation examples are:
 
 ```bash
 python examples/benchmark_chiantipy.py
+python examples/benchmark_pyneb.py
 python examples/benchmark_atomdb.py
 ```
 
 `benchmark_chiantipy.py` validates the optical/nebular solver against ChiantiPy using the same CHIANTI database.  It compares [S II] temperature, [S II] density, O III 5007 emissivity, and S II populations.  The O III comparison converts ChiantiPy emissivities to the `chianti-tools` coefficient convention with `4*pi/Ne`.
+
+
+`benchmark_pyneb.py` is an optional PyNeb comparison for O III `print_ionic`-style output. It compares level populations, critical densities, and transition emissivity coefficients for `ct.print_ionic("o_iii", 10000, 1000, level_num=5)` against `pn.Atom("O", 3).printIonic(...)`. The example prints PyNeb's default O III data files; typical PyNeb defaults use `o_iii_atom_FFT04-SZ00.dat` and `o_iii_coll_SSB14.dat`, while chianti-tools uses the selected CHIANTI database, so small wavelength/emissivity differences are expected from different atomic data.
 
 `benchmark_atomdb.py` is an optional PyAtomDB CIE/APEC validation example.  It compares H-like Ly-alpha line-list complexes, currently O VIII and Ne X, and also prints a broad-band CIE/APEC check.  AtomDB is used only in the example; `chianti_tools` itself does not depend on AtomDB/PyAtomDB.  NEI/APEC spectra are intentionally not used for this CHIANTI equilibrium comparison.
 
@@ -970,6 +974,7 @@ he_wavelength_sources.py
 python examples/generic_recombination_dispatch.py
 python examples/reddening_extinction.py
 python examples/benchmark_chiantipy.py
+python examples/benchmark_pyneb.py
 python examples/benchmark_atomdb.py
 python examples/xray_helpers.py
 ```
@@ -985,6 +990,7 @@ python examples/he_wavelength_sources.py
 python examples/generic_recombination_dispatch.py
 python examples/reddening_extinction.py
 python examples/benchmark_chiantipy.py
+python examples/benchmark_pyneb.py
 python examples/benchmark_atomdb.py
 python examples/xray_helpers.py
 ```

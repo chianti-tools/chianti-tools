@@ -74,6 +74,15 @@ python examples/benchmark_chiantipy.py
 `benchmark_chiantipy.py` requires ChiantiPy as an optional dependency. It compares [S II] temperature, [S II] density, O III 5007 emissivity, and S II populations against ChiantiPy using the same CHIANTI database. The O III comparison converts ChiantiPy `ion.emiss()` values to the chianti-tools nebular coefficient convention using `4*pi/Ne`. The benchmark also prints chianti-tools direct [S II] critical densities and explains that no direct public ChiantiPy critical-density API is used; density-grid ChiantiPy populations confirm the same density-sensitive behavior, but population-turnover densities are not formal critical densities and are not compared element-by-element.
 
 
+## Optional PyNeb benchmark
+
+```bash
+export XUVTOP=/path/to/CHIANTI_11.0.2_database
+python examples/benchmark_pyneb.py
+```
+
+`benchmark_pyneb.py` requires PyNeb as an optional dependency. It compares the O III quantities printed by `ct.print_ionic("o_iii", 10000, 1000, level_num=5)` with PyNeb's `pn.Atom("O", 3).printIonic(...)` and also prints numerical tables for level populations, critical densities, and transition emissivity coefficients. The script prints PyNeb's default O III atom/collision files; in a typical PyNeb setup these are `o_iii_atom_FFT04-SZ00.dat` and `o_iii_coll_SSB14.dat`, so small differences from CHIANTI 11 values should be interpreted as atomic-data differences rather than unit-convention errors.
+
 ## Optional AtomDB/APEC X-ray benchmark
 
 ```bash
