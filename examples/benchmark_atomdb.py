@@ -98,9 +98,17 @@ BANDS = ["XRAY_0p5_2p0", "XRAY_0p6_1p0"]
 
 
 def require_optional_inputs():
-    root = os.environ.get("XUVTOP") or os.environ.get("CHIANTI_ROOT")
+    root = os.environ.get("CHIANTI_ROOT")
+    if root:
+        ct.set_root(root)
+    else:
+        found = ct.get_root()
+        root = str(found) if found is not None else None
     if not root:
-        raise RuntimeError("Set XUVTOP or CHIANTI_ROOT to a CHIANTI database before running this example.")
+        raise RuntimeError(
+            "CHIANTI data are not available. Run ct.download_chianti('latest') "
+            "or set CHIANTI_ROOT before running this example."
+        )
     try:
         import pyatomdb  # type: ignore
     except Exception as exc:  # pragma: no cover - optional dependency example

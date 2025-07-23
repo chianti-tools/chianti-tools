@@ -77,16 +77,22 @@ python examples/benchmark_chiantipy.py
 ## Optional PyNeb benchmark
 
 ```bash
-export XUVTOP=/path/to/CHIANTI_11.0.2_database
 python examples/benchmark_pyneb.py
 ```
 
-`benchmark_pyneb.py` requires PyNeb as an optional dependency. It compares the O III quantities printed by `ct.print_ionic("o_iii", 10000, 1000, level_num=5)` with PyNeb's `pn.Atom("O", 3).printIonic(...)` and also prints numerical tables for level populations, critical densities, and transition emissivity coefficients. The script prints PyNeb's default O III atom/collision files; in a typical PyNeb setup these are `o_iii_atom_FFT04-SZ00.dat` and `o_iii_coll_SSB14.dat`, so small differences from CHIANTI 11 values should be interpreted as atomic-data differences rather than unit-convention errors.
+Set `CHIANTI_ROOT=/path/to/CHIANTI_database` only if you want to override the saved/default chianti-tools CHIANTI root. `benchmark_pyneb.py` requires PyNeb as an optional dependency. It compares the O III quantities printed by `ct.print_ionic("o_iii", 10000, 1000, level_num=5)` with PyNeb's `pn.Atom("O", 3).printIonic(...)` and also prints numerical tables for level populations, critical densities, and transition emissivity coefficients. The script prints PyNeb's default O III atom/collision files; in a typical PyNeb setup these are `o_iii_atom_FFT04-SZ00.dat` and `o_iii_coll_SSB14.dat`, so small differences from CHIANTI 11 values should be interpreted as atomic-data differences rather than unit-convention errors. Very weak transitions may be zero in CHIANTI-style data and tiny nonzero in PyNeb's default dataset; this reflects atomic-data differences rather than a numerical failure.
+
+## Optional pyEQUIB/AtomNeb benchmark
+
+```bash
+python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
+```
+
+`benchmark_pyequib.py` requires pyEQUIB and AtomNeb as optional external dependencies. A convenient setup is `git clone --recursive https://github.com/equib/pyEQUIB`; then the AtomNeb base directory is usually `externals/atomneb` inside the pyEQUIB checkout. The example uses AtomNeb FITS data, by default `atomic-data/chianti90` plus SH95 H I recombination data from `atomic-data-rc`, and compares the resulting `pyequib.print_ionic(...)` output with `ct.print_ionic(...)`. Set `CHIANTI_ROOT` only if you want to override the saved/default chianti-tools CHIANTI root.
 
 ## Optional AtomDB/APEC X-ray benchmark
 
 ```bash
-export XUVTOP=/path/to/CHIANTI_11.0.2_database
 export ATOMDB=/path/to/atomdb
 python examples/benchmark_atomdb.py
 ```
@@ -100,7 +106,7 @@ Note for `examples/benchmark_atomdb.py`: this is a CIE/APEC benchmark using PyAt
 ## X-ray helper-function example
 
 ```bash
-export XUVTOP=/path/to/CHIANTI_11.0.2_database
+export CHIANTI_ROOT=/path/to/CHIANTI_11.0.2_database  # optional override
 python examples/xray_helpers.py
 ```
 

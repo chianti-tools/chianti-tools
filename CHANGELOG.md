@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.1.48 — 2025-07-23
+
+- Added the weak-transition note to the PyNeb benchmark: very weak transitions may be zero in CHIANTI-style data and tiny nonzero in PyNeb's default dataset; this reflects atomic-data differences rather than a numerical failure.
+- Removed unnecessary `XUVTOP` setup instructions from `examples/benchmark_pyneb.py` and `examples/benchmark_atomdb.py`; `XUVTOP` remains required only for `examples/benchmark_chiantipy.py`.
+- `benchmark_pyneb.py` and `benchmark_atomdb.py` now use the saved/default chianti-tools CHIANTI root, with `CHIANTI_ROOT` as an optional override.
+- Added `examples/benchmark_pyequib.py` as an optional pyEQUIB/AtomNeb comparison for O III `print_ionic` output using user-supplied AtomNeb FITS data.
+- Updated README, examples README, Markdown/Sphinx/LaTeX user guides, and validation reports for the PyNeb, pyEQUIB, and AtomDB benchmark usage.
+
+
 ## v0.1.47 — 2025-07-22
 
 - Added `examples/benchmark_pyneb.py` as an optional PyNeb comparison for O III `print_ionic`-style output.

@@ -15,13 +15,14 @@ similar to::
 corresponding to transition probabilities from Storey & Zeippen (2000) plus
 Froese Fischer et al. (2004), and collision strengths from Storey, Sochi &
 Badnell (2014).  chianti-tools reads the selected CHIANTI database, for example
-CHIANTI 11 when ``XUVTOP`` or the saved chianti-tools data path points to a
-CHIANTI 11 installation.
+CHIANTI 11 when the saved chianti-tools data path or ``CHIANTI_ROOT`` points
+to a CHIANTI 11 installation.
 
 Run with::
 
-    export XUVTOP=/path/to/CHIANTI_11.0.2_database   # optional but recommended
     python examples/benchmark_pyneb.py
+
+Optionally set ``CHIANTI_ROOT`` to compare against a specific CHIANTI database.
 """
 
 from __future__ import annotations
@@ -121,9 +122,12 @@ def _print_array_comparison(title: str, ct_values: Iterable[float], pn_values: I
 
 
 def main() -> None:
-    root = os.environ.get("XUVTOP")
+    root = os.environ.get("CHIANTI_ROOT")
     if root:
         ct.set_root(root)
+    else:
+        found = ct.get_root()
+        root = str(found) if found is not None else None
 
     o3 = pn.Atom("O", 3)
 
@@ -146,6 +150,11 @@ def main() -> None:
         "Note: differences below mainly reflect different atomic data choices. "
         "PyNeb's default O III data commonly use FFT04/SZ00 A-values and SSB14 "
         "collision strengths, while chianti-tools uses the selected CHIANTI files."
+    )
+    print(
+        "Very weak transitions may be zero in CHIANTI-style data and tiny nonzero "
+        "in PyNeb's default dataset; this reflects atomic-data differences rather "
+        "than a numerical failure."
     )
     print()
 

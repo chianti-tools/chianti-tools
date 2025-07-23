@@ -1,6 +1,6 @@
 # chianti-tools validation report
 
-This report summarizes the current validation state of `chianti-tools` v0.1.47.  It is based on the local benchmark output generated with CHIANTI 11.0.2, ChiantiPy 0.16.0, PyNeb, and PyAtomDB/APEC CIE mode.
+This report summarizes the current validation state of `chianti-tools` v0.1.48.  It is based on the local benchmark output generated with CHIANTI 11.0.2, ChiantiPy 0.16.0, PyNeb, and PyAtomDB/APEC CIE mode.
 
 ## Scope
 
@@ -9,10 +9,11 @@ The package itself reads CHIANTI atomic data directly and does not depend on Chi
 ```bash
 python examples/benchmark_chiantipy.py
 python examples/benchmark_pyneb.py
+python examples/benchmark_pyequib.py
 python examples/benchmark_atomdb.py
 ```
 
-The ChiantiPy benchmark validates the nebular/statistical-equilibrium parts of the package against ChiantiPy using the same CHIANTI database.  The PyNeb benchmark compares O III `print_ionic`-style output against PyNeb default O III data, highlighting expected differences from different atomic datasets.  The AtomDB benchmark validates X-ray CIE line-list and broad-band bookkeeping against APEC-style data products.
+The ChiantiPy benchmark validates the nebular/statistical-equilibrium parts of the package against ChiantiPy using the same CHIANTI database.  The PyNeb benchmark compares O III `print_ionic`-style output against PyNeb default O III data, highlighting expected differences from different atomic datasets.  The pyEQUIB benchmark compares O III `print_ionic` output against pyEQUIB using user-supplied AtomNeb FITS data.  The AtomDB benchmark validates X-ray CIE line-list and broad-band bookkeeping against APEC-style data products.
 
 ## ChiantiPy benchmark
 
@@ -57,7 +58,11 @@ O3.printIonic(tem=10000.0, den=1e3, printA=True, printPop=True, printCrit=True)
 
 The example prints PyNeb's default O III atom/collision files before the comparison.  A typical PyNeb setup reports `o_iii_atom_FFT04-SZ00.dat` and `o_iii_coll_SSB14.dat`, with transition probabilities from Storey and Zeippen (2000) plus Froese Fischer et al. (2004), and collision strengths from Storey, Sochi, and Badnell (2014).  `chianti-tools` uses the selected CHIANTI data files, for example CHIANTI 11.0.2.  Therefore small differences in wavelengths, A-values, critical densities, populations, and emissivities are expected and should be interpreted as atomic-data differences rather than unit-convention errors.
 
-The example reports numerical tables for level populations, critical densities, and transition emissivity coefficients, then prints both `ct.print_ionic(...)` and `PyNeb.printIonic(...)` output for side-by-side inspection.
+The example reports numerical tables for level populations, critical densities, and transition emissivity coefficients, then prints both `ct.print_ionic(...)` and `PyNeb.printIonic(...)` output for side-by-side inspection. Very weak transitions may be zero in CHIANTI-style data and tiny nonzero in PyNeb's default dataset; this reflects atomic-data differences rather than a numerical failure.
+
+## pyEQUIB/AtomNeb O III benchmark
+
+The pyEQUIB benchmark compares `ct.print_ionic(...)` with `pyequib.print_ionic(...)` using AtomNeb FITS files supplied by the user. A convenient setup is a recursive pyEQUIB checkout, where the AtomNeb base directory is usually `externals/atomneb`. The example accepts `--base-dir`, `ATOMNEB_BASE_DIR`, or `PYEQUIB_ATOMNEB_BASE_DIR`. By default it reads CEL FITS files from `atomic-data/chianti90` and H I SH95 recombination data from `atomic-data-rc`. This benchmark is useful for comparing against the older pyEQUIB/AtomNeb workflow while keeping AtomNeb and pyEQUIB as optional external dependencies.
 
 ## AtomDB/APEC CIE benchmark
 
@@ -70,7 +75,7 @@ O/H    = 4.9e-4 for CHIANTI volume scaling
 mode   = PyAtomDB CIESession + AtomDB CIE ion balance
 ```
 
-The v0.1.35 example compares H-like Ly-alpha line-list complexes.  O VIII Ly-alpha remains the reference detailed comparison because the latest local log gives explicit values:
+The current example compares H-like Ly-alpha line-list complexes.  O VIII Ly-alpha remains the reference detailed comparison because the latest local log gives explicit values:
 
 ```text
 AtomDB line-list coeff    : 3.886383e-24 erg cm^3 s^-1
@@ -119,6 +124,7 @@ These broad-band ratios are not expected to be unity because the AtomDB values i
 
 - Use `examples/benchmark_chiantipy.py` as the main validation of nebular CEL diagnostics, emissivity units, and n-level populations.
 - Use `examples/benchmark_pyneb.py` as an O III `print_ionic` comparison against PyNeb default atomic data.
+- Use `examples/benchmark_pyequib.py` as an O III `print_ionic` comparison against pyEQUIB/AtomNeb FITS data.
 - Use `examples/benchmark_atomdb.py` as an external CIE/APEC comparison for X-ray line-list and band-bookkeeping conventions.
 - Treat the AtomDB comparison as a consistency check, not an expectation of exact equality.  CHIANTI and AtomDB/APEC use different atomic datasets, level conventions, and line emissivity tables.
 - For H-like X-ray resonance lines, prefer the coronal direct-excitation coefficient when the n-level population-solver coefficient underflows to zero.
@@ -128,6 +134,7 @@ These broad-band ratios are not expected to be unity because the AtomDB values i
 ```text
 examples/benchmark_chiantipy.py
 examples/benchmark_pyneb.py
+examples/benchmark_pyequib.py
 examples/benchmark_atomdb.py
 examples/xray_helpers.py
 src/chianti_tools/xray.py
