@@ -62,7 +62,7 @@ The example reports numerical tables for level populations, critical densities, 
 
 ## pyEQUIB/AtomNeb O III benchmark
 
-The pyEQUIB benchmark compares `ct.print_ionic(...)` with `pyequib.print_ionic(...)` using AtomNeb FITS files supplied by the user. A convenient setup is a recursive pyEQUIB checkout, where the AtomNeb base directory is usually `externals/atomneb`. The example accepts `--base-dir`, `ATOMNEB_BASE_DIR`, or `PYEQUIB_ATOMNEB_BASE_DIR`. By default it reads CEL FITS files from `atomic-data/chianti90` and H I SH95 recombination data from `atomic-data-rc`. This benchmark is useful for comparing against the older pyEQUIB/AtomNeb workflow while keeping AtomNeb and pyEQUIB as optional external dependencies.
+The pyEQUIB benchmark compares `ct.print_ionic(...)` with `pyequib.print_ionic(...)` using AtomNeb FITS files supplied by the user. A convenient setup is a recursive pyEQUIB checkout, where the AtomNeb base directory is usually `externals/atomneb`. The example accepts `--base-dir`, `ATOMNEB_BASE_DIR`, or `PYEQUIB_ATOMNEB_BASE_DIR`. By default it reads CEL FITS files from `atomic-data/chianti90` and H I SH95 recombination data from `atomic-data-rc`. This benchmark is useful for comparing against the older pyEQUIB/AtomNeb workflow while keeping AtomNeb and pyEQUIB as optional external dependencies. In this run, pyEQUIB uses AtomNeb FITS data from `atomic-data/chianti90`, while chianti-tools uses the selected CHIANTI folder directly. Therefore the comparison validates consistency of the solver and `print_ionic` bookkeeping, not identity of the underlying atomic datasets.
 
 ## AtomDB/APEC CIE benchmark
 

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.49 — 2025-07-24
+
+- Added an explicit pyEQUIB benchmark note explaining that pyEQUIB uses AtomNeb FITS data from `atomic-data/chianti90`, while chianti-tools uses the selected CHIANTI folder directly. The comparison validates solver and `print_ionic` bookkeeping rather than identical atomic datasets.
+- Kept the PyNeb weak-transition note in the benchmark output and documentation.
+- Updated README, examples README, Markdown/Sphinx/LaTeX user guides, and validation reports.
+
+
 ## v0.1.48 — 2025-07-23
 
 - Added the weak-transition note to the PyNeb benchmark: very weak transitions may be zero in CHIANTI-style data and tiny nonzero in PyNeb's default dataset; this reflects atomic-data differences rather than a numerical failure.

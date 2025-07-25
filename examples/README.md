@@ -88,7 +88,7 @@ Set `CHIANTI_ROOT=/path/to/CHIANTI_database` only if you want to override the sa
 python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
 ```
 
-`benchmark_pyequib.py` requires pyEQUIB and AtomNeb as optional external dependencies. A convenient setup is `git clone --recursive https://github.com/equib/pyEQUIB`; then the AtomNeb base directory is usually `externals/atomneb` inside the pyEQUIB checkout. The example uses AtomNeb FITS data, by default `atomic-data/chianti90` plus SH95 H I recombination data from `atomic-data-rc`, and compares the resulting `pyequib.print_ionic(...)` output with `ct.print_ionic(...)`. Set `CHIANTI_ROOT` only if you want to override the saved/default chianti-tools CHIANTI root.
+`benchmark_pyequib.py` requires pyEQUIB and AtomNeb as optional external dependencies. A convenient setup is `git clone --recursive https://github.com/equib/pyEQUIB`; then the AtomNeb base directory is usually `externals/atomneb` inside the pyEQUIB checkout. The example uses AtomNeb FITS data, by default `atomic-data/chianti90` plus SH95 H I recombination data from `atomic-data-rc`, and compares the resulting `pyequib.print_ionic(...)` output with `ct.print_ionic(...)`. Set `CHIANTI_ROOT` only if you want to override the saved/default chianti-tools CHIANTI root. In this run, pyEQUIB uses AtomNeb FITS data from `atomic-data/chianti90`, while chianti-tools uses the selected CHIANTI folder directly. Therefore the comparison validates consistency of the solver and `print_ionic` bookkeeping, not identity of the underlying atomic datasets.
 
 ## Optional AtomDB/APEC X-ray benchmark
 
