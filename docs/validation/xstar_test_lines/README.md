@@ -21,14 +21,14 @@ assumptions.
 
 ## XSTAR run used for O VIII Ly-alpha
 
-The O VIII Ly-alpha CSV was extracted from a high-ionization O+Ne XSTAR run:
+The O VIII Ly-alpha CSV was extracted from the `xstar_o_ne_xi3` output `xout_lines1.fits` for ion O VIII and wavelengths between 18.8 and 19.1 Angstrom. The XSTAR command was:
 
 ```bash
 xstar \
   spectrum='pow' spectrum_file='spect.dat' spectun=0 \
   nsteps=10 niter=99 lwrite=1 lprint=1 lstep=0 npass=1 \
   lcpres=0 emult=0.5 taumax=5.0 xeemin=0.1 critf=1e-6 radexp=0.0 ncn2=9999 \
-  modelname='xstar_atomic_o_ne_xi3' abundtbl='xdef' \
+  modelname='xstar_o_ne_xi3' abundtbl='xdef' \
   trad=-1 cfrac=1.0 temperature=100 pressure=0.03 density=1e10 \
   rlrad38=1e6 column=1e20 rlogxi=3.0 vturbi=100 \
   habund=1 heabund=1 \
@@ -43,7 +43,7 @@ The CSV was produced with:
 
 ```bash
 PYTHONPATH=src python -m xstar_atomic.xstar_outputs \
-  xstar_runs/o_ne_xi3/xout_lines1.fits \
+  xstar_o_ne_xi3/xout_lines1.fits \
   --ion "O VIII" \
   --wavelength-min 18.8 \
   --wavelength-max 19.1 \
@@ -54,14 +54,14 @@ PYTHONPATH=src python -m xstar_atomic.xstar_outputs \
 
 ## XSTAR run used for the O VII triplet
 
-The O VII triplet CSV was extracted from a lower-ionization XSTAR run:
+The O VII triplet CSV was extracted from the `xstar_o7_xi15` output `xout_lines1.fits` for ion O VII and wavelengths between 21.4 and 22.2 Angstrom. The XSTAR command was:
 
 ```bash
 xstar \
   spectrum='pow' spectrum_file='spect.dat' spectun=0 \
   nsteps=10 niter=99 lwrite=1 lprint=1 lstep=0 npass=1 \
   lcpres=0 emult=0.5 taumax=5.0 xeemin=0.1 critf=1e-6 radexp=0.0 ncn2=9999 \
-  modelname='xstar_atomic_o7_xi15' abundtbl='xdef' \
+  modelname='xstar_o7_xi15' abundtbl='xdef' \
   trad=-1 cfrac=1.0 temperature=100 pressure=0.03 density=1e10 \
   rlrad38=1e6 column=1e20 rlogxi=1.5 vturbi=100 \
   habund=1 heabund=1 \
@@ -76,7 +76,7 @@ The CSV was produced with:
 
 ```bash
 PYTHONPATH=src python -m xstar_atomic.xstar_outputs \
-  xstar_runs/o7_xi15/xout_lines1.fits \
+  xstar_o7_xi15/xout_lines1.fits \
   --ion "O VII" \
   --wavelength-min 21.4 \
   --wavelength-max 22.2 \

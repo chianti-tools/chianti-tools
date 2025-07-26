@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.51 — 2025-07-26
+
+- Updated `docs/validation/xstar_test_lines/README.md` to record the exact XSTAR model names requested for the bundled CSV files: `xstar_o7_xi15` for the O VII triplet and `xstar_o_ne_xi3` for O VIII Ly-alpha.
+- Clarified that `xstar_o7_triplet_lines.csv` is extracted from `xstar_o7_xi15/xout_lines1.fits` for O VII between 21.4 and 22.2 Angstrom, and `xstar_o8_lya_lines.csv` is extracted from `xstar_o_ne_xi3/xout_lines1.fits` for O VIII between 18.8 and 19.1 Angstrom.
+- Updated README, examples README, Markdown/Sphinx/LaTeX user guides, and validation reports to point to the exact XSTAR command provenance.
+
+
 ## v0.1.50 — 2025-07-25
 
 - Added `examples/benchmark_xstar.py` as a lightweight XSTAR wavelength/transition-identification benchmark.

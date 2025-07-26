@@ -1,6 +1,6 @@
 # chianti-tools validation report
 
-This report summarizes the current validation state of `chianti-tools` v0.1.50.  It is based on the local benchmark output generated with CHIANTI 11.0.2, ChiantiPy 0.16.0, PyNeb, PyAtomDB/APEC CIE mode, and small XSTAR line-list CSV outputs.
+This report summarizes the current validation state of `chianti-tools` v0.1.51.  It is based on the local benchmark output generated with CHIANTI 11.0.2, ChiantiPy 0.16.0, PyNeb, PyAtomDB/APEC CIE mode, and small XSTAR line-list CSV outputs.
 
 ## Scope
 
@@ -130,7 +130,7 @@ docs/validation/xstar_test_lines/xstar_o8_lya_lines.csv
 docs/validation/xstar_test_lines/xstar_o7_triplet_lines.csv
 ```
 
-These CSV files were extracted from direct XSTAR `xout_lines1.fits` outputs.  The original XSTAR run commands and the FITS-to-CSV extraction commands are recorded in `docs/validation/xstar_test_lines/README.md`; the FITS files themselves are not bundled.
+These CSV files were extracted from direct XSTAR `xout_lines1.fits` outputs.  The original XSTAR run commands and the FITS-to-CSV extraction commands are recorded in `docs/validation/xstar_test_lines/README.md`; the FITS files themselves are not bundled.  Specifically, `xstar_o7_triplet_lines.csv` comes from `modelname='xstar_o7_xi15'` (`rlogxi=1.5`, O-only gas) and `xstar_o8_lya_lines.csv` comes from `modelname='xstar_o_ne_xi3'` (`rlogxi=3.0`, O+Ne gas).
 
 The benchmark compares XSTAR wavelengths against CHIANTI wavelengths returned by `ct.get_wavelengths(...)` for:
 
