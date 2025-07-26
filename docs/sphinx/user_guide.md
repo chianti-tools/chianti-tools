@@ -982,6 +982,7 @@ python examples/benchmark_chiantipy.py
 python examples/benchmark_pyneb.py
 python examples/benchmark_pyequib.py
 python examples/benchmark_atomdb.py
+python examples/benchmark_xstar.py
 ```
 
 `benchmark_chiantipy.py` validates the optical/nebular solver against ChiantiPy using the same CHIANTI database.  It compares [S II] temperature, [S II] density, O III 5007 emissivity, and S II populations.  The O III comparison converts ChiantiPy emissivities to the `chianti-tools` coefficient convention with `4*pi/Ne`.
@@ -992,6 +993,8 @@ python examples/benchmark_atomdb.py
 `benchmark_pyequib.py` is an optional pyEQUIB/AtomNeb comparison for O III `print_ionic` output. It uses pyEQUIB plus AtomNeb FITS data, by default `atomic-data/chianti90` and SH95 H I recombination data from `atomic-data-rc`, and compares that output with `ct.print_ionic(...)`. Run it with `--base-dir /path/to/pyEQUIB/externals/atomneb` or set `ATOMNEB_BASE_DIR`/`PYEQUIB_ATOMNEB_BASE_DIR`. In this run, pyEQUIB uses AtomNeb FITS data from `atomic-data/chianti90`, while chianti-tools uses the selected CHIANTI folder directly. Therefore the comparison validates consistency of the solver and `print_ionic` bookkeeping, not identity of the underlying atomic datasets.
 
 `benchmark_atomdb.py` is an optional PyAtomDB CIE/APEC validation example.  It compares H-like Ly-alpha line-list complexes, currently O VIII and Ne X, and also prints a broad-band CIE/APEC check.  AtomDB is used only in the example; `chianti_tools` itself does not depend on AtomDB/PyAtomDB.  NEI/APEC spectra are intentionally not used for this CHIANTI equilibrium comparison.
+
+`benchmark_xstar.py` is a lightweight XSTAR wavelength/transition-identification benchmark.  It uses only the bundled CSV files `docs/validation/xstar_test_lines/xstar_o8_lya_lines.csv` and `docs/validation/xstar_test_lines/xstar_o7_triplet_lines.csv`, which were extracted from XSTAR `xout_lines1.fits` outputs.  The example compares XSTAR O VIII Ly-alpha and O VII triplet wavelengths with CHIANTI wavelengths from `ct.get_wavelengths(...)`; it does not compare absolute `emit_outward` values because XSTAR line outputs depend on the full model ionization balance, geometry, column density, gas density, and radiative transfer.  The XSTAR run and FITS-to-CSV commands used to create the CSV files are recorded in `docs/validation/xstar_test_lines/README.md`.
 
 A short interpretation of the current validation state is included in `docs/validation_report.md`.
 

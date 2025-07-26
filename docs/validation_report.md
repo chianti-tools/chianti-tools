@@ -1,6 +1,6 @@
 # chianti-tools validation report
 
-This report summarizes the current validation state of `chianti-tools` v0.1.48.  It is based on the local benchmark output generated with CHIANTI 11.0.2, ChiantiPy 0.16.0, PyNeb, and PyAtomDB/APEC CIE mode.
+This report summarizes the current validation state of `chianti-tools` v0.1.50.  It is based on the local benchmark output generated with CHIANTI 11.0.2, ChiantiPy 0.16.0, PyNeb, PyAtomDB/APEC CIE mode, and small XSTAR line-list CSV outputs.
 
 ## Scope
 
@@ -11,9 +11,10 @@ python examples/benchmark_chiantipy.py
 python examples/benchmark_pyneb.py
 python examples/benchmark_pyequib.py
 python examples/benchmark_atomdb.py
+python examples/benchmark_xstar.py
 ```
 
-The ChiantiPy benchmark validates the nebular/statistical-equilibrium parts of the package against ChiantiPy using the same CHIANTI database.  The PyNeb benchmark compares O III `print_ionic`-style output against PyNeb default O III data, highlighting expected differences from different atomic datasets.  The pyEQUIB benchmark compares O III `print_ionic` output against pyEQUIB using user-supplied AtomNeb FITS data.  The AtomDB benchmark validates X-ray CIE line-list and broad-band bookkeeping against APEC-style data products.
+The ChiantiPy benchmark validates the nebular/statistical-equilibrium parts of the package against ChiantiPy using the same CHIANTI database.  The PyNeb benchmark compares O III `print_ionic`-style output against PyNeb default O III data, highlighting expected differences from different atomic datasets.  The pyEQUIB benchmark compares O III `print_ionic` output against pyEQUIB using user-supplied AtomNeb FITS data.  The AtomDB benchmark validates X-ray CIE line-list and broad-band bookkeeping against APEC-style data products.  The XSTAR benchmark validates X-ray wavelength and transition identification using small CSV line lists extracted from XSTAR `xout_lines1.fits` outputs.
 
 ## ChiantiPy benchmark
 
@@ -120,12 +121,33 @@ XRAY_0p6_1p0:
 
 These broad-band ratios are not expected to be unity because the AtomDB values include all CIE/APEC line and continuum photons in the band, while the CHIANTI side includes only selected line complexes.
 
+## XSTAR wavelength-identification benchmark
+
+The XSTAR benchmark is intentionally limited to wavelength and transition identification.  It uses only two bundled CSV files:
+
+```text
+docs/validation/xstar_test_lines/xstar_o8_lya_lines.csv
+docs/validation/xstar_test_lines/xstar_o7_triplet_lines.csv
+```
+
+These CSV files were extracted from direct XSTAR `xout_lines1.fits` outputs.  The original XSTAR run commands and the FITS-to-CSV extraction commands are recorded in `docs/validation/xstar_test_lines/README.md`; the FITS files themselves are not bundled.
+
+The benchmark compares XSTAR wavelengths against CHIANTI wavelengths returned by `ct.get_wavelengths(...)` for:
+
+```text
+O VIII Ly-alpha around 18.967--18.973 A
+O VII triplet lines around 21.6--22.1 A
+```
+
+XSTAR `emit_inward` and `emit_outward` values are full model outputs.  They depend on XSTAR's ion fractions, geometry, column density, gas density, radiation field, and radiative-transfer treatment.  They are printed only as context and are not compared directly to local `chianti-tools` emissivity coefficients.
+
 ## Recommended interpretation
 
 - Use `examples/benchmark_chiantipy.py` as the main validation of nebular CEL diagnostics, emissivity units, and n-level populations.
 - Use `examples/benchmark_pyneb.py` as an O III `print_ionic` comparison against PyNeb default atomic data.
 - Use `examples/benchmark_pyequib.py` as an O III `print_ionic` comparison against pyEQUIB/AtomNeb FITS data.
 - Use `examples/benchmark_atomdb.py` as an external CIE/APEC comparison for X-ray line-list and band-bookkeeping conventions.
+- Use `examples/benchmark_xstar.py` as a wavelength/transition-identification check for XSTAR O VIII Ly-alpha and O VII triplet CSV line lists.
 - Treat the AtomDB comparison as a consistency check, not an expectation of exact equality.  CHIANTI and AtomDB/APEC use different atomic datasets, level conventions, and line emissivity tables.
 - For H-like X-ray resonance lines, prefer the coronal direct-excitation coefficient when the n-level population-solver coefficient underflows to zero.
 
@@ -136,6 +158,10 @@ examples/benchmark_chiantipy.py
 examples/benchmark_pyneb.py
 examples/benchmark_pyequib.py
 examples/benchmark_atomdb.py
+examples/benchmark_xstar.py
 examples/xray_helpers.py
+docs/validation/xstar_test_lines/README.md
+docs/validation/xstar_test_lines/xstar_o8_lya_lines.csv
+docs/validation/xstar_test_lines/xstar_o7_triplet_lines.csv
 src/chianti_tools/xray.py
 ```

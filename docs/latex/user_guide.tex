@@ -955,6 +955,12 @@ The AtomDB/APEC benchmark uses CIE/APEC mode, not NEI/APEC. The line-list compar
 
 H-like X-ray resonance lines can have very large A-values, so the example prints the n-level population-solver coefficient, the coronal direct-excitation coefficient, and the selected CHIANTI coefficient used for the comparison. The example also includes a broad-band CIE/APEC check; AtomDB bands are full line+continuum bands, while CHIANTI band sums include only the selected Ly-alpha complexes.
 
+\texttt{examples/benchmark\_xstar.py} is a lightweight XSTAR wavelength/transition-identification benchmark. It uses only the bundled CSV files \texttt{docs/validation/xstar\_test\_lines/xstar\_o8\_lya\_lines.csv} and \texttt{docs/validation/xstar\_test\_lines/xstar\_o7\_triplet\_lines.csv}. The example compares XSTAR O VIII Ly-alpha and O VII triplet wavelengths with CHIANTI wavelengths from \texttt{ct.get\_wavelengths(...)}. It does not compare absolute XSTAR \texttt{emit\_outward} values because those depend on the full XSTAR model ionization balance, geometry, column density, gas density, radiation field, and radiative transfer. The XSTAR run commands and FITS-to-CSV extraction commands are recorded in \texttt{docs/validation/xstar\_test\_lines/README.md}.
+
+\begin{lstlisting}[language=bash]
+python examples/benchmark_xstar.py
+\end{lstlisting}
+
 A short interpretation of the current validation state is given in \texttt{docs/validation\_report.md}.
 
 \end{document}

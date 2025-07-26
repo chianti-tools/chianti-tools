@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.1.50 — 2025-07-25
+
+- Added `examples/benchmark_xstar.py` as a lightweight XSTAR wavelength/transition-identification benchmark.
+- Bundled only the CSV validation line lists `docs/validation/xstar_test_lines/xstar_o8_lya_lines.csv` and `docs/validation/xstar_test_lines/xstar_o7_triplet_lines.csv`; XSTAR FITS files are intentionally not included.
+- Added `docs/validation/xstar_test_lines/README.md` with the XSTAR run commands and FITS-to-CSV extraction commands used to produce the bundled line lists.
+- Updated README, examples README, Markdown/Sphinx/LaTeX user guides, and validation reports to explain that XSTAR `emit_outward` values are full model outputs and are not compared directly against local CHIANTI emissivity coefficients.
+
+
 ## v0.1.49 — 2025-07-24
 
 - Added an explicit pyEQUIB benchmark note explaining that pyEQUIB uses AtomNeb FITS data from `atomic-data/chianti90`, while chianti-tools uses the selected CHIANTI folder directly. The comparison validates solver and `print_ionic` bookkeeping rather than identical atomic datasets.
