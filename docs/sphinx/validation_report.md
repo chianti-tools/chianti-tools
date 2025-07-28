@@ -12,9 +12,10 @@ python examples/benchmark_pyneb.py
 python examples/benchmark_pyequib.py
 python examples/benchmark_atomdb.py
 python examples/benchmark_xstar.py
+python examples/benchmark_cloudy.py
 ```
 
-The ChiantiPy benchmark validates the nebular/statistical-equilibrium parts of the package against ChiantiPy using the same CHIANTI database.  The PyNeb benchmark compares O III `print_ionic`-style output against PyNeb default O III data, highlighting expected differences from different atomic datasets.  The pyEQUIB benchmark compares O III `print_ionic` output against pyEQUIB using user-supplied AtomNeb FITS data.  The AtomDB benchmark validates X-ray CIE line-list and broad-band bookkeeping against APEC-style data products.  The XSTAR benchmark validates X-ray wavelength and transition identification using small CSV line lists extracted from XSTAR `xout_lines1.fits` outputs.
+The ChiantiPy benchmark validates the nebular/statistical-equilibrium parts of the package against ChiantiPy using the same CHIANTI database.  The PyNeb benchmark compares O III `print_ionic`-style output against PyNeb default O III data, highlighting expected differences from different atomic datasets.  The pyEQUIB benchmark compares O III `print_ionic` output against pyEQUIB using user-supplied AtomNeb FITS data.  The AtomDB benchmark validates X-ray CIE line-list and broad-band bookkeeping against APEC-style data products.  The XSTAR benchmark validates X-ray wavelength and transition identification using small CSV line lists extracted from XSTAR `xout_lines1.fits` outputs.  The Cloudy benchmark validates H I and [O III] line-ratio scale using a bundled Cloudy 17.02 one-zone output table.
 
 ## ChiantiPy benchmark
 
@@ -141,6 +142,43 @@ O VII triplet lines around 21.6--22.1 A
 
 XSTAR `emit_inward` and `emit_outward` values are full model outputs.  They depend on XSTAR's ion fractions, geometry, column density, gas density, radiation field, and radiative-transfer treatment.  They are printed only as context and are not compared directly to local `chianti-tools` emissivity coefficients.
 
+
+## Cloudy O III + H I line-ratio benchmark
+
+The Cloudy benchmark is a file-based line-ratio validation example.  It reads:
+
+```text
+docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen_lines.csv
+```
+
+This CSV was extracted from the included Cloudy 17.02 one-zone, constant-temperature run:
+
+```text
+docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen.in
+```
+
+Cloudy 17.02 reports that some ionic emission data are from CHIANTI v7.1.4.  `chianti-tools` uses the selected CHIANTI folder directly, for example CHIANTI 11.0.2, so the benchmark is not expected to produce identical numbers in all cases.  It is designed to validate line-ratio scale and emissivity bookkeeping.
+
+The bundled Cloudy selected-line emissivities are:
+
+```text
+Halpha      6562.81 A  3.3576e-19 erg cm^-3 s^-1
+Hbeta       4861.33 A  1.2951e-19 erg cm^-3 s^-1
+OIII_4363   4363.21 A  1.1508e-20 erg cm^-3 s^-1
+OIII_4959   4958.91 A  5.8819e-19 erg cm^-3 s^-1
+OIII_5007   5006.84 A  1.7549e-18 erg cm^-3 s^-1
+```
+
+The robust ratios used by the benchmark are:
+
+```text
+Halpha / Hbeta
+[O III] 5007 / 4959
+[O III] 4363 / 5007
+```
+
+Cloudy [O III]/Hbeta ratios are printed only as context, because they depend on Cloudy's O++ ion fraction, oxygen abundance, and model normalization.  The constant-temperature input intentionally simplifies the gas structure, and Cloudy reports cautions associated with that simplification; these are acceptable for this line-ratio validation scope.
+
 ## Recommended interpretation
 
 - Use `examples/benchmark_chiantipy.py` as the main validation of nebular CEL diagnostics, emissivity units, and n-level populations.
@@ -148,6 +186,7 @@ XSTAR `emit_inward` and `emit_outward` values are full model outputs.  They depe
 - Use `examples/benchmark_pyequib.py` as an O III `print_ionic` comparison against pyEQUIB/AtomNeb FITS data.
 - Use `examples/benchmark_atomdb.py` as an external CIE/APEC comparison for X-ray line-list and band-bookkeeping conventions.
 - Use `examples/benchmark_xstar.py` as a wavelength/transition-identification check for XSTAR O VIII Ly-alpha and O VII triplet CSV line lists.
+- Use `examples/benchmark_cloudy.py` as a Cloudy 17.02 line-ratio check for H I and [O III] selected lines.
 - Treat the AtomDB comparison as a consistency check, not an expectation of exact equality.  CHIANTI and AtomDB/APEC use different atomic datasets, level conventions, and line emissivity tables.
 - For H-like X-ray resonance lines, prefer the coronal direct-excitation coefficient when the n-level population-solver coefficient underflows to zero.
 
@@ -159,9 +198,13 @@ examples/benchmark_pyneb.py
 examples/benchmark_pyequib.py
 examples/benchmark_atomdb.py
 examples/benchmark_xstar.py
+examples/benchmark_cloudy.py
 examples/xray_helpers.py
 docs/validation/xstar_test_lines/README.md
 docs/validation/xstar_test_lines/xstar_o8_lya_lines.csv
 docs/validation/xstar_test_lines/xstar_o7_triplet_lines.csv
+docs/validation/cloudy_o3_hydrogen/README.md
+docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen.in
+docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen_lines.csv
 src/chianti_tools/xray.py
 ```

@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## v0.1.53 — 2025-07-27
+
+- Removed the large Cloudy `cloudy_o3_hydrogen_lines_intensity.txt` validation output from the package.
+- Updated the bundled Cloudy input and validation README so the benchmark relies only on the compact CSV and selected emissivity table.
+
+
+## v0.1.52 — 2025-07-27
+
+- Added `examples/benchmark_cloudy.py` as a file-based Cloudy 17.02 O III + H I line-ratio benchmark.
+- Added bundled Cloudy validation files under `docs/validation/cloudy_o3_hydrogen/`, including the Cloudy input, selected-line emissivity/intensity outputs, a compact CSV table, and README provenance.
+- The Cloudy benchmark compares robust ratios such as Halpha/Hbeta, [O III] 5007/4959, and [O III] 4363/5007; [O III]/Hbeta values are printed only as model context because they depend on Cloudy's ionization balance and normalization.
+- Updated README, examples README, Markdown/Sphinx/LaTeX user guides, validation reports, and packaging manifest for the Cloudy validation files.
+
+
 ## v0.1.51 — 2025-07-26
 
 - Updated `docs/validation/xstar_test_lines/README.md` to record the exact XSTAR model names requested for the bundled CSV files: `xstar_o7_xi15` for the O VII triplet and `xstar_o_ne_xi3` for O VIII Ly-alpha.

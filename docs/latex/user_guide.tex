@@ -961,6 +961,13 @@ H-like X-ray resonance lines can have very large A-values, so the example prints
 python examples/benchmark_xstar.py
 \end{lstlisting}
 
+
+	exttt{examples/benchmark\_cloudy.py} is a file-based Cloudy 17.02 line-ratio benchmark. It reads the bundled CSV file 	exttt{docs/validation/cloudy\_o3\_hydrogen/cloudy\_o3\_hydrogen\_lines.csv}, which was extracted from the included one-zone Cloudy input 	exttt{docs/validation/cloudy\_o3\_hydrogen/cloudy\_o3\_hydrogen.in}. The benchmark compares robust ratios such as H$lpha$/H$eta$, [O III] 5007/4959, and [O III] 4363/5007. Cloudy 17.02 reports CHIANTI v7.1.4 for some ionic emission data, while 	exttt{chianti-tools} uses the selected CHIANTI folder directly, so this benchmark validates line-ratio scale and bookkeeping rather than exact identity of all atomic data or model emissivities.
+
+egin{lstlisting}[language=bash]
+python examples/benchmark_cloudy.py
+\end{lstlisting}
+
 A short interpretation of the current validation state is given in \texttt{docs/validation\_report.md}.
 
 \end{document}

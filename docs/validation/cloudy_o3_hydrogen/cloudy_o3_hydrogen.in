@@ -1,0 +1,27 @@
+title chianti-tools Cloudy O III + H I line-ratio benchmark
+# Simple photoionized, constant-temperature, constant-density slab.
+# This is intended for line-ratio validation, not a full physical nebula model.
+hden 3
+blackbody 50000 K
+ionization parameter -2.0
+constant temperature 10000 K linear
+# Keep the model small and easy to interpret. 
+stop zone 1
+stop temperature 100 K
+# Use a simple abundance setup. Oxygen is present for [O III] lines.
+# Other metals are not essential for this first benchmark.
+abundances ISM  no grains
+element oxygen abundance -3.31 log
+no molecules
+# Ask Cloudy to print faint lines.
+print line faint -30
+# Save selected line emissivities by zone.
+# Cloudy line labels/wavelengths may need small adjustment depending on version;
+# if Cloudy complains, copy the exact labels from the main line list output.
+save lines emissivity "cloudy_o3_hydrogen_lines_emissivity.txt" last
+H  1	  6562.81A 
+H  1	  4861.33A 
+O  3	  4363.21A 
+O  3	  4958.91A 
+O  3	  5006.84A 
+end of lines

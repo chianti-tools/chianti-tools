@@ -95,16 +95,27 @@ python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomn
 ```bash
 export ATOMDB=/path/to/atomdb
 python examples/benchmark_atomdb.py
-python examples/benchmark_xstar.py
 ```
 
 `benchmark_atomdb.py` requires PyAtomDB as an optional dependency.  AtomDB is not imported by `chianti_tools`; it is used only in this example to validate X-ray line-list bookkeeping against external APEC data.  The example follows the same normalization used in the superwind post-processing script: CHIANTI line coefficients are scaled by `ne*nH*abundance*ion_fraction`, while PyAtomDB line-list photon emissivities are multiplied by photon energy and `keV_to_erg` and then by `ne*nH`.
 
-
 Note for `examples/benchmark_atomdb.py`: this is a CIE/APEC benchmark using PyAtomDB as an optional example-only dependency. The line-list comparison includes H-like O VIII Ly-alpha and Ne X Ly-alpha complexes. AtomDB `CIESession.return_linelist` rows are filtered to the selected element/ion and ground-state decays; lower-ion satellite/blend rows in the same wavelength intervals are excluded. For O VIII, AtomDB has two selected line-list components while CHIANTI finds three wavelength-matched components, so the example reports both the full CHIANTI complex and the subset matching the AtomDB upper levels. H-like X-ray resonance lines can have very large A-values, so the example prints the n-level population-solver coefficient, the coronal direct-excitation coefficient, and the selected CHIANTI coefficient used for the comparison. The example also includes a broad-band CIE/APEC check; AtomDB bands are full line+continuum bands, while CHIANTI band sums include only the selected Ly-alpha complexes. NEI/APEC spectra are intentionally not used for this CHIANTI comparison.
+
+## XSTAR wavelength benchmark
+
+```bash
+python examples/benchmark_xstar.py
+```
 
 Note for `examples/benchmark_xstar.py`: this benchmark uses only the bundled CSV files `docs/validation/xstar_test_lines/xstar_o8_lya_lines.csv` and `docs/validation/xstar_test_lines/xstar_o7_triplet_lines.csv`. It compares XSTAR O VIII Ly-alpha and O VII triplet wavelengths against CHIANTI wavelengths from `ct.get_wavelengths(...)`. XSTAR `emit_outward` values are printed only as context and are not compared as emissivity coefficients. The XSTAR run commands and FITS-to-CSV extraction commands are recorded in `docs/validation/xstar_test_lines/README.md`.
 
+## Cloudy line-ratio benchmark
+
+```bash
+python examples/benchmark_cloudy.py
+```
+
+`benchmark_cloudy.py` reads the bundled Cloudy 17.02 O III + H I line table in `docs/validation/cloudy_o3_hydrogen/` and compares robust H I and [O III] line ratios against chianti-tools. Cloudy 17.02 reports CHIANTI v7.1.4 for some ionic emission data, while chianti-tools uses the selected CHIANTI folder directly. This benchmark validates line-ratio scale and bookkeeping rather than exact identity of all atomic data or model emissivities.
 
 ## X-ray helper-function example
 
@@ -126,3 +137,4 @@ The recombination module now includes H I helpers: `rc.read_h_i_aeff()`, `rc.cal
 - `h_i_series_recombination.py` — loops over several H I Balmer and Paschen lines, demonstrates vectorized H I calls, and shows SH95/PPB91 wavelength helper usage.
 
 - `cel_wavelengths.py` — list available CHIANTI CEL wavelengths and photon energies with `ct.get_wavelengths()` and `ct.get_energies()`.
+
