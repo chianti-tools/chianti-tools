@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.1.54 — 2025-07-28
+
+- Added Cloudy 25.00 selected-line validation data alongside the existing Cloudy 17.02 table for the O III + H I benchmark.
+- Updated `examples/benchmark_cloudy.py` to compare chianti-tools line ratios against both bundled Cloudy 17.02 and Cloudy 25.00 CSV outputs by default.
+- Documented that Cloudy 17.02 reports CHIANTI v7.1.4 for some ionic emission data, while Cloudy 25.00 reports reprocessed CHIANTI 10.1 data; chianti-tools uses the selected CHIANTI folder directly.
+- Updated the Cloudy validation README, user guides, validation reports, and package data for the two-version Cloudy benchmark.
+
+
 ## v0.1.53 — 2025-07-27
 
 - Removed the large Cloudy `cloudy_o3_hydrogen_lines_intensity.txt` validation output from the package.

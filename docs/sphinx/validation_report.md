@@ -15,7 +15,7 @@ python examples/benchmark_xstar.py
 python examples/benchmark_cloudy.py
 ```
 
-The ChiantiPy benchmark validates the nebular/statistical-equilibrium parts of the package against ChiantiPy using the same CHIANTI database.  The PyNeb benchmark compares O III `print_ionic`-style output against PyNeb default O III data, highlighting expected differences from different atomic datasets.  The pyEQUIB benchmark compares O III `print_ionic` output against pyEQUIB using user-supplied AtomNeb FITS data.  The AtomDB benchmark validates X-ray CIE line-list and broad-band bookkeeping against APEC-style data products.  The XSTAR benchmark validates X-ray wavelength and transition identification using small CSV line lists extracted from XSTAR `xout_lines1.fits` outputs.  The Cloudy benchmark validates H I and [O III] line-ratio scale using a bundled Cloudy 17.02 one-zone output table.
+The ChiantiPy benchmark validates the nebular/statistical-equilibrium parts of the package against ChiantiPy using the same CHIANTI database.  The PyNeb benchmark compares O III `print_ionic`-style output against PyNeb default O III data, highlighting expected differences from different atomic datasets.  The pyEQUIB benchmark compares O III `print_ionic` output against pyEQUIB using user-supplied AtomNeb FITS data.  The AtomDB benchmark validates X-ray CIE line-list and broad-band bookkeeping against APEC-style data products.  The XSTAR benchmark validates X-ray wavelength and transition identification using small CSV line lists extracted from XSTAR `xout_lines1.fits` outputs.  The Cloudy benchmark validates H I and [O III] line-ratio scale using bundled Cloudy 17.02 and Cloudy 25.00 one-zone output tables.
 
 ## ChiantiPy benchmark
 
@@ -145,28 +145,37 @@ XSTAR `emit_inward` and `emit_outward` values are full model outputs.  They depe
 
 ## Cloudy O III + H I line-ratio benchmark
 
-The Cloudy benchmark is a file-based line-ratio validation example.  It reads:
+The Cloudy benchmark is a file-based line-ratio validation example.  By default it reads both bundled Cloudy selected-line CSV files:
 
 ```text
-docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen_lines.csv
+docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen_cloudy17_lines.csv
+docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen_cloudy25_lines.csv
 ```
 
-This CSV was extracted from the included Cloudy 17.02 one-zone, constant-temperature run:
+Both CSV files were extracted from the included one-zone, constant-temperature Cloudy input:
 
 ```text
 docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen.in
 ```
 
-Cloudy 17.02 reports that some ionic emission data are from CHIANTI v7.1.4.  `chianti-tools` uses the selected CHIANTI folder directly, for example CHIANTI 11.0.2, so the benchmark is not expected to produce identical numbers in all cases.  It is designed to validate line-ratio scale and emissivity bookkeeping.
+The Cloudy 17.02 run reports that some ionic emission data are from CHIANTI v7.1.4.  The Cloudy 25.00 run reports a reprocessed CHIANTI 10.1 database.  `chianti-tools` uses the selected CHIANTI folder directly, for example CHIANTI 11.0.2, so the benchmark is not expected to produce identical numbers in all cases.  It is designed to validate line-ratio scale and emissivity bookkeeping.
 
 The bundled Cloudy selected-line emissivities are:
 
 ```text
+Cloudy 17.02:
 Halpha      6562.81 A  3.3576e-19 erg cm^-3 s^-1
 Hbeta       4861.33 A  1.2951e-19 erg cm^-3 s^-1
 OIII_4363   4363.21 A  1.1508e-20 erg cm^-3 s^-1
 OIII_4959   4958.91 A  5.8819e-19 erg cm^-3 s^-1
 OIII_5007   5006.84 A  1.7549e-18 erg cm^-3 s^-1
+
+Cloudy 25.00:
+Halpha      6562.81 A  3.3562e-19 erg cm^-3 s^-1
+Hbeta       4861.33 A  1.2946e-19 erg cm^-3 s^-1
+OIII_4363   4363.21 A  1.1586e-20 erg cm^-3 s^-1
+OIII_4959   4958.91 A  6.0195e-19 erg cm^-3 s^-1
+OIII_5007   5006.84 A  1.7398e-18 erg cm^-3 s^-1
 ```
 
 The robust ratios used by the benchmark are:
@@ -186,7 +195,7 @@ Cloudy [O III]/Hbeta ratios are printed only as context, because they depend on 
 - Use `examples/benchmark_pyequib.py` as an O III `print_ionic` comparison against pyEQUIB/AtomNeb FITS data.
 - Use `examples/benchmark_atomdb.py` as an external CIE/APEC comparison for X-ray line-list and band-bookkeeping conventions.
 - Use `examples/benchmark_xstar.py` as a wavelength/transition-identification check for XSTAR O VIII Ly-alpha and O VII triplet CSV line lists.
-- Use `examples/benchmark_cloudy.py` as a Cloudy 17.02 line-ratio check for H I and [O III] selected lines.
+- Use `examples/benchmark_cloudy.py` as a Cloudy 17.02 and Cloudy 25.00 line-ratio check for H I and [O III] selected lines.
 - Treat the AtomDB comparison as a consistency check, not an expectation of exact equality.  CHIANTI and AtomDB/APEC use different atomic datasets, level conventions, and line emissivity tables.
 - For H-like X-ray resonance lines, prefer the coronal direct-excitation coefficient when the n-level population-solver coefficient underflows to zero.
 

@@ -1,0 +1,6 @@
+label,cloudy_label,wavelength_A,emissivity_erg_cm-3_s-1
+Halpha,H  1 6562.81A,6562.81,3.3562e-19
+Hbeta,H  1 4861.33A,4861.33,1.2946e-19
+OIII_4363,O  3 4363.21A,4363.21,1.1586e-20
+OIII_4959,O  3 4958.91A,4958.91,6.0195e-19
+OIII_5007,O  3 5006.84A,5006.84,1.7398e-18

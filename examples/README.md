@@ -115,7 +115,7 @@ Note for `examples/benchmark_xstar.py`: this benchmark uses only the bundled CSV
 python examples/benchmark_cloudy.py
 ```
 
-`benchmark_cloudy.py` reads the bundled Cloudy 17.02 O III + H I line table in `docs/validation/cloudy_o3_hydrogen/` and compares robust H I and [O III] line ratios against chianti-tools. Cloudy 17.02 reports CHIANTI v7.1.4 for some ionic emission data, while chianti-tools uses the selected CHIANTI folder directly. This benchmark validates line-ratio scale and bookkeeping rather than exact identity of all atomic data or model emissivities.
+`benchmark_cloudy.py` reads the bundled Cloudy 17.02 and Cloudy 25.00 O III + H I line tables in `docs/validation/cloudy_o3_hydrogen/` and compares robust H I and [O III] line ratios against chianti-tools. Cloudy 17.02 reports CHIANTI v7.1.4 for some ionic emission data, while Cloudy 25.00 reports reprocessed CHIANTI 10.1 data. chianti-tools uses the selected CHIANTI folder directly. This benchmark validates line-ratio scale and bookkeeping rather than exact identity of all atomic data or model emissivities.
 
 ## X-ray helper-function example
 
