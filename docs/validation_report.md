@@ -214,6 +214,7 @@ docs/validation/xstar_test_lines/xstar_o8_lya_lines.csv
 docs/validation/xstar_test_lines/xstar_o7_triplet_lines.csv
 docs/validation/cloudy_o3_hydrogen/README.md
 docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen.in
-docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen_lines.csv
+docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen_cloudy17_lines.csv
+  docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen_cloudy25_lines.csv
 src/chianti_tools/xray.py
 ```

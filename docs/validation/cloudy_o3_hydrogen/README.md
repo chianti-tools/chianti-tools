@@ -23,7 +23,6 @@ well as Cloudy's physical model assumptions.
 - `cloudy_o3_hydrogen_cloudy17_lines.csv`: compact CSV extracted from the Cloudy 17.02 emissivity table.
 - `cloudy_o3_hydrogen_cloudy25_lines_emissivity.txt`: selected-line emissivity output from Cloudy 25.00.
 - `cloudy_o3_hydrogen_cloudy25_lines.csv`: compact CSV extracted from the Cloudy 25.00 emissivity table.
-- `cloudy_o3_hydrogen_lines_emissivity.txt` and `cloudy_o3_hydrogen_lines.csv`: compatibility copies of the Cloudy 17.02 table.
 
 The full Cloudy intensity outputs are intentionally not bundled because they are much larger than needed for the benchmark; the example uses compact CSV files and selected emissivity tables instead.
 
@@ -41,7 +40,7 @@ or, depending on the local Cloudy installation:
 cloudy.exe -r cloudy_o3_hydrogen
 ```
 
-The same input file was used for the Cloudy 17.02 and Cloudy 25.00 runs.  The relevant selected-line output file is `cloudy_o3_hydrogen_lines_emissivity.txt`; in this package it is copied to versioned names before inclusion.
+The same input file was used for the Cloudy 17.02 and Cloudy 25.00 runs.  Cloudy writes `cloudy_o3_hydrogen_lines_emissivity.txt`; the selected rows from each run are included in this package only under explicit versioned names.
 
 ## Notes on the physical setup
 

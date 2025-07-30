@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.55 — 2026-07-29
+
+- Removed redundant unversioned Cloudy validation compatibility files; the package now keeps only versioned Cloudy 17.02 and Cloudy 25.00 selected-line tables.
+- Updated the LaTeX guide to allow long paths and code-like filenames to break cleanly in generated PDFs using path-aware wrapping.
+- Updated Cloudy validation documentation to reference the explicit versioned CSV/emissivity files only.
+
+
 ## v0.1.54 — 2025-07-28
 
 - Added Cloudy 25.00 selected-line validation data alongside the existing Cloudy 17.02 table for the O III + H I benchmark.

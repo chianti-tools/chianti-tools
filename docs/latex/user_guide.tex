@@ -1,12 +1,18 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
 \usepackage[T1]{fontenc}
+\usepackage{xurl}
 \usepackage{hyperref}
 \usepackage{listings}
 \usepackage{longtable}
 \usepackage{enumitem}
 \usepackage{textcomp}
 \usepackage{xcolor}
+
+% Allow long package paths, URLs, and code-like filenames to break cleanly in PDF output.
+\newcommand{\ctpath}[1]{\path{#1}}
+\Urlmuskip=0mu plus 1mu
+\emergencystretch=3em
 
 % Syntax-highlighted code blocks.  Python examples use the built-in
 % listings Python lexer; shell and plain-text blocks can still override
@@ -942,7 +948,7 @@ coeff, pop_coeff, direct_coeff = xray.chianti_coeff_for_pairs_with_coronal_fallb
 )
 \end{lstlisting}
 
-\texttt{examples/xray\_helpers.py} gives a compact demonstration of \texttt{xray.line\_volume\_emissivity(...)}, \texttt{xray.chianti\_coeff\_for\_pairs\_with\_coronal\_fallback(...)}, \texttt{xray.atomdb\_linelist\_energy\_coeff(...)}, and \texttt{xray.spectrum\_band\_coefficients(...)}.
+\ctpath{examples/xray_helpers.py} gives a compact demonstration of \ctpath{xray.line_volume_emissivity(...)}, \ctpath{xray.chianti_coeff_for_pairs_with_coronal_fallback(...)}, \ctpath{xray.atomdb_linelist_energy_coeff(...)}, and \ctpath{xray.spectrum_band_coefficients(...)}.
 
 \texttt{examples/benchmark\_atomdb.py} requires PyAtomDB as an optional dependency. AtomDB is not imported by \texttt{chianti\_tools}; it is used only in the example to validate X-ray line-list and band bookkeeping against external APEC data.
 
@@ -955,19 +961,19 @@ The AtomDB/APEC benchmark uses CIE/APEC mode, not NEI/APEC. The line-list compar
 
 H-like X-ray resonance lines can have very large A-values, so the example prints the n-level population-solver coefficient, the coronal direct-excitation coefficient, and the selected CHIANTI coefficient used for the comparison. The example also includes a broad-band CIE/APEC check; AtomDB bands are full line+continuum bands, while CHIANTI band sums include only the selected Ly-alpha complexes.
 
-\texttt{examples/benchmark\_xstar.py} is a lightweight XSTAR wavelength/transition-identification benchmark. It uses only the bundled CSV files \texttt{docs/validation/xstar\_test\_lines/xstar\_o8\_lya\_lines.csv} and \texttt{docs/validation/xstar\_test\_lines/xstar\_o7\_triplet\_lines.csv}. The example compares XSTAR O VIII Ly-alpha and O VII triplet wavelengths with CHIANTI wavelengths from \texttt{ct.get\_wavelengths(...)}. It does not compare absolute XSTAR \texttt{emit\_outward} values because those depend on the full XSTAR model ionization balance, geometry, column density, gas density, radiation field, and radiative transfer. The XSTAR run commands and FITS-to-CSV extraction commands are recorded in \texttt{docs/validation/xstar\_test\_lines/README.md}.
+\texttt{examples/benchmark\_xstar.py} is a lightweight XSTAR wavelength/transition-identification benchmark. It uses only the bundled CSV files \ctpath{docs/validation/xstar_test_lines/xstar_o8_lya_lines.csv} and \ctpath{docs/validation/xstar_test_lines/xstar_o7_triplet_lines.csv}. The example compares XSTAR O VIII Ly-alpha and O VII triplet wavelengths with CHIANTI wavelengths from \texttt{ct.get\_wavelengths(...)}. It does not compare absolute XSTAR \texttt{emit\_outward} values because those depend on the full XSTAR model ionization balance, geometry, column density, gas density, radiation field, and radiative transfer. The XSTAR run commands and FITS-to-CSV extraction commands are recorded in \ctpath{docs/validation/xstar_test_lines/README.md}.
 
 \begin{lstlisting}[language=bash]
 python examples/benchmark_xstar.py
 \end{lstlisting}
 
 
-\texttt{examples/benchmark\_cloudy.py} is a file-based Cloudy line-ratio benchmark. It reads the bundled Cloudy 17.02 and Cloudy 25.00 selected-line CSV files under \texttt{docs/validation/cloudy\_o3\_hydrogen/}, which were extracted from the included one-zone Cloudy input \texttt{docs/validation/cloudy\_o3\_hydrogen/cloudy\_o3\_hydrogen.in}. The benchmark compares robust ratios such as H$\alpha$/H$\beta$, [O III] 5007/4959, and [O III] 4363/5007. Cloudy 17.02 reports CHIANTI v7.1.4 for some ionic emission data, while Cloudy 25.00 reports reprocessed CHIANTI 10.1 data. \texttt{chianti-tools} uses the selected CHIANTI folder directly, so this benchmark validates line-ratio scale and bookkeeping rather than exact identity of all atomic data or model emissivities.
+\ctpath{examples/benchmark_cloudy.py} is a file-based Cloudy line-ratio benchmark. It reads the bundled Cloudy 17.02 and Cloudy 25.00 selected-line CSV files under \ctpath{docs/validation/cloudy_o3_hydrogen/}. These files were extracted from the included one-zone Cloudy input \ctpath{docs/validation/cloudy_o3_hydrogen/cloudy_o3_hydrogen.in}. The benchmark compares robust ratios such as H$\alpha$/H$\beta$, [O III] 5007/4959, and [O III] 4363/5007. Cloudy 17.02 reports CHIANTI v7.1.4 for some ionic emission data, while Cloudy 25.00 reports reprocessed CHIANTI 10.1 data. \texttt{chianti-tools} uses the selected CHIANTI folder directly, so this benchmark validates line-ratio scale and bookkeeping rather than exact identity of all atomic data or model emissivities.
 
 \begin{lstlisting}[language=bash]
 python examples/benchmark_cloudy.py
 \end{lstlisting}
 
-A short interpretation of the current validation state is given in \texttt{docs/validation\_report.md}.
+A short interpretation of the current validation state is given in \ctpath{docs/validation_report.md}.
 
 \end{document}

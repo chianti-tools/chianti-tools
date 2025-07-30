@@ -34,10 +34,6 @@ CLOUDY_METADATA = {
         "label": "Cloudy 25.00",
         "atomic_data": "reprocessed CHIANTI 10.1 ionic emission data",
     },
-    "cloudy_o3_hydrogen_lines.csv": {
-        "label": "Cloudy 17.02",
-        "atomic_data": "some ionic emission data from CHIANTI v7.1.4",
-    },
 }
 
 
