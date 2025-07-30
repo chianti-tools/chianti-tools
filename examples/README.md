@@ -138,3 +138,6 @@ The recombination module now includes H I helpers: `rc.read_h_i_aeff()`, `rc.cal
 
 - `cel_wavelengths.py` — list available CHIANTI CEL wavelengths and photon energies with `ct.get_wavelengths()` and `ct.get_energies()`.
 
+
+
+`ct.download_chianti("latest", overwrite=True)` replaces any existing CHIANTI database at the chosen destination; `ct.update_chianti()` is a convenience wrapper for updating to the latest saved release.

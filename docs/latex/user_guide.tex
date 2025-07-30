@@ -139,6 +139,21 @@ tests, or batch jobs. Set \texttt{CHIANTI\_TOOLS\_NO\_PROMPT=1} to suppress
 the prompt explicitly. The same behavior is available programmatically with
 \texttt{ct.prompt\_download\_chianti\_if\_missing()}.
 
+If the target folder already contains a CHIANTI database, pass \texttt{overwrite=True} to replace it explicitly.  This works for both the latest release and older major-version aliases:
+
+\begin{lstlisting}[style=ctpython]
+ct.download_chianti("latest", overwrite=True)  # replace with latest saved CHIANTI
+ct.download_chianti("10", overwrite=True)      # replace with CHIANTI 10 series
+\end{lstlisting}
+
+For the common case of updating the configured/default CHIANTI database to the latest saved release, use:
+
+\begin{lstlisting}[style=ctpython]
+ct.update_chianti()
+\end{lstlisting}
+
+\texttt{ct.update\_chianti()} is equivalent to \texttt{ct.download\_chianti("latest", overwrite=True)}.
+
 Set an external CHIANTI root with:
 
 \begin{lstlisting}[style=ctpython]

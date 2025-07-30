@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.56 — 2025-07-30
+
+- Added `ct.update_chianti()`, a convenience wrapper equivalent to `ct.download_chianti("latest", overwrite=True)`.
+- Documented explicit CHIANTI replacement with `ct.download_chianti("latest", overwrite=True)` and version-specific replacement such as `ct.download_chianti("10", overwrite=True)`.
+- Exported `update_chianti` from the top-level `chianti_tools` namespace.
+
+
 ## v0.1.55 — 2026-07-29
 
 - Removed redundant unversioned Cloudy validation compatibility files; the package now keeps only versioned Cloudy 17.02 and Cloudy 25.00 selected-line tables.

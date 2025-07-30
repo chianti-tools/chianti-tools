@@ -507,6 +507,24 @@ def download_chianti(
 
 
 
+def update_chianti(
+    *,
+    dest: str | Path | None = None,
+    clean: bool | None = None,
+) -> Path:
+    """Update the configured CHIANTI database to the latest saved release.
+
+    This is a convenience wrapper around
+    ``download_chianti("latest", overwrite=True)``.  It replaces any existing
+    CHIANTI database at the chosen destination, whether that database is older
+    or newer than the latest saved release.  In interactive sessions, the
+    destination prompt behaves the same way as :func:`download_chianti`.
+    """
+
+    return download_chianti("latest", dest=dest, clean=clean, overwrite=True)
+
+
+
 def set_root(root: str | Path) -> Path:
     """Set the default CHIANTI data root used by reader functions."""
 

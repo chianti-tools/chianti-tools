@@ -74,6 +74,24 @@ needed by `chianti-tools`.
 Version aliases are supported, for example `"latest"`, `"11"`, `"10"`, `"9"`,
 `"8"`, `"7"`, and `"6"`.
 
+If the target folder already contains a CHIANTI database, pass `overwrite=True`
+to replace it explicitly.  This works for both the latest release and older
+major-version aliases, for example:
+
+```python
+ct.download_chianti("latest", overwrite=True)  # replace with latest saved CHIANTI
+ct.download_chianti("10", overwrite=True)      # replace with CHIANTI 10 series
+```
+
+For the common case of updating the configured/default CHIANTI database to the
+latest saved release, use:
+
+```python
+ct.update_chianti()
+```
+
+`ct.update_chianti()` is equivalent to `ct.download_chianti("latest", overwrite=True)`.
+
 The chosen CHIANTI data root is saved in a small `chianti-tools/datapath` file,
 so the next `import chianti_tools as ct` can find the database automatically.
 Invalid or stale pytest temporary paths are ignored, so packaged source trees default back to `chianti-tools/chianti`.

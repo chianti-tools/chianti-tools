@@ -52,3 +52,26 @@ def test_prompt_download_chianti_accepts_yes(monkeypatch, tmp_path: Path):
     assert called["version"] == "latest"
     assert called["dest"] is None
     assert called["clean"] is None
+
+
+def test_update_chianti_wraps_latest_overwrite(monkeypatch, tmp_path: Path):
+    import chianti_tools.io as cio
+
+    called = {}
+
+    def fake_download(version="latest", *, dest=None, clean=None, overwrite=False):
+        called["version"] = version
+        called["dest"] = dest
+        called["clean"] = clean
+        called["overwrite"] = overwrite
+        return tmp_path / "chianti"
+
+    monkeypatch.setattr(cio, "download_chianti", fake_download)
+    out = cio.update_chianti(dest=tmp_path / "chianti", clean=False)
+    assert out == tmp_path / "chianti"
+    assert called == {
+        "version": "latest",
+        "dest": tmp_path / "chianti",
+        "clean": False,
+        "overwrite": True,
+    }
