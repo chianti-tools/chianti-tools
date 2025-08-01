@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.1.58 — 2026-08-01
+
+- Added wavelength-based CEL diagnostic and emissivity shortcuts.
+- `ct.calc_temperature()` and `ct.calc_density()` now accept `upper_wave=` and `lower_wave=` wavelength expressions such as `"6731+6716"` and `"4069"`.
+- `ct.calc_emissivity()` and `ct.calc_abundance()` now accept `wave=`, for example `wave="5007"` for [O III] 5007.
+- Wavelengths are matched to the nearest available CHIANTI `.wgfa` transition, optionally restricted by `level_num`.
+- Updated `examples/temperature_density_abundance_examples.py` and the Markdown/Sphinx/LaTeX user guides to show the simpler PyNeb-like wavelength style while retaining the explicit level-string API for controlled or ambiguous cases.
+
+
 ## v0.1.57 — 2025-07-31
 
 - Simplified `examples/temperature_density_abundance_examples.py` to use the compact ion-name API.

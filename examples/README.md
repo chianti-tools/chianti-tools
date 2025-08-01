@@ -38,9 +38,11 @@ python examples/diagnostics_o3.py
 ```
 
 `temperature_density_abundance_examples.py` is the simplest diagnostic workflow.
-It uses the compact ion-name API, for example
-`ct.calc_temperature("s_ii", ...)`, `ct.calc_density("s_ii", ...)`,
-`ct.calc_emissivity("o_iii", ...)`, and `ct.calc_abundance("o_iii", ...)`.
+It uses the compact ion-name API and wavelength-based shorthand, for example
+`ct.calc_temperature("s_ii", upper_wave="6731+6716", lower_wave="4069", ...)`,
+`ct.calc_density("s_ii", upper_wave="6731", lower_wave="6716", ...)`,
+`ct.calc_emissivity("o_iii", wave="5007", ...)`, and
+`ct.calc_abundance("o_iii", wave="5007", ...)`.
 You do not need to manually call `ct.read_elj`, `ct.read_aij`, `ct.read_omij`,
 or `rc.read_h_i_aeff` for this common use case; those explicit-data calls remain
 available for advanced workflows.

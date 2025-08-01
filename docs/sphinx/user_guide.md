@@ -383,6 +383,55 @@ abundance = ct.calc_abundance(
 print("N(O^2+)/N(H+):", abundance)
 ```
 
+
+### Wavelength-based diagnostics and emissivities
+
+The diagnostic, emissivity, and abundance functions can also resolve wavelengths
+into the nearest available CHIANTI transitions. Wavelengths are given in
+Angstrom and may be written as numbers or summed expressions such as
+`"6731+6716"`. This gives a PyNeb-like shorthand while still using CHIANTI
+level data internally.
+
+```python
+temperature = ct.calc_temperature(
+    "s_ii",
+    line_flux_ratio=10.753,
+    density=2550.0,
+    upper_wave="6731+6716",  # [S II] red doublet
+    lower_wave="4069",       # [S II] auroral line
+    level_num=5,
+)
+
+density = ct.calc_density(
+    "s_ii",
+    line_flux_ratio=1.506,
+    temperature=7000.0,
+    upper_wave="6731",
+    lower_wave="6716",
+    level_num=5,
+)
+
+emissivity = ct.calc_emissivity(
+    "o_iii",
+    temperature=10000.0,
+    density=5000.0,
+    wave="5007",
+    level_num=5,
+)
+
+abundance = ct.calc_abundance(
+    "o_iii",
+    temperature=10000.0,
+    density=5000.0,
+    line_flux=1200.0,
+    wave="5007",
+    level_num=5,
+)
+```
+
+The explicit level-string style remains available and is useful for fully
+controlled or ambiguous cases.
+
 ### `print_ionic`
 
 ```python

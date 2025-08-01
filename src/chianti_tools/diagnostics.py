@@ -6,7 +6,7 @@ from typing import Any, Sequence
 
 import numpy as np
 
-from .emissivity import calc_emissivity, line_ratio, wavelength_for_pair
+from .emissivity import calc_emissivity, line_ratio, wavelength_for_pair, levels_from_wavelengths
 from .solver import HC_ERG_A, calc_crit_density, calc_populations
 
 
@@ -49,6 +49,8 @@ def calc_temperature(
     density: float | None = None,
     upper_levels: str | Sequence[int] | None = None,
     lower_levels: str | Sequence[int] | None = None,
+    upper_wave: str | float | Sequence[float] | None = None,
+    lower_wave: str | float | Sequence[float] | None = None,
     elj_data: dict[str, Any] | None = None,
     omij_data: dict[str, Any] | None = None,
     aij_data: dict[str, Any] | None = None,
@@ -69,16 +71,24 @@ def calc_temperature(
 
     if isinstance(ion_or_line_flux_ratio, str):
         ion_name = ion_or_line_flux_ratio
-        if line_flux_ratio is None or density is None or upper_levels is None or lower_levels is None:
-            raise ValueError("Use calc_temperature('s_ii', line_flux_ratio=..., density=..., upper_levels=..., lower_levels=...).")
+        if line_flux_ratio is None or density is None or ((upper_levels is None or lower_levels is None) and (upper_wave is None or lower_wave is None)):
+            raise ValueError("Use calc_temperature('s_ii', line_flux_ratio=..., density=..., upper_levels/lower_levels=... or upper_wave/lower_wave=...).")
         if elj_data is None or omij_data is None or aij_data is None:
             elj_data, omij_data, aij_data = _load_atomic_data(ion_name, level_num=nlevels, root=root)
+        if upper_levels is None and upper_wave is not None:
+            upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
+        if lower_levels is None and lower_wave is not None:
+            lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
     else:
         if line_flux_ratio is None:
             line_flux_ratio = ion_or_line_flux_ratio
 
+    if aij_data is not None and upper_levels is None and upper_wave is not None:
+        upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
+    if aij_data is not None and lower_levels is None and lower_wave is not None:
+        lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
     if line_flux_ratio is None or density is None or upper_levels is None or lower_levels is None:
-        raise ValueError("line_flux_ratio, density, upper_levels, and lower_levels are required.")
+        raise ValueError("line_flux_ratio, density, and upper/lower levels or wavelengths are required.")
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
@@ -94,6 +104,8 @@ def calc_density(
     temperature: float | None = None,
     upper_levels: str | Sequence[int] | None = None,
     lower_levels: str | Sequence[int] | None = None,
+    upper_wave: str | float | Sequence[float] | None = None,
+    lower_wave: str | float | Sequence[float] | None = None,
     elj_data: dict[str, Any] | None = None,
     omij_data: dict[str, Any] | None = None,
     aij_data: dict[str, Any] | None = None,
@@ -114,16 +126,24 @@ def calc_density(
 
     if isinstance(ion_or_line_flux_ratio, str):
         ion_name = ion_or_line_flux_ratio
-        if line_flux_ratio is None or temperature is None or upper_levels is None or lower_levels is None:
-            raise ValueError("Use calc_density('s_ii', line_flux_ratio=..., temperature=..., upper_levels=..., lower_levels=...).")
+        if line_flux_ratio is None or temperature is None or ((upper_levels is None or lower_levels is None) and (upper_wave is None or lower_wave is None)):
+            raise ValueError("Use calc_density('s_ii', line_flux_ratio=..., temperature=..., upper_levels/lower_levels=... or upper_wave/lower_wave=...).")
         if elj_data is None or omij_data is None or aij_data is None:
             elj_data, omij_data, aij_data = _load_atomic_data(ion_name, level_num=nlevels, root=root)
+        if upper_levels is None and upper_wave is not None:
+            upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
+        if lower_levels is None and lower_wave is not None:
+            lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
     else:
         if line_flux_ratio is None:
             line_flux_ratio = ion_or_line_flux_ratio
 
+    if aij_data is not None and upper_levels is None and upper_wave is not None:
+        upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
+    if aij_data is not None and lower_levels is None and lower_wave is not None:
+        lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
     if line_flux_ratio is None or temperature is None or upper_levels is None or lower_levels is None:
-        raise ValueError("line_flux_ratio, temperature, upper_levels, and lower_levels are required.")
+        raise ValueError("line_flux_ratio, temperature, and upper/lower levels or wavelengths are required.")
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
@@ -228,6 +248,7 @@ def calc_abundance(
     density: float | None = None,
     line_flux: float | None = None,
     atomic_levels: str | Sequence[int] | None = None,
+    wave: str | float | Sequence[float] | None = None,
     elj_data: dict[str, Any] | None = None,
     omij_data: dict[str, Any] | None = None,
     aij_data: dict[str, Any] | None = None,
@@ -250,16 +271,20 @@ def calc_abundance(
 
     if isinstance(ion_or_temperature, str):
         ion_name = ion_or_temperature
-        if temperature is None or density is None or line_flux is None or atomic_levels is None:
-            raise ValueError("Use calc_abundance('o_iii', temperature=..., density=..., line_flux=..., atomic_levels=...).")
+        if temperature is None or density is None or line_flux is None or (atomic_levels is None and wave is None):
+            raise ValueError("Use calc_abundance('o_iii', temperature=..., density=..., line_flux=..., atomic_levels=... or wave=...).")
         if elj_data is None or omij_data is None or aij_data is None:
             elj_data, omij_data, aij_data = _load_atomic_data(ion_name, level_num=nlevels, root=root)
+        if atomic_levels is None and wave is not None:
+            atomic_levels = levels_from_wavelengths(wave, aij_data, nlevels=nlevels)
     else:
         if temperature is None:
             temperature = ion_or_temperature
 
+    if aij_data is not None and atomic_levels is None and wave is not None:
+        atomic_levels = levels_from_wavelengths(wave, aij_data, nlevels=nlevels)
     if temperature is None or density is None or line_flux is None or atomic_levels is None:
-        raise ValueError("temperature, density, line_flux, and atomic_levels are required.")
+        raise ValueError("temperature, density, line_flux, and atomic_levels or wave are required.")
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 

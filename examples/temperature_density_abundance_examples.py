@@ -22,8 +22,8 @@ def main() -> None:
         "s_ii",
         line_flux_ratio=np.float64(10.753),
         density=np.float64(2550.0),
-        upper_levels="1,2,1,3/",
-        lower_levels="1,5/",
+        upper_wave="6731+6716",
+        lower_wave="4069",
         level_num=5,
     )
     print("Electron Temperature:", temperature)
@@ -32,8 +32,8 @@ def main() -> None:
         "s_ii",
         line_flux_ratio=np.float64(1.506),
         temperature=np.float64(7000.0),
-        upper_levels="1,2/",
-        lower_levels="1,3/",
+        upper_wave="6731",
+        lower_wave="6716",
         level_num=5,
     )
     print("Electron Density:", density)
@@ -42,7 +42,7 @@ def main() -> None:
         "o_iii",
         temperature=np.float64(10000.0),
         density=np.float64(5000.0),
-        atomic_levels="3,4/",  # [O III] 5007, lower=3, upper=4
+        wave="5007",  # [O III] 5007, wavelength lookup resolves lower=3, upper=4
         level_num=5,
     )
     print("Emissivity(O III 5007):", emissivity)
@@ -52,7 +52,7 @@ def main() -> None:
         temperature=np.float64(10000.0),
         density=np.float64(5000.0),
         line_flux=np.float64(1200.0),
-        atomic_levels="3,4/",  # [O III] 5007 relative to H-beta=100 by default
+        wave="5007",  # [O III] 5007 relative to H-beta=100 by default
         level_num=5,
     )
     print("N(O^2+)/N(H+):", abundance)
