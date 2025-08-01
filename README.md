@@ -299,6 +299,8 @@ print(omij["strength"][0])  # temperature pseudo-row
 ## CEL diagnostics and n-level calculations
 
 `chianti-tools` provides PyNeb/pyEQUIB-like convenience functions.
+The full example `examples/temperature_density_abundance_examples.py` uses this compact ion-name style.
+It does not manually read `elj_data`, `omij_data`, `aij_data`, or H I recombination data; these are loaded internally when an ion name such as `"s_ii"` or `"o_iii"` is supplied.
 
 ### Temperature diagnostic
 

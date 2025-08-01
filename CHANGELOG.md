@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.57 — 2025-07-31
+
+- Simplified `examples/temperature_density_abundance_examples.py` to use the compact ion-name API.
+- The example now calls `ct.calc_temperature("s_ii", ...)`, `ct.calc_density("s_ii", ...)`, `ct.calc_emissivity("o_iii", ...)`, `ct.calc_abundance("o_iii", ...)`, `ct.calc_populations("s_ii", ...)`, and `ct.calc_crit_density("s_ii", ...)` directly, without manually reading and passing `elj_data`, `omij_data`, `aij_data`, or H I recombination data.
+- Updated documentation and example notes to clarify that explicit-data style remains available but is not needed for simple use cases.
+
+
 ## v0.1.56 — 2025-07-30
 
 - Added `ct.update_chianti()`, a convenience wrapper equivalent to `ct.download_chianti("latest", overwrite=True)`.
