@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.59 — 2026-08-02
+
+- Reorganized wavelength-based CEL examples in the Markdown, Sphinx, and LaTeX user guides so they appear inside the relevant Temperature, Density, Emissivity, and CEL Ionic Abundance subsections.
+- Removed the standalone "Wavelength-based diagnostics and emissivities" section from the user guides.
+- Fixed LaTeX typos in the wavelength-based diagnostics block, including the malformed `\begin{lstlisting}` and stray `oindent` text.
+
+
 ## v0.1.58 — 2026-08-01
 
 - Added wavelength-based CEL diagnostic and emissivity shortcuts.
