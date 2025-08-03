@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.1.61 — 2025-08-03
+
+- Added explicit LaTeX user-guide examples for `wave_ratio=` in `ct.calc_temperature()` and `ct.calc_density()`.
+- The LaTeX guide now shows both the `upper_wave`/`lower_wave` style and the compact expression style, e.g. `wave_ratio="(6731+6716)/4069"` and `wave_ratio="6731/6716"`.
+
+
 ## v0.1.60 — 2025-08-03
 
 - Added safer CEL wavelength matching/reporting helpers: `ct.match_wavelength()`, `ct.match_wavelengths()`, and `ct.match_wave_ratio()`.
