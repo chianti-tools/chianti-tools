@@ -22,8 +22,7 @@ def main() -> None:
         "s_ii",
         line_flux_ratio=np.float64(10.753),
         density=np.float64(2550.0),
-        upper_wave="6731+6716",
-        lower_wave="4069",
+        wave_ratio="(6731+6716)/4069",
         level_num=5,
     )
     print("Electron Temperature:", temperature)
@@ -32,20 +31,25 @@ def main() -> None:
         "s_ii",
         line_flux_ratio=np.float64(1.506),
         temperature=np.float64(7000.0),
-        upper_wave="6731",
-        lower_wave="6716",
+        wave_ratio="6731/6716",
         level_num=5,
     )
     print("Electron Density:", density)
 
-    emissivity = ct.calc_emissivity(
+    # Check which transitions were matched by the wavelength shorthand.
+    print("S II 6731 match:", ct.match_wavelength("s_ii", 6731, level_num=5))
+    print("S II density-ratio match:", ct.match_wave_ratio("s_ii", "6731/6716", level_num=5))
+
+    emissivity_info = ct.calc_emissivity(
         "o_iii",
         temperature=np.float64(10000.0),
         density=np.float64(5000.0),
         wave="5007",  # [O III] 5007, wavelength lookup resolves lower=3, upper=4
         level_num=5,
+        return_info=True,
     )
-    print("Emissivity(O III 5007):", emissivity)
+    print("Emissivity(O III 5007):", emissivity_info["value"])
+    print("O III 5007 match:", emissivity_info["matches"])
 
     abundance = ct.calc_abundance(
         "o_iii",

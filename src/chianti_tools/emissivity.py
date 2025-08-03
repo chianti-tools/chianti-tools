@@ -95,11 +95,168 @@ def pairs_for_wavelengths(
     return out
 
 
+def match_wavelengths_in_aij(
+    wave,
+    aij_data: dict[str, Any],
+    nlevels: int | None = None,
+    *,
+    max_delta: float | None = None,
+) -> list[dict[str, Any]]:
+    """Return detailed nearest-transition matches for wavelength(s).
+
+    Wavelengths are interpreted as Angstrom.  The input may be a number, a
+    sequence, or a simple ``+`` expression such as ``"5007+4959"``.
+    """
+
+    targets = _parse_wavelength_expression(wave)
+    if not targets:
+        return []
+    waves = np.asarray(aij_data.get("wavelength", []), dtype=float)
+    l1 = np.asarray(aij_data.get("level1", []), dtype=int)
+    l2 = np.asarray(aij_data.get("level2", []), dtype=int)
+    aval = np.asarray(aij_data.get("a_value", aij_data.get("aij", [])), dtype=float)
+    if waves.size == 0 or l1.size != waves.size or l2.size != waves.size:
+        raise ValueError("aij_data must contain wavelength, level1, and level2 arrays for wavelength lookup.")
+    mask = np.isfinite(waves) & (waves > 0.0) & (l1 > 0) & (l2 > 0)
+    if aval.shape == waves.shape:
+        mask &= np.isfinite(aval) & (aval > 0.0)
+    if nlevels is not None:
+        mask &= (l1 <= int(nlevels)) & (l2 <= int(nlevels))
+    if not np.any(mask):
+        raise ValueError("No finite radiative transitions are available for wavelength lookup.")
+    idx_all = np.nonzero(mask)[0]
+    ww = waves[mask]
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[int, int]] = set()
+    for target in targets:
+        local = int(np.nanargmin(np.abs(ww - float(target))))
+        global_idx = int(idx_all[local])
+        delta = float(waves[global_idx]) - float(target)
+        if max_delta is not None and abs(delta) > float(max_delta):
+            raise ValueError(f"No transition found within {max_delta} A of wavelength {target} A.")
+        pair = (int(l1[global_idx]), int(l2[global_idx]))
+        if pair in seen:
+            continue
+        seen.add(pair)
+        entry = {
+            "target_wavelength": float(target),
+            "matched_wavelength": float(waves[global_idx]),
+            "delta_wavelength": float(delta),
+            "level1": pair[0],
+            "level2": pair[1],
+            "lower_level": pair[0],
+            "upper_level": pair[1],
+            "transition": f"{pair[1]}->{pair[0]}",
+        }
+        if aval.shape == waves.shape:
+            entry["a_value"] = float(aval[global_idx])
+        if "label" in aij_data:
+            labels = np.asarray(aij_data.get("label", []), dtype=object)
+            if labels.shape == waves.shape:
+                entry["label"] = labels[global_idx]
+        out.append(entry)
+    return out
+
+
+def format_wavelength_matches(matches: Sequence[dict[str, Any]]) -> str:
+    """Format wavelength-match dictionaries for printing/logging."""
+
+    parts = []
+    for m in matches:
+        parts.append(
+            f"{m.get('target_wavelength', np.nan):g} A -> "
+            f"{m.get('matched_wavelength', np.nan):.4f} A "
+            f"({int(m.get('level2'))}->{int(m.get('level1'))}, "
+            f"delta={float(m.get('delta_wavelength', np.nan)):+.4g} A)"
+        )
+    return "; ".join(parts)
+
+
 def levels_from_wavelengths(wave, aij_data: dict[str, Any], nlevels: int | None = None) -> str:
     """Return a pyEQUIB-style level string for the nearest wavelength(s)."""
 
-    pairs = pairs_for_wavelengths(wave, aij_data, nlevels=nlevels)
+    pairs = [(int(m["level1"]), int(m["level2"])) for m in match_wavelengths_in_aij(wave, aij_data, nlevels=nlevels)]
     return ",".join(f"{lo},{up}" for lo, up in pairs) + ("/" if pairs else "")
+
+
+def _strip_outer_parentheses(text: str) -> str:
+    text = text.strip()
+    while text.startswith("(") and text.endswith(")"):
+        depth = 0
+        ok = True
+        for i, ch in enumerate(text):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0 and i != len(text) - 1:
+                    ok = False
+                    break
+        if not ok:
+            break
+        text = text[1:-1].strip()
+    return text
+
+
+def split_wavelength_ratio_expression(expr: str) -> tuple[str, str]:
+    """Split a simple wavelength ratio expression into numerator/denominator.
+
+    Examples are ``"6716/6731"`` and ``"4363/(5007+4959)"``.
+    Terms are wavelength values in Angstrom and may be grouped with ``+``.
+    """
+
+    text = str(expr).strip().replace("L(", "(")
+    if not text:
+        raise ValueError("A non-empty wavelength ratio expression is required.")
+    depth = 0
+    slash = None
+    for i, ch in enumerate(text):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth < 0:
+                raise ValueError(f"Unbalanced parentheses in wavelength ratio expression: {expr!r}")
+        elif ch == "/" and depth == 0:
+            if slash is not None:
+                raise ValueError(f"Only one top-level '/' is supported in wavelength ratio expression: {expr!r}")
+            slash = i
+    if depth != 0:
+        raise ValueError(f"Unbalanced parentheses in wavelength ratio expression: {expr!r}")
+    if slash is None:
+        raise ValueError("Wavelength ratio expression must contain a top-level '/' such as '6716/6731'.")
+    num = _strip_outer_parentheses(text[:slash])
+    den = _strip_outer_parentheses(text[slash + 1:])
+    if not num or not den:
+        raise ValueError(f"Invalid wavelength ratio expression: {expr!r}")
+    return num, den
+
+
+def level_strings_from_wave_ratio(expr: str, aij_data: dict[str, Any], nlevels: int | None = None) -> tuple[str, str]:
+    """Return numerator and denominator level strings from a wavelength ratio expression."""
+
+    num_wave, den_wave = split_wavelength_ratio_expression(expr)
+    return (
+        levels_from_wavelengths(num_wave, aij_data, nlevels=nlevels),
+        levels_from_wavelengths(den_wave, aij_data, nlevels=nlevels),
+    )
+
+
+def wavelength_ratio_match_report(expr: str, aij_data: dict[str, Any], nlevels: int | None = None) -> dict[str, Any]:
+    """Return detailed wavelength matches for a wavelength ratio expression."""
+
+    num_wave, den_wave = split_wavelength_ratio_expression(expr)
+    numerator = match_wavelengths_in_aij(num_wave, aij_data, nlevels=nlevels)
+    denominator = match_wavelengths_in_aij(den_wave, aij_data, nlevels=nlevels)
+    return {
+        "expression": expr,
+        "numerator_wave": num_wave,
+        "denominator_wave": den_wave,
+        "numerator_levels": ",".join(f"{m['level1']},{m['level2']}" for m in numerator) + ("/" if numerator else ""),
+        "denominator_levels": ",".join(f"{m['level1']},{m['level2']}" for m in denominator) + ("/" if denominator else ""),
+        "numerator_matches": numerator,
+        "denominator_matches": denominator,
+    }
 
 
 def _calc_emissivity_from_data(
@@ -177,6 +334,65 @@ def line_ratio(
     return num / den if den > 0 else np.nan
 
 
+
+def match_wavelength(
+    ion: str,
+    wave: str | float,
+    *,
+    level_num: int | None = None,
+    nlevels: int | None = None,
+    root: str | None = None,
+    max_delta: float | None = None,
+) -> dict[str, Any]:
+    """Return the nearest CHIANTI CEL transition matching one wavelength.
+
+    This is a reporting helper for wavelength-based CEL calculations.
+    """
+
+    matches = match_wavelengths(ion, wave, level_num=level_num, nlevels=nlevels, root=root, max_delta=max_delta)
+    if not matches:
+        raise ValueError(f"No wavelength match found for {ion!r} at {wave!r} A.")
+    return matches[0]
+
+
+def match_wavelengths(
+    ion: str,
+    wave,
+    *,
+    level_num: int | None = None,
+    nlevels: int | None = None,
+    root: str | None = None,
+    max_delta: float | None = None,
+) -> list[dict[str, Any]]:
+    """Return nearest CHIANTI CEL transition matches for wavelength(s).
+
+    ``wave`` may be a number, a sequence, or a simple sum expression such as
+    ``"5007+4959"``.  Wavelengths are interpreted as Angstrom.
+    """
+
+    if nlevels is None:
+        nlevels = level_num
+    from . import io
+    aij_data = io.read_aij(ion, root=root, level_num=nlevels)
+    return match_wavelengths_in_aij(wave, aij_data, nlevels=nlevels, max_delta=max_delta)
+
+
+def match_wave_ratio(
+    ion: str,
+    expression: str,
+    *,
+    level_num: int | None = None,
+    nlevels: int | None = None,
+    root: str | None = None,
+) -> dict[str, Any]:
+    """Return detailed transition matches for a wavelength-ratio expression."""
+
+    if nlevels is None:
+        nlevels = level_num
+    from . import io
+    aij_data = io.read_aij(ion, root=root, level_num=nlevels)
+    return wavelength_ratio_match_report(expression, aij_data, nlevels=nlevels)
+
 def calc_emissivity(
     ion_or_temperature=None,
     temperature: float | None = None,
@@ -189,17 +405,23 @@ def calc_emissivity(
     nlevels: int | None = None,
     level_num: int | None = None,
     root: str | None = None,
-) -> float:
+    return_info: bool = False,
+) -> float | dict[str, Any]:
     """Return line emissivity coefficient per ion per electron.
 
     Supports explicit-data style and ion-name style:
 
     ``calc_emissivity('o_iii', temperature=10000, density=5000, atomic_levels='3,4/', level_num=5)``
-    or ``calc_emissivity('o_iii', temperature=10000, density=5000, wave=5007, level_num=5)``
+    or ``calc_emissivity('o_iii', temperature=10000, density=5000, wave=5007, level_num=5)``.
+
+    Set ``return_info=True`` to include wavelength-match details when ``wave`` is
+    used.
     """
 
     if nlevels is None:
         nlevels = level_num
+
+    match_info = None
 
     if isinstance(ion_or_temperature, str):
         if temperature is None or density is None or (atomic_levels is None and wave is None):
@@ -210,18 +432,29 @@ def calc_emissivity(
             aij_data = io.read_aij(ion_or_temperature, root=root, level_num=nlevels)
             omij_data = io.read_omij(ion_or_temperature, root=root, level_num=nlevels)
         if atomic_levels is None and wave is not None:
-            atomic_levels = levels_from_wavelengths(wave, aij_data, nlevels=nlevels)
-        return _calc_emissivity_from_data(float(temperature), float(density), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+            match_info = match_wavelengths_in_aij(wave, aij_data, nlevels=nlevels)
+            atomic_levels = ",".join(f"{m['level1']},{m['level2']}" for m in match_info) + ("/" if match_info else "")
+        value = _calc_emissivity_from_data(float(temperature), float(density), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+        if return_info:
+            return {"value": value, "atomic_levels": atomic_levels, "matches": match_info or []}
+        return value
 
     # Old positional style: calc_emissivity(T, ne, levels, elj, omij, aij)
     if ion_or_temperature is not None and not isinstance(ion_or_temperature, str):
         if isinstance(density, (str, list, tuple)) and isinstance(atomic_levels, dict) and isinstance(elj_data, dict) and isinstance(omij_data, dict):
-            return _calc_emissivity_from_data(float(ion_or_temperature), float(temperature), density, atomic_levels, elj_data, omij_data, nlevels=nlevels)
+            value = _calc_emissivity_from_data(float(ion_or_temperature), float(temperature), density, atomic_levels, elj_data, omij_data, nlevels=nlevels)
+            if return_info:
+                return {"value": value, "atomic_levels": density, "matches": []}
+            return value
         if temperature is None:
             temperature = ion_or_temperature
 
     if aij_data is not None and atomic_levels is None and wave is not None:
-        atomic_levels = levels_from_wavelengths(wave, aij_data, nlevels=nlevels)
+        match_info = match_wavelengths_in_aij(wave, aij_data, nlevels=nlevels)
+        atomic_levels = ",".join(f"{m['level1']},{m['level2']}" for m in match_info) + ("/" if match_info else "")
     if temperature is None or density is None or atomic_levels is None or elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("temperature, density, atomic_levels or wave, elj_data, omij_data, and aij_data are required.")
-    return _calc_emissivity_from_data(float(temperature), float(density), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+    value = _calc_emissivity_from_data(float(temperature), float(density), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+    if return_info:
+        return {"value": value, "atomic_levels": atomic_levels, "matches": match_info or []}
+    return value

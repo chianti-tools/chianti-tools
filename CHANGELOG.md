@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.1.60 — 2025-08-03
+
+- Added safer CEL wavelength matching/reporting helpers: `ct.match_wavelength()`, `ct.match_wavelengths()`, and `ct.match_wave_ratio()`.
+- Added `return_info=True` metadata for wavelength-based `ct.calc_emissivity()` and `ct.calc_abundance()`.
+- Added compact wavelength-ratio expressions for diagnostics, for example `wave_ratio="4363/(5007+4959)"` and `wave_ratio="6716/6731"`.
+- Updated `examples/temperature_density_abundance_examples.py` and user-guide examples to show expression-based diagnostics and match reports.
+
+
 ## v0.1.59 — 2026-08-02
 
 - Reorganized wavelength-based CEL examples in the Markdown, Sphinx, and LaTeX user guides so they appear inside the relevant Temperature, Density, Emissivity, and CEL Ionic Abundance subsections.

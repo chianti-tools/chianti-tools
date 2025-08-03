@@ -6,7 +6,15 @@ from typing import Any, Sequence
 
 import numpy as np
 
-from .emissivity import calc_emissivity, line_ratio, wavelength_for_pair, levels_from_wavelengths
+from .emissivity import (
+    calc_emissivity,
+    line_ratio,
+    wavelength_for_pair,
+    levels_from_wavelengths,
+    level_strings_from_wave_ratio,
+    wavelength_ratio_match_report,
+    match_wavelengths_in_aij,
+)
 from .solver import HC_ERG_A, calc_crit_density, calc_populations
 
 
@@ -51,6 +59,7 @@ def calc_temperature(
     lower_levels: str | Sequence[int] | None = None,
     upper_wave: str | float | Sequence[float] | None = None,
     lower_wave: str | float | Sequence[float] | None = None,
+    wave_ratio: str | None = None,
     elj_data: dict[str, Any] | None = None,
     omij_data: dict[str, Any] | None = None,
     aij_data: dict[str, Any] | None = None,
@@ -59,11 +68,12 @@ def calc_temperature(
     nlevels: int | None = None,
     level_num: int | None = None,
     root: str | None = None,
-) -> float:
+    return_info: bool = False,
+) -> float | dict[str, Any]:
     """Solve electron temperature from a line-ratio diagnostic.
 
-    Ion-name style:
-    ``calc_temperature('s_ii', line_flux_ratio=..., density=..., upper_levels=..., lower_levels=..., level_num=5)``.
+    Wavelength ratios may be supplied either with ``upper_wave``/``lower_wave``
+    or with a compact expression such as ``wave_ratio="4363/(5007+4959)"``.
     """
 
     if nlevels is None:
@@ -71,31 +81,38 @@ def calc_temperature(
 
     if isinstance(ion_or_line_flux_ratio, str):
         ion_name = ion_or_line_flux_ratio
-        if line_flux_ratio is None or density is None or ((upper_levels is None or lower_levels is None) and (upper_wave is None or lower_wave is None)):
-            raise ValueError("Use calc_temperature('s_ii', line_flux_ratio=..., density=..., upper_levels/lower_levels=... or upper_wave/lower_wave=...).")
+        if line_flux_ratio is None or density is None or ((upper_levels is None or lower_levels is None) and (upper_wave is None or lower_wave is None) and wave_ratio is None):
+            raise ValueError("Use calc_temperature('s_ii', line_flux_ratio=..., density=..., upper_levels/lower_levels=..., upper_wave/lower_wave=..., or wave_ratio='4363/(5007+4959)').")
         if elj_data is None or omij_data is None or aij_data is None:
             elj_data, omij_data, aij_data = _load_atomic_data(ion_name, level_num=nlevels, root=root)
-        if upper_levels is None and upper_wave is not None:
-            upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
-        if lower_levels is None and lower_wave is not None:
-            lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
     else:
         if line_flux_ratio is None:
             line_flux_ratio = ion_or_line_flux_ratio
 
+    if aij_data is not None and wave_ratio is not None and (upper_levels is None or lower_levels is None):
+        upper_levels, lower_levels = level_strings_from_wave_ratio(wave_ratio, aij_data, nlevels=nlevels)
     if aij_data is not None and upper_levels is None and upper_wave is not None:
         upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
     if aij_data is not None and lower_levels is None and lower_wave is not None:
         lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
     if line_flux_ratio is None or density is None or upper_levels is None or lower_levels is None:
-        raise ValueError("line_flux_ratio, density, and upper/lower levels or wavelengths are required.")
+        raise ValueError("line_flux_ratio, density, and upper/lower levels, wavelengths, or wave_ratio are required.")
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
     def f(T):
         return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
 
-    return _solve_log_grid(f, temp_min, temp_max, float(line_flux_ratio))
+    value = _solve_log_grid(f, temp_min, temp_max, float(line_flux_ratio))
+    if return_info:
+        info: dict[str, Any] = {"value": value, "upper_levels": upper_levels, "lower_levels": lower_levels}
+        if wave_ratio is not None:
+            info["wave_ratio"] = wavelength_ratio_match_report(wave_ratio, aij_data, nlevels=nlevels)
+        elif upper_wave is not None or lower_wave is not None:
+            info["upper_matches"] = match_wavelengths_in_aij(upper_wave, aij_data, nlevels=nlevels) if upper_wave is not None else []
+            info["lower_matches"] = match_wavelengths_in_aij(lower_wave, aij_data, nlevels=nlevels) if lower_wave is not None else []
+        return info
+    return value
 
 
 def calc_density(
@@ -106,6 +123,7 @@ def calc_density(
     lower_levels: str | Sequence[int] | None = None,
     upper_wave: str | float | Sequence[float] | None = None,
     lower_wave: str | float | Sequence[float] | None = None,
+    wave_ratio: str | None = None,
     elj_data: dict[str, Any] | None = None,
     omij_data: dict[str, Any] | None = None,
     aij_data: dict[str, Any] | None = None,
@@ -114,11 +132,12 @@ def calc_density(
     nlevels: int | None = None,
     level_num: int | None = None,
     root: str | None = None,
-) -> float:
+    return_info: bool = False,
+) -> float | dict[str, Any]:
     """Solve electron density from a line-ratio diagnostic.
 
-    Ion-name style:
-    ``calc_density('s_ii', line_flux_ratio=..., temperature=..., upper_levels=..., lower_levels=..., level_num=5)``.
+    Wavelength ratios may be supplied either with ``upper_wave``/``lower_wave``
+    or with a compact expression such as ``wave_ratio="6716/6731"``.
     """
 
     if nlevels is None:
@@ -126,31 +145,38 @@ def calc_density(
 
     if isinstance(ion_or_line_flux_ratio, str):
         ion_name = ion_or_line_flux_ratio
-        if line_flux_ratio is None or temperature is None or ((upper_levels is None or lower_levels is None) and (upper_wave is None or lower_wave is None)):
-            raise ValueError("Use calc_density('s_ii', line_flux_ratio=..., temperature=..., upper_levels/lower_levels=... or upper_wave/lower_wave=...).")
+        if line_flux_ratio is None or temperature is None or ((upper_levels is None or lower_levels is None) and (upper_wave is None or lower_wave is None) and wave_ratio is None):
+            raise ValueError("Use calc_density('s_ii', line_flux_ratio=..., temperature=..., upper_levels/lower_levels=..., upper_wave/lower_wave=..., or wave_ratio='6716/6731').")
         if elj_data is None or omij_data is None or aij_data is None:
             elj_data, omij_data, aij_data = _load_atomic_data(ion_name, level_num=nlevels, root=root)
-        if upper_levels is None and upper_wave is not None:
-            upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
-        if lower_levels is None and lower_wave is not None:
-            lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
     else:
         if line_flux_ratio is None:
             line_flux_ratio = ion_or_line_flux_ratio
 
+    if aij_data is not None and wave_ratio is not None and (upper_levels is None or lower_levels is None):
+        upper_levels, lower_levels = level_strings_from_wave_ratio(wave_ratio, aij_data, nlevels=nlevels)
     if aij_data is not None and upper_levels is None and upper_wave is not None:
         upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
     if aij_data is not None and lower_levels is None and lower_wave is not None:
         lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
     if line_flux_ratio is None or temperature is None or upper_levels is None or lower_levels is None:
-        raise ValueError("line_flux_ratio, temperature, and upper/lower levels or wavelengths are required.")
+        raise ValueError("line_flux_ratio, temperature, and upper/lower levels, wavelengths, or wave_ratio are required.")
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
     def f(ne):
         return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
 
-    return _solve_log_grid(f, dens_min, dens_max, float(line_flux_ratio))
+    value = _solve_log_grid(f, dens_min, dens_max, float(line_flux_ratio))
+    if return_info:
+        info: dict[str, Any] = {"value": value, "upper_levels": upper_levels, "lower_levels": lower_levels}
+        if wave_ratio is not None:
+            info["wave_ratio"] = wavelength_ratio_match_report(wave_ratio, aij_data, nlevels=nlevels)
+        elif upper_wave is not None or lower_wave is not None:
+            info["upper_matches"] = match_wavelengths_in_aij(upper_wave, aij_data, nlevels=nlevels) if upper_wave is not None else []
+            info["lower_matches"] = match_wavelengths_in_aij(lower_wave, aij_data, nlevels=nlevels) if lower_wave is not None else []
+        return info
+    return value
 
 
 def hbeta_emissivity_from_sh95(
@@ -259,7 +285,8 @@ def calc_abundance(
     level_num: int | None = None,
     root: str | None = None,
     rc_root: str | None = None,
-) -> float:
+    return_info: bool = False,
+) -> float | dict[str, Any]:
     """Estimate ionic abundance relative to H+ from a CEL/H-beta ratio.
 
     Ion-name style:
@@ -275,14 +302,18 @@ def calc_abundance(
             raise ValueError("Use calc_abundance('o_iii', temperature=..., density=..., line_flux=..., atomic_levels=... or wave=...).")
         if elj_data is None or omij_data is None or aij_data is None:
             elj_data, omij_data, aij_data = _load_atomic_data(ion_name, level_num=nlevels, root=root)
+        match_info = None
         if atomic_levels is None and wave is not None:
-            atomic_levels = levels_from_wavelengths(wave, aij_data, nlevels=nlevels)
+            match_info = match_wavelengths_in_aij(wave, aij_data, nlevels=nlevels)
+            atomic_levels = ",".join(f"{m['level1']},{m['level2']}" for m in match_info) + ("/" if match_info else "")
     else:
         if temperature is None:
             temperature = ion_or_temperature
 
+    match_info = locals().get("match_info", None)
     if aij_data is not None and atomic_levels is None and wave is not None:
-        atomic_levels = levels_from_wavelengths(wave, aij_data, nlevels=nlevels)
+        match_info = match_wavelengths_in_aij(wave, aij_data, nlevels=nlevels)
+        atomic_levels = ",".join(f"{m['level1']},{m['level2']}" for m in match_info) + ("/" if match_info else "")
     if temperature is None or density is None or line_flux is None or atomic_levels is None:
         raise ValueError("temperature, density, line_flux, and atomic_levels or wave are required.")
     if elj_data is None or omij_data is None or aij_data is None:
@@ -298,7 +329,10 @@ def calc_abundance(
     if not np.isfinite(j_hb) or j_hb <= 0:
         raise ValueError("A valid H-beta emissivity coefficient is required for abundance calculation.")
     ratio = float(line_flux) / float(hbeta_flux)
-    return float(ratio * j_hb / j_line) if j_line > 0 else np.nan
+    value = float(ratio * j_hb / j_line) if j_line > 0 else np.nan
+    if return_info:
+        return {"value": value, "atomic_levels": atomic_levels, "matches": match_info or [], "j_line": j_line, "j_hbeta": j_hb}
+    return value
 
 
 def print_ionic(

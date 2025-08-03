@@ -151,3 +151,5 @@ The recombination module now includes H I helpers: `rc.read_h_i_aeff()`, `rc.cal
 
 
 `ct.download_chianti("latest", overwrite=True)` replaces any existing CHIANTI database at the chosen destination; `ct.update_chianti()` is a convenience wrapper for updating to the latest saved release.
+
+- `temperature_density_abundance_examples.py` also demonstrates wavelength-ratio diagnostics such as `wave_ratio="(6731+6716)/4069"`, plus `ct.match_wavelength()` and `ct.match_wave_ratio()` reports.

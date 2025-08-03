@@ -329,6 +329,18 @@ temperature = ct.calc_temperature(
 )
 ```
 
+Compact wavelength-ratio expression:
+
+```python
+temperature = ct.calc_temperature(
+    "s_ii",
+    line_flux_ratio=10.753,
+    density=2550.0,
+    wave_ratio="(6731+6716)/4069",
+    level_num=5,
+)
+```
+
 ### Density diagnostic
 
 ```python
@@ -356,6 +368,18 @@ density = ct.calc_density(
 )
 ```
 
+Compact wavelength-ratio expression:
+
+```python
+density = ct.calc_density(
+    "s_ii",
+    line_flux_ratio=1.506,
+    temperature=7000.0,
+    wave_ratio="6731/6716",
+    level_num=5,
+)
+```
+
 ### CEL emissivity
 
 ```python
@@ -379,6 +403,21 @@ emis = ct.calc_emissivity(
     wave="5007",
     level_num=5,
 )
+```
+
+To see the matched transition, request metadata:
+
+```python
+info = ct.calc_emissivity(
+    "o_iii",
+    temperature=10000.0,
+    density=5000.0,
+    wave="5007",
+    level_num=5,
+    return_info=True,
+)
+print(info["value"])
+print(info["matches"])
 ```
 
 ### Level populations
@@ -436,7 +475,14 @@ abundance = ct.calc_abundance(
 
 
 The explicit level-string style remains available and is useful for fully
-controlled or ambiguous cases.
+controlled or ambiguous cases.  Wavelength matches can also be inspected
+directly:
+
+```python
+ct.match_wavelength("o_iii", 5007, level_num=5)
+ct.match_wavelengths("s_ii", "6731+6716", level_num=5)
+ct.match_wave_ratio("o_iii", "4363/(5007+4959)", level_num=5)
+```
 
 ### `print_ionic`
 
