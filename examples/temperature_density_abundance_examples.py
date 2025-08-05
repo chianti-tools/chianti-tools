@@ -37,6 +37,7 @@ def main() -> None:
     print("Electron Density:", density)
 
     # Check which transitions were matched by the wavelength shorthand.
+    ct.print_transition("s_ii", "6731+6716", level_num=5)
     print("S II 6731 match:", ct.match_wavelength("s_ii", 6731, level_num=5))
     print("S II density-ratio match:", ct.match_wave_ratio("s_ii", "6731/6716", level_num=5))
 
@@ -50,6 +51,41 @@ def main() -> None:
     )
     print("Emissivity(O III 5007):", emissivity_info["value"])
     print("O III 5007 match:", emissivity_info["matches"])
+
+    # Emissivity and ratio grids are useful for diagnostic plots.
+    emissivity_grid = ct.calc_emissivity_grid(
+        "o_iii",
+        temperature=np.linspace(8000.0, 12000.0, 3),
+        density=np.logspace(2.0, 4.0, 3),
+        wave="5007",
+        level_num=5,
+    )
+    print("Emissivity grid shape:", emissivity_grid.shape)
+
+    ratio_grid = ct.calc_ratio_grid(
+        "o_iii",
+        temperature=np.linspace(8000.0, 12000.0, 3),
+        density=np.logspace(2.0, 4.0, 3),
+        wave_ratio="4363/(5007+4959)",
+        level_num=5,
+    )
+    print("Ratio grid shape:", ratio_grid.shape)
+
+    # Cross temperature-density iteration, similar in spirit to PyNeb's
+    # getCrossTemDen workflow. Replace ratios with measured values.
+    cross = ct.calc_cross_temden(
+        temp_ion="o_iii",
+        temp_ratio=0.02,
+        temp_wave_ratio="4363/(5007+4959)",
+        dens_ion="s_ii",
+        dens_ratio=1.506,
+        dens_wave_ratio="6731/6716",
+        temperature_init=10000.0,
+        density_init=1000.0,
+        temp_level_num=5,
+        dens_level_num=5,
+    )
+    print("Cross diagnostic Te, ne:", cross)
 
     abundance = ct.calc_abundance(
         "o_iii",

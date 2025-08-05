@@ -484,6 +484,47 @@ ct.match_wavelengths("s_ii", "6731+6716", level_num=5)
 ct.match_wave_ratio("o_iii", "4363/(5007+4959)", level_num=5)
 ```
 
+
+Additional PyNeb-inspired helpers are available for safer wavelength matching,
+emissivity grids, ratio grids, and coupled temperature-density diagnostics:
+
+```python
+ct.print_transition("o_iii", "5007+4959", level_num=5)
+
+em_grid = ct.calc_emissivity_grid(
+    "o_iii",
+    temperature=np.linspace(8000.0, 12000.0, 25),
+    density=np.logspace(2.0, 5.0, 30),
+    wave="5007",
+    level_num=5,
+)
+
+ratio_grid = ct.calc_ratio_grid(
+    "o_iii",
+    temperature=np.linspace(8000.0, 12000.0, 25),
+    density=np.logspace(2.0, 5.0, 30),
+    wave_ratio="4363/(5007+4959)",
+    level_num=5,
+)
+
+Te, ne = ct.calc_cross_temden(
+    temp_ion="o_iii",
+    temp_ratio=0.02,
+    temp_wave_ratio="4363/(5007+4959)",
+    dens_ion="s_ii",
+    dens_ratio=1.506,
+    dens_wave_ratio="6731/6716",
+    temperature_init=10000.0,
+    density_init=1000.0,
+    temp_level_num=5,
+    dens_level_num=5,
+)
+```
+
+`ct.print_transition()` prints the selected transition, matched wavelength,
+wavelength offset, and A-value. `ct.calc_cross_temden()` iterates between a
+temperature diagnostic and a density diagnostic until both are self-consistent.
+
 ### `print_ionic`
 
 ```python

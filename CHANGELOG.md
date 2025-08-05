@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.62 — 2025-08-04
+
+- Added PyNeb-inspired CEL helpers: `ct.print_transition()`, `ct.calc_emissivity_grid()`, `ct.calc_ratio_grid()`, and `ct.calc_cross_temden()`.
+- Expanded `examples/temperature_density_abundance_examples.py` to demonstrate transition reporting, emissivity grids, ratio grids, and coupled temperature-density iteration.
+- Updated Markdown, Sphinx, and LaTeX user guides with the new helpers.
+
+
 ## v0.1.61 — 2025-08-03
 
 - Added explicit LaTeX user-guide examples for `wave_ratio=` in `ct.calc_temperature()` and `ct.calc_density()`.

@@ -14,6 +14,7 @@ from .emissivity import (
     level_strings_from_wave_ratio,
     wavelength_ratio_match_report,
     match_wavelengths_in_aij,
+    match_wave_ratio,
 )
 from .solver import HC_ERG_A, calc_crit_density, calc_populations
 
@@ -177,6 +178,90 @@ def calc_density(
             info["lower_matches"] = match_wavelengths_in_aij(lower_wave, aij_data, nlevels=nlevels) if lower_wave is not None else []
         return info
     return value
+
+
+
+
+def calc_cross_temden(
+    *,
+    temp_ion: str,
+    temp_ratio: float,
+    temp_wave_ratio: str,
+    dens_ion: str,
+    dens_ratio: float,
+    dens_wave_ratio: str,
+    temperature_init: float = 10000.0,
+    density_init: float = 1000.0,
+    temp_level_num: int | None = None,
+    dens_level_num: int | None = None,
+    level_num: int | None = None,
+    root: str | None = None,
+    temp_min: float = 100.0,
+    temp_max: float = 1.0e7,
+    dens_min: float = 1.0,
+    dens_max: float = 1.0e8,
+    max_iter: int = 20,
+    tol: float = 1.0e-3,
+    return_info: bool = False,
+) -> tuple[float, float] | dict[str, Any]:
+    """Iteratively solve a coupled temperature-density diagnostic pair.
+
+    This is a compact PyNeb-inspired helper.  At each iteration it solves the
+    temperature diagnostic using the current density, then solves the density
+    diagnostic using the updated temperature.  Wavelength ratios use the
+    chianti-tools expression syntax, for example ``"4363/(5007+4959)"`` and
+    ``"6731/6716"``.
+    """
+
+    if temp_level_num is None:
+        temp_level_num = level_num
+    if dens_level_num is None:
+        dens_level_num = level_num
+
+    T = float(temperature_init)
+    ne = float(density_init)
+    history: list[dict[str, float]] = []
+    converged = False
+    for iteration in range(1, int(max_iter) + 1):
+        new_T = float(calc_temperature(
+            temp_ion,
+            line_flux_ratio=float(temp_ratio),
+            density=ne,
+            wave_ratio=temp_wave_ratio,
+            level_num=temp_level_num,
+            root=root,
+            temp_min=temp_min,
+            temp_max=temp_max,
+        ))
+        new_ne = float(calc_density(
+            dens_ion,
+            line_flux_ratio=float(dens_ratio),
+            temperature=new_T,
+            wave_ratio=dens_wave_ratio,
+            level_num=dens_level_num,
+            root=root,
+            dens_min=dens_min,
+            dens_max=dens_max,
+        ))
+        dT = abs(new_T - T) / max(abs(T), 1.0)
+        dne = abs(new_ne - ne) / max(abs(ne), 1.0)
+        history.append({"iteration": float(iteration), "temperature": new_T, "density": new_ne, "rel_delta_temperature": dT, "rel_delta_density": dne})
+        T, ne = new_T, new_ne
+        if max(dT, dne) <= float(tol):
+            converged = True
+            break
+
+    if return_info:
+        return {
+            "temperature": T,
+            "density": ne,
+            "converged": converged,
+            "iterations": len(history),
+            "history": history,
+            "temperature_match": match_wave_ratio(temp_ion, temp_wave_ratio, level_num=temp_level_num, root=root),
+            "density_match": match_wave_ratio(dens_ion, dens_wave_ratio, level_num=dens_level_num, root=root),
+        }
+    return T, ne
 
 
 def hbeta_emissivity_from_sh95(

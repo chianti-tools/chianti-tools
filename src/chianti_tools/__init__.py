@@ -50,8 +50,8 @@ from .io import (
 )
 
 from .solver import calc_populations, calc_crit_density
-from .emissivity import calc_emissivity, match_wavelength, match_wavelengths, match_wave_ratio
-from .diagnostics import calc_temperature, calc_density, calc_abundance, print_ionic
+from .emissivity import calc_emissivity, calc_emissivity_grid, calc_ratio_grid, print_transition, match_wavelength, match_wavelengths, match_wave_ratio
+from .diagnostics import calc_temperature, calc_density, calc_cross_temden, calc_abundance, print_ionic
 from .rc import download_rc, bundled_rc_path, get_rc_root, set_rc_root, prompt_download_rc_if_missing, read_h_i_aeff, read_he_i_aeff, read_he_i_wavelengths, he_i_wavelength_to_linenum
 from .rc import get_h_i_wavelengths, available_h_i_wavelengths, get_h_i_energies, available_h_i_energies, h_i_wavelength_to_transition, calc_emiss_h_i_rl, calc_emiss_h_beta, calc_emiss_h_alpha
 from .rc import get_he_i_wavelengths, available_he_i_wavelengths, get_he_i_energies, available_he_i_energies, get_he_ii_wavelengths, available_he_ii_wavelengths, get_he_ii_energies, available_he_ii_energies, he_ii_wavelength_to_transition, read_he_ii_line_data
@@ -63,7 +63,7 @@ from .rc import calc_emiss_o_ii_rl, calc_abund_o_ii_rl, calc_emiss_ne_ii_rl, cal
 from .rc import calc_emiss_rl, calc_abund_rl, get_rl_wavelengths, get_rel_wavelengths, available_rl_wavelengths, get_rl_energies, available_rl_energies
 from .ext import redlaw, redlaw_ccm, redlaw_gal, deredden_flux, deredden_relflux
 
-__version__ = "0.1.61"
+__version__ = "0.1.62"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
@@ -120,11 +120,15 @@ __all__ = [
     "calc_populations",
     "calc_crit_density",
     "calc_emissivity",
+    "calc_emissivity_grid",
+    "calc_ratio_grid",
+    "print_transition",
     "match_wavelength",
     "match_wavelengths",
     "match_wave_ratio",
     "calc_temperature",
     "calc_density",
+    "calc_cross_temden",
     "calc_abundance",
     "print_ionic",
     "download_rc",

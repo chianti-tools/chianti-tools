@@ -393,6 +393,166 @@ def match_wave_ratio(
     aij_data = io.read_aij(ion, root=root, level_num=nlevels)
     return wavelength_ratio_match_report(expression, aij_data, nlevels=nlevels)
 
+
+
+
+def print_transition(
+    ion: str,
+    wave,
+    *,
+    level_num: int | None = None,
+    nlevels: int | None = None,
+    root: str | None = None,
+    max_delta: float | None = None,
+) -> list[dict[str, Any]]:
+    """Print nearest CHIANTI transition match(es) for wavelength(s).
+
+    This is a human-readable wrapper around :func:`match_wavelengths`.  The
+    input wavelength(s) are interpreted as Angstrom and may be supplied as a
+    number, a sequence, or a simple expression such as ``"5007+4959"``.
+    The list of match dictionaries is returned so the function can also be
+    used in scripts.
+    """
+
+    matches = match_wavelengths(
+        ion,
+        wave,
+        level_num=level_num,
+        nlevels=nlevels,
+        root=root,
+        max_delta=max_delta,
+    )
+    print(f"{ion}: wavelength transition match")
+    for m in matches:
+        print(
+            "  input {target:g} A -> matched {matched:.4f} A; "
+            "transition {upper}->{lower}; delta={delta:+.4g} A".format(
+                target=float(m.get("target_wavelength", np.nan)),
+                matched=float(m.get("matched_wavelength", np.nan)),
+                upper=int(m.get("level2")),
+                lower=int(m.get("level1")),
+                delta=float(m.get("delta_wavelength", np.nan)),
+            )
+        )
+        if "a_value" in m:
+            print(f"    A-value = {float(m['a_value']):.6e} s^-1")
+    return matches
+
+
+def _load_ion_data_for_emissivity(ion: str, *, level_num: int | None = None, nlevels: int | None = None, root: str | None = None):
+    """Load level, collision, and radiative data for grid calculations."""
+
+    if nlevels is None:
+        nlevels = level_num
+    from . import io
+    elj_data = io.read_elj(ion, root=root, level_num=nlevels)
+    aij_data = io.read_aij(ion, root=root, level_num=nlevels)
+    omij_data = io.read_omij(ion, root=root, level_num=nlevels)
+    return elj_data, omij_data, aij_data
+
+
+def calc_emissivity_grid(
+    ion: str,
+    *,
+    temperature,
+    density,
+    atomic_levels: str | Sequence[int] | None = None,
+    wave: str | float | Sequence[float] | None = None,
+    level_num: int | None = None,
+    nlevels: int | None = None,
+    root: str | None = None,
+    return_info: bool = False,
+) -> np.ndarray | dict[str, Any]:
+    """Return a temperature-density grid of CEL emissivity coefficients.
+
+    Parameters are the same as :func:`calc_emissivity`, but ``temperature`` and
+    ``density`` may be scalars or arrays.  The returned array has shape
+    ``(len(temperature), len(density))`` after applying ``np.atleast_1d``.
+    """
+
+    if nlevels is None:
+        nlevels = level_num
+    temps = np.atleast_1d(np.asarray(temperature, dtype=float))
+    dens = np.atleast_1d(np.asarray(density, dtype=float))
+    elj_data, omij_data, aij_data = _load_ion_data_for_emissivity(ion, nlevels=nlevels, root=root)
+    match_info = []
+    if atomic_levels is None and wave is not None:
+        match_info = match_wavelengths_in_aij(wave, aij_data, nlevels=nlevels)
+        atomic_levels = ",".join(f"{m['level1']},{m['level2']}" for m in match_info) + ("/" if match_info else "")
+    if atomic_levels is None:
+        raise ValueError("atomic_levels or wave is required for calc_emissivity_grid.")
+    grid = np.empty((temps.size, dens.size), dtype=float)
+    for i, T in enumerate(temps):
+        for j, ne in enumerate(dens):
+            grid[i, j] = _calc_emissivity_from_data(float(T), float(ne), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+    if return_info:
+        return {
+            "value": grid,
+            "temperature": temps,
+            "density": dens,
+            "atomic_levels": atomic_levels,
+            "matches": match_info,
+        }
+    return grid
+
+
+def calc_ratio_grid(
+    ion: str,
+    *,
+    temperature,
+    density,
+    wave_ratio: str | None = None,
+    upper_levels: str | Sequence[int] | None = None,
+    lower_levels: str | Sequence[int] | None = None,
+    upper_wave: str | float | Sequence[float] | None = None,
+    lower_wave: str | float | Sequence[float] | None = None,
+    level_num: int | None = None,
+    nlevels: int | None = None,
+    root: str | None = None,
+    return_info: bool = False,
+) -> np.ndarray | dict[str, Any]:
+    """Return a temperature-density grid for a CEL line-ratio diagnostic.
+
+    The ratio can be supplied with explicit level strings, separate wavelength
+    groups, or a compact expression such as ``"4363/(5007+4959)"``.
+    """
+
+    if nlevels is None:
+        nlevels = level_num
+    temps = np.atleast_1d(np.asarray(temperature, dtype=float))
+    dens = np.atleast_1d(np.asarray(density, dtype=float))
+    elj_data, omij_data, aij_data = _load_ion_data_for_emissivity(ion, nlevels=nlevels, root=root)
+    match_info = None
+    if wave_ratio is not None:
+        upper_levels, lower_levels = level_strings_from_wave_ratio(wave_ratio, aij_data, nlevels=nlevels)
+        match_info = wavelength_ratio_match_report(wave_ratio, aij_data, nlevels=nlevels)
+    else:
+        if upper_levels is None and upper_wave is not None:
+            upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
+        if lower_levels is None and lower_wave is not None:
+            lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
+        if upper_wave is not None or lower_wave is not None:
+            match_info = {
+                "numerator_matches": match_wavelengths_in_aij(upper_wave, aij_data, nlevels=nlevels) if upper_wave is not None else [],
+                "denominator_matches": match_wavelengths_in_aij(lower_wave, aij_data, nlevels=nlevels) if lower_wave is not None else [],
+            }
+    if upper_levels is None or lower_levels is None:
+        raise ValueError("wave_ratio, upper/lower levels, or upper/lower wavelengths are required for calc_ratio_grid.")
+    grid = np.empty((temps.size, dens.size), dtype=float)
+    for i, T in enumerate(temps):
+        for j, ne in enumerate(dens):
+            grid[i, j] = line_ratio(float(T), float(ne), upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+    if return_info:
+        return {
+            "value": grid,
+            "temperature": temps,
+            "density": dens,
+            "upper_levels": upper_levels,
+            "lower_levels": lower_levels,
+            "matches": match_info,
+        }
+    return grid
+
 def calc_emissivity(
     ion_or_temperature=None,
     temperature: float | None = None,
