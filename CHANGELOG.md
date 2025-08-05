@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.1.64 — 2025-08-05
+
+- Updated the cross temperature-density examples to use a more typical [O III] diagnostic ratio, `temp_ratio=0.01`, for `ct.calc_cross_temden(...)`.
+- Updated the example script and Markdown, Sphinx, and LaTeX user guides accordingly.
+
+
 ## v0.1.63 — 2025-08-04
 
 - Commented example `ct.set_root(...)` and `rc.set_rc_root(...)` calls so examples no longer overwrite saved datapath settings by default.

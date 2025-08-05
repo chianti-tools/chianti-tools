@@ -76,7 +76,7 @@ def main() -> None:
     # getCrossTemDen workflow. Replace ratios with measured values.
     cross = ct.calc_cross_temden(
         temp_ion="o_iii",
-        temp_ratio=0.02,
+        temp_ratio=0.01,
         temp_wave_ratio="4363/(5007+4959)",
         dens_ion="s_ii",
         dens_ratio=1.506,
