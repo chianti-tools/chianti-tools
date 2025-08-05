@@ -124,7 +124,8 @@ def _print_array_comparison(title: str, ct_values: Iterable[float], pn_values: I
 def main() -> None:
     root = os.environ.get("CHIANTI_ROOT")
     if root:
-        ct.set_root(root)
+        # ct.set_root(root)  # Optional: uncomment to override saved datapath.
+        pass  # use saved datapath; uncomment the line above to override for this run
     else:
         found = ct.get_root()
         root = str(found) if found is not None else None

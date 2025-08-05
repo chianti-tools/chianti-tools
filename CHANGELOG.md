@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.63 — 2025-08-04
+
+- Commented example `ct.set_root(...)` and `rc.set_rc_root(...)` calls so examples no longer overwrite saved datapath settings by default.
+- Improved `ct.calc_cross_temden(...)` by pre-loading atomic data once per ion and choosing the diagnostic root closest to the current iteration. This avoids spurious very-low-temperature roots in coupled diagnostics such as `[N II] 5755/6548` with `[S II] 6731/6716` and makes the helper faster.
+- Added internal solver guess support for temperature and density diagnostics used by the cross-diagnostic iteration.
+
+
 ## v0.1.62 — 2025-08-04
 
 - Added PyNeb-inspired CEL helpers: `ct.print_transition()`, `ct.calc_emissivity_grid()`, `ct.calc_ratio_grid()`, and `ct.calc_cross_temden()`.

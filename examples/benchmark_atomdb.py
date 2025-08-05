@@ -100,7 +100,8 @@ BANDS = ["XRAY_0p5_2p0", "XRAY_0p6_1p0"]
 def require_optional_inputs():
     root = os.environ.get("CHIANTI_ROOT")
     if root:
-        ct.set_root(root)
+        # ct.set_root(root)  # Optional: uncomment to override saved datapath.
+        pass  # use saved datapath; uncomment the line above to override for this run
     else:
         found = ct.get_root()
         root = str(found) if found is not None else None
@@ -201,7 +202,7 @@ def print_coeff_block(label, coeff, pop_coeff, direct_coeff, eps, ratio_label, r
 
 def main() -> int:
     root, pyatomdb = require_optional_inputs()
-    ct.set_root(root)
+    # ct.set_root(root)  # Optional: uncomment to override saved datapath.
 
     temperature = float(os.environ.get("XRAY_BENCH_T", "3000000.0"))
     ne = float(os.environ.get("XRAY_BENCH_NE", "1.0"))

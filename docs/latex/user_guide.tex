@@ -504,7 +504,7 @@ Te, ne = ct.calc_cross_temden(
 )
 \end{lstlisting}
 
-\texttt{ct.print\_transition()} prints the selected transition, matched wavelength, wavelength offset, and A-value. \texttt{ct.calc\_cross\_temden()} iterates between a temperature diagnostic and a density diagnostic until both are self-consistent.
+\texttt{ct.print\_transition()} prints the selected transition, matched wavelength, wavelength offset, and A-value. \texttt{ct.calc\_cross\_temden()} iterates between a temperature diagnostic and a density diagnostic until both are self-consistent. It pre-loads atomic data once per ion and chooses the diagnostic root closest to the current iteration, avoiding spurious low-temperature roots in coupled nebular diagnostics such as [N II] 5755/6548 with [S II] 6731/6716.
 
 \subsection{\texttt{print\_ionic}}
 

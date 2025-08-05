@@ -15,8 +15,9 @@ from chianti_tools import rc
 
 
 def main() -> None:
-    ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti"))
-    rc.set_rc_root(os.environ.get("RC_ROOT", "../rc_data"))
+    # ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti"))  # Optional: uncomment to override saved datapath.
+    pass  # use saved datapath; uncomment the line above to override for this run
+    # rc.set_rc_root(os.environ.get("RC_ROOT", "../rc_data"))  # Optional: uncomment to override saved datapath.
 
     temperature = ct.calc_temperature(
         "s_ii",

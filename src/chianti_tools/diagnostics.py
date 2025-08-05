@@ -19,16 +19,18 @@ from .emissivity import (
 from .solver import HC_ERG_A, calc_crit_density, calc_populations
 
 
-def _solve_log_grid(func, lo: float, hi: float, target: float, n_iter: int = 80) -> float:
+def _solve_log_grid(func, lo: float, hi: float, target: float, n_iter: int = 80, guess: float | None = None) -> float:
     xs = np.logspace(np.log10(lo), np.log10(hi), 200)
     ys = np.array([func(x) for x in xs], dtype=float) - target
     ok = np.isfinite(ys)
     xs, ys = xs[ok], ys[ok]
     if len(xs) < 2:
         return np.nan
+    roots: list[float] = []
     for i in range(len(xs) - 1):
         if ys[i] == 0:
-            return float(xs[i])
+            roots.append(float(xs[i]))
+            continue
         if ys[i] * ys[i + 1] <= 0:
             a, b = float(xs[i]), float(xs[i + 1])
             fa = float(ys[i])
@@ -40,8 +42,23 @@ def _solve_log_grid(func, lo: float, hi: float, target: float, n_iter: int = 80)
                 else:
                     a = m
                     fa = fm
-            return float((a * b) ** 0.5)
-    return float(xs[int(np.nanargmin(np.abs(ys)))])
+            roots.append(float((a * b) ** 0.5))
+    if roots:
+        if guess is not None and np.isfinite(guess) and guess > 0:
+            lg = np.log10(float(guess))
+            return float(min(roots, key=lambda r: abs(np.log10(r) - lg)))
+        return float(roots[0])
+    idx = int(np.nanargmin(np.abs(ys)))
+    if guess is not None and np.isfinite(guess) and guess > 0:
+        # If no crossing is bracketed, search a narrow neighborhood around the
+        # supplied guess first.  This is useful for cross diagnostics where very
+        # low-temperature extrapolation artifacts can otherwise dominate.
+        lg = np.log10(float(guess))
+        mask = np.abs(np.log10(xs) - lg) <= 1.0
+        if np.any(mask):
+            loc = np.nanargmin(np.abs(ys[mask]))
+            return float(xs[mask][int(loc)])
+    return float(xs[idx])
 
 
 def _load_atomic_data(ion_name: str, level_num: int | None = None, root: str | None = None):
@@ -65,6 +82,7 @@ def calc_temperature(
     omij_data: dict[str, Any] | None = None,
     aij_data: dict[str, Any] | None = None,
     temp_min: float = 100.0,
+    temperature_guess: float | None = None,
     temp_max: float = 1.0e7,
     nlevels: int | None = None,
     level_num: int | None = None,
@@ -104,7 +122,7 @@ def calc_temperature(
     def f(T):
         return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
 
-    value = _solve_log_grid(f, temp_min, temp_max, float(line_flux_ratio))
+    value = _solve_log_grid(f, temp_min, temp_max, float(line_flux_ratio), guess=temperature_guess)
     if return_info:
         info: dict[str, Any] = {"value": value, "upper_levels": upper_levels, "lower_levels": lower_levels}
         if wave_ratio is not None:
@@ -130,6 +148,7 @@ def calc_density(
     aij_data: dict[str, Any] | None = None,
     dens_min: float = 1.0,
     dens_max: float = 1.0e8,
+    density_guess: float | None = None,
     nlevels: int | None = None,
     level_num: int | None = None,
     root: str | None = None,
@@ -168,7 +187,7 @@ def calc_density(
     def f(ne):
         return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
 
-    value = _solve_log_grid(f, dens_min, dens_max, float(line_flux_ratio))
+    value = _solve_log_grid(f, dens_min, dens_max, float(line_flux_ratio), guess=density_guess)
     if return_info:
         info: dict[str, Any] = {"value": value, "upper_levels": upper_levels, "lower_levels": lower_levels}
         if wave_ratio is not None:
@@ -196,7 +215,7 @@ def calc_cross_temden(
     dens_level_num: int | None = None,
     level_num: int | None = None,
     root: str | None = None,
-    temp_min: float = 100.0,
+    temp_min: float = 500.0,
     temp_max: float = 1.0e7,
     dens_min: float = 1.0,
     dens_max: float = 1.0e8,
@@ -206,11 +225,15 @@ def calc_cross_temden(
 ) -> tuple[float, float] | dict[str, Any]:
     """Iteratively solve a coupled temperature-density diagnostic pair.
 
-    This is a compact PyNeb-inspired helper.  At each iteration it solves the
-    temperature diagnostic using the current density, then solves the density
-    diagnostic using the updated temperature.  Wavelength ratios use the
-    chianti-tools expression syntax, for example ``"4363/(5007+4959)"`` and
-    ``"6731/6716"``.
+    This compact PyNeb-inspired helper solves a temperature diagnostic and a
+    density diagnostic until both are self-consistent.  It pre-loads the atomic
+    data once and, at each step, chooses the diagnostic root closest to the
+    current iterate.  That avoids spurious very-low-temperature roots that can
+    appear when line ratios are extrapolated outside the physically useful
+    nebular range.
+
+    Wavelength ratios use the chianti-tools expression syntax, for example
+    ``"5755/6548"``, ``"4363/(5007+4959)"``, and ``"6731/6716"``.
     """
 
     if temp_level_num is None:
@@ -218,30 +241,41 @@ def calc_cross_temden(
     if dens_level_num is None:
         dens_level_num = level_num
 
+    temp_elj, temp_omij, temp_aij = _load_atomic_data(temp_ion, level_num=temp_level_num, root=root)
+    dens_elj, dens_omij, dens_aij = _load_atomic_data(dens_ion, level_num=dens_level_num, root=root)
+    temp_upper, temp_lower = level_strings_from_wave_ratio(temp_wave_ratio, temp_aij, nlevels=temp_level_num)
+    dens_upper, dens_lower = level_strings_from_wave_ratio(dens_wave_ratio, dens_aij, nlevels=dens_level_num)
+
     T = float(temperature_init)
     ne = float(density_init)
     history: list[dict[str, float]] = []
     converged = False
     for iteration in range(1, int(max_iter) + 1):
         new_T = float(calc_temperature(
-            temp_ion,
             line_flux_ratio=float(temp_ratio),
             density=ne,
-            wave_ratio=temp_wave_ratio,
-            level_num=temp_level_num,
-            root=root,
+            upper_levels=temp_upper,
+            lower_levels=temp_lower,
+            elj_data=temp_elj,
+            omij_data=temp_omij,
+            aij_data=temp_aij,
+            nlevels=temp_level_num,
             temp_min=temp_min,
             temp_max=temp_max,
+            temperature_guess=T,
         ))
         new_ne = float(calc_density(
-            dens_ion,
             line_flux_ratio=float(dens_ratio),
             temperature=new_T,
-            wave_ratio=dens_wave_ratio,
-            level_num=dens_level_num,
-            root=root,
+            upper_levels=dens_upper,
+            lower_levels=dens_lower,
+            elj_data=dens_elj,
+            omij_data=dens_omij,
+            aij_data=dens_aij,
+            nlevels=dens_level_num,
             dens_min=dens_min,
             dens_max=dens_max,
+            density_guess=ne,
         ))
         dT = abs(new_T - T) / max(abs(T), 1.0)
         dne = abs(new_ne - ne) / max(abs(ne), 1.0)
@@ -258,11 +292,12 @@ def calc_cross_temden(
             "converged": converged,
             "iterations": len(history),
             "history": history,
-            "temperature_match": match_wave_ratio(temp_ion, temp_wave_ratio, level_num=temp_level_num, root=root),
-            "density_match": match_wave_ratio(dens_ion, dens_wave_ratio, level_num=dens_level_num, root=root),
+            "temperature_levels": {"upper_levels": temp_upper, "lower_levels": temp_lower},
+            "density_levels": {"upper_levels": dens_upper, "lower_levels": dens_lower},
+            "temperature_match": wavelength_ratio_match_report(temp_wave_ratio, temp_aij, nlevels=temp_level_num),
+            "density_match": wavelength_ratio_match_report(dens_wave_ratio, dens_aij, nlevels=dens_level_num),
         }
     return T, ne
-
 
 def hbeta_emissivity_from_sh95(
     h_i_aeff_data: Any,

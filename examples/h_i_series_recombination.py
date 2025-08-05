@@ -18,7 +18,8 @@ from chianti_tools import rc
 def maybe_set_rc_root_from_env() -> None:
     root = os.environ.get("RC_ROOT")
     if root:
-        rc.set_rc_root(root)
+        # rc.set_rc_root(root)  # Optional: uncomment to override saved datapath.
+        pass  # use saved datapath; uncomment the line above to override for this run
 
 
 def main() -> None:

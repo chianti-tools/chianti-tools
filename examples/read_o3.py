@@ -9,7 +9,8 @@ import chianti_tools as ct
 
 
 def main() -> None:
-    ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti"))
+    # ct.set_root(os.environ.get("CHIANTI_ROOT", "../chianti"))  # Optional: uncomment to override saved datapath.
+    pass  # use saved datapath; uncomment the line above to override for this run
 
     elj = ct.read_elj("o_iii", level_num=6)
     print("J values:", elj["j_v"])

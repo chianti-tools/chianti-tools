@@ -231,7 +231,7 @@ def chiantipy_to_nebular_coeff(emiss_chiantipy: float, density: float) -> float:
 
 def main() -> int:
     chianti_root = require_xuvtop()
-    ct.set_root(chianti_root)
+    # ct.set_root(chianti_root)  # Optional: uncomment to override saved datapath.
     print(f"CHIANTI root: {chianti_root}")
 
     # chianti-tools values.
@@ -242,6 +242,7 @@ def main() -> int:
         upper_levels="1,2,1,3/",
         lower_levels="1,5/",
         level_num=5,
+        root=chianti_root,
     )
     ct_ne = ct.calc_density(
         "s_ii",
@@ -250,6 +251,7 @@ def main() -> int:
         upper_levels="1,2/",
         lower_levels="1,3/",
         level_num=5,
+        root=chianti_root,
     )
     ct_o3 = ct.calc_emissivity(
         "o_iii",
@@ -257,12 +259,13 @@ def main() -> int:
         density=np.float64(5000.0),
         atomic_levels="3,4/",
         level_num=5,
+        root=chianti_root,
     )
     ct_pop = ct.calc_populations(
-        "s_ii", temperature=np.float64(10000.0), density=np.float64(1000.0), level_num=5
+        "s_ii", temperature=np.float64(10000.0), density=np.float64(1000.0), level_num=5, root=chianti_root
     )
     ct_ncrit = ct.calc_crit_density(
-        "s_ii", temperature=np.float64(10000.0), level_num=5
+        "s_ii", temperature=np.float64(10000.0), level_num=5, root=chianti_root
     )
 
     # ChiantiPy values.

@@ -51,7 +51,9 @@ def test_cross_temden_api_with_monkeypatch(monkeypatch):
 
     monkeypatch.setattr(ct.diagnostics, "calc_temperature", fake_temp)
     monkeypatch.setattr(ct.diagnostics, "calc_density", fake_dens)
-    monkeypatch.setattr(ct.diagnostics, "match_wave_ratio", lambda *a, **k: {"expression": a[1]})
+    monkeypatch.setattr(ct.diagnostics, "_load_atomic_data", lambda *a, **k: ({}, {}, {}))
+    monkeypatch.setattr(ct.diagnostics, "level_strings_from_wave_ratio", lambda *a, **k: ("1,2/", "1,3/"))
+    monkeypatch.setattr(ct.diagnostics, "wavelength_ratio_match_report", lambda *a, **k: {"expression": a[0]})
 
     info = ct.calc_cross_temden(
         temp_ion="o_iii",

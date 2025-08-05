@@ -13,9 +13,11 @@ def main() -> None:
     rc_root = os.environ.get("RC_ROOT")
 
     if chianti_root:
-        ct.set_root(chianti_root)
+        # ct.set_root(chianti_root)  # Optional: uncomment to override saved datapath.
+        pass  # use saved datapath; uncomment the line above to override for this run
     if rc_root:
-        rc.set_rc_root(rc_root)
+        # rc.set_rc_root(rc_root)  # Optional: uncomment to override saved datapath.
+        pass  # use saved datapath; uncomment the line above to override for this run
 
     print("CHIANTI root:", ct.get_root())
     print("rc_data root:", rc.get_rc_root())

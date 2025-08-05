@@ -10,7 +10,7 @@ data first with:
 or set an external rc_data path with:
 
     from chianti_tools import rc
-    rc.set_rc_root("/path/to/rc_data")
+    # rc.set_rc_root("/path/to/rc_data")  # Optional: uncomment to override saved datapath.
 """
 
 from __future__ import annotations

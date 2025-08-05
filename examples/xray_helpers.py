@@ -31,7 +31,8 @@ oxygen_ion_fraction = 0.3605325
 def demo_chianti_line_helpers():
     root = os.environ.get("XUVTOP") or os.environ.get("CHIANTI_ROOT")
     if root:
-        ct.set_root(root)
+        # ct.set_root(root)  # Optional: uncomment to override saved datapath.
+        pass  # use saved datapath; uncomment the line above to override for this run
 
     # O VIII Ly-alpha components using CHIANTI 1-based lower/upper level pairs.
     pairs = [(1, 3, 18.9725), (1, 4, 18.9671)]

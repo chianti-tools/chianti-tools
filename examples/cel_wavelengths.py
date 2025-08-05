@@ -11,7 +11,8 @@ import chianti_tools as ct
 
 
 if "CHIANTI_ROOT" in os.environ:
-    ct.set_root(os.environ["CHIANTI_ROOT"])
+    # ct.set_root(os.environ["CHIANTI_ROOT"])  # Optional: uncomment to override saved datapath.
+    pass  # use saved datapath; uncomment the line above to override for this run
 
 ion = "o_iii"
 
