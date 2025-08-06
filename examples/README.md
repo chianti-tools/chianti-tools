@@ -35,6 +35,7 @@ python examples/atomneb_compatible_omij.py
 python examples/equib_like_diagnostics.py
 python examples/temperature_density_abundance_examples.py
 python examples/diagnostics_o3.py
+python examples/diagnostic_grid_plot.py
 ```
 
 `temperature_density_abundance_examples.py` is the simplest diagnostic workflow.
@@ -46,6 +47,10 @@ It uses the compact ion-name API and wavelength-based shorthand, for example
 You do not need to manually call `ct.read_elj`, `ct.read_aij`, `ct.read_omij`,
 or `rc.read_h_i_aeff` for this common use case; those explicit-data calls remain
 available for advanced workflows.
+
+`diagnostic_grid_plot.py` is an optional Matplotlib example (`pip install matplotlib` or `pip install chianti-tools[plot]`). It uses
+`ct.calc_ratio_grid()` to plot contour diagrams for `[O III] 4363/(5007+4959)`
+and `[S II] 6731/6716`, then writes `diagnostic_grid_plot.png`.
 
 ## Recombination lines
 

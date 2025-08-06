@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.65 — 2025-08-06
+
+- Added optional plotting example `examples/diagnostic_grid_plot.py`.
+- The example uses `ct.calc_ratio_grid()` with Matplotlib to plot contour diagrams for `[O III] 4363/(5007+4959)` and `[S II] 6731/6716`.
+- Updated README, examples README, and Markdown/Sphinx/LaTeX user guides to mention the plotting example.
+
+
 ## v0.1.64 — 2025-08-05
 
 - Updated the cross temperature-density examples to use a more typical [O III] diagnostic ratio, `temp_ratio=0.01`, for `ct.calc_cross_temden(...)`.
@@ -34,14 +41,14 @@
 - Updated `examples/temperature_density_abundance_examples.py` and user-guide examples to show expression-based diagnostics and match reports.
 
 
-## v0.1.59 — 2026-08-02
+## v0.1.59 — 2025-08-02
 
 - Reorganized wavelength-based CEL examples in the Markdown, Sphinx, and LaTeX user guides so they appear inside the relevant Temperature, Density, Emissivity, and CEL Ionic Abundance subsections.
 - Removed the standalone "Wavelength-based diagnostics and emissivities" section from the user guides.
 - Fixed LaTeX typos in the wavelength-based diagnostics block, including the malformed `\begin{lstlisting}` and stray `oindent` text.
 
 
-## v0.1.58 — 2026-08-01
+## v0.1.58 — 2025-08-01
 
 - Added wavelength-based CEL diagnostic and emissivity shortcuts.
 - `ct.calc_temperature()` and `ct.calc_density()` now accept `upper_wave=` and `lower_wave=` wavelength expressions such as `"6731+6716"` and `"4069"`.
@@ -64,7 +71,7 @@
 - Exported `update_chianti` from the top-level `chianti_tools` namespace.
 
 
-## v0.1.55 — 2026-07-29
+## v0.1.55 — 2025-07-29
 
 - Removed redundant unversioned Cloudy validation compatibility files; the package now keeps only versioned Cloudy 17.02 and Cloudy 25.00 selected-line tables.
 - Updated the LaTeX guide to allow long paths and code-like filenames to break cleanly in generated PDFs using path-aware wrapping.

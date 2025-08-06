@@ -528,6 +528,16 @@ It pre-loads atomic data once per ion and chooses the diagnostic root closest to
 the current iteration, which avoids spurious low-temperature roots in coupled
 nebular diagnostics such as `[N II] 5755/6548` with `[S II] 6731/6716`.
 
+Optional diagnostic-grid plotting example:
+
+```bash
+python examples/diagnostic_grid_plot.py
+```
+
+`diagnostic_grid_plot.py` requires Matplotlib (for example, `pip install matplotlib` or `pip install chianti-tools[plot]`) and uses `ct.calc_ratio_grid()`
+to make contour plots for `[O III] 4363/(5007+4959)` and `[S II] 6731/6716`.
+It writes `diagnostic_grid_plot.png` in the current working directory.
+
 ### `print_ionic`
 
 ```python

@@ -506,6 +506,14 @@ Te, ne = ct.calc_cross_temden(
 
 \texttt{ct.print\_transition()} prints the selected transition, matched wavelength, wavelength offset, and A-value. \texttt{ct.calc\_cross\_temden()} iterates between a temperature diagnostic and a density diagnostic until both are self-consistent. It pre-loads atomic data once per ion and chooses the diagnostic root closest to the current iteration, avoiding spurious low-temperature roots in coupled nebular diagnostics such as [N II] 5755/6548 with [S II] 6731/6716.
 
+Optional diagnostic-grid plotting example:
+
+\begin{lstlisting}[style=ctpython]
+python examples/diagnostic_grid_plot.py
+\end{lstlisting}
+
+\texttt{diagnostic\_grid\_plot.py} requires Matplotlib, for example \texttt{pip install matplotlib} or \texttt{pip install chianti-tools[plot]}, and uses \texttt{ct.calc\_ratio\_grid()} to make contour plots for [O III] 4363/(5007+4959) and [S II] 6731/6716. It writes \texttt{diagnostic\_grid\_plot.png} in the current working directory.
+
 \subsection{\texttt{print\_ionic}}
 
 \begin{lstlisting}[style=ctpython]
