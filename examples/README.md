@@ -49,8 +49,9 @@ or `rc.read_h_i_aeff` for this common use case; those explicit-data calls remain
 available for advanced workflows.
 
 `diagnostic_grid_plot.py` is an optional Matplotlib example (`pip install matplotlib` or `pip install chianti-tools[plot]`). It uses
-`ct.calc_ratio_grid()` to plot contour diagrams for `[O III] 4363/(5007+4959)`
-and `[S II] 6731/6716`, then writes `diagnostic_grid_plot.png`.
+`ct.calc_ratio_grid()` to make PyNeb-style diagnostic diagrams for
+`log10([O III] 4363/(5007+4959))` and `log10([S II] 6731/6716)`, with
+`log10(ne)` on the x-axis and `Te` on the y-axis, then writes `diagnostic_grid_plot.png`.
 
 ## Recombination lines
 

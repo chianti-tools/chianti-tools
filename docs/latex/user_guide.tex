@@ -512,7 +512,7 @@ Optional diagnostic-grid plotting example:
 python examples/diagnostic_grid_plot.py
 \end{lstlisting}
 
-\texttt{diagnostic\_grid\_plot.py} requires Matplotlib, for example \texttt{pip install matplotlib} or \texttt{pip install chianti-tools[plot]}, and uses \texttt{ct.calc\_ratio\_grid()} to make contour plots for [O III] 4363/(5007+4959) and [S II] 6731/6716. It writes \texttt{diagnostic\_grid\_plot.png} in the current working directory.
+\texttt{diagnostic\_grid\_plot.py} requires Matplotlib, for example \texttt{pip install matplotlib} or \texttt{pip install chianti-tools[plot]}, and uses \texttt{ct.calc\_ratio\_grid()} to make PyNeb-style diagnostic diagrams for $\log_{10}$([O III] 4363/(5007+4959)) and $\log_{10}$([S II] 6731/6716), with $\log_{10}(n_{\rm e})$ on the x-axis and $T_{\rm e}$ on the y-axis. It writes \texttt{diagnostic\_grid\_plot.png} in the current working directory.
 
 \subsection{\texttt{print\_ionic}}
 

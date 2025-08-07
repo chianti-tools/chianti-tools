@@ -1,13 +1,15 @@
 """Plot simple CEL diagnostic-ratio grids.
 
-This optional example uses Matplotlib to make contour plots for two common
-nebular diagnostics:
+This optional example uses Matplotlib to make PyNeb-style contour plots for two
+common nebular diagnostics:
 
-* [O III] 4363 / (5007 + 4959), mostly temperature-sensitive
-* [S II] 6731 / 6716, mostly density-sensitive
+* log10([O III] 4363 / (5007 + 4959)), mostly temperature-sensitive
+* log10([S II] 6731 / 6716), mostly density-sensitive
 
-The example relies on the saved/default chianti-tools data paths.  Uncomment
-and edit the following lines only if you want to override those paths:
+The x-axis is log10(ne) and the y-axis is Te, matching the usual PyNeb
+``EmisGrid.plotContours`` diagnostic-diagram style.  The example relies on the
+saved/default chianti-tools data paths.  Uncomment and edit the following line
+only if you want to override the CHIANTI path:
 
     # ct.set_root("../chianti")
 
@@ -24,8 +26,15 @@ import numpy as np
 
 import chianti_tools as ct
 
-# Optional local data-root override.  Leave commented to use saved/default paths.
+# Optional local data-root override. Leave commented to use saved/default paths.
 # ct.set_root("../chianti")
+
+
+def _safe_log10(values: np.ndarray) -> np.ma.MaskedArray:
+    """Return log10(values), masking non-finite and non-positive entries."""
+    arr = np.asarray(values, dtype=float)
+    masked = np.ma.masked_where((arr <= 0.0) | ~np.isfinite(arr), arr)
+    return np.ma.log10(masked)
 
 
 def main() -> None:
@@ -34,11 +43,12 @@ def main() -> None:
     except ImportError as exc:  # pragma: no cover - optional example dependency
         raise SystemExit(
             "This example requires matplotlib. Install it with, for example, "
-            "`pip install matplotlib`."
+            "`pip install matplotlib` or `pip install chianti-tools[plot]`."
         ) from exc
 
-    temperatures = np.linspace(6000.0, 20000.0, 80)
-    densities = np.logspace(1.0, 6.0, 90)
+    temperatures = np.linspace(6000.0, 20000.0, 90)
+    densities = np.logspace(1.0, 6.0, 100)
+    log_densities = np.log10(densities)
 
     o3_ratio = ct.calc_ratio_grid(
         "o_iii",
@@ -55,23 +65,28 @@ def main() -> None:
         level_num=5,
     )
 
-    temp_grid, dens_grid = np.meshgrid(temperatures, densities, indexing="ij")
+    logden_grid, temp_grid = np.meshgrid(log_densities, temperatures, indexing="xy")
+    log_o3_ratio = _safe_log10(o3_ratio)
+    log_s2_ratio = _safe_log10(s2_ratio)
 
     fig, axes = plt.subplots(1, 2, figsize=(11.0, 4.5), constrained_layout=True)
 
-    cs0 = axes[0].contour(temp_grid, dens_grid, o3_ratio, levels=10)
+    # These log10 levels are chosen to show the typical nebular range clearly.
+    o3_levels = np.array([-3.0, -2.9, -2.8, -2.7, -2.6, -2.5,
+                          -2.4, -2.3, -2.2, -2.1, -2.0, -1.8,
+                          -1.6, -1.4, -1.2, -1.1])
+    cs0 = axes[0].contour(logden_grid, temp_grid, log_o3_ratio, levels=o3_levels)
     axes[0].clabel(cs0, inline=True, fontsize=8)
-    axes[0].set_yscale("log")
-    axes[0].set_xlabel("Electron temperature Te [K]")
-    axes[0].set_ylabel("Electron density ne [cm$^{-3}$]")
-    axes[0].set_title("[O III] 4363 / (5007 + 4959)")
+    axes[0].set_xlabel(r"log($n_e$) [cm$^{-3}$]")
+    axes[0].set_ylabel(r"$T_e$ [K]")
+    axes[0].set_title(r"[OIII]: log(L(4363)/(L(5007) + L(4959)))")
 
-    cs1 = axes[1].contour(temp_grid, dens_grid, s2_ratio, levels=10)
+    s2_levels = np.linspace(-0.2, 0.35, 12)
+    cs1 = axes[1].contour(logden_grid, temp_grid, log_s2_ratio, levels=s2_levels)
     axes[1].clabel(cs1, inline=True, fontsize=8)
-    axes[1].set_yscale("log")
-    axes[1].set_xlabel("Electron temperature Te [K]")
-    axes[1].set_ylabel("Electron density ne [cm$^{-3}$]")
-    axes[1].set_title("[S II] 6731 / 6716")
+    axes[1].set_xlabel(r"log($n_e$) [cm$^{-3}$]")
+    axes[1].set_ylabel(r"$T_e$ [K]")
+    axes[1].set_title(r"[SII]: log(L(6731) / L(6716))")
 
     output = "diagnostic_grid_plot.png"
     fig.savefig(output, dpi=200)
