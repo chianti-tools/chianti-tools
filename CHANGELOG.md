@@ -1,5 +1,16 @@
 # CHANGELOG
 
+# v0.1.67 — 2025-08-06
+
+- Updated `examples/diagnostic_grid_plot.py` titles to use flux notation `F(...)` instead of luminosity notation `L(...)`.
+- Added a second output figure, `diagnostic_grid_overlay.png`, showing the [O III] temperature contour and [S II] density contour together with their cross-diagnostic solution point.
+
+# v0.1.66 — 2025-08-06
+
+- Updated `examples/diagnostic_grid_plot.py` to use a PyNeb-style diagnostic-diagram layout: `log10(ne)` on the x-axis, `Te` on the y-axis, and contours of `log10` line ratios for `[O III] 4363/(5007+4959)` and `[S II] 6731/6716`.
+- Improved contour levels and labels for the diagnostic-grid plotting example.
+
+
 ## v0.1.65 — 2025-08-06
 
 - Added optional plotting example `examples/diagnostic_grid_plot.py`.

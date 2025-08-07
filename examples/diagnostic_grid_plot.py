@@ -17,7 +17,7 @@ Run from the package root with::
 
     python examples/diagnostic_grid_plot.py
 
-It writes ``diagnostic_grid_plot.png`` in the current working directory.
+It writes ``diagnostic_grid_plot.png`` and ``diagnostic_grid_overlay.png`` in the current working directory.
 """
 
 from __future__ import annotations
@@ -79,18 +79,77 @@ def main() -> None:
     axes[0].clabel(cs0, inline=True, fontsize=8)
     axes[0].set_xlabel(r"log($n_e$) [cm$^{-3}$]")
     axes[0].set_ylabel(r"$T_e$ [K]")
-    axes[0].set_title(r"[OIII]: log(L(4363)/(L(5007) + L(4959)))")
+    axes[0].set_title(r"[OIII]: log(F(4363)/(F(5007) + F(4959)))")
 
     s2_levels = np.linspace(-0.2, 0.35, 12)
     cs1 = axes[1].contour(logden_grid, temp_grid, log_s2_ratio, levels=s2_levels)
     axes[1].clabel(cs1, inline=True, fontsize=8)
     axes[1].set_xlabel(r"log($n_e$) [cm$^{-3}$]")
     axes[1].set_ylabel(r"$T_e$ [K]")
-    axes[1].set_title(r"[SII]: log(L(6731) / L(6716))")
+    axes[1].set_title(r"[SII]: log(F(6731) / F(6716))")
 
     output = "diagnostic_grid_plot.png"
     fig.savefig(output, dpi=200)
     print(f"Wrote {output}")
+
+    # A second, classic diagnostic-diagram view overlays one contour from each
+    # diagnostic.  This is useful when the measured ratios are known: the
+    # intersection gives the usual cross temperature-density solution.
+    measured_o3 = 0.01
+    measured_s2 = 1.506
+    log_measured_o3 = np.log10(measured_o3)
+    log_measured_s2 = np.log10(measured_s2)
+
+    cross_te, cross_ne = ct.calc_cross_temden(
+        temp_ion="o_iii",
+        temp_ratio=measured_o3,
+        temp_wave_ratio="4363/(5007+4959)",
+        dens_ion="s_ii",
+        dens_ratio=measured_s2,
+        dens_wave_ratio="6731/6716",
+        temperature_init=10000.0,
+        density_init=1000.0,
+        temp_level_num=5,
+        dens_level_num=5,
+    )
+
+    fig2, ax = plt.subplots(figsize=(7.5, 5.0), constrained_layout=True)
+    cs_o3 = ax.contour(
+        logden_grid,
+        temp_grid,
+        log_o3_ratio,
+        levels=[log_measured_o3],
+        colors=["tab:green"],
+        linestyles=["-"],
+    )
+    cs_s2 = ax.contour(
+        logden_grid,
+        temp_grid,
+        log_s2_ratio,
+        levels=[log_measured_s2],
+        colors=["tab:blue"],
+        linestyles=["--"],
+    )
+    ax.clabel(cs_o3, inline=True, fontsize=9, fmt={log_measured_o3: "[O III] 0.01"})
+    ax.clabel(cs_s2, inline=True, fontsize=9, fmt={log_measured_s2: "[S II] 1.506"})
+    ax.plot(np.log10(cross_ne), cross_te, "ko", ms=4)
+    ax.annotate(
+        rf"$T_e={cross_te:.0f}$ K\n$n_e={cross_ne:.0f}$ cm$^{{-3}}$",
+        xy=(np.log10(cross_ne), cross_te),
+        xytext=(0.05, 0.05),
+        textcoords="axes fraction",
+        fontsize=9,
+        bbox={"boxstyle": "round", "fc": "white", "alpha": 0.8},
+    )
+    ax.set_xlim(log_densities.min(), log_densities.max())
+    ax.set_ylim(temperatures.min(), temperatures.max())
+    ax.set_xlabel(r"log($n_e$) [cm$^{-3}$]")
+    ax.set_ylabel(r"$T_e$ [K]")
+    ax.set_title(r"Cross diagnostic: [O III] 4363/(5007+4959) and [S II] 6731/6716")
+
+    overlay_output = "diagnostic_grid_overlay.png"
+    fig2.savefig(overlay_output, dpi=200)
+    print(f"Wrote {overlay_output}")
 
 
 if __name__ == "__main__":
