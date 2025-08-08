@@ -535,7 +535,8 @@ python examples/diagnostic_grid_plot.py
 ```
 
 `diagnostic_grid_plot.py` requires Matplotlib (for example, `pip install matplotlib` or `pip install chianti-tools[plot]`) and uses `ct.calc_ratio_grid()`
-to make PyNeb-style diagnostic diagrams for `log10([O III] 4363/(5007+4959))` and `log10([S II] 6731/6716)`, with `log10(ne)` on the x-axis and `Te` on the y-axis.
+to make diagnostic diagrams for `log10([O III] 4363/(5007+4959))` and `log10([S II] 6731/6716)`, with `log10(ne)` on the x-axis and `Te` on the y-axis.
+The ratio-grid helper reuses each solved population vector for both lines in a ratio, but large grids still require one statistical-equilibrium solve per `(Te, ne)` point.
 It writes `diagnostic_grid_plot.png` and `diagnostic_grid_overlay.png` in the current working directory.
 
 ### `print_ionic`

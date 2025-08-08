@@ -1,9 +1,17 @@
 # CHANGELOG
 
+# v0.1.68 — 2025-08-07
+
+- Fixed the diagnostic-grid overlay annotation so the solution label uses a real line break instead of displaying `\n`.
+- Sped up `ct.calc_ratio_grid()` by solving the statistical-equilibrium system once per grid point and reusing the population vector for both numerator and denominator emissivities.
+- Updated diagnostic-plot documentation to note that large grids still require one solve per `(T_e, n_e)` point.
+
+
 # v0.1.67 — 2025-08-06
 
 - Updated `examples/diagnostic_grid_plot.py` titles to use flux notation `F(...)` instead of luminosity notation `L(...)`.
 - Added a second output figure, `diagnostic_grid_overlay.png`, showing the [O III] temperature contour and [S II] density contour together with their cross-diagnostic solution point.
+
 
 # v0.1.66 — 2025-08-06
 

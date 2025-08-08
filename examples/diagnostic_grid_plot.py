@@ -134,7 +134,7 @@ def main() -> None:
     ax.clabel(cs_s2, inline=True, fontsize=9, fmt={log_measured_s2: "[S II] 1.506"})
     ax.plot(np.log10(cross_ne), cross_te, "ko", ms=4)
     ax.annotate(
-        rf"$T_e={cross_te:.0f}$ K\n$n_e={cross_ne:.0f}$ cm$^{{-3}}$",
+        f"$T_e={cross_te:.0f}$ K\n$n_e={cross_ne:.0f}$ cm$^{{-3}}$",
         xy=(np.log10(cross_ne), cross_te),
         xytext=(0.05, 0.05),
         textcoords="axes fraction",

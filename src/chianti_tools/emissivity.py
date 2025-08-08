@@ -298,6 +298,37 @@ def _calc_emissivity_from_data(
     return float(total / ne)
 
 
+
+
+def _emissivity_from_pop(
+    pop: np.ndarray,
+    density: float,
+    atomic_levels: str | Sequence[int],
+    elj_data: dict[str, Any],
+    aij_data: dict[str, Any],
+) -> float:
+    """Return a line emissivity coefficient from an already solved population vector."""
+
+    pairs = levels_to_pairs(atomic_levels)
+    A = np.asarray(aij_data["aij"], dtype=float)
+    total = 0.0
+    for lower, upper in pairs:
+        if lower < 1 or upper < 1 or lower > A.shape[0] or upper > A.shape[1] or upper > len(pop):
+            continue
+        aval = float(A[lower - 1, upper - 1])
+        if aval <= 0:
+            continue
+        wave = wavelength_for_pair(aij_data, lower, upper)
+        if not np.isfinite(wave) or wave <= 0:
+            e = np.asarray(elj_data["ej"], dtype=float)
+            de = float(e[upper - 1] - e[lower - 1])
+            wave = 1.0e8 / de if de > 0 else np.nan
+        if np.isfinite(wave) and wave > 0:
+            total += float(pop[upper - 1]) * aval * HC_ERG_A / wave
+    ne = max(float(density), 1.0e-300)
+    return float(total / ne)
+
+
 def line_ratio(
     temperature: float,
     density: float,
@@ -539,9 +570,16 @@ def calc_ratio_grid(
     if upper_levels is None or lower_levels is None:
         raise ValueError("wave_ratio, upper/lower levels, or upper/lower wavelengths are required for calc_ratio_grid.")
     grid = np.empty((temps.size, dens.size), dtype=float)
+    # Solve the statistical-equilibrium system once per (T, ne) point and reuse
+    # the same population vector for numerator and denominator.  This avoids the
+    # two full solves per grid point used by the scalar line_ratio() path and
+    # makes diagnostic plots noticeably faster.
     for i, T in enumerate(temps):
         for j, ne in enumerate(dens):
-            grid[i, j] = line_ratio(float(T), float(ne), upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+            pop = calc_populations(float(T), float(ne), elj_data, omij_data, aij_data, nlevels=nlevels)
+            num = _emissivity_from_pop(pop, float(ne), upper_levels, elj_data, aij_data)
+            den = _emissivity_from_pop(pop, float(ne), lower_levels, elj_data, aij_data)
+            grid[i, j] = num / den if den > 0 else np.nan
     if return_info:
         return {
             "value": grid,
