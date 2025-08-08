@@ -1346,3 +1346,45 @@ The default O II source in the generic dispatcher is the pyEQUIB-compatible benc
 
 
 Note for `examples/benchmark_atomdb.py`: this is a CIE/APEC benchmark using PyAtomDB as an optional example-only dependency. The line-list comparison now includes H-like O VIII Ly-alpha and Ne X Ly-alpha complexes. AtomDB `CIESession.return_linelist` rows are filtered to the selected element/ion and ground-state decays; lower-ion satellite/blend rows in the same wavelength intervals are excluded. For O VIII, AtomDB has two selected line-list components while CHIANTI finds three wavelength-matched components, so the example reports both the full CHIANTI complex and the subset matching the AtomDB upper levels. H-like X-ray resonance lines can have very large A-values, so the example prints the n-level population-solver coefficient, the coronal direct-excitation coefficient, and the selected CHIANTI coefficient used for the comparison. The example also includes a broad-band CIE/APEC check; AtomDB bands are full line+continuum bands, while CHIANTI band sums include only the selected Ly-alpha complexes. NEI/APEC spectra are intentionally not used for this CHIANTI comparison.
+
+
+### Built-in CEL diagnostics and common line lists
+
+`chianti-tools` includes a small built-in registry of common CEL diagnostics and line labels.  These names are convenience aliases only; emissivities are still calculated from the selected CHIANTI data folder.
+
+```python
+import chianti_tools as ct
+
+ct.list_diagnostics()
+ct.get_diagnostic("[O III] 4363/(5007+4959)")
+
+Te = ct.calc_temperature_diagnostic(
+    "[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+)
+
+ne = ct.calc_density_diagnostic(
+    "[S II] 6731/6716",
+    line_flux_ratio=1.506,
+    temperature=10000.0,
+)
+
+# Equivalent compact form:
+Te = ct.calc_temperature(
+    diagnostic="[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+)
+
+ne = ct.calc_density(
+    diagnostic="[S II] 6731/6716",
+    line_flux_ratio=1.506,
+    temperature=10000.0,
+)
+
+ct.list_lines("o_iii")
+ct.get_line("o_iii", 5007)
+ct.get_line_label("o_iii", 5007)
+ct.print_line_list("o_iii")
+```

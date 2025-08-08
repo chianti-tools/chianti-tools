@@ -1230,3 +1230,45 @@ ct.get_energies("o_iii", level_num=5)
 ```
 
 See `examples/cel_wavelengths.py`.
+
+
+### Built-in CEL diagnostics and common line lists
+
+`chianti-tools` includes a small built-in registry of common CEL diagnostics and line labels.  These names are convenience aliases only; emissivities are still calculated from the selected CHIANTI data folder.
+
+```python
+import chianti_tools as ct
+
+ct.list_diagnostics()
+ct.get_diagnostic("[O III] 4363/(5007+4959)")
+
+Te = ct.calc_temperature_diagnostic(
+    "[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+)
+
+ne = ct.calc_density_diagnostic(
+    "[S II] 6731/6716",
+    line_flux_ratio=1.506,
+    temperature=10000.0,
+)
+
+# Equivalent compact form:
+Te = ct.calc_temperature(
+    diagnostic="[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+)
+
+ne = ct.calc_density(
+    diagnostic="[S II] 6731/6716",
+    line_flux_ratio=1.506,
+    temperature=10000.0,
+)
+
+ct.list_lines("o_iii")
+ct.get_line("o_iii", 5007)
+ct.get_line_label("o_iii", 5007)
+ct.print_line_list("o_iii")
+```

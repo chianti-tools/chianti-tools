@@ -10,7 +10,7 @@ data access and custom post-processing workflows across CHIANTI 6--11 and
 Cloudy-converted CHIANTI 9-style data.
 """
 
-from . import atom, convert, diagnostics, emissivity, ext, io, rc, solver, xray
+from . import atom, cel, convert, diagnostics, emissivity, ext, io, rc, solver, xray
 from .data import CHIANTI_DATABASE_URLS, CHIANTI_VERSION_ALIASES, resolve_chianti_version
 
 from .io import (
@@ -51,7 +51,7 @@ from .io import (
 
 from .solver import calc_populations, calc_crit_density
 from .emissivity import calc_emissivity, calc_emissivity_grid, calc_ratio_grid, print_transition, match_wavelength, match_wavelengths, match_wave_ratio
-from .diagnostics import calc_temperature, calc_density, calc_cross_temden, calc_abundance, print_ionic
+from .diagnostics import calc_temperature, calc_density, calc_temperature_diagnostic, calc_density_diagnostic, calc_cross_temden, calc_abundance, print_ionic
 from .rc import download_rc, bundled_rc_path, get_rc_root, set_rc_root, prompt_download_rc_if_missing, read_h_i_aeff, read_he_i_aeff, read_he_i_wavelengths, he_i_wavelength_to_linenum
 from .rc import get_h_i_wavelengths, available_h_i_wavelengths, get_h_i_energies, available_h_i_energies, h_i_wavelength_to_transition, calc_emiss_h_i_rl, calc_emiss_h_beta, calc_emiss_h_alpha
 from .rc import get_he_i_wavelengths, available_he_i_wavelengths, get_he_i_energies, available_he_i_energies, get_he_ii_wavelengths, available_he_ii_wavelengths, get_he_ii_energies, available_he_ii_energies, he_ii_wavelength_to_transition, read_he_ii_line_data
@@ -61,9 +61,10 @@ from .rc import calc_emiss_c_ii_rl, calc_abund_c_ii_rl, calc_emiss_c_iii_rl, cal
 from .rc import calc_emiss_n_ii_rl, calc_abund_n_ii_rl, calc_emiss_n_iii_rl, calc_abund_n_iii_rl
 from .rc import calc_emiss_o_ii_rl, calc_abund_o_ii_rl, calc_emiss_ne_ii_rl, calc_abund_ne_ii_rl
 from .rc import calc_emiss_rl, calc_abund_rl, get_rl_wavelengths, get_rel_wavelengths, available_rl_wavelengths, get_rl_energies, available_rl_energies
+from .cel import list_diagnostics, get_diagnostic, list_lines, get_line, get_line_label, print_line_list
 from .ext import redlaw, redlaw_ccm, redlaw_gal, deredden_flux, deredden_relflux
 
-__version__ = "0.1.68"
+__version__ = "0.1.69"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
@@ -75,6 +76,7 @@ __all__ = [
     "__version__",
     "atom",
     "convert",
+    "cel",
     "diagnostics",
     "emissivity",
     "io",
@@ -128,9 +130,17 @@ __all__ = [
     "match_wave_ratio",
     "calc_temperature",
     "calc_density",
+    "calc_temperature_diagnostic",
+    "calc_density_diagnostic",
     "calc_cross_temden",
     "calc_abundance",
     "print_ionic",
+    "list_diagnostics",
+    "get_diagnostic",
+    "list_lines",
+    "get_line",
+    "get_line_label",
+    "print_line_list",
     "download_rc",
     "calc_emiss_h_i_rl",
     "calc_emiss_h_beta",

@@ -78,6 +78,7 @@ def calc_temperature(
     upper_wave: str | float | Sequence[float] | None = None,
     lower_wave: str | float | Sequence[float] | None = None,
     wave_ratio: str | None = None,
+    diagnostic: str | None = None,
     elj_data: dict[str, Any] | None = None,
     omij_data: dict[str, Any] | None = None,
     aij_data: dict[str, Any] | None = None,
@@ -97,6 +98,16 @@ def calc_temperature(
 
     if nlevels is None:
         nlevels = level_num
+
+    if diagnostic is not None:
+        from .cel import get_diagnostic
+        diag = get_diagnostic(diagnostic)
+        if diag["kind"] != "temperature":
+            raise ValueError(f"Diagnostic {diagnostic!r} is a {diag['kind']} diagnostic, not a temperature diagnostic.")
+        ion_or_line_flux_ratio = diag["ion"]
+        wave_ratio = diag["wave_ratio"]
+        if nlevels is None:
+            nlevels = diag.get("level_num")
 
     if isinstance(ion_or_line_flux_ratio, str):
         ion_name = ion_or_line_flux_ratio
@@ -143,6 +154,7 @@ def calc_density(
     upper_wave: str | float | Sequence[float] | None = None,
     lower_wave: str | float | Sequence[float] | None = None,
     wave_ratio: str | None = None,
+    diagnostic: str | None = None,
     elj_data: dict[str, Any] | None = None,
     omij_data: dict[str, Any] | None = None,
     aij_data: dict[str, Any] | None = None,
@@ -162,6 +174,16 @@ def calc_density(
 
     if nlevels is None:
         nlevels = level_num
+
+    if diagnostic is not None:
+        from .cel import get_diagnostic
+        diag = get_diagnostic(diagnostic)
+        if diag["kind"] != "density":
+            raise ValueError(f"Diagnostic {diagnostic!r} is a {diag['kind']} diagnostic, not a density diagnostic.")
+        ion_or_line_flux_ratio = diag["ion"]
+        wave_ratio = diag["wave_ratio"]
+        if nlevels is None:
+            nlevels = diag.get("level_num")
 
     if isinstance(ion_or_line_flux_ratio, str):
         ion_name = ion_or_line_flux_ratio
@@ -198,6 +220,51 @@ def calc_density(
         return info
     return value
 
+
+
+
+def calc_temperature_diagnostic(
+    name: str,
+    line_flux_ratio: float,
+    density: float,
+    **kwargs: Any,
+) -> float | dict[str, Any]:
+    """Solve temperature from a built-in CEL diagnostic name."""
+
+    from .cel import get_diagnostic
+    diag = get_diagnostic(name)
+    if diag["kind"] != "temperature":
+        raise ValueError(f"Diagnostic {name!r} is a {diag['kind']} diagnostic, not a temperature diagnostic.")
+    kwargs.setdefault("level_num", diag.get("level_num"))
+    return calc_temperature(
+        diag["ion"],
+        line_flux_ratio=line_flux_ratio,
+        density=density,
+        wave_ratio=diag["wave_ratio"],
+        **kwargs,
+    )
+
+
+def calc_density_diagnostic(
+    name: str,
+    line_flux_ratio: float,
+    temperature: float,
+    **kwargs: Any,
+) -> float | dict[str, Any]:
+    """Solve density from a built-in CEL diagnostic name."""
+
+    from .cel import get_diagnostic
+    diag = get_diagnostic(name)
+    if diag["kind"] != "density":
+        raise ValueError(f"Diagnostic {name!r} is a {diag['kind']} diagnostic, not a density diagnostic.")
+    kwargs.setdefault("level_num", diag.get("level_num"))
+    return calc_density(
+        diag["ion"],
+        line_flux_ratio=line_flux_ratio,
+        temperature=temperature,
+        wave_ratio=diag["wave_ratio"],
+        **kwargs,
+    )
 
 
 

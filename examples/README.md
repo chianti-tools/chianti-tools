@@ -163,3 +163,5 @@ The recombination module now includes H I helpers: `rc.read_h_i_aeff()`, `rc.cal
 
 
 Most examples rely on the saved/default `datapath` roots. Any `ct.set_root(...)` or `rc.set_rc_root(...)` lines are commented so running examples does not overwrite the user’s saved data paths.
+
+- `builtin_diagnostics.py` -- built-in CEL diagnostic names and common line-label lookup.

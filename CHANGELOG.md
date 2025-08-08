@@ -1,5 +1,13 @@
 # CHANGELOG
 
+# v0.1.69 — 2025-08-08
+
+- Added built-in CEL diagnostic definitions with `ct.list_diagnostics()`, `ct.get_diagnostic()`, `ct.calc_temperature_diagnostic()`, and `ct.calc_density_diagnostic()`.
+- `ct.calc_temperature()` and `ct.calc_density()` now accept a `diagnostic=...` name such as `[O III] 4363/(5007+4959)` or `[S II] 6731/6716`.
+- Added a compact common CEL line-label catalog with `ct.list_lines()`, `ct.get_line()`, `ct.get_line_label()`, and `ct.print_line_list()`.
+- Added `examples/builtin_diagnostics.py`.
+
+
 # v0.1.68 — 2025-08-07
 
 - Fixed the diagnostic-grid overlay annotation so the solution label uses a real line break instead of displaying `\n`.
