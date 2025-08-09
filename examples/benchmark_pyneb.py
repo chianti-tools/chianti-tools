@@ -15,14 +15,15 @@ similar to::
 corresponding to transition probabilities from Storey & Zeippen (2000) plus
 Froese Fischer et al. (2004), and collision strengths from Storey, Sochi &
 Badnell (2014).  chianti-tools reads the selected CHIANTI database, for example
-CHIANTI 11 when the saved chianti-tools data path or ``CHIANTI_ROOT`` points
-to a CHIANTI 11 installation.
+CHIANTI 11 when ``XUVTOP`` points to a CHIANTI 11 installation.
 
 Run with::
 
+    export XUVTOP=/path/to/CHIANTI_11.0.2_database
     python examples/benchmark_pyneb.py
 
-Optionally set ``CHIANTI_ROOT`` to compare against a specific CHIANTI database.
+The example uses ``XUVTOP`` for the chianti-tools CHIANTI root, mirroring
+the convention used by CHIANTI/ChiantiPy validation examples.
 """
 
 from __future__ import annotations
@@ -97,7 +98,7 @@ def _pyneb_emissivity(atom: object, upper: int, lower: int) -> float:
     return float(np.asarray(value, dtype=float).squeeze())
 
 
-def _ct_emissivity(upper: int, lower: int) -> float:
+def _ct_emissivity(upper: int, lower: int, root: str) -> float:
     """Return chianti-tools emissivity coefficient for one transition."""
     return float(
         ct.calc_emissivity(
@@ -106,6 +107,7 @@ def _ct_emissivity(upper: int, lower: int) -> float:
             density=DENSITY,
             atomic_levels=f"{lower},{upper}/",
             level_num=LEVEL_NUM,
+            root=root,
         )
     )
 
@@ -122,22 +124,20 @@ def _print_array_comparison(title: str, ct_values: Iterable[float], pn_values: I
 
 
 def main() -> None:
-    root = os.environ.get("CHIANTI_ROOT")
-    if root:
-        # ct.set_root(root)  # Optional: uncomment to override saved datapath.
-        pass  # use saved datapath; uncomment the line above to override for this run
-    else:
-        found = ct.get_root()
-        root = str(found) if found is not None else None
+    root = os.environ.get("XUVTOP")
+    if not root:
+        raise SystemExit(
+            "Set XUVTOP to a CHIANTI database path before running this example, "
+            "for example: export XUVTOP=/path/to/CHIANTI_11.0.2_database"
+        )
 
     o3 = pn.Atom("O", 3)
 
     print("--- PyNeb / chianti-tools O III print_ionic benchmark ---")
     print(f"T, ne       : {TEMPERATURE:.1f} K, {DENSITY:.1f} cm^-3")
     print(f"level_num   : {LEVEL_NUM}")
-    print("chianti-tools reads the selected CHIANTI database.")
-    if root:
-        print(f"CHIANTI root: {root}")
+    print("chianti-tools reads the CHIANTI database selected by XUVTOP.")
+    print(f"XUVTOP/CHIANTI root: {root}")
     print()
 
     print("--- PyNeb default O III atomic data ---")
@@ -159,25 +159,25 @@ def main() -> None:
     )
     print()
 
-    ct_pop = ct.calc_populations(ION_NAME, temperature=TEMPERATURE, density=DENSITY, level_num=LEVEL_NUM)
+    ct_pop = ct.calc_populations(ION_NAME, temperature=TEMPERATURE, density=DENSITY, level_num=LEVEL_NUM, root=root)
     pn_pop = _as_1d(o3.getPopulations(tem=TEMPERATURE, den=DENSITY), LEVEL_NUM)
     _print_array_comparison("--- Level populations ---", ct_pop, pn_pop)
 
-    ct_crit = ct.calc_crit_density(ION_NAME, temperature=TEMPERATURE, level_num=LEVEL_NUM)
+    ct_crit = ct.calc_crit_density(ION_NAME, temperature=TEMPERATURE, level_num=LEVEL_NUM, root=root)
     pn_crit = _as_1d(o3.getCritDensity(tem=TEMPERATURE), LEVEL_NUM)
     _print_array_comparison("--- Critical densities ---", ct_crit, pn_crit)
 
     print("--- Transition emissivity coefficients ---")
     print(f"{'transition':>10s} {'chianti-tools':>16s} {'PyNeb':>16s} {'rel.diff':>12s}")
     for upper, lower in TRANSITIONS:
-        ct_j = _ct_emissivity(upper, lower)
+        ct_j = _ct_emissivity(upper, lower, root)
         pn_j = _pyneb_emissivity(o3, upper, lower)
         rel = (ct_j - pn_j) / pn_j if np.isfinite(pn_j) and pn_j != 0.0 else np.nan
         print(f"{upper:1d}->{lower:<7d} {ct_j:16.6e} {pn_j:16.6e} {rel:12.4e}")
     print()
 
     print("--- chianti-tools print_ionic output ---")
-    ct.print_ionic(ION_NAME, TEMPERATURE, DENSITY, level_num=LEVEL_NUM)
+    ct.print_ionic(ION_NAME, TEMPERATURE, DENSITY, level_num=LEVEL_NUM, root=root)
     print()
 
     print("--- PyNeb printIonic output ---")

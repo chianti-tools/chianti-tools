@@ -1,5 +1,13 @@
 # CHANGELOG
 
+# v0.1.70 — 2025-08-09
+
+- Fixed wavelength-ratio temperature diagnostics so multiple mathematical roots choose the physically relevant nebular root near the default 10,000 K guess instead of a spurious very-low-temperature root.
+- Added the built-in CEL diagnostics/common line-list section correctly inside the LaTeX user guide before `\end{document}` and fixed malformed listing commands.
+- Restored the `XUVTOP` requirement in `examples/benchmark_pyneb.py` and uses that path for chianti-tools calls without writing to the saved datapath.
+- Sped up `examples/benchmark_chiantipy.py` by caching ChiantiPy emissivity calculations and fetching multiple diagnostic lines from one ChiantiPy ion object where possible.
+
+
 # v0.1.69 — 2025-08-08
 
 - Added built-in CEL diagnostic definitions with `ct.list_diagnostics()`, `ct.get_diagnostic()`, `ct.calc_temperature_diagnostic()`, and `ct.calc_density_diagnostic()`.

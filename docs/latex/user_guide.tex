@@ -1133,14 +1133,12 @@ python examples/benchmark_cloudy.py
 
 A short interpretation of the current validation state is given in \ctpath{docs/validation_report.md}.
 
-\end{document}
-
 
 \subsection{Built-in CEL diagnostics and common line lists}
 
-	exttt{chianti-tools} includes a compact registry of common CEL diagnostic definitions and line labels.  These names are convenience aliases; emissivities are still calculated from the selected CHIANTI data folder.
+\texttt{chianti-tools} includes a compact registry of common CEL diagnostic definitions and line labels. These names are convenience aliases; emissivities are still calculated from the selected CHIANTI data folder.
 
-egin{lstlisting}[style=ctpython]
+\begin{lstlisting}[style=ctpython]
 import chianti_tools as ct
 
 ct.list_diagnostics()
@@ -1176,3 +1174,8 @@ ct.get_line("o_iii", 5007)
 ct.get_line_label("o_iii", 5007)
 ct.print_line_list("o_iii")
 \end{lstlisting}
+
+See \ctpath{examples/builtin_diagnostics.py}.
+
+\end{document}
+

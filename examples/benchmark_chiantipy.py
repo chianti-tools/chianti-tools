@@ -12,6 +12,8 @@ Example
     export XUVTOP=/path/to/CHIANTI_11.0.2_database
     python examples/benchmark_chiantipy.py
 
+The script caches each ChiantiPy ion/T/ne emissivity calculation so the optional benchmark runs faster.
+
 The script compares:
 
 * [S II] temperature from (6716 + 6731) / 4069.
@@ -34,6 +36,7 @@ from __future__ import annotations
 import os
 import sys
 from typing import Callable
+from functools import lru_cache
 
 import numpy as np
 from scipy.optimize import brentq
@@ -82,6 +85,18 @@ def line_axis_emiss_array(emiss_dict: dict) -> np.ndarray:
     return np.moveaxis(emiss, axes[0], 0)
 
 
+
+@lru_cache(maxsize=256)
+def _chiantipy_emissivity_bundle(ion_name: str, temperature: float, density: float):
+    """Return cached ChiantiPy emissivity metadata for one ion/T/ne point."""
+    ion = ch.ion(ion_name, temperature=float(temperature), eDensity=float(density))
+    ion.emiss()
+    wavelengths = np.asarray(ion.Emiss["wvl"], dtype=float)
+    emiss = line_axis_emiss_array(ion.Emiss)
+    lvl1 = np.asarray(ion.Emiss.get("lvl1", []), dtype=int)
+    lvl2 = np.asarray(ion.Emiss.get("lvl2", []), dtype=int)
+    return wavelengths, emiss, lvl1, lvl2
+
 def chiantipy_transition_emissivity(
     ion_name: str,
     temperature: float,
@@ -98,13 +113,9 @@ def chiantipy_transition_emissivity(
     matching avoids mistakes from assuming a fixed axis/index convention in
     ``ion.Emiss['emiss']``.
     """
-    ion = ch.ion(ion_name, temperature=temperature, eDensity=density)
-    ion.emiss()
-
-    wavelengths = np.asarray(ion.Emiss["wvl"], dtype=float)
-    emiss = line_axis_emiss_array(ion.Emiss)
-    lvl1 = np.asarray(ion.Emiss.get("lvl1", []), dtype=int)
-    lvl2 = np.asarray(ion.Emiss.get("lvl2", []), dtype=int)
+    wavelengths, emiss, lvl1, lvl2 = _chiantipy_emissivity_bundle(
+        ion_name, round(float(temperature), 10), round(float(density), 10)
+    )
 
     if lvl1.size == len(wavelengths) and lvl2.size == len(wavelengths):
         matches = np.where((lvl1 == int(lower)) & (lvl2 == int(upper)))[0]
@@ -134,29 +145,65 @@ def chiantipy_transition_emissivity(
     return float(wavelengths[idx]), float(value)
 
 
+def chiantipy_transition_emissivities(
+    ion_name: str,
+    temperature: float,
+    density: float,
+    pairs: list[tuple[int, int, float | None]],
+) -> dict[tuple[int, int], tuple[float, float]]:
+    """Return several ChiantiPy line emissivities from one cached ion.emiss() call.
+
+    Each pair is ``(lower, upper, wavelength_hint)`` using 1-based CHIANTI
+    levels.  This avoids constructing a new ChiantiPy ion object for every
+    component of a diagnostic ratio and makes the example much faster.
+    """
+    wavelengths, emiss, lvl1, lvl2 = _chiantipy_emissivity_bundle(
+        ion_name, round(float(temperature), 10), round(float(density), 10)
+    )
+    out: dict[tuple[int, int], tuple[float, float]] = {}
+    for lower, upper, wavelength_hint in pairs:
+        if lvl1.size == len(wavelengths) and lvl2.size == len(wavelengths):
+            matches = np.where((lvl1 == int(lower)) & (lvl2 == int(upper)))[0]
+            if matches.size == 0:
+                raise RuntimeError(f"No ChiantiPy transition {upper}->{lower} for {ion_name}.")
+            if wavelength_hint is not None and matches.size > 1:
+                idx = int(matches[np.argmin(np.abs(wavelengths[matches] - wavelength_hint))])
+            else:
+                idx = int(matches[0])
+        else:
+            if wavelength_hint is None:
+                raise RuntimeError("ChiantiPy Emiss has no lvl1/lvl2 arrays; provide wavelength_hint.")
+            idx = int(np.argmin(np.abs(wavelengths - wavelength_hint)))
+        value = np.squeeze(np.asarray(emiss[idx], dtype=float))
+        if value.size != 1:
+            raise RuntimeError(f"Expected scalar emissivity for {ion_name} {upper}->{lower}; got shape {value.shape}.")
+        out[(int(lower), int(upper))] = (float(wavelengths[idx]), float(value))
+    return out
+
+
 def chiantipy_sii_temperature_ratio(temperature: float, density: float = 2550.0) -> float:
     """Return ChiantiPy (S II 2->1 + 3->1) / (5->1)."""
-    _, e21 = chiantipy_transition_emissivity(
-        "s_2", temperature, density, lower=1, upper=2, wavelength_hint=6716.0
+    vals = chiantipy_transition_emissivities(
+        "s_2",
+        temperature,
+        density,
+        [(1, 2, 6716.0), (1, 3, 6731.0), (1, 5, 4068.0)],
     )
-    _, e31 = chiantipy_transition_emissivity(
-        "s_2", temperature, density, lower=1, upper=3, wavelength_hint=6731.0
-    )
-    _, e51 = chiantipy_transition_emissivity(
-        "s_2", temperature, density, lower=1, upper=5, wavelength_hint=4068.0
-    )
+    e21 = vals[(1, 2)][1]
+    e31 = vals[(1, 3)][1]
+    e51 = vals[(1, 5)][1]
     return (e21 + e31) / e51
 
 
 def chiantipy_sii_density_ratio(density: float, temperature: float = 7000.0) -> float:
     """Return ChiantiPy S II 2->1 / 3->1, matching chianti-tools inputs."""
-    _, e21 = chiantipy_transition_emissivity(
-        "s_2", temperature, density, lower=1, upper=2, wavelength_hint=6716.0
+    vals = chiantipy_transition_emissivities(
+        "s_2",
+        temperature,
+        density,
+        [(1, 2, 6716.0), (1, 3, 6731.0)],
     )
-    _, e31 = chiantipy_transition_emissivity(
-        "s_2", temperature, density, lower=1, upper=3, wavelength_hint=6731.0
-    )
-    return e21 / e31
+    return vals[(1, 2)][1] / vals[(1, 3)][1]
 
 
 def find_log_bracket(
@@ -164,7 +211,7 @@ def find_log_bracket(
     xmin: float,
     xmax: float,
     *,
-    ngrid: int = 200,
+    ngrid: int = 60,
     label: str = "root",
 ) -> tuple[float, float]:
     """Find a logarithmic bracket for a scalar root."""
