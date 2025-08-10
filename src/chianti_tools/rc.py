@@ -26,6 +26,7 @@ RC_SUBDIRS = {
 
 
 _DEFAULT_RC_ROOT: Path | None = None
+_ANNOUNCED_RC_ROOTS: set[str] = set()
 
 
 RC_DATA_REPOSITORY = "https://github.com/atomneb/rc2atomneb"
@@ -177,10 +178,15 @@ def _is_rc_data_root(path: str | Path) -> bool:
     return any(x.exists() and x.is_dir() for x in required_any)
 
 
-def _announce_rc_root(root: str | Path) -> None:
+def _announce_rc_root(root: str | Path, *, once: bool = True) -> None:
     """Print a short user-facing recombination-data root message."""
 
-    print(f"chianti-tools: using recombination line data at {Path(root).expanduser().resolve()}")
+    path = Path(root).expanduser()
+    key = str(path.resolve()) if path.exists() else str(path)
+    if once and key in _ANNOUNCED_RC_ROOTS:
+        return
+    _ANNOUNCED_RC_ROOTS.add(key)
+    print(f"chianti-tools: using recombination line data at {path.resolve() if path.exists() else path}")
 
 
 def _find_default_rc_root() -> Path | None:

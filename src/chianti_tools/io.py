@@ -57,6 +57,7 @@ _Z_BY_ELEMENT = {el: i + 1 for i, el in enumerate(_ELEMENTS)}
 
 
 _DEFAULT_CHIANTI_ROOT: Path | None = None
+_ANNOUNCED_CHIANTI_ROOTS: set[str] = set()
 
 
 def package_root() -> Path:
@@ -217,10 +218,20 @@ def _read_chianti_version(root: str | Path) -> str | None:
     return txt.splitlines()[0].strip() if txt else None
 
 
-def _announce_chianti_root(root: str | Path) -> None:
-    """Print a short user-facing CHIANTI data-root message."""
+def _announce_chianti_root(root: str | Path, *, once: bool = True) -> None:
+    """Print a short user-facing CHIANTI data-root message.
+
+    Reader functions may resolve the same explicit ``root=...`` many times in
+    one benchmark.  By default we announce each root only once per Python
+    process so optional examples do not flood the terminal with repeated
+    identical data-root messages.
+    """
 
     path = Path(root).expanduser()
+    key = str(path.resolve()) if path.exists() else str(path)
+    if once and key in _ANNOUNCED_CHIANTI_ROOTS:
+        return
+    _ANNOUNCED_CHIANTI_ROOTS.add(key)
     version = _read_chianti_version(path)
     if version:
         print(f"chianti-tools: using CHIANTI data at {path} (VERSION: {version})")

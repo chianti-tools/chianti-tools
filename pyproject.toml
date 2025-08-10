@@ -50,9 +50,9 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/danehkar/chianti-tools"
-Repository = "https://github.com/danehkar/chianti-tools"
-Issues = "https://github.com/danehkar/chianti-tools/issues"
+Homepage = "https://github.com/chianti-tools/chianti-tools"
+Repository = "https://github.com/chianti-tools/chianti-tools"
+Issues = "https://github.com/chianti-tools/chianti-tools/issues"
 
 [project.scripts]
 chianti-tools = "chianti_tools.cli:main"

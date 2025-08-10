@@ -41,24 +41,40 @@ from functools import lru_cache
 import numpy as np
 from scipy.optimize import brentq
 
-try:
-    import ChiantiPy.core as ch
-except ImportError as exc:  # pragma: no cover - optional example dependency
-    raise SystemExit(
-        "This example requires ChiantiPy. Install ChiantiPy and set XUVTOP "
-        "before running examples/benchmark_chiantipy.py."
-    ) from exc
+# ChiantiPy reads XUVTOP during import, so this example validates XUVTOP
+# before importing ChiantiPy.core.
+ch = None
 
 import chianti_tools as ct
 
 
 def require_xuvtop() -> str:
-    """Return the CHIANTI root selected by ChiantiPy's XUVTOP variable."""
+    """Return and validate the CHIANTI root selected by ChiantiPy's XUVTOP variable.
+
+    ChiantiPy needs a full CHIANTI database.  A minimal/cleaned chianti-tools
+    database with only .elvlc/.wgfa/.scups/.splups is enough for chianti-tools,
+    but it is not enough for ChiantiPy because files such as ip/chianti.ip and
+    abundance data are required during ChiantiPy import.
+    """
+
     root = os.environ.get("XUVTOP")
     if not root:
         raise SystemExit(
-            "Set XUVTOP to a CHIANTI database path before running this example, "
+            "Set XUVTOP to a full CHIANTI database path before running this example, "
             "for example: export XUVTOP=/path/to/CHIANTI_11.0.2_database"
+        )
+    required = [
+        os.path.join(root, "VERSION"),
+        os.path.join(root, "ip", "chianti.ip"),
+    ]
+    missing = [path for path in required if not os.path.exists(path)]
+    if missing:
+        raise SystemExit(
+            "XUVTOP does not point to a full ChiantiPy-compatible CHIANTI database.\n"
+            f"XUVTOP={root}\n"
+            "Missing required file(s):\n  - " + "\n  - ".join(missing) + "\n"
+            "Use an uncleaned CHIANTI database for ChiantiPy benchmarks.  The cleaned "
+            "chianti-tools database is sufficient for chianti-tools but not for ChiantiPy."
         )
     return root
 
@@ -211,7 +227,7 @@ def find_log_bracket(
     xmin: float,
     xmax: float,
     *,
-    ngrid: int = 60,
+    ngrid: int = 24,
     label: str = "root",
 ) -> tuple[float, float]:
     """Find a logarithmic bracket for a scalar root."""
@@ -277,7 +293,16 @@ def chiantipy_to_nebular_coeff(emiss_chiantipy: float, density: float) -> float:
 
 
 def main() -> int:
+    global ch
     chianti_root = require_xuvtop()
+    try:
+        import ChiantiPy.core as _ch
+    except ImportError as exc:  # pragma: no cover - optional example dependency
+        raise SystemExit(
+            "This example requires ChiantiPy. Install ChiantiPy and set XUVTOP "
+            "before running examples/benchmark_chiantipy.py."
+        ) from exc
+    ch = _ch
     # ct.set_root(chianti_root)  # Optional: uncomment to override saved datapath.
     print(f"CHIANTI root: {chianti_root}")
 
