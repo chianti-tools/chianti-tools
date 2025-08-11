@@ -35,6 +35,7 @@ python examples/atomneb_compatible_omij.py
 python examples/equib_like_diagnostics.py
 python examples/temperature_density_abundance_examples.py
 python examples/diagnostics_o3.py
+python examples/builtin_diagnostics.py
 python examples/diagnostic_grid_plot.py
 ```
 
@@ -53,6 +54,15 @@ available for advanced workflows.
 `log10([O III] 4363/(5007+4959))` and `log10([S II] 6731/6716)`, with
 `log10(ne)` on the x-axis and `Te` on the y-axis. It writes `diagnostic_grid_plot.png`
 and `diagnostic_grid_overlay.png`; large grids still require one statistical-equilibrium solve per `(Te, ne)` point.
+
+
+## Classical ICF / PN abundance post-processing
+
+```bash
+python examples/pn_icf_abundance_workflow.py
+```
+
+`pn_icf_abundance_workflow.py` starts from example ionic abundances relative to H+ and applies the classical ICF helpers in `chianti_tools.icf`. It demonstrates total He, O, N, Ne, S, Ar, Cl, and C abundances, classical N/O, Ne/O, C/O ratios, and the ADF helpers `ct.calc_adf(...)` and `ct.calc_log_adf(...)`.
 
 ## Recombination lines
 

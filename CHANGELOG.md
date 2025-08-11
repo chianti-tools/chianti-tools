@@ -1,5 +1,15 @@
 # CHANGELOG
 
+# v0.1.72 — 2025-08-10
+
+- Added `chianti_tools.icf`, a post-processing module for classical planetary-nebula ionization correction factors.
+- Added `ICFResult`, `list_icf_schemes()`, `calc_element_abundance()`, `calc_total_abundances()`, and element-specific helpers for He, O, N, Ne, S, Ar, Cl, and C.
+- Added classical abundance-ratio helpers `calc_n_over_o()`, `calc_ne_over_o()`, and `calc_c_over_o()`.
+- Added abundance-discrepancy helpers `calc_adf()`, `calc_log_adf()`, and `calc_adf_log10()`.
+- Exported the ICF helpers at top level as `ct.calc_element_abundance(...)`, `ct.calc_adf(...)`, etc.
+- Added `examples/pn_icf_abundance_workflow.py` and Markdown/Sphinx/LaTeX documentation for classical ICF workflows.
+
+
 # v0.1.70 — 2025-08-09
 
 - Fixed wavelength-ratio temperature diagnostics so multiple mathematical roots choose the physically relevant nebular root near the default 10,000 K guess instead of a spurious very-low-temperature root.

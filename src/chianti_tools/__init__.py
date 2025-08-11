@@ -10,7 +10,7 @@ data access and custom post-processing workflows across CHIANTI 6--11 and
 Cloudy-converted CHIANTI 9-style data.
 """
 
-from . import atom, cel, convert, diagnostics, emissivity, ext, io, rc, solver, xray
+from . import atom, cel, convert, diagnostics, emissivity, ext, icf, io, rc, solver, xray
 from .data import CHIANTI_DATABASE_URLS, CHIANTI_VERSION_ALIASES, resolve_chianti_version
 
 from .io import (
@@ -62,9 +62,29 @@ from .rc import calc_emiss_n_ii_rl, calc_abund_n_ii_rl, calc_emiss_n_iii_rl, cal
 from .rc import calc_emiss_o_ii_rl, calc_abund_o_ii_rl, calc_emiss_ne_ii_rl, calc_abund_ne_ii_rl
 from .rc import calc_emiss_rl, calc_abund_rl, get_rl_wavelengths, get_rel_wavelengths, available_rl_wavelengths, get_rl_energies, available_rl_energies
 from .cel import list_diagnostics, get_diagnostic, list_lines, get_line, get_line_label, print_line_list
+from .icf import (
+    ICFResult,
+    list_icf_schemes,
+    calc_adf,
+    calc_log_adf,
+    calc_adf_log10,
+    calc_element_abundance,
+    calc_total_abundances,
+    calc_he_abundance,
+    calc_o_abundance,
+    calc_n_abundance,
+    calc_ne_abundance,
+    calc_s_abundance,
+    calc_ar_abundance,
+    calc_cl_abundance,
+    calc_c_abundance,
+    calc_n_over_o,
+    calc_ne_over_o,
+    calc_c_over_o,
+)
 from .ext import redlaw, redlaw_ccm, redlaw_gal, deredden_flux, deredden_relflux
 
-__version__ = "0.1.71"
+__version__ = "0.1.72"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
@@ -83,6 +103,7 @@ __all__ = [
     "rc",
     "solver",
     "xray",
+    "icf",
     "CHIANTI_DATABASE_URLS",
     "CHIANTI_VERSION_ALIASES",
     "resolve_chianti_version",
@@ -141,6 +162,24 @@ __all__ = [
     "get_line",
     "get_line_label",
     "print_line_list",
+    "ICFResult",
+    "list_icf_schemes",
+    "calc_adf",
+    "calc_log_adf",
+    "calc_adf_log10",
+    "calc_element_abundance",
+    "calc_total_abundances",
+    "calc_he_abundance",
+    "calc_o_abundance",
+    "calc_n_abundance",
+    "calc_ne_abundance",
+    "calc_s_abundance",
+    "calc_ar_abundance",
+    "calc_cl_abundance",
+    "calc_c_abundance",
+    "calc_n_over_o",
+    "calc_ne_over_o",
+    "calc_c_over_o",
     "download_rc",
     "calc_emiss_h_i_rl",
     "calc_emiss_h_beta",

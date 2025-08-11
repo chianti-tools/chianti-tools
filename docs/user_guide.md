@@ -1348,6 +1348,67 @@ The default O II source in the generic dispatcher is the pyEQUIB-compatible benc
 Note for `examples/benchmark_atomdb.py`: this is a CIE/APEC benchmark using PyAtomDB as an optional example-only dependency. The line-list comparison now includes H-like O VIII Ly-alpha and Ne X Ly-alpha complexes. AtomDB `CIESession.return_linelist` rows are filtered to the selected element/ion and ground-state decays; lower-ion satellite/blend rows in the same wavelength intervals are excluded. For O VIII, AtomDB has two selected line-list components while CHIANTI finds three wavelength-matched components, so the example reports both the full CHIANTI complex and the subset matching the AtomDB upper levels. H-like X-ray resonance lines can have very large A-values, so the example prints the n-level population-solver coefficient, the coronal direct-excitation coefficient, and the selected CHIANTI coefficient used for the comparison. The example also includes a broad-band CIE/APEC check; AtomDB bands are full line+continuum bands, while CHIANTI band sums include only the selected Ly-alpha complexes. NEI/APEC spectra are intentionally not used for this CHIANTI comparison.
 
 
+
+### Classical ICF and abundance-discrepancy helpers
+
+`chianti_tools.icf` provides post-processing helpers for classical planetary-nebula ionization correction factors (ICFs).  These functions operate on ionic abundances that have already been derived relative to H+.  They do not replace the CEL/RL abundance solvers; they convert observed ionic abundances into approximate total elemental abundances.
+
+The implemented default scheme is `"classic"`, a Kingsburgh--Barlow-style optical PN set.  Modern model-grid ICFs such as Delgado-Inglada et al. (2014) are intentionally not included in this classical module.
+
+```python
+import chianti_tools as ct
+from chianti_tools import icf
+
+ions = {
+    "He+": 0.105,
+    "He++": 0.004,
+    "O+": 1.2e-5,
+    "O++": 3.5e-4,
+    "N+": 2.4e-6,
+    "Ne++": 7.0e-5,
+    "S+": 1.5e-7,
+    "S++": 4.5e-6,
+    "Ar++": 8.0e-7,
+    "Ar3+": 2.0e-7,
+    "Cl++": 1.0e-8,
+    "C++": 2.2e-4,
+}
+
+O_H = icf.calc_element_abundance("O", ions)
+N_H = icf.calc_element_abundance("N", ions)
+Ne_H = icf.calc_element_abundance("Ne", ions)
+S_H = icf.calc_element_abundance("S", ions)
+Ar_H = icf.calc_element_abundance("Ar", ions)
+Cl_H = icf.calc_element_abundance("Cl", ions)
+C_H = icf.calc_element_abundance("C", ions)
+
+print(O_H.value, O_H.icf, O_H.formula)
+print(N_H.value, N_H.icf, N_H.formula)
+
+# Classical ratios
+print(icf.calc_n_over_o(ions=ions).value)
+print(icf.calc_ne_over_o(ions=ions).value)
+print(icf.calc_c_over_o(ions=ions).value)
+
+# Abundance discrepancy factor
+adf_o2 = ct.calc_adf(orl_abundance=7.0e-4, cel_abundance=3.5e-4)
+print(adf_o2)
+```
+
+`calc_element_abundance()` returns an `ICFResult` object with transparent metadata:
+
+```python
+result = icf.calc_element_abundance("S", ions)
+print(result.value)     # total S/H
+print(result.icf)       # applied ICF
+print(result.observed)  # observed ionic sum before ICF
+print(result.formula)   # formula summary
+print(result.note)      # additional context
+```
+
+Convenience functions are also exported at top level, for example `ct.calc_element_abundance(...)`, `ct.calc_total_abundances(...)`, `ct.calc_adf(...)`, and `ct.calc_log_adf(...)`.  See `examples/pn_icf_abundance_workflow.py`.
+
+
 ### Built-in CEL diagnostics and common line lists
 
 `chianti-tools` includes a small built-in registry of common CEL diagnostics and line labels.  These names are convenience aliases only; emissivities are still calculated from the selected CHIANTI data folder.
