@@ -1,5 +1,15 @@
 # CHANGELOG
 
+# v0.1.73 — 2025-08-11
+
+- Corrected and documented the classical ICF module against the Kingsburgh & Barlow (1994) Appendix A formulas.
+- Updated the oxygen formula string to `O/H = (O+ + O++) * (1 + He++/He+)^(2/3)` and added reference-rich notes to ICF results.
+- Corrected the argon formula to use `Ar/H = (Ar++ + Ar3+ + Ar4+) / (1 - N+/N)` and retained the `Ar/H = 1.87 * Ar++` case when only Ar++ is observed.
+- Added the Kingsburgh & Barlow S-only case: if only S+ is supplied, S++ is inferred using `S++ = S+ * [4.677 + (O++/O+)^0.433]` before applying the sulphur ICF.
+- Clarified the chlorine helper as the Liu et al. (2000) `Cl/H = Cl++ * (S/S++)` prescription.
+- Reorganized the user guides so built-in CEL diagnostics/common line lists and classical ICF helpers are top-level sections rather than subsections of the X-ray benchmark material.
+
+
 # v0.1.72 — 2025-08-10
 
 - Added `chianti_tools.icf`, a post-processing module for classical planetary-nebula ionization correction factors.

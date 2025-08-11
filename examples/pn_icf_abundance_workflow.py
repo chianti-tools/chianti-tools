@@ -4,8 +4,10 @@ This example starts from already-derived ionic abundances relative to H+.
 Use chianti_tools CEL/RL abundance functions to derive those ionic abundances
 from spectra, then use chianti_tools.icf to estimate total elemental abundances.
 
-The formulas shown here are classical Kingsburgh-Barlow-style prescriptions,
-not the newer Delgado-Inglada et al. (2014) model-grid ICFs.
+The formulas shown here are classical Kingsburgh & Barlow (1994, MNRAS,
+271, 257) prescriptions, plus the Liu et al. (2000, MNRAS, 312, 585)
+chlorine relation.  They are not the newer Delgado-Inglada et al. (2014)
+model-grid ICFs.
 """
 
 import chianti_tools as ct
@@ -59,3 +61,19 @@ cel_o2 = 3.5e-4
 orl_o2 = 7.0e-4
 print(f"ADF(O++) = ORL/CEL = {ct.calc_adf(orl_o2, cel_o2):.3f}")
 print(f"log10 ADF(O++) = {ct.calc_log_adf(orl_o2, cel_o2):.3f}")
+
+
+print()
+print("Special classical cases")
+ions_s_only = {
+    "O+": ions["O+"],
+    "O++": ions["O++"],
+    "S+": ions["S+"],
+}
+s_only = icf.calc_s_abundance(ions=ions_s_only)
+print(f"S/H from S+ only = {s_only.value:.4e}  ICF={s_only.icf:.4g}")
+print(f"      note: {s_only.note}")
+
+ar_only = icf.calc_ar_abundance(ar_plusplus=ions["Ar++"])
+print(f"Ar/H from Ar++ only = {ar_only.value:.4e}  ICF={ar_only.icf:.4g}")
+print(f"      note: {ar_only.note}")

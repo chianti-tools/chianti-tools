@@ -556,6 +556,48 @@ hi = rc.read_h_i_aeff()
 ct.print_ionic(10000.0, 1000.0, elj, omij, aij, h_i_aeff_data=hi)
 ```
 
+## Built-in CEL diagnostics and common line lists
+
+`chianti-tools` includes a small built-in registry of common CEL diagnostics and line labels.  These names are convenience aliases only; emissivities are still calculated from the selected CHIANTI data folder.
+
+```python
+import chianti_tools as ct
+
+ct.list_diagnostics()
+ct.get_diagnostic("[O III] 4363/(5007+4959)")
+
+Te = ct.calc_temperature_diagnostic(
+    "[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+)
+
+ne = ct.calc_density_diagnostic(
+    "[S II] 6731/6716",
+    line_flux_ratio=1.506,
+    temperature=10000.0,
+)
+
+# Equivalent compact form:
+Te = ct.calc_temperature(
+    diagnostic="[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+)
+
+ne = ct.calc_density(
+    diagnostic="[S II] 6731/6716",
+    line_flux_ratio=1.506,
+    temperature=10000.0,
+)
+
+ct.list_lines("o_iii")
+ct.get_line("o_iii", 5007)
+ct.get_line_label("o_iii", 5007)
+ct.print_line_list("o_iii")
+```
+
+
 ## Recombination data readers
 
 The `rc` submodule reads ASCII/TEXT data from AtomNeb/rc2atomneb `rc_data`.
@@ -924,6 +966,69 @@ The typo-compatible alias requested during development is also available:
 rc.get_rel_wavelengths("he_ii")
 ```
 
+## Classical ICF and abundance-discrepancy helpers
+
+`chianti_tools.icf` provides post-processing helpers for classical planetary-nebula ionization correction factors (ICFs).  These functions operate on ionic abundances that have already been derived relative to H+.  They do not replace the CEL/RL abundance solvers; they convert observed ionic abundances into approximate total elemental abundances.
+
+The implemented default scheme is `"classic"`, the classical Kingsburgh & Barlow (1994, MNRAS, 271, 257) optical PN set, plus the Liu et al. (2000, MNRAS, 312, 585) chlorine prescription.  Modern model-grid ICFs such as Delgado-Inglada et al. (2014) are intentionally not included in this classical module.
+
+The main implemented formulas are: `O/H = (O+ + O++) * (1 + He++/He+)^(2/3)`, `N/H = N+ * (O/O+)`, `Ne/H = Ne++ * (O/O++)`, `S/H = (S+ + S++) * [1 - (1 - O+/O)^3]^(-1/3)`, `Ar/H = (Ar++ + Ar3+ + Ar4+) / (1 - N+/N)`, `Ar/H = 1.87 * Ar++` when only Ar++ is observed, `C/H = C++ * (O/O++)`, and `Cl/H = Cl++ * (S/S++)`.  If only S+ is supplied, S++ is estimated using the Kingsburgh & Barlow Appendix A relation `S++ = S+ * [4.677 + (O++/O+)^0.433]` before applying the sulphur ICF.
+
+```python
+import chianti_tools as ct
+from chianti_tools import icf
+
+ions = {
+    "He+": 0.105,
+    "He++": 0.004,
+    "O+": 1.2e-5,
+    "O++": 3.5e-4,
+    "N+": 2.4e-6,
+    "Ne++": 7.0e-5,
+    "S+": 1.5e-7,
+    "S++": 4.5e-6,
+    "Ar++": 8.0e-7,
+    "Ar3+": 2.0e-7,
+    "Cl++": 1.0e-8,
+    "C++": 2.2e-4,
+}
+
+O_H = icf.calc_element_abundance("O", ions)
+N_H = icf.calc_element_abundance("N", ions)
+Ne_H = icf.calc_element_abundance("Ne", ions)
+S_H = icf.calc_element_abundance("S", ions)
+Ar_H = icf.calc_element_abundance("Ar", ions)
+Cl_H = icf.calc_element_abundance("Cl", ions)
+C_H = icf.calc_element_abundance("C", ions)
+
+print(O_H.value, O_H.icf, O_H.formula)
+print(N_H.value, N_H.icf, N_H.formula)
+
+# Classical ratios
+print(icf.calc_n_over_o(ions=ions).value)
+print(icf.calc_ne_over_o(ions=ions).value)
+print(icf.calc_c_over_o(ions=ions).value)
+
+# Abundance discrepancy factor
+adf_o2 = ct.calc_adf(orl_abundance=7.0e-4, cel_abundance=3.5e-4)
+print(adf_o2)
+```
+
+`calc_element_abundance()` returns an `ICFResult` object with transparent metadata:
+
+```python
+result = icf.calc_element_abundance("S", ions)
+print(result.value)     # total S/H
+print(result.icf)       # applied ICF
+print(result.observed)  # observed ionic sum before ICF
+print(result.formula)   # formula summary
+print(result.note)      # additional context
+```
+
+Convenience functions are also exported at top level, for example `ct.calc_element_abundance(...)`, `ct.calc_total_abundances(...)`, `ct.calc_adf(...)`, and `ct.calc_log_adf(...)`.  See `examples/pn_icf_abundance_workflow.py`.
+
+
+
 ## Reddening/extinction unit
 
 v0.1.24 adds:
@@ -1232,104 +1337,3 @@ ct.get_energies("o_iii", level_num=5)
 See `examples/cel_wavelengths.py`.
 
 
-
-### Classical ICF and abundance-discrepancy helpers
-
-`chianti_tools.icf` provides post-processing helpers for classical planetary-nebula ionization correction factors (ICFs).  These functions operate on ionic abundances that have already been derived relative to H+.  They do not replace the CEL/RL abundance solvers; they convert observed ionic abundances into approximate total elemental abundances.
-
-The implemented default scheme is `"classic"`, a Kingsburgh--Barlow-style optical PN set.  Modern model-grid ICFs such as Delgado-Inglada et al. (2014) are intentionally not included in this classical module.
-
-```python
-import chianti_tools as ct
-from chianti_tools import icf
-
-ions = {
-    "He+": 0.105,
-    "He++": 0.004,
-    "O+": 1.2e-5,
-    "O++": 3.5e-4,
-    "N+": 2.4e-6,
-    "Ne++": 7.0e-5,
-    "S+": 1.5e-7,
-    "S++": 4.5e-6,
-    "Ar++": 8.0e-7,
-    "Ar3+": 2.0e-7,
-    "Cl++": 1.0e-8,
-    "C++": 2.2e-4,
-}
-
-O_H = icf.calc_element_abundance("O", ions)
-N_H = icf.calc_element_abundance("N", ions)
-Ne_H = icf.calc_element_abundance("Ne", ions)
-S_H = icf.calc_element_abundance("S", ions)
-Ar_H = icf.calc_element_abundance("Ar", ions)
-Cl_H = icf.calc_element_abundance("Cl", ions)
-C_H = icf.calc_element_abundance("C", ions)
-
-print(O_H.value, O_H.icf, O_H.formula)
-print(N_H.value, N_H.icf, N_H.formula)
-
-# Classical ratios
-print(icf.calc_n_over_o(ions=ions).value)
-print(icf.calc_ne_over_o(ions=ions).value)
-print(icf.calc_c_over_o(ions=ions).value)
-
-# Abundance discrepancy factor
-adf_o2 = ct.calc_adf(orl_abundance=7.0e-4, cel_abundance=3.5e-4)
-print(adf_o2)
-```
-
-`calc_element_abundance()` returns an `ICFResult` object with transparent metadata:
-
-```python
-result = icf.calc_element_abundance("S", ions)
-print(result.value)     # total S/H
-print(result.icf)       # applied ICF
-print(result.observed)  # observed ionic sum before ICF
-print(result.formula)   # formula summary
-print(result.note)      # additional context
-```
-
-Convenience functions are also exported at top level, for example `ct.calc_element_abundance(...)`, `ct.calc_total_abundances(...)`, `ct.calc_adf(...)`, and `ct.calc_log_adf(...)`.  See `examples/pn_icf_abundance_workflow.py`.
-
-
-### Built-in CEL diagnostics and common line lists
-
-`chianti-tools` includes a small built-in registry of common CEL diagnostics and line labels.  These names are convenience aliases only; emissivities are still calculated from the selected CHIANTI data folder.
-
-```python
-import chianti_tools as ct
-
-ct.list_diagnostics()
-ct.get_diagnostic("[O III] 4363/(5007+4959)")
-
-Te = ct.calc_temperature_diagnostic(
-    "[O III] 4363/(5007+4959)",
-    line_flux_ratio=0.01,
-    density=1000.0,
-)
-
-ne = ct.calc_density_diagnostic(
-    "[S II] 6731/6716",
-    line_flux_ratio=1.506,
-    temperature=10000.0,
-)
-
-# Equivalent compact form:
-Te = ct.calc_temperature(
-    diagnostic="[O III] 4363/(5007+4959)",
-    line_flux_ratio=0.01,
-    density=1000.0,
-)
-
-ne = ct.calc_density(
-    diagnostic="[S II] 6731/6716",
-    line_flux_ratio=1.506,
-    temperature=10000.0,
-)
-
-ct.list_lines("o_iii")
-ct.get_line("o_iii", 5007)
-ct.get_line_label("o_iii", 5007)
-ct.print_line_list("o_iii")
-```

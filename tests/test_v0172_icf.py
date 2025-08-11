@@ -57,3 +57,28 @@ def test_icf_total_abundances_skip_missing():
     assert out["O"].element == "O"
     assert ct.calc_n_over_o(ions=ions).value == ions["n_ii"] / ions["o_ii"]
     assert ct.calc_ne_over_o(ions=ions).value == ions["ne_iii"] / ions["o_iii"]
+
+
+def test_icf_kb94_s_only_and_argon_formulas():
+    ions = {
+        "O+": 1.0e-5,
+        "O++": 3.0e-4,
+        "N+": 2.0e-6,
+        "S+": 1.0e-7,
+        "Ar++": 8.0e-7,
+        "Ar3+": 2.0e-7,
+    }
+    s = icf.calc_s_abundance(ions={"O+": ions["O+"], "O++": ions["O++"], "S+": ions["S+"]})
+    inferred_spp = ions["S+"] * (4.677 + (ions["O++"] / ions["O+"]) ** 0.433)
+    assert np.isclose(s.inputs["spp"], inferred_spp)
+    assert "A10" in s.note
+
+    ar = icf.calc_ar_abundance(ions=ions)
+    n_total = icf.calc_n_abundance(ions=ions).value
+    expected_icf = 1.0 / (1.0 - ions["N+"] / n_total)
+    assert np.isclose(ar.icf, expected_icf)
+    assert "N+/N" in ar.formula
+
+    ar_only = icf.calc_ar_abundance(ar_plusplus=8.0e-7)
+    assert np.isclose(ar_only.icf, 1.87)
+    assert np.isclose(ar_only.value, 1.87 * 8.0e-7)

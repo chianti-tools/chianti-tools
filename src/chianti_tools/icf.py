@@ -6,11 +6,11 @@ abundances from line fluxes; use :mod:`chianti_tools.diagnostics` and
 :mod:`chianti_tools.rc` for that step.
 
 The default ``scheme='classic'`` implements the common Kingsburgh & Barlow
-(1994)-style optical PN prescriptions used by many abundance papers, with a
-few long-standing companion prescriptions for ions that are not covered by the
-core KB94 set (for example Cl from Liu et al. 2000 / Wesson et al. 2005).
-Modern model-grid ICFs such as Delgado-Inglada et al. (2014) are intentionally
-not implemented here.
+(1994, MNRAS, 271, 257) optical planetary-nebula prescriptions summarized in
+Appendix A of that paper.  The chlorine helper uses the companion prescription
+``Cl/H = Cl++ * S/S++`` from Liu et al. (2000, MNRAS, 312, 585).  Modern
+model-grid ICFs such as Delgado-Inglada et al. (2014) are intentionally not
+implemented here.
 """
 
 from __future__ import annotations
@@ -116,19 +116,28 @@ def _norm_key(key: str) -> str:
         "np": "np",
         "npp": "npp",
         "n_plus": "np",
+        "nplus": "np",
         "ne_iii": "nepp",
         "ne_iv": "neppp",
         "ne_v": "ne4p",
         "nepp": "nepp",
         "ne_plusplus": "nepp",
+        "neplusplus": "nepp",
         "s_ii": "sp",
         "s_iii": "spp",
         "sp": "sp",
+        "s_plus": "sp",
+        "splus": "sp",
         "spp": "spp",
+        "s_plusplus": "spp",
+        "splusplus": "spp",
         "ar_iii": "arpp",
         "ar_iv": "arppp",
         "ar_v": "ar4p",
         "arpp": "arpp",
+        "ar_plusplus": "arpp",
+        "ar_plus2": "arpp",
+        "ar2plus": "arpp",
         "arppp": "arppp",
         "ar3p": "arppp",
         "arp3": "arppp",
@@ -136,13 +145,18 @@ def _norm_key(key: str) -> str:
         "ar4p": "ar4p",
         "arp4": "ar4p",
         "ar_4plus": "ar4p",
+        "ar_3plus": "arppp",
+        "ar3plus": "arppp",
         "cl_iii": "clpp",
         "cl_iv": "clppp",
         "clpp": "clpp",
+        "cl_plusplus": "clpp",
+        "clplusplus": "clpp",
         "c_iii": "cpp",
         "c_iv": "cppp",
         "cpp": "cpp",
         "c_plusplus": "cpp",
+        "cplusplus": "cpp",
     }
     return aliases.get(text, text)
 
@@ -229,8 +243,8 @@ def calc_o_abundance(
     if vals.get("hepp", 0.0) > 0:
         hep = _need(vals, "hep", "He+")
         icf = (1.0 + vals["hepp"] / hep) ** (2.0 / 3.0)
-        note = "Applied classical O3+ correction from He++/He+."
-    return ICFResult("O", observed * icf, icf, observed, "classic", "O/H = (O+ + O++) * ICF(O)", note, inputs=vals)
+        note = "Applied classical O3+ correction from He++/He+ (Kingsburgh & Barlow 1994, MNRAS, 271, 257)."
+    return ICFResult("O", observed * icf, icf, observed, "classic", "O/H = (O+ + O++) * (1 + He++/He+)^(2/3)", note, inputs=vals)
 
 
 def calc_he_abundance(
@@ -301,7 +315,7 @@ def calc_n_abundance(
     op = _need(vals, "op", "O+")
     o = calc_o_abundance(ions=vals, scheme=scheme).value
     icf = _safe_div(o, op, "ICF(N)")
-    return ICFResult("N", npv * icf, icf, npv, "classic", "N/H = N+ * (O/O+)", inputs=vals)
+    return ICFResult("N", npv * icf, icf, npv, "classic", "N/H = N+ * (O/O+)", note="Applied classical nitrogen ICF from Kingsburgh & Barlow (1994, Appendix A).", inputs=vals)
 
 
 def calc_ne_abundance(
@@ -323,8 +337,25 @@ def calc_ne_abundance(
     opp = _need(vals, "opp", "O++")
     o = calc_o_abundance(ions=vals, scheme=scheme).value
     icf = _safe_div(o, opp, "ICF(Ne)")
-    return ICFResult("Ne", nepp * icf, icf, nepp, "classic", "Ne/H = Ne++ * (O/O++)", inputs=vals)
+    return ICFResult("Ne", nepp * icf, icf, nepp, "classic", "Ne/H = Ne++ * (O/O++)", note="Applied classical neon ICF from Kingsburgh & Barlow (1994, Appendix A).", inputs=vals)
 
+
+
+def _infer_s_plusplus_from_s_plus(vals: Mapping[str, float]) -> tuple[float, str]:
+    """Infer S++ from S+ when only S+ is observed.
+
+    Kingsburgh & Barlow (1994, Appendix A, Eq. A10) give
+    S++ = S+ * [4.677 + (O++/O+)**0.433] for the case where only S+ is
+    measured.  This helper returns the inferred S++ and a note string.
+    """
+
+    sp = _need(vals, "sp", "S+")
+    op = _need(vals, "op", "O+")
+    opp = _need(vals, "opp", "O++")
+    ratio = _safe_div(opp, op, "O++/O+")
+    spp = sp * (4.677 + ratio ** 0.433)
+    note = "Inferred S++ from S+ using Kingsburgh & Barlow (1994) Appendix A Eq. A10: S++ = S+ * [4.677 + (O++/O+)^0.433]."
+    return spp, note
 
 def calc_s_abundance(
     s_plus: float | None = None,
@@ -338,7 +369,9 @@ def calc_s_abundance(
 ) -> ICFResult:
     """Classical sulphur abundance.
 
-    ``S/H = (S+ + S++) * [1 - (1 - O+/O)^3]^(-1/3)``.
+    Kingsburgh & Barlow (1994, Appendix A) use
+    ``S/H = (S+ + S++) * [1 - (1 - O+/O)^3]^(-1/3)``.  If only S+ is
+    supplied, S++ is first estimated using their Appendix A Eq. A10.
     """
 
     _scheme_name(scheme)
@@ -346,7 +379,14 @@ def calc_s_abundance(
     if he_ions:
         vals.update(_normalize_ions(he_ions))
     sp = _need(vals, "sp", "S+")
-    spp = _need(vals, "spp", "S++")
+    note = "Applied classical sulphur ICF from Kingsburgh & Barlow (1994, Appendix A)."
+    if vals.get("spp", 0.0) > 0.0:
+        spp = vals["spp"]
+    else:
+        spp, infer_note = _infer_s_plusplus_from_s_plus(vals)
+        vals = dict(vals)
+        vals["spp"] = spp
+        note = infer_note + " " + note
     op = _need(vals, "op", "O+")
     o = calc_o_abundance(ions=vals, scheme=scheme).value
     frac = _safe_div(op, o, "O+/O")
@@ -355,13 +395,13 @@ def calc_s_abundance(
         raise ZeroDivisionError("Cannot compute ICF(S); O+/O gives zero denominator.")
     icf = denom ** (-1.0 / 3.0)
     obs = sp + spp
-    return ICFResult("S", obs * icf, icf, obs, "classic", "S/H = (S+ + S++) * [1 - (1 - O+/O)^3]^(-1/3)", inputs=vals)
-
+    return ICFResult("S", obs * icf, icf, obs, "classic", "S/H = (S+ + S++) * [1 - (1 - O+/O)^3]^(-1/3)", note, inputs=vals)
 
 def calc_ar_abundance(
     ar_plusplus: float | None = None,
     ar_3plus: float | None = None,
     ar_4plus: float | None = None,
+    n_plus: float | None = None,
     o_plus: float | None = None,
     o_plusplus: float | None = None,
     *,
@@ -371,13 +411,14 @@ def calc_ar_abundance(
 ) -> ICFResult:
     """Classical argon abundance.
 
-    If Ar++ and at least one higher stage are supplied, use the KB94-style
-    ``ICF(Ar) = 1 / (1 - N+/N)``, with ``N+/N = O+/O``.  If only Ar++ is
-    supplied, use the common KB94 constant ``ICF(Ar++) = 1.87``.
+    Kingsburgh & Barlow (1994, Appendix A) give
+    ``Ar/H = (Ar++ + Ar3+ + Ar4+) / (1 - N+/N)`` when the higher argon stages
+    are observed.  If only Ar++ is observed, use their constant
+    ``Ar/H = 1.87 * Ar++``.
     """
 
     _scheme_name(scheme)
-    vals = _normalize_ions(ions, ar_plusplus=ar_plusplus, ar_3plus=ar_3plus, ar_4plus=ar_4plus, o_plus=o_plus, o_plusplus=o_plusplus)
+    vals = _normalize_ions(ions, ar_plusplus=ar_plusplus, ar_3plus=ar_3plus, ar_4plus=ar_4plus, n_plus=n_plus, o_plus=o_plus, o_plusplus=o_plusplus)
     if he_ions:
         vals.update(_normalize_ions(he_ions))
     arpp = _need(vals, "arpp", "Ar++")
@@ -386,17 +427,22 @@ def calc_ar_abundance(
     observed = arpp + arppp + ar4p
     if arppp <= 0 and ar4p <= 0:
         icf = 1.87
-        note = "Only Ar++ was supplied; used the common classical constant ICF(Ar++) = 1.87."
+        note = "Only Ar++ was supplied; used Kingsburgh & Barlow (1994) Appendix A constant ICF(Ar++) = 1.87."
         formula = "Ar/H = 1.87 * Ar++"
     else:
-        op = _need(vals, "op", "O+")
-        o = calc_o_abundance(ions=vals, scheme=scheme).value
-        frac = _safe_div(op, o, "O+/O")
+        if "np" in vals:
+            n_total = calc_n_abundance(ions=vals, scheme=scheme).value
+            frac = _safe_div(vals["np"], n_total, "N+/N")
+            note = "Applied classical Ar correction from Kingsburgh & Barlow (1994) Appendix A using N+/N."
+        else:
+            # In the KB94 classical scheme N+/N follows O+/O because N/H = N+*(O/O+).
+            op = _need(vals, "op", "O+")
+            o = calc_o_abundance(ions=vals, scheme=scheme).value
+            frac = _safe_div(op, o, "N+/N (via O+/O)")
+            note = "Applied classical Ar correction from Kingsburgh & Barlow (1994) Appendix A. N+ was not supplied, so N+/N was evaluated through the equivalent classical O+/O relation."
         icf = _safe_div(1.0, 1.0 - frac, "ICF(Ar)")
-        note = "Used N+/N = O+/O in the classical Ar correction."
-        formula = "Ar/H = (Ar++ + Ar3+ + Ar4+) / (1 - O+/O)"
+        formula = "Ar/H = (Ar++ + Ar3+ + Ar4+) / (1 - N+/N)"
     return ICFResult("Ar", observed * icf, icf, observed, "classic", formula, note, inputs=vals)
-
 
 def calc_cl_abundance(
     cl_plusplus: float | None = None,
@@ -409,18 +455,29 @@ def calc_cl_abundance(
     he_ions: Mapping[str, Any] | None = None,
     scheme: str = "classic",
 ) -> ICFResult:
-    """Classical/commonly used chlorine abundance, ``Cl/H = Cl++ * S/S++``."""
+    """Classical/companion chlorine abundance, ``Cl/H = Cl++ * S/S++``.
+
+    The chlorine prescription follows Liu et al. (2000, MNRAS, 312, 585).  If
+    S++ is not supplied but S+ and O+/O++ are available, S++ is estimated with
+    the Kingsburgh & Barlow (1994) Eq. A10 relation used for the S-only case.
+    """
 
     _scheme_name(scheme)
     vals = _normalize_ions(ions, cl_plusplus=cl_plusplus, s_plus=s_plus, s_plusplus=s_plusplus, o_plus=o_plus, o_plusplus=o_plusplus)
     if he_ions:
         vals.update(_normalize_ions(he_ions))
     clpp = _need(vals, "clpp", "Cl++")
-    spp = _need(vals, "spp", "S++")
-    s = calc_s_abundance(ions=vals, scheme=scheme).value
-    icf = _safe_div(s, spp, "ICF(Cl)")
-    return ICFResult("Cl", clpp * icf, icf, clpp, "classic", "Cl/H = Cl++ * (S/S++)", note="Companion classical Cl prescription commonly used with KB94-style abundances.", inputs=vals)
-
+    note = "Applied Cl/H = Cl++ * (S/S++) from Liu et al. (2000, MNRAS, 312, 585)."
+    if vals.get("spp", 0.0) > 0.0:
+        spp = vals["spp"]
+    else:
+        spp, infer_note = _infer_s_plusplus_from_s_plus(vals)
+        vals = dict(vals)
+        vals["spp"] = spp
+        note = infer_note + " " + note
+    s_total = calc_s_abundance(ions=vals, scheme=scheme).value
+    icf = _safe_div(s_total, spp, "ICF(Cl)")
+    return ICFResult("Cl", clpp * icf, icf, clpp, "classic", "Cl/H = Cl++ * (S/S++)", note=note, inputs=vals)
 
 def calc_c_abundance(
     c_plusplus: float | None = None,
@@ -441,7 +498,7 @@ def calc_c_abundance(
     opp = _need(vals, "opp", "O++")
     o = calc_o_abundance(ions=vals, scheme=scheme).value
     icf = _safe_div(o, opp, "ICF(C)")
-    return ICFResult("C", cpp * icf, icf, cpp, "classic", "C/H = C++ * (O/O++)", inputs=vals)
+    return ICFResult("C", cpp * icf, icf, cpp, "classic", "C/H = C++ * (O/O++)", note="Applied classical carbon ICF from Kingsburgh & Barlow (1994, Appendix A).", inputs=vals)
 
 
 def calc_element_abundance(
