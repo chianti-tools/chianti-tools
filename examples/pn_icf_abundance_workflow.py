@@ -77,3 +77,10 @@ print(f"      note: {s_only.note}")
 ar_only = icf.calc_ar_abundance(ar_plusplus=ions["Ar++"])
 print(f"Ar/H from Ar++ only = {ar_only.value:.4e}  ICF={ar_only.icf:.4g}")
 print(f"      note: {ar_only.note}")
+
+# Additional Kingsburgh & Barlow Appendix A cases are selected when the needed ions are supplied.
+high_ne = icf.calc_ne_abundance(ions={"Ne++": 7.0e-5, "Ne4+": 1.0e-5})
+print(f"Ne/H from Ne++ + Ne4+ = {high_ne.value:.4e}  note={high_ne.note}")
+
+rare_ar = icf.calc_ar_abundance(ions={"Ar3+": 2.0e-7, "Ne++": 7.0e-5, "O+": 1.2e-5, "O++": 3.5e-4})
+print(f"Ar/H from only Ar3+ = {rare_ar.value:.4e}  note={rare_ar.note}")

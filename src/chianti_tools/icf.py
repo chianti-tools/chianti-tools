@@ -113,8 +113,12 @@ def _norm_key(key: str) -> str:
         "o3p": "oppp",
         "n_ii": "np",
         "n_iii": "npp",
+        "n_iv": "n3p",
+        "n_v": "n4p",
         "np": "np",
         "npp": "npp",
+        "n3p": "n3p",
+        "n4p": "n4p",
         "n_plus": "np",
         "nplus": "np",
         "ne_iii": "nepp",
@@ -152,11 +156,21 @@ def _norm_key(key: str) -> str:
         "clpp": "clpp",
         "cl_plusplus": "clpp",
         "clplusplus": "clpp",
+        "c_ii": "cp",
         "c_iii": "cpp",
         "c_iv": "cppp",
+        "c_v": "c4p",
+        "cp": "cp",
         "cpp": "cpp",
         "c_plusplus": "cpp",
         "cplusplus": "cpp",
+        "cppp": "cppp",
+        "c3p": "cppp",
+        "c_3plus": "cppp",
+        "c3plus": "cppp",
+        "c4p": "c4p",
+        "c_4plus": "c4p",
+        "c4plus": "c4p",
     }
     return aliases.get(text, text)
 
@@ -221,31 +235,77 @@ def calc_adf_log10(orl_abundance: float, cel_abundance: float) -> float:
 def calc_o_abundance(
     o_plus: float | None = None,
     o_plusplus: float | None = None,
+    o_3plus: float | None = None,
+    n_plus: float | None = None,
+    n_plusplus: float | None = None,
+    n_3plus: float | None = None,
+    n_4plus: float | None = None,
     he_plus: float | None = None,
     he_plusplus: float | None = None,
     *,
     ions: Mapping[str, Any] | None = None,
     scheme: str = "classic",
 ) -> ICFResult:
-    """Classical oxygen abundance.
+    """Classical oxygen abundance from Kingsburgh & Barlow Appendix A.
 
-    Uses ``O/H = (O+ + O++) * (1 + He++/He+)**(2/3)`` when He++ and He+
-    are supplied; otherwise the oxygen ICF is set to unity.
+    The common optical case uses Eq. (A9)-(A10),
+    ``O/H = (O+ + O++) * (1 + He++/He+)**(2/3)``, when He++ is present.
+    Additional optional branches implement the Appendix A nitrogen-based high
+    ionization corrections when O3+ and/or N4+ are supplied.
     """
 
     _scheme_name(scheme)
-    vals = _normalize_ions(ions, o_plus=o_plus, o_plusplus=o_plusplus, he_plus=he_plus, he_plusplus=he_plusplus)
+    vals = _normalize_ions(
+        ions,
+        o_plus=o_plus,
+        o_plusplus=o_plusplus,
+        o_3plus=o_3plus,
+        n_plus=n_plus,
+        n_plusplus=n_plusplus,
+        n_3plus=n_3plus,
+        n_4plus=n_4plus,
+        he_plus=he_plus,
+        he_plusplus=he_plusplus,
+    )
     op = _need(vals, "op", "O+")
     opp = _need(vals, "opp", "O++")
+    oppp = vals.get("oppp", 0.0)
+    observed = op + opp + oppp
+
+    # KB94 Eqs. (A3)-(A6): if O+, O++, O3+ are observed and N4+ is present,
+    # use f(O4+) = 0.95 f(N4+) and correct the observed O+ + O++ + O3+.
+    if oppp > 0.0 and vals.get("n4p", 0.0) > 0.0:
+        nsum = vals.get("np", 0.0) + vals.get("npp", 0.0) + vals.get("n3p", 0.0) + vals.get("n4p", 0.0)
+        f_n4 = _safe_div(vals["n4p"], nsum, "f(N4+)")
+        icf = _safe_div(1.0, 1.0 - 0.95 * f_n4, "ICF(O)")
+        note = "Applied KB94 Appendix A Eqs. (A3)-(A6): f(O4+) = 0.95 f(N4+)."
+        formula = "O/H = (O+ + O++ + O3+) / (1 - 0.95 f(N4+))"
+        return ICFResult("O", observed * icf, icf, observed, "classic", formula, note, inputs=vals)
+
+    # If O3+ is observed and no N4+ correction is available, KB94 treat the
+    # observed O+ + O++ + O3+ sum as the total oxygen abundance.
+    if oppp > 0.0:
+        note = "Used observed O+ + O++ + O3+ sum; no N4+ correction was supplied (KB94 Appendix A oxygen discussion)."
+        return ICFResult("O", observed, 1.0, observed, "classic", "O/H = O+ + O++ + O3+", note, inputs=vals)
+
+    # KB94 Eqs. (A7)-(A8): when N4+ is seen but O3+ is not, correct the optical
+    # oxygen sum using the nitrogen ionization balance.
+    if vals.get("n4p", 0.0) > 0.0:
+        nsum = vals.get("np", 0.0) + vals.get("npp", 0.0) + vals.get("n3p", 0.0) + vals.get("n4p", 0.0)
+        nlow = vals.get("np", 0.0) + vals.get("npp", 0.0)
+        icf = _safe_div(nsum, nlow, "ICF(O) from N ionization balance")
+        observed = op + opp
+        note = "Applied KB94 Appendix A Eqs. (A7)-(A8): corrected unobserved O3+ and O4+ using the nitrogen ionization balance."
+        return ICFResult("O", observed * icf, icf, observed, "classic", "O/H = (O+ + O++) * (N+ + N++ + N3+ + N4+) / (N+ + N++)", note, inputs=vals)
+
     observed = op + opp
     icf = 1.0
     note = "No He++ correction was applied."
     if vals.get("hepp", 0.0) > 0:
         hep = _need(vals, "hep", "He+")
         icf = (1.0 + vals["hepp"] / hep) ** (2.0 / 3.0)
-        note = "Applied classical O3+ correction from He++/He+ (Kingsburgh & Barlow 1994, MNRAS, 271, 257)."
+        note = "Applied classical O3+ correction from He++/He+ (Kingsburgh & Barlow 1994 MNRAS 271, 257, Eq. A9)."
     return ICFResult("O", observed * icf, icf, observed, "classic", "O/H = (O+ + O++) * (1 + He++/He+)^(2/3)", note, inputs=vals)
-
 
 def calc_he_abundance(
     he_plus: float | None = None,
@@ -320,6 +380,7 @@ def calc_n_abundance(
 
 def calc_ne_abundance(
     ne_plusplus: float | None = None,
+    ne_4plus: float | None = None,
     o_plus: float | None = None,
     o_plusplus: float | None = None,
     *,
@@ -327,17 +388,28 @@ def calc_ne_abundance(
     he_ions: Mapping[str, Any] | None = None,
     scheme: str = "classic",
 ) -> ICFResult:
-    """Classical neon abundance, ``Ne/H = Ne++ * O/O++``."""
+    """Classical neon abundance from Kingsburgh & Barlow Appendix A.
+
+    If Ne++ and Ne4+ are observed, KB94 Eq. (A27) uses
+    ``Ne/H = 1.5 * (Ne++ + Ne4+)``.  If only Ne++ is available, Eqs.
+    (A28)-(A29) use ``Ne/H = Ne++ * (O/O++)``.
+    """
 
     _scheme_name(scheme)
-    vals = _normalize_ions(ions, ne_plusplus=ne_plusplus, o_plus=o_plus, o_plusplus=o_plusplus)
+    vals = _normalize_ions(ions, ne_plusplus=ne_plusplus, ne_4plus=ne_4plus, o_plus=o_plus, o_plusplus=o_plusplus)
     if he_ions:
         vals.update(_normalize_ions(he_ions))
     nepp = _need(vals, "nepp", "Ne++")
+    ne4p = vals.get("ne4p", 0.0)
+    if ne4p > 0.0:
+        observed = nepp + ne4p
+        icf = 1.5
+        note = "Applied KB94 Appendix A Eq. (A27): Ne/H = 1.5 * (Ne++ + Ne4+)."
+        return ICFResult("Ne", observed * icf, icf, observed, "classic", "Ne/H = 1.5 * (Ne++ + Ne4+)", note=note, inputs=vals)
     opp = _need(vals, "opp", "O++")
     o = calc_o_abundance(ions=vals, scheme=scheme).value
     icf = _safe_div(o, opp, "ICF(Ne)")
-    return ICFResult("Ne", nepp * icf, icf, nepp, "classic", "Ne/H = Ne++ * (O/O++)", note="Applied classical neon ICF from Kingsburgh & Barlow (1994, Appendix A).", inputs=vals)
+    return ICFResult("Ne", nepp * icf, icf, nepp, "classic", "Ne/H = Ne++ * (O/O++)", note="Applied KB94 Appendix A Eqs. (A28)-(A29).", inputs=vals)
 
 
 
@@ -404,42 +476,64 @@ def calc_ar_abundance(
     n_plus: float | None = None,
     o_plus: float | None = None,
     o_plusplus: float | None = None,
+    ne_plusplus: float | None = None,
+    ne_4plus: float | None = None,
     *,
     ions: Mapping[str, Any] | None = None,
     he_ions: Mapping[str, Any] | None = None,
     scheme: str = "classic",
 ) -> ICFResult:
-    """Classical argon abundance.
+    """Classical argon abundance from Kingsburgh & Barlow Appendix A.
 
-    Kingsburgh & Barlow (1994, Appendix A) give
-    ``Ar/H = (Ar++ + Ar3+ + Ar4+) / (1 - N+/N)`` when the higher argon stages
-    are observed.  If only Ar++ is observed, use their constant
-    ``Ar/H = 1.87 * Ar++``.
+    Supported cases are: Eqs. (A30)-(A31) for Ar++ + Ar3+ + Ar4+;
+    Eqs. (A32)-(A33) for only Ar++; and Eqs. (A34)-(A35) for the rare
+    case where only Ar3+ is observed and Ne/Ne++ can be used.
     """
 
     _scheme_name(scheme)
-    vals = _normalize_ions(ions, ar_plusplus=ar_plusplus, ar_3plus=ar_3plus, ar_4plus=ar_4plus, n_plus=n_plus, o_plus=o_plus, o_plusplus=o_plusplus)
+    vals = _normalize_ions(
+        ions,
+        ar_plusplus=ar_plusplus,
+        ar_3plus=ar_3plus,
+        ar_4plus=ar_4plus,
+        n_plus=n_plus,
+        o_plus=o_plus,
+        o_plusplus=o_plusplus,
+        ne_plusplus=ne_plusplus,
+        ne_4plus=ne_4plus,
+    )
     if he_ions:
         vals.update(_normalize_ions(he_ions))
-    arpp = _need(vals, "arpp", "Ar++")
+    arpp = vals.get("arpp", 0.0)
     arppp = vals.get("arppp", 0.0)
     ar4p = vals.get("ar4p", 0.0)
-    observed = arpp + arppp + ar4p
-    if arppp <= 0 and ar4p <= 0:
+
+    if arpp <= 0.0 and ar4p <= 0.0 and arppp > 0.0:
+        ne_total = calc_ne_abundance(ions=vals, scheme=scheme).value
+        nepp = _need(vals, "nepp", "Ne++")
+        icf = _safe_div(ne_total, nepp, "ICF(Ar) = Ne/Ne++")
+        note = "Only Ar3+ was supplied; applied KB94 Appendix A Eqs. (A34)-(A35), ICF(Ar) = Ne/Ne++."
+        return ICFResult("Ar", arppp * icf, icf, arppp, "classic", "Ar/H = Ar3+ * (Ne/Ne++)", note, inputs=vals)
+
+    if arpp <= 0.0:
+        raise KeyError("Missing required ionic abundance 'Ar++' unless the rare only-Ar3+ case is used with Ne++ available.")
+
+    if arppp <= 0.0 and ar4p <= 0.0:
         icf = 1.87
-        note = "Only Ar++ was supplied; used Kingsburgh & Barlow (1994) Appendix A constant ICF(Ar++) = 1.87."
+        note = "Only Ar++ was supplied; used KB94 Appendix A Eqs. (A32)-(A33), ICF(Ar++) = 1.87."
         formula = "Ar/H = 1.87 * Ar++"
+        observed = arpp
     else:
+        observed = arpp + arppp + ar4p
         if "np" in vals:
             n_total = calc_n_abundance(ions=vals, scheme=scheme).value
             frac = _safe_div(vals["np"], n_total, "N+/N")
-            note = "Applied classical Ar correction from Kingsburgh & Barlow (1994) Appendix A using N+/N."
+            note = "Applied KB94 Appendix A Eqs. (A30)-(A31) using N+/N."
         else:
-            # In the KB94 classical scheme N+/N follows O+/O because N/H = N+*(O/O+).
             op = _need(vals, "op", "O+")
             o = calc_o_abundance(ions=vals, scheme=scheme).value
             frac = _safe_div(op, o, "N+/N (via O+/O)")
-            note = "Applied classical Ar correction from Kingsburgh & Barlow (1994) Appendix A. N+ was not supplied, so N+/N was evaluated through the equivalent classical O+/O relation."
+            note = "Applied KB94 Appendix A Eqs. (A30)-(A31). N+ was not supplied, so N+/N was evaluated through the equivalent classical O+/O relation."
         icf = _safe_div(1.0, 1.0 - frac, "ICF(Ar)")
         formula = "Ar/H = (Ar++ + Ar3+ + Ar4+) / (1 - N+/N)"
     return ICFResult("Ar", observed * icf, icf, observed, "classic", formula, note, inputs=vals)
@@ -480,25 +574,117 @@ def calc_cl_abundance(
     return ICFResult("Cl", clpp * icf, icf, clpp, "classic", "Cl/H = Cl++ * (S/S++)", note=note, inputs=vals)
 
 def calc_c_abundance(
+    c_plus: float | None = None,
     c_plusplus: float | None = None,
+    c_3plus: float | None = None,
+    c_4plus: float | None = None,
     o_plus: float | None = None,
     o_plusplus: float | None = None,
+    he_plus: float | None = None,
+    he_plusplus: float | None = None,
+    n_plus: float | None = None,
+    n_plusplus: float | None = None,
+    n_3plus: float | None = None,
+    n_4plus: float | None = None,
     *,
     ions: Mapping[str, Any] | None = None,
     he_ions: Mapping[str, Any] | None = None,
     scheme: str = "classic",
 ) -> ICFResult:
-    """Classical carbon abundance from ``C/O = C++/O++``."""
+    """Classical carbon abundance from Kingsburgh & Barlow Appendix A.
+
+    The helper selects among the common Appendix A cases using the supplied
+    ions: observed C+ + C++ + C3+ when all lower stages are present; O/O++
+    corrections when C+ is missing; He++ or N4+ corrections for high-excitation
+    cases; and the optical-only fallback Eq. (A25) when only optical carbon
+    stages are available.
+    """
 
     _scheme_name(scheme)
-    vals = _normalize_ions(ions, c_plusplus=c_plusplus, o_plus=o_plus, o_plusplus=o_plusplus)
+    vals = _normalize_ions(
+        ions,
+        c_plus=c_plus,
+        c_plusplus=c_plusplus,
+        c_3plus=c_3plus,
+        c_4plus=c_4plus,
+        o_plus=o_plus,
+        o_plusplus=o_plusplus,
+        he_plus=he_plus,
+        he_plusplus=he_plusplus,
+        n_plus=n_plus,
+        n_plusplus=n_plusplus,
+        n_3plus=n_3plus,
+        n_4plus=n_4plus,
+    )
     if he_ions:
         vals.update(_normalize_ions(he_ions))
     cpp = _need(vals, "cpp", "C++")
+    cp = vals.get("cp", 0.0)
+    cppp = vals.get("cppp", 0.0)
+    c4p = vals.get("c4p", 0.0)
+
+    if c4p > 0.0:
+        observed = cp + cpp + cppp + c4p
+        note = "C4+ was supplied; used the sum of observed carbon stages."
+        return ICFResult("C", observed, 1.0, observed, "classic", "C/H = C+ + C++ + C3+ + C4+", note, inputs=vals)
+
+    observed = cp + cpp + cppp if (cp > 0.0 or cppp > 0.0) else cpp
+
+    # N4+-based high-excitation corrections, KB94 Eqs. (A16)-(A19) or (A22)-(A24).
+    if vals.get("n4p", 0.0) > 0.0:
+        nsum = vals.get("np", 0.0) + vals.get("npp", 0.0) + vals.get("n3p", 0.0) + vals.get("n4p", 0.0)
+        f_n4 = _safe_div(vals["n4p"], nsum, "f(N4+)")
+        if cp > 0.0:
+            icf_low = _safe_div(1.0, 1.0 - 2.7 * f_n4, "ICF(C) low-excitation N4 correction") if 1.0 - 2.7 * f_n4 > 0 else math.inf
+            if icf_low < 5.0:
+                note = "Applied KB94 Appendix A Eq. (A16): ICF(C)=1/[1-2.7 f(N4+)]."
+                return ICFResult("C", observed * icf_low, icf_low, observed, "classic", "C/H = (C+ + C++ + C3+) / (1 - 2.7 f(N4+))", note, inputs=vals)
+            icf = _safe_div(nsum, vals.get("np", 0.0) + vals.get("npp", 0.0) + vals.get("n3p", 0.0), "ICF(C) high-excitation N balance")
+            note = "Applied KB94 Appendix A Eqs. (A17)-(A19): f(N4+)=f(C4+) high-excitation correction."
+            return ICFResult("C", observed * icf, icf, observed, "classic", "C/H = (C+ + C++ + C3+) * (N+ + N++ + N3+ + N4+) / (N+ + N++ + N3+)", note, inputs=vals)
+        else:
+            f_np = _safe_div(vals.get("np", 0.0), nsum, "f(N+)")
+            denom = 1.0 - f_np - 2.7 * f_n4
+            icf_low = _safe_div(1.0, denom, "ICF(C) low-excitation optical N correction") if denom > 0 else math.inf
+            if icf_low < 5.0:
+                note = "Applied KB94 Appendix A Eq. (A22): C+ unseen, N-based correction including N4+."
+                return ICFResult("C", observed * icf_low, icf_low, observed, "classic", "C/H = (C++ + C3+) / (1 - f(N+) - 2.7 f(N4+))", note, inputs=vals)
+            icf = _safe_div(nsum, vals.get("npp", 0.0) + vals.get("n3p", 0.0), "ICF(C) high-excitation optical N balance")
+            note = "Applied KB94 Appendix A Eq. (A23)-(A24): high-excitation C+ unseen correction."
+            return ICFResult("C", observed * icf, icf, observed, "classic", "C/H = (C++ + C3+) * (N+ + N++ + N3+ + N4+) / (N++ + N3+)", note, inputs=vals)
+
+    # He++ correction when C4+ may be present but N4+ is not, KB94 Eqs. (A20)-(A21).
+    if vals.get("hepp", 0.0) > 0.0 and cp > 0.0:
+        hep = _need(vals, "hep", "He+")
+        icf = ((hep + vals["hepp"]) / hep) ** (1.0 / 3.0)
+        note = "Applied KB94 Appendix A Eq. (A20): He++ correction for unobserved C4+."
+        return ICFResult("C", observed * icf, icf, observed, "classic", "C/H = (C+ + C++ + C3+) * [(He+ + He++)/He+]^(1/3)", note, inputs=vals)
+
     opp = _need(vals, "opp", "O++")
-    o = calc_o_abundance(ions=vals, scheme=scheme).value
-    icf = _safe_div(o, opp, "ICF(C)")
-    return ICFResult("C", cpp * icf, icf, cpp, "classic", "C/H = C++ * (O/O++)", note="Applied classical carbon ICF from Kingsburgh & Barlow (1994, Appendix A).", inputs=vals)
+    op = vals.get("op", 0.0)
+    o = calc_o_abundance(ions=vals, scheme=scheme).value if op > 0.0 else None
+
+    if cp <= 0.0 and cppp > 0.0 and vals.get("hepp", 0.0) > 0.0 and vals.get("hep", 0.0) > 0.0 and o is not None:
+        hep = vals["hep"]
+        icf = _safe_div(o, opp, "O/O++") * ((hep + vals["hepp"]) / hep) ** (1.0 / 3.0)
+        note = "Applied KB94 Appendix A Eqs. (A25)-(A26): optical-only C+ unseen correction."
+        return ICFResult("C", observed * icf, icf, observed, "classic", "C/H = (C++ + C3+) * (O/O++) * [(He+ + He++)/He+]^(1/3)", note, inputs=vals)
+
+    if cp <= 0.0 and cppp > 0.0:
+        icf = _safe_div(op + opp, opp, "ICF(C)") if op > 0.0 else 1.0
+        note = "Applied KB94 Appendix A Eqs. (A11)-(A12): C+ unseen, C++ and C3+ observed."
+        return ICFResult("C", observed * icf, icf, observed, "classic", "C/H = (C++ + C3+) * (O+ + O++)/O++", note, inputs=vals)
+
+    if cp <= 0.0:
+        if o is None:
+            raise KeyError("O+ is required for the classical C++ only ICF unless a more complete carbon ion set is supplied.")
+        icf = _safe_div(o, opp, "ICF(C)")
+        note = "Applied KB94 Appendix A Eqs. (A13)-(A14): only C++ observed."
+        return ICFResult("C", cpp * icf, icf, cpp, "classic", "C/H = C++ * (O/O++)", note=note, inputs=vals)
+
+    # C+, C++ and optionally C3+ are observed and no high-ionization correction is requested.
+    note = "Used observed C+ + C++ + C3+ sum; no C4+ correction was supplied (KB94 Appendix A carbon discussion)."
+    return ICFResult("C", observed, 1.0, observed, "classic", "C/H = C+ + C++ + C3+", note, inputs=vals)
 
 
 def calc_element_abundance(
