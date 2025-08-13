@@ -235,25 +235,34 @@ matched transitions.
 
 ### 3.6 Built-in CEL line lists
 
-The common CEL line list is a convenience catalog for familiar labels; actual
-calculations still use wavelengths and transition probabilities from the
-selected CHIANTI `.wgfa` data.
+The built-in CEL line list provides familiar optical/IR line labels and approximate
+reference wavelengths. It is useful for discovering common lines and for checking
+which label corresponds to a wavelength such as 5007. Calculations still use the
+selected CHIANTI `.wgfa` wavelengths and transition probabilities, so the line list
+is a convenience catalog rather than a replacement for the CHIANTI atomic data.
 
 ```python
-ct.list_lines("o_iii")
-ct.get_line("o_iii", 5007)
-ct.get_line_label("o_iii", 5007)
-ct.print_line_list("o_iii")
+ct.list_lines("o_iii")             # all built-in O III CEL entries
+ct.get_line("o_iii", 5007)        # closest built-in entry near 5007 A
+ct.get_line_label("o_iii", 5007)  # e.g. a familiar O III 5007 label
+ct.print_line_list("o_iii")       # readable table for interactive use
 ```
 
 ### 3.7 Built-in CEL diagnostic definitions
+
+Common nebular diagnostics are available by name. These definitions map a readable
+label such as `[O III] 4363/(5007+4959)` to the ion name and wavelength ratio used
+by the lower-level diagnostic solvers. This avoids retyping the same line ratios in
+scripts and makes examples closer to PyNeb-style workflows while keeping the syntax
+simple.
 
 ```python
 ct.list_diagnostics()
 ct.get_diagnostic("[O III] 4363/(5007+4959)")
 ```
 
-Convenience wrappers:
+Convenience wrappers choose the correct ion and diagnostic type from the built-in
+definition:
 
 ```python
 Te = ct.calc_temperature_diagnostic(
@@ -269,9 +278,28 @@ ne = ct.calc_density_diagnostic(
 )
 ```
 
+The same diagnostic names can also be passed directly to `ct.calc_temperature()`
+and `ct.calc_density()`:
+
+```python
+Te = ct.calc_temperature(
+    diagnostic="[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+)
+
+ne = ct.calc_density(
+    diagnostic="[S II] 6731/6716",
+    line_flux_ratio=1.506,
+    temperature=10000.0,
+)
+```
+
 ### 3.8 Temperature diagnostics
 
-Explicit wavelength-ratio form:
+Temperature diagnostics solve for `Te` at a fixed density by matching an observed
+line ratio. The most compact form is the wavelength-ratio syntax. For example,
+`4363/(5007+4959)` is the standard [O III] auroral-to-nebular temperature ratio.
 
 ```python
 Te = ct.calc_temperature(
@@ -283,7 +311,18 @@ Te = ct.calc_temperature(
 )
 ```
 
-Older numerator/denominator syntax remains available:
+A named diagnostic gives the same calculation with a built-in definition:
+
+```python
+Te = ct.calc_temperature(
+    diagnostic="[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+)
+```
+
+The older numerator/denominator syntax remains available and is useful when the
+observed ratio is naturally described as one summed group divided by another:
 
 ```python
 Te = ct.calc_temperature(
@@ -296,7 +335,23 @@ Te = ct.calc_temperature(
 )
 ```
 
+For full control, the original level-string interface is still supported:
+
+```python
+Te = ct.calc_temperature(
+    "s_ii",
+    line_flux_ratio=10.753,
+    density=2550.0,
+    upper_levels="1,2,1,3/",
+    lower_levels="1,5/",
+    level_num=5,
+)
+```
+
 ### 3.9 Density diagnostics
+
+Density diagnostics solve for `ne` at a fixed temperature. The [S II] doublet is a
+common example; the observed ratio below is interpreted as `F(6731)/F(6716)`.
 
 ```python
 ne = ct.calc_density(
@@ -308,7 +363,36 @@ ne = ct.calc_density(
 )
 ```
 
+The same calculation can be written using the built-in diagnostic registry:
+
+```python
+ne = ct.calc_density(
+    diagnostic="[S II] 6731/6716",
+    line_flux_ratio=1.506,
+    temperature=10000.0,
+)
+```
+
+The explicit numerator/denominator and level-string interfaces remain available
+for custom diagnostics:
+
+```python
+ne = ct.calc_density(
+    "s_ii",
+    line_flux_ratio=1.506,
+    temperature=7000.0,
+    upper_wave="6731",
+    lower_wave="6716",
+    level_num=5,
+)
+```
+
 ### 3.10 Cross Te–ne diagnostics
+
+`ct.calc_cross_temden()` iterates between one temperature-sensitive ratio and one
+density-sensitive ratio. This is the `chianti-tools` analogue of a standard
+cross-diagnostic workflow: use the current density to solve `Te`, then use that
+`Te` to solve `ne`, and repeat until convergence.
 
 ```python
 Te, ne = ct.calc_cross_temden(
@@ -325,7 +409,15 @@ Te, ne = ct.calc_cross_temden(
 )
 ```
 
+A typical result for this example is near `Te = 1.27e4 K` and
+`ne = 3.6e3 cm^-3` when using CHIANTI 11.0.2.
+
 ### 3.11 Emissivity and ratio grids
+
+Grid helpers evaluate emissivities or line ratios over arrays of temperature and
+density. They are useful for diagnostic plots and for precomputing lookup tables.
+The ratio-grid helper reuses the population solution for all lines in a ratio at
+each grid point.
 
 ```python
 temps = [8000.0, 10000.0, 12000.0]
@@ -343,12 +435,15 @@ rgrid = ct.calc_ratio_grid(
 
 ### 3.12 Diagnostic plotting examples
 
+The plotting example uses the grid helpers with Matplotlib to make diagnostic
+contour diagrams and an overlay of a temperature-sensitive [O III] ratio and a
+density-sensitive [S II] ratio.
+
 ```bash
 python examples/diagnostic_grid_plot.py
 ```
 
-The script writes `diagnostic_grid_plot.png` and `diagnostic_grid_overlay.png`
-for `[O III] 4363/(5007+4959)` and `[S II] 6731/6716`.
+The script writes `diagnostic_grid_plot.png` and `diagnostic_grid_overlay.png`.
 
 ## 4. Recombination Lines: RLs
 
@@ -420,6 +515,11 @@ rc.calc_emiss_he_i_rl(10000.0, 5000.0, wavelength=[4471.50, 5875.66])
 
 ### 5.1 CEL ionic abundances
 
+CEL ionic abundances compare an observed line intensity with the model emissivity
+for a selected ion and transition.  The wavelength form is usually the simplest:
+`wave="5007"` is matched to the closest available [O III] transition in the
+selected CHIANTI database.
+
 ```python
 o2_cel = ct.calc_abundance(
     "o_iii",
@@ -429,6 +529,36 @@ o2_cel = ct.calc_abundance(
     wave="5007",
     level_num=5,
 )
+```
+
+For advanced workflows, the explicit level-string form is still available:
+
+```python
+o2_cel = ct.calc_abundance(
+    "o_iii",
+    temperature=10000.0,
+    density=5000.0,
+    line_flux=1200.0,
+    atomic_levels="3,4/",
+    level_num=5,
+)
+```
+
+Use `return_info=True` when you want to record exactly which wavelength was
+matched for the abundance calculation.
+
+```python
+result = ct.calc_abundance(
+    "o_iii",
+    temperature=10000.0,
+    density=5000.0,
+    line_flux=1200.0,
+    wave="5007",
+    level_num=5,
+    return_info=True,
+)
+print(result["value"])
+print(result["matches"])
 ```
 
 ### 5.2 RL ionic abundances

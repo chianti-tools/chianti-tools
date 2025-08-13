@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.78 — 2025-08-13
+
+- Expanded the reorganized Markdown, Sphinx, and LaTeX user-guide subsections with explanatory prose instead of bare code snippets.
+- Restored alternative examples for temperature diagnostics, density diagnostics, built-in diagnostic shortcuts, explicit numerator/denominator syntax, level-string syntax, cross Te--ne diagnostics, emissivity/ratio grids, plotting, and CEL ionic abundances.
+- Added `return_info=True` abundance examples so users can record the wavelength matches used in abundance calculations.
+
+
 ## v0.1.77 — 2025-08-13
 
 - Reorganized the main user guide around workflow-oriented sections: installation/data setup, quick start, CELs, RLs, abundances/ICFs, extinction, X-ray helpers, validation, examples, and API summary.
