@@ -3,13 +3,12 @@
 
 from __future__ import annotations
 
-import numpy as np
 from chianti_tools import rc
 
 
 def main() -> None:
-    temperature = np.float64(10000.0)
-    density = np.float64(5000.0)
+    temperature = 10000.0
+    density = 5000.0
 
     print("He I PFSD13 wavelengths, first 12:")
     print(rc.get_he_i_wavelengths("PFSD13")[:12])

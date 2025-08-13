@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.1.77 — 2025-08-13
+
+- Reorganized the main user guide around workflow-oriented sections: installation/data setup, quick start, CELs, RLs, abundances/ICFs, extinction, X-ray helpers, validation, examples, and API summary.
+- Moved long benchmark details out of the main user guide, leaving concise run commands and pointing to `docs/validation_report.md`.
+- Regrouped `examples/README.md` into Basic CEL examples, Recombination-line examples, Diagnostics and abundance workflows, Extinction and ICF workflows, Plotting examples, and External benchmark examples.
+- Added the explicit reddening formulas for Hβ-normalized relative intensities and absolute fluxes.
+- Removed unnecessary `np.float64(...)` usage from examples, keeping plain Python floats for user-facing examples.
+
+
 ## v0.1.76 — 2025-08-12
 
 - Added `ext.c_hbeta_from_radio_hbeta(...)` / `ext.c_hbeta_from_radio(...)` for the Milne & Aller (1975) 5 GHz radio--Hbeta extinction relation used in nebular PN work.

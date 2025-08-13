@@ -8,8 +8,8 @@ from chianti_tools import rc
 
 
 def main() -> None:
-    temperature = np.float64(10000.0)
-    density = np.float64(5000.0)
+    temperature = 10000.0
+    density = 5000.0
 
     he_wavelengths = np.array([4471.50, 5875.66], dtype=float)
     he_fluxes = np.array([2.104, 15.0], dtype=float)

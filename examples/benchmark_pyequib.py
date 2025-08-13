@@ -26,13 +26,12 @@ import argparse
 import os
 from pathlib import Path
 
-import numpy as np
 
 import chianti_tools as ct
 
 
-TEMPERATURE = np.float64(10000.0)
-DENSITY = np.float64(1000.0)
+TEMPERATURE = 10000.0
+DENSITY = 1000.0
 LEVEL_NUM = 5
 ION_NAME = "o_iii"
 
