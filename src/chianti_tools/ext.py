@@ -26,7 +26,11 @@ __all__ = [
     "redlaw_lmc",
     "deredden_flux",
     "deredden_relflux",
+    "apply_extinction_correction",
+    "deredden_intensity",
     "c_hbeta_from_balmer",
+    "c_hbeta_from_radio_hbeta",
+    "c_hbeta_from_radio",
     "ebv_from_c_hbeta",
     "c_hbeta_from_ebv",
 ]
@@ -233,6 +237,64 @@ def deredden_relflux(wavelength, relflux, m_ext, ext_law: str | None = None, rv:
     return np.asarray(relflux, dtype=float) * 10.0 ** (float(m_ext) * np.asarray(f_lambda, dtype=float))
 
 
+def apply_extinction_correction(
+    wavelength,
+    flux,
+    c_hbeta,
+    *,
+    relative: bool = True,
+    ext_law: str | None = None,
+    rv: float | None = None,
+    fmlaw: str | None = None,
+):
+    """Apply the standard nebular extinction correction.
+
+    For H-beta-relative line intensities this implements the common equation
+
+    ``I(lambda) = F(lambda) * 10**(c(Hbeta) * f(lambda))``
+
+    where ``F(lambda)`` is the observed line flux or intensity on the same
+    H-beta-relative scale, ``I(lambda)`` is the dereddened value, and
+    ``f(lambda)`` is normalized so that ``f(Hbeta) = 0``.  This is the
+    equation used for line lists in, e.g., Danehkar (2021, ApJS, 257, 58).
+
+    Set ``relative=False`` for absolute observed fluxes.  In that case the
+    H-beta absolute correction is included and the applied factor is
+    ``10**(c(Hbeta) * (1 + f(lambda)))``.
+    """
+
+    if relative:
+        return deredden_relflux(wavelength, flux, c_hbeta, ext_law=ext_law, rv=rv, fmlaw=fmlaw)
+    return deredden_flux(wavelength, flux, c_hbeta, ext_law=ext_law, rv=rv, fmlaw=fmlaw)
+
+
+def deredden_intensity(
+    wavelength,
+    flux,
+    c_hbeta,
+    *,
+    relative: bool = True,
+    ext_law: str | None = None,
+    rv: float | None = None,
+    fmlaw: str | None = None,
+):
+    """Alias for :func:`apply_extinction_correction`.
+
+    The default ``relative=True`` form is the H-beta-relative line
+    dereddening correction ``I(lambda) = F(lambda) * 10**(c(Hbeta) * f(lambda))``.
+    """
+
+    return apply_extinction_correction(
+        wavelength,
+        flux,
+        c_hbeta,
+        relative=relative,
+        ext_law=ext_law,
+        rv=rv,
+        fmlaw=fmlaw,
+    )
+
+
 def c_hbeta_from_balmer(
     observed_ratio,
     intrinsic_ratio,
@@ -253,6 +315,66 @@ def c_hbeta_from_balmer(
     f_den = redlaw(wavelength_den, ext_law=ext_law, rv=rv, fmlaw=fmlaw)
     return np.log10(float(intrinsic_ratio) / float(observed_ratio)) / (float(f_num) - float(f_den))
 
+
+
+def c_hbeta_from_radio_hbeta(
+    s_5ghz_jy,
+    hbeta_flux,
+    temperature,
+    *,
+    he_abund: float = 0.11,
+    he2_fraction: float = 0.0,
+):
+    """Estimate c(Hbeta) from 5 GHz radio continuum and observed H-beta flux.
+
+    This implements the Milne & Aller (1975) radio--H-beta extinction
+    relation used in PN abundance work, e.g. Eq. (1) of Danehkar (2021,
+    ApJS, 257, 58):
+
+    ``c(Hbeta) = log10( (3.28e-9 * t**(-0.4) * S_5GHz / F(Hbeta)) /
+    (ln(9900 * t**1.5) * (1 + (1 - xpp) * y + 3.7 * xpp * y)) )``
+
+    where ``S_5GHz`` is the observed 5 GHz flux density in Jy, ``F(Hbeta)``
+    is the observed H-beta flux in erg cm^-2 s^-1, ``t = Te / 1e4``,
+    ``y = N(He)/N(H)``, and ``xpp = N(He++)/N(He)``.  Hydrogen is assumed
+    to be fully ionized.  Astronomical ``log`` is interpreted as base 10.
+
+    Parameters
+    ----------
+    s_5ghz_jy:
+        Observed 5 GHz radio continuum flux density in Jy.
+    hbeta_flux:
+        Observed H-beta flux in erg cm^-2 s^-1.
+    temperature:
+        Electron temperature in K.
+    he_abund:
+        Helium abundance by number, ``N(He)/N(H)``.
+    he2_fraction:
+        Doubly ionized helium fraction, ``N(He++)/N(He)``.
+
+    Returns
+    -------
+    c_hbeta:
+        Radio-derived logarithmic extinction at H-beta.
+    """
+
+    s = np.asarray(s_5ghz_jy, dtype=float)
+    f = np.asarray(hbeta_flux, dtype=float)
+    t = np.asarray(temperature, dtype=float) / 1.0e4
+    y = float(he_abund)
+    xpp = float(he2_fraction)
+    numerator = 3.28e-9 * np.power(t, -0.4) * s / f
+    helium_term = 1.0 + (1.0 - xpp) * y + 3.7 * xpp * y
+    denominator = np.log(9900.0 * np.power(t, 1.5)) * helium_term
+    out = np.log10(numerator / denominator)
+    scalar = np.shape(out) == ()
+    return float(out) if scalar else out
+
+
+def c_hbeta_from_radio(*args, **kwargs):
+    """Alias for :func:`c_hbeta_from_radio_hbeta`."""
+
+    return c_hbeta_from_radio_hbeta(*args, **kwargs)
 
 def ebv_from_c_hbeta(c_hbeta, rv: float = 3.1):
     """Approximate E(B-V) from c(Hbeta) for the selected R_V."""

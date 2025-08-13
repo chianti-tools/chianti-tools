@@ -43,3 +43,52 @@ def test_c_hbeta_ebv_roundtrip():
     c = 1.0
     ebv = ext.ebv_from_c_hbeta(c)
     assert np.isclose(ext.c_hbeta_from_ebv(ebv), c)
+
+
+def test_eq1_deredden_intensity_alias():
+    waves = np.array([4861.0, 6563.0])
+    flux = np.array([100.0, 286.0])
+    out = ext.deredden_intensity(waves, flux, 1.0)
+    out2 = ext.apply_extinction_correction(waves, flux, 1.0)
+    assert np.allclose(out, ext.deredden_relflux(waves, flux, 1.0))
+    assert np.allclose(out2, out)
+    assert np.isclose(out[0], flux[0], rtol=1e-6)
+
+
+def test_eq1_absolute_mode_matches_deredden_flux():
+    assert np.isclose(
+        ext.deredden_intensity(6563.0, 1.0e-13, 1.0, relative=False),
+        ext.deredden_flux(6563.0, 1.0e-13, 1.0),
+    )
+
+
+def test_c_hbeta_from_radio_hbeta_milne_aller_formula():
+    s_5ghz = 0.10
+    f_hbeta = 1.0e-11
+    temperature = 10000.0
+    y = 0.11
+    xpp = 0.2
+    t = temperature / 1.0e4
+    expected = np.log10(
+        (3.28e-9 * t ** (-0.4) * s_5ghz / f_hbeta)
+        / (np.log(9900.0 * t ** 1.5) * (1.0 + (1.0 - xpp) * y + 3.7 * xpp * y))
+    )
+    got = ext.c_hbeta_from_radio_hbeta(
+        s_5ghz_jy=s_5ghz,
+        hbeta_flux=f_hbeta,
+        temperature=temperature,
+        he_abund=y,
+        he2_fraction=xpp,
+    )
+    assert np.isclose(got, expected)
+    assert np.isclose(ext.c_hbeta_from_radio(s_5ghz, f_hbeta, temperature, he_abund=y, he2_fraction=xpp), expected)
+
+
+def test_c_hbeta_from_radio_hbeta_vectorized_shape():
+    out = ext.c_hbeta_from_radio_hbeta(
+        s_5ghz_jy=np.array([0.10, 0.20]),
+        hbeta_flux=np.array([1.0e-11, 2.0e-11]),
+        temperature=10000.0,
+    )
+    assert out.shape == (2,)
+    assert np.all(np.isfinite(out))

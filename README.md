@@ -1072,6 +1072,47 @@ rel_dered = ext.deredden_relflux(
 )
 ```
 
+The same H-beta-relative correction is also available with a convenience
+helper for nebular line lists:
+
+```python
+I_lambda = ext.deredden_intensity(
+    wavelength=6563.0,
+    flux=286.0,
+    c_hbeta=1.0,
+)
+# I(lambda) = F(lambda) * 10**(c(Hbeta) * f(lambda))
+```
+
+For absolute observed fluxes, include the H-beta absolute correction with
+``relative=False``:
+
+```python
+I_abs = ext.deredden_intensity(
+    wavelength=6563.0,
+    flux=1.0e-13,
+    c_hbeta=1.0,
+    relative=False,
+)
+# I(lambda) = F(lambda) * 10**(c(Hbeta) * (1 + f(lambda)))
+```
+
+
+Estimate the radio H-beta extinction from a 5 GHz radio free-free continuum flux
+density and observed H-beta flux using the Milne & Aller (1975) relation:
+
+```python
+c_radio = ext.c_hbeta_from_radio_hbeta(
+    s_5ghz_jy=0.10,
+    hbeta_flux=1.0e-11,
+    temperature=10000.0,
+    he_abund=0.11,
+    he2_fraction=0.0,
+)
+```
+
+Here `s_5ghz_jy` is in Jy, `hbeta_flux` is in erg cm^-2 s^-1, `temperature` is in K, `he_abund = N(He)/N(H)`, and `he2_fraction = N(He++)/N(He)`.
+
 Estimate c(Hbeta) from a Balmer ratio:
 
 ```python

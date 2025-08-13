@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.1.76 — 2025-08-12
+
+- Added `ext.c_hbeta_from_radio_hbeta(...)` / `ext.c_hbeta_from_radio(...)` for the Milne & Aller (1975) 5 GHz radio--Hbeta extinction relation used in nebular PN work.
+- Updated `examples/reddening_extinction.py` and the Markdown/Sphinx/LaTeX user guides with the radio--Hbeta `c(Hbeta)` example.
+- Clarified that `ext.deredden_intensity(...)` is the line dereddening helper, distinct from the radio--Hbeta extinction estimator.
+
+
+## v0.1.75 — 2025-08-11
+
+### Added
+
+- Added `ext.apply_extinction_correction(...)` and `ext.deredden_intensity(...)` for the Eq. (1)-style nebular extinction correction.
+- The default form applies the H-beta-relative correction `I(lambda) = F(lambda) * 10**(c(Hbeta) * f(lambda))`; `relative=False` applies the absolute-flux correction `I(lambda) = F(lambda) * 10**(c(Hbeta) * (1 + f(lambda)))`.
+- Updated the reddening/extinction example and Markdown/Sphinx/LaTeX guides.
+
+
 # v0.1.73 — 2025-08-11
 
 - Corrected and documented the classical ICF module against the Kingsburgh & Barlow (1994) Appendix A formulas.

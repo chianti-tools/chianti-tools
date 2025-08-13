@@ -26,6 +26,19 @@ def main() -> None:
     print("f(lambda), GAL:", ext.redlaw(waves, ext_law="GAL"))
     print("f(lambda), CCM:", ext.redlaw_ccm(waves, rv=3.1))
     print("deredden relative flux:", ext.deredden_relflux(waves, relflux, c_hbeta))
+    print("dereddened intensity alias:", ext.deredden_intensity(waves, relflux, c_hbeta))
+
+
+    print("\nRadio--Hbeta extinction from 5 GHz free-free continuum")
+    c_radio = ext.c_hbeta_from_radio_hbeta(
+        s_5ghz_jy=0.10,
+        hbeta_flux=1.0e-11,
+        temperature=10000.0,
+        he_abund=0.11,
+        he2_fraction=0.0,
+    )
+    print("S_5GHz, F(Hbeta)    : 0.10 Jy, 1.0e-11 erg cm^-2 s^-1")
+    print("c(Hbeta) radio      :", c_radio)
 
     obs_ha_hb = 4.0
 

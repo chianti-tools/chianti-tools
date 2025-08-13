@@ -965,6 +965,44 @@ rel_dered = ext.deredden_relflux(
 )
 \end{lstlisting}
 
+The H$\beta$-relative correction is also available through a convenience helper:
+
+\begin{lstlisting}[style=ctpython]
+I_lambda = ext.deredden_intensity(
+    wavelength=6563.0,
+    flux=286.0,
+    c_hbeta=1.0,
+)
+# I(lambda) = F(lambda) * 10**(c(Hbeta) * f(lambda))
+\end{lstlisting}
+
+For absolute observed fluxes, include the H$\beta$ absolute correction with \texttt{relative=False}:
+
+\begin{lstlisting}[style=ctpython]
+I_abs = ext.deredden_intensity(
+    wavelength=6563.0,
+    flux=1.0e-13,
+    c_hbeta=1.0,
+    relative=False,
+)
+# I(lambda) = F(lambda) * 10**(c(Hbeta) * (1 + f(lambda)))
+\end{lstlisting}
+
+
+Estimate the radio H$\beta$ extinction from a 5 GHz radio free--free continuum flux density and observed H$\beta$ flux using the Milne \& Aller (1975) relation:
+
+\begin{lstlisting}[style=ctpython]
+c_radio = ext.c_hbeta_from_radio_hbeta(
+    s_5ghz_jy=0.10,
+    hbeta_flux=1.0e-11,
+    temperature=10000.0,
+    he_abund=0.11,
+    he2_fraction=0.0,
+)
+\end{lstlisting}
+
+Here \texttt{s\_5ghz\_jy} is in Jy, \texttt{hbeta\_flux} is in erg cm$^{-2}$ s$^{-1}$, \texttt{temperature} is in K, \texttt{he\_abund = N(He)/N(H)}, and \texttt{he2\_fraction = N(He++)/N(He)}.
+
 Estimate \texttt{c(Hbeta)} from a Balmer ratio:
 
 \begin{lstlisting}[style=ctpython]
