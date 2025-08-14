@@ -35,20 +35,26 @@ pip install chianti-tools[plot]
 
 ### 1.2 CHIANTI data: full vs cleaned/minimal database
 
-`chianti-tools` needs only a small subset of a CHIANTI database for the current
-CEL calculations:
+`chianti-tools` can work directly from raw CHIANTI directory trees.  The core CEL readers need only the level, radiative transition, and collision-strength files used by the n-level solver.  A cleaned/minimal database is therefore sufficient for normal `chianti-tools` calculations, while external packages such as ChiantiPy require the full uncleaned CHIANTI tree.
+
+| Data source | Level file | A-value file | Collision file |
+|---|---|---|---|
+| CHIANTI 6/7 | `.elvlc` | `.wgfa` | `.splups` |
+| Original CHIANTI 8/9/10/11 | `.elvlc` | `.wgfa` | `.scups` |
+| Cloudy-converted CHIANTI 9-style | `.elvlc` | `.wgfa` | `.splups` |
+
+The CHIANTI cleaning utility keeps the files needed by the current direct-data workflow:
 
 ```text
-.elvlc  .wgfa  .scups/.splups  VERSION  README_CHIANTI
+.elvlc
+.wgfa
+.scups
+.splups
+README_CHIANTI
+VERSION
 ```
 
-Supported layouts are CHIANTI 6/7 `.splups`, CHIANTI 8/9/10/11 `.scups`, and
-Cloudy-converted CHIANTI 9-style `.splups` data.
-
-A cleaned/minimal CHIANTI folder is sufficient for `chianti-tools`, but it is
-not sufficient for ChiantiPy.  ChiantiPy needs a full, uncleaned CHIANTI tree
-with files such as `ip/chianti.ip`.  Use a full CHIANTI database for
-`examples/benchmark_chiantipy.py`.
+A cleaned/minimal CHIANTI folder is sufficient for `chianti-tools`, but it is not sufficient for ChiantiPy.  ChiantiPy needs a full, uncleaned CHIANTI tree with files such as `ip/chianti.ip`, abundance tables, and ionization-potential tables.  Use a full database for `examples/benchmark_chiantipy.py`.
 
 ### 1.3 Recombination rc_data
 
@@ -169,8 +175,7 @@ opp = ct.calc_abundance(
 
 ### 3.1 Reading CHIANTI atomic data
 
-Flexible ion names are supported, for example `"O III"`, `"o_iii"`, `"OIII"`,
-and `"o3"`.
+Flexible ion names are supported, for example `"O III"`, `"o iii"`, `"o_iii"`, `"O-III"`, `"OIII"`, and `"o3"`.  The compact readers return the arrays normally needed for CEL diagnostics and emissivity calculations.
 
 ```python
 elj = ct.read_elj("o_iii", level_num=5)
@@ -178,8 +183,33 @@ aij = ct.read_aij("o_iii", level_num=5)
 omij = ct.read_omij("o_iii")
 ```
 
-Use `all_info=True` for references, terms/configurations, paths, and extra
-columns.
+The compact dictionaries include the commonly used fields:
+
+```text
+elj["level"], elj["j_v"], elj["g"], elj["ej"]
+aij["level1"], aij["level2"], aij["wavelength"], aij["a_value"], aij["aij"]
+omij["level1"], omij["level2"], omij["temperature"], omij["strength"]
+```
+
+Use `all_info=True` to include paths, references, terms/configurations, raw scaled collision metadata, and extra table columns:
+
+```python
+elj_full = ct.read_elj("o_iii", all_info=True)
+aij_full = ct.read_aij("o_iii", all_info=True)
+omij_full = ct.read_omij("o_iii", all_info=True)
+```
+
+The dense A-value matrix follows the convention:
+
+```text
+aij["aij"][lower - 1, upper - 1] = A(upper -> lower)
+```
+
+The AtomNeb-compatible collision layout is also available when validating against pyEQUIB/AtomNeb workflows:
+
+```python
+omij_atomneb = ct.read_omij_atomneb("o_iii")
+```
 
 ### 3.2 n-level populations and critical densities
 
@@ -449,66 +479,196 @@ The script writes `diagnostic_grid_plot.png` and `diagnostic_grid_overlay.png`.
 
 ### 4.1 H I recombination lines
 
+H I uses Storey & Hummer (1995; `SH95`) by default.  Case B is the default; case A is available when the corresponding table is present.
+
 ```python
-rc.read_h_i_aeff()
-rc.calc_emiss_h_i_rl(10000.0, 1000.0, wavelength=4861.33)
-rc.calc_emiss_h_alpha(10000.0, 1000.0)
-rc.calc_emiss_h_beta(10000.0, 1000.0)
+hi = rc.read_h_i_aeff()          # default SH95 case B
+hi_a = rc.read_h_i_aeff(case="a")
+
+j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0)
+j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=4861.33)
+j_halpha = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=6562.77)
+
+j_hbeta = rc.calc_emiss_h_beta(10000.0, 5000.0)
+j_halpha = rc.calc_emiss_h_alpha(10000.0, 5000.0)
+```
+
+The generic dispatcher is useful when writing ion-agnostic recombination workflows:
+
+```python
+j_hbeta = rc.calc_emiss_rl("h_i", 10000.0, 5000.0, 4861.33)
+```
+
+Other hydrogenic lines in the SH95 grid can be selected by wavelength.  The helper maps the wavelength to the nearest supported transition:
+
+```python
+for label, wave in [
+    ("H alpha", 6562.77),
+    ("H beta", 4861.33),
+    ("H gamma", 4340.47),
+    ("H delta", 4101.74),
+    ("P10", 9014.91),
+]:
+    upper, lower = rc.h_i_wavelength_to_transition(wave)
+    emiss = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=wave)
+    print(label, upper, lower, emiss)
+```
+
+PPB91 H I rows can also be used when the `rc_PPB91/h_ii_aeff.dat` table is available:
+
+```python
+j_hbeta_ppb91 = rc.calc_emiss_h_i_rl(
+    10000.0, 5000.0, wavelength=4861.33, h_i_source="PPB91"
+)
 ```
 
 ### 4.2 He I recombination lines
 
+The He I reader supports several sources.  `PFSD13` is the default when available; `PFSD12`, `S96`, and `PPB91` can also be selected explicitly.
+
 ```python
-rc.calc_emiss_he_i_rl(10000.0, 5000.0, wavelength=4471.50)
-rc.calc_abund_he_i_rl(10000.0, 5000.0, wavelength=4471.50, line_flux=2.104)
+he_i = rc.read_he_i_aeff(source="PFSD13")
+he_i = rc.read_he_i_aeff(source="PFSD12")
+he_i = rc.read_he_i_aeff(source="S96")
+he_i = rc.read_he_i_aeff(source="PPB91")
+
+emiss_he_i = rc.calc_emiss_he_i_rl(
+    10000.0,
+    5000.0,
+    wavelength=4471.50,
+    he_i_source="PFSD13",
+)
+
+abund_he_i = rc.calc_abund_he_i_rl(
+    10000.0,
+    5000.0,
+    wavelength=4471.50,
+    line_flux=2.104,
+    he_i_source="PFSD13",
+)
 ```
 
-Supported sources include `PFSD13`, `PFSD12`, `S96`, and `PPB91` where data are
-available.
+The third positional argument may also be a wavelength, while legacy PFSD line numbers remain supported:
+
+```python
+rc.calc_emiss_he_i_rl(10000.0, 5000.0, 4471.50)
+rc.calc_emiss_he_i_rl(10000.0, 5000.0, linenum=10)
+```
 
 ### 4.3 He II recombination lines
 
-```python
-rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=4686.0)
-rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=4686.0, he_ii_source="SH95")
-rc.calc_abund_he_ii_rl(10000.0, 5000.0, wavelength=4686.0, line_flux=135.833)
-```
+`SH95` is the default He II source, with wavelength mapping for hydrogenic He II transitions.  PPB91 can be selected for explicitly tabulated lines.
 
-The optional `he_ii_source` argument selects available He II sources such as SH95 or PPB91.
+```python
+emiss_he_ii = rc.calc_emiss_he_ii_rl(
+    10000.0,
+    5000.0,
+    wavelength=4686.0,
+    he_ii_source="SH95",
+)
+
+abund_he_ii = rc.calc_abund_he_ii_rl(
+    10000.0,
+    5000.0,
+    wavelength=4686.0,
+    line_flux=135.833,
+    he_ii_source="SH95",
+)
+
+rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=5412.0, he_ii_source="SH95")
+rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=3203.17, he_ii_source="PPB91")
+```
 
 ### 4.4 Heavy-element recombination lines
 
+Concise auto-loading style is available for common C, N, O, and Ne recombination lines:
+
 ```python
-rc.calc_emiss_rl("c_ii", 10000.0, 5000.0, 6151.43)
-rc.calc_emiss_rl("o_ii", 10000.0, 5000.0, 4613.68)
-rc.calc_abund_rl("ne_ii", 10000.0, 5000.0, 3777.14, line_flux=0.056)
+rc.calc_emiss_c_ii_rl(10000.0, 5000.0, wavelength=6151.43)
+rc.calc_abund_c_ii_rl(10000.0, 5000.0, wavelength=6151.43, line_flux=0.028)
+
+rc.calc_emiss_c_iii_rl(10000.0, 5000.0, wavelength=4647.42)
+rc.calc_abund_c_iii_rl(10000.0, 5000.0, wavelength=4647.42, line_flux=0.107)
+
+rc.calc_emiss_n_ii_rl(10000.0, 5000.0, wavelength=4442.02)
+rc.calc_abund_n_ii_rl(10000.0, 5000.0, wavelength=4442.02, line_flux=0.017)
+
+rc.calc_emiss_n_iii_rl(10000.0, 5000.0, wavelength=4640.64)
+rc.calc_abund_n_iii_rl(10000.0, 5000.0, wavelength=4640.64, line_flux=0.245)
+
+rc.calc_emiss_o_ii_rl(10000.0, 5000.0, wavelength=4613.68)
+rc.calc_abund_o_ii_rl(10000.0, 5000.0, wavelength=4613.68, line_flux=0.009)
+
+rc.calc_emiss_ne_ii_rl(10000.0, 5000.0, wavelength=3777.14)
+rc.calc_abund_ne_ii_rl(10000.0, 5000.0, wavelength=3777.14, line_flux=0.056)
 ```
 
-Generic dispatchers support `h_i`, `he_i`, `he_ii`, `c_ii`, `c_iii`, `n_ii`,
-`n_iii`, `o_ii`, and `ne_ii`.
+Explicit data style remains available when users want to cache tables manually:
+
+```python
+c_ii = rc.read_c_ii_rc_data()
+hi = rc.read_h_i_aeff()
+
+emiss = rc.calc_emiss_c_ii_rl(
+    10000.0, 5000.0, wavelength=6151.43, c_ii_rc_data=c_ii
+)
+```
 
 ### 4.5 RL wavelength and energy helpers
 
+The default wavelength unit is Angstrom.  Wavelength helpers also accept `unit="um"`, `unit="cm"`, `unit="eV"`, and `unit="keV"`; energy helpers default to eV.
+
 ```python
+rc.get_h_i_wavelengths()
 rc.get_h_i_wavelengths(unit="um")
-rc.get_he_i_wavelengths()
-rc.get_he_ii_wavelengths()
+rc.get_h_i_wavelengths(source="PPB91")
+
+rc.get_he_i_wavelengths(source="PFSD13")
+rc.get_he_ii_wavelengths(source="SH95", unit="keV")
+rc.get_rl_wavelengths("h_i", unit="um")
 rc.get_rl_wavelengths("o_ii")
 
-rc.get_h_i_energies()          # eV by default
-rc.get_rl_energies("he_ii")
+rc.get_h_i_energies()
+rc.get_he_i_energies(unit="eV")
+rc.get_he_ii_energies(unit="keV")
+rc.get_rl_energies("h_i")
 ```
 
-Wavelength helpers accept `unit="A"`, `"Angstrom"`, `"um"`, `"cm"`, `"eV"`,
-and `"keV"`; energy helpers default to eV.
+Metadata helpers are useful for matching wavelengths to transitions or legacy line numbers:
+
+```python
+info = rc.get_he_i_wavelengths("PFSD13", return_info=True)
+print(info["linenum"], info["wavelength"], info["upper"], info["lower"])
+
+linenum = rc.he_i_wavelength_to_linenum(4471.50)
+upper, lower = rc.he_ii_wavelength_to_transition(4686.0, source="SH95")
+```
 
 ### 4.6 RL emissivities and abundances
 
-Vectorized recombination calls accept scalars, lists, and NumPy arrays for wavelength and line
-flux inputs.
+Vectorized recombination calls accept scalars, Python lists, and NumPy arrays for wavelength and line-flux inputs.  If both wavelength and line flux are arrays, they must have the same shape.
 
 ```python
-rc.calc_emiss_he_i_rl(10000.0, 5000.0, wavelength=[4471.50, 5875.66])
+emiss = rc.calc_emiss_he_i_rl(10000.0, 5000.0, wavelength=[4471.50, 5875.66])
+abund = rc.calc_abund_he_i_rl(
+    10000.0,
+    5000.0,
+    wavelength=[4471.50, 5875.66],
+    line_flux=[2.104, 15.0],
+)
+```
+
+Generic dispatchers provide a compact interface for all supported RL ions:
+
+```python
+rc.calc_emiss_rl("h_i", 10000.0, 5000.0, 4861.33)
+rc.calc_emiss_rl("he_i", 10000.0, 5000.0, 4471.50)
+rc.calc_emiss_rl("he_ii", 10000.0, 5000.0, 4686.0)
+rc.calc_emiss_rl("c_ii", 10000.0, 5000.0, 6151.43)
+rc.calc_emiss_rl("o_ii", 10000.0, 5000.0, 4613.68)
+
+rc.calc_abund_rl("he_i", 10000.0, 5000.0, 4471.50, line_flux=2.104)
+rc.calc_abund_rl("c_ii", 10000.0, 5000.0, 6151.43, line_flux=0.028)
 ```
 
 ## 5. Ionic and Elemental Abundances
@@ -569,11 +729,14 @@ o2_orl = rc.calc_abund_rl("o_ii", 10000.0, 5000.0, 4613.68, line_flux=0.009)
 
 ### 5.3 Classical ICFs
 
-The `chianti_tools.icf` module implements classical PN ionization correction
-factors, primarily Kingsburgh & Barlow-style formulas, plus the Liu et al.
-chlorine prescription.
+`chianti_tools.icf` provides post-processing helpers for classical planetary-nebula ionization correction factors (ICFs).  These functions operate on ionic abundances that have already been derived relative to H+.  They do not replace the CEL/RL abundance solvers; they convert observed ionic abundances into approximate total elemental abundances.
+
+The implemented default scheme is `"classic"`, based on the classical Kingsburgh & Barlow (1994, MNRAS, 271, 257) optical PN set, plus the Liu et al. (2000, MNRAS, 312, 585) chlorine prescription.  Modern model-grid ICFs such as Delgado-Inglada et al. (2014) are intentionally not included in this classical module.
 
 ```python
+import chianti_tools as ct
+from chianti_tools import icf
+
 ions = {
     "He+": 0.105,
     "He++": 0.004,
@@ -581,12 +744,43 @@ ions = {
     "O++": 3.5e-4,
     "N+": 2.4e-6,
     "Ne++": 7.0e-5,
+    "S+": 1.5e-7,
+    "S++": 4.5e-6,
+    "Ar++": 8.0e-7,
+    "Ar3+": 2.0e-7,
+    "Cl++": 1.0e-8,
+    "C++": 2.2e-4,
 }
 
 O_H = icf.calc_element_abundance("O", ions)
 N_H = icf.calc_element_abundance("N", ions)
 Ne_H = icf.calc_element_abundance("Ne", ions)
+S_H = icf.calc_element_abundance("S", ions)
+Ar_H = icf.calc_element_abundance("Ar", ions)
+Cl_H = icf.calc_element_abundance("Cl", ions)
+C_H = icf.calc_element_abundance("C", ions)
+
+print(O_H.value, O_H.icf, O_H.formula)
+print(N_H.value, N_H.icf, N_H.formula)
+print(S_H.value, S_H.icf, S_H.note)
 ```
+
+The main classical formulas include the common optical oxygen correction `O/H = (O+ + O++) * (1 + He++/He+)^(2/3)`, `N/H = N+ * (O/O+)`, `Ne/H = Ne++ * (O/O++)`, the classical sulphur correction, argon branches, carbon branches, and `Cl/H = Cl++ * (S/S++)`.  The returned `ICFResult` records the selected formula and note so the applied branch is transparent.
+
+```python
+result = icf.calc_element_abundance("S", ions)
+print(result.value)     # total S/H
+print(result.icf)       # applied ICF
+print(result.observed)  # observed ionic sum before ICF
+print(result.formula)   # formula summary
+print(result.note)      # additional context
+
+print(icf.calc_n_over_o(ions=ions).value)
+print(icf.calc_ne_over_o(ions=ions).value)
+print(icf.calc_c_over_o(ions=ions).value)
+```
+
+Top-level convenience aliases are available as `ct.calc_element_abundance(...)`, `ct.calc_total_abundances(...)`, `ct.calc_adf(...)`, and `ct.calc_log_adf(...)`.  See `examples/pn_icf_abundance_workflow.py`.
 
 ### 5.4 Total elemental abundances
 
@@ -610,28 +804,56 @@ Top-level aliases are also available as `ct.calc_adf(...)` and
 
 ### 6.1 Extinction laws
 
+The `ext` module provides a lightweight reddening/extinction unit with pyEQUIB-like names.  Wavelengths are in Angstrom unless otherwise noted.
+
 ```python
-f5007 = ext.redlaw(5007.0)
+from chianti_tools import ext
+
+ext.redlaw(wavelength, ext_law="GAL")
+ext.redlaw_ccm(wavelength, rv=3.1)
+ext.redlaw_gal(wavelength, rv=3.1)
+ext.redlaw_gal2(wavelength)
+ext.redlaw_jbk(wavelength)
+ext.redlaw_fm(wavelength, rv=3.1)
+ext.redlaw_smc(wavelength)
+ext.redlaw_lmc(wavelength)
 ```
 
-The default normalization is `f(Hβ)=0`.
+The reddening law is normalized as `f(lambda) = A(lambda) / A(Hbeta) - 1`, so `f(Hbeta) = 0`.
 
 ### 6.2 c(Hβ) from Balmer decrement
 
 ```python
 c_balmer = ext.c_hbeta_from_balmer(
-    observed_ha_hb=4.0,
-    intrinsic_ha_hb=2.86,
+    observed_ratio=4.0,
+    intrinsic_ratio=2.86,
+    wavelength_num=6563.0,
+    wavelength_den=4861.0,
 )
 ```
 
-The intrinsic Balmer ratio can also be computed from SH95 H I emissivities:
+The intrinsic Balmer decrement can also be computed from SH95 H I emissivities instead of assuming a fixed value:
 
 ```python
-intrinsic = rc.calc_emiss_h_i_rl(10000.0, 1000.0, 6562.77) / rc.calc_emiss_h_i_rl(10000.0, 1000.0, 4861.33)
+T_e = 10000.0
+n_e = 1000.0
+observed_ha_hb = 4.0
+
+j_halpha = rc.calc_emiss_h_i_rl(T_e, n_e, wavelength=6562.77)
+j_hbeta = rc.calc_emiss_h_i_rl(T_e, n_e, wavelength=4861.33)
+intrinsic_ha_hb = j_halpha / j_hbeta
+
+c_hbeta = ext.c_hbeta_from_balmer(
+    observed_ratio=observed_ha_hb,
+    intrinsic_ratio=intrinsic_ha_hb,
+    wavelength_num=6562.77,
+    wavelength_den=4861.33,
+)
 ```
 
 ### 6.3 c(Hβ) from radio–Hβ
+
+Estimate the radio Hβ extinction from a 5 GHz radio free-free continuum flux density and observed Hβ flux using the Milne & Aller relation:
 
 ```python
 c_radio = ext.c_hbeta_from_radio_hbeta(
@@ -643,7 +865,7 @@ c_radio = ext.c_hbeta_from_radio_hbeta(
 )
 ```
 
-This implements the Milne & Aller 5 GHz radio–Hβ extinction estimator.
+Here `s_5ghz_jy` is in Jy, `hbeta_flux` is in erg cm^-2 s^-1, `temperature` is in K, `he_abund = N(He)/N(H)`, and `he2_fraction = N(He++)/N(He)`.
 
 ### 6.4 Dereddening relative line intensities
 
@@ -656,7 +878,19 @@ I(λ) = F(λ) 10^{c(Hβ) f(λ)}
 In code:
 
 ```python
-I_rel = ext.deredden_intensity(6563.0, flux=286.0, c_hbeta=0.3, relative=True)
+rel_dered = ext.deredden_relflux(
+    wavelength=6563.0,
+    relflux=286.0,
+    m_ext=1.0,
+    ext_law="GAL",
+)
+
+I_rel = ext.deredden_intensity(
+    wavelength=6563.0,
+    flux=286.0,
+    c_hbeta=0.3,
+    relative=True,
+)
 ```
 
 ### 6.5 Dereddening absolute fluxes
@@ -670,7 +904,26 @@ I(λ) = F(λ) 10^{c(Hβ) [1 + f(λ)]}
 In code:
 
 ```python
-I_abs = ext.deredden_intensity(6563.0, flux=1.0e-13, c_hbeta=0.3, relative=False)
+flux_dered = ext.deredden_flux(
+    wavelength=6563.0,
+    flux=1.0,
+    m_ext=1.0,
+    ext_law="GAL",
+)
+
+I_abs = ext.deredden_intensity(
+    wavelength=6563.0,
+    flux=1.0e-13,
+    c_hbeta=0.3,
+    relative=False,
+)
+```
+
+Convert between `c(Hbeta)` and `E(B-V)`:
+
+```python
+ebv = ext.ebv_from_c_hbeta(c_hbeta)
+c_hbeta = ext.c_hbeta_from_ebv(ebv)
 ```
 
 ## 7. X-ray Helpers
@@ -861,11 +1114,22 @@ X-ray line, band, AtomDB/APEC conversion, and coronal direct-excitation helpers.
 
 ## Appendix A. Package Layers and Design Notes
 
-The main user guide is organized around workflows, but it can be helpful to know how the package is layered internally.  The top-level `chianti_tools` namespace provides the common CEL workflow: CHIANTI raw-data readers, n-level populations, critical densities, emissivities, temperature and density diagnostics, wavelength matching, built-in CEL diagnostics, line lists, emissivity grids, and `print_ionic`-style summaries.
+The main guide is organized around workflows, but the package layers are useful when navigating the source tree or deciding where to add new functionality.
 
-The recombination-line layer is available as `chianti_tools.rc`.  It reads the AtomNeb/rc2atomneb-style `rc_data` files and provides H I, He I, He II, and heavy-element recombination-line emissivities, abundances, wavelength lists, and energy lists.  The `chianti_tools.ext` layer contains reddening laws, Balmer-decrement and radio--Hβ extinction estimates, and relative/absolute dereddening helpers.  The `chianti_tools.icf` layer is a post-processing abundance layer for classical PN ionization-correction factors and abundance discrepancy factors.  The `chianti_tools.xray` layer contains X-ray-specific convenience functions, including line/band helpers, AtomDB/APEC conversion utilities used by examples, and coronal direct-excitation fallback helpers for high-A X-ray resonance lines.
+| Layer | Role |
+|---|---|
+| `chianti_tools.io` | read CHIANTI `.elvlc`, `.wgfa`, `.scups`, and `.splups` files |
+| `chianti_tools.atom` | level, transition, and collision containers |
+| `chianti_tools.solver` | compact n-level statistical-equilibrium solver |
+| `chianti_tools.emissivity` | CEL emissivity utilities |
+| `chianti_tools.diagnostics` | temperature, density, abundance, `print_ionic`, wavelength matching, built-in diagnostics, grids |
+| `chianti_tools.xray` | X-ray line, band, AtomDB/APEC, and coronal-fallback helper layer |
+| `chianti_tools.convert` | optional converter wrappers such as `chianti2atomneb` |
+| `chianti_tools.rc` | recombination-data readers and RL emissivities/abundances |
+| `chianti_tools.ext` | reddening laws, Balmer/radio extinction estimates, and dereddening helpers |
+| `chianti_tools.icf` | classical PN ICFs, total abundances, ratios, and ADF helpers |
 
-The package intentionally keeps heavy optional comparisons in `examples/` and `docs/validation/`.  For example, ChiantiPy, PyNeb, pyEQUIB, AtomDB/PyAtomDB, XSTAR, and Cloudy are not required by the core package.  Their benchmark examples are meant to validate units, line matching, and physical scale against external tools while keeping the installed package lightweight.
+The package intentionally keeps heavy optional comparisons in `examples/` and `docs/validation/`.  ChiantiPy, PyNeb, pyEQUIB, AtomDB/PyAtomDB, XSTAR, and Cloudy are not required by the core package.  Their benchmark examples validate units, line matching, and physical scale against external tools while keeping the installed package lightweight.
 
 ## Appendix B. Full versus Minimal Data Philosophy
 
