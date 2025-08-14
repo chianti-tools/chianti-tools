@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.79 — 2025-08-14
+
+- Kept the main user guide workflow-oriented and added appendix material for package layers and design notes.
+- Added an appendix explaining the full-versus-minimal CHIANTI data philosophy, including why ChiantiPy benchmarks need a full uncleaned CHIANTI database while core chianti-tools CEL workflows can use a cleaned/minimal database.
+- Added the same appendix material to the Markdown, Sphinx Markdown, and LaTeX user guides.
+
+
 ## v0.1.78 — 2025-08-13
 
 - Expanded the reorganized Markdown, Sphinx, and LaTeX user-guide subsections with explanatory prose instead of bare code snippets.

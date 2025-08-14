@@ -858,3 +858,20 @@ Classical PN ICF helpers, total elemental abundances, abundance ratios, and ADFs
 ```text
 X-ray line, band, AtomDB/APEC conversion, and coronal direct-excitation helpers.
 ```
+
+## Appendix A. Package Layers and Design Notes
+
+The main user guide is organized around workflows, but it can be helpful to know how the package is layered internally.  The top-level `chianti_tools` namespace provides the common CEL workflow: CHIANTI raw-data readers, n-level populations, critical densities, emissivities, temperature and density diagnostics, wavelength matching, built-in CEL diagnostics, line lists, emissivity grids, and `print_ionic`-style summaries.
+
+The recombination-line layer is available as `chianti_tools.rc`.  It reads the AtomNeb/rc2atomneb-style `rc_data` files and provides H I, He I, He II, and heavy-element recombination-line emissivities, abundances, wavelength lists, and energy lists.  The `chianti_tools.ext` layer contains reddening laws, Balmer-decrement and radio--Hβ extinction estimates, and relative/absolute dereddening helpers.  The `chianti_tools.icf` layer is a post-processing abundance layer for classical PN ionization-correction factors and abundance discrepancy factors.  The `chianti_tools.xray` layer contains X-ray-specific convenience functions, including line/band helpers, AtomDB/APEC conversion utilities used by examples, and coronal direct-excitation fallback helpers for high-A X-ray resonance lines.
+
+The package intentionally keeps heavy optional comparisons in `examples/` and `docs/validation/`.  For example, ChiantiPy, PyNeb, pyEQUIB, AtomDB/PyAtomDB, XSTAR, and Cloudy are not required by the core package.  Their benchmark examples are meant to validate units, line matching, and physical scale against external tools while keeping the installed package lightweight.
+
+## Appendix B. Full versus Minimal Data Philosophy
+
+`chianti-tools` only needs a compact subset of CHIANTI files for the current CEL calculations: level files, radiative transition files, and collision-strength files such as `.elvlc`, `.wgfa`, `.scups`, and `.splups`.  A cleaned/minimal database is therefore enough for most `chianti-tools` CEL examples and diagnostics.
+
+Some external tools need a full uncleaned CHIANTI database.  In particular, `examples/benchmark_chiantipy.py` requires a full ChiantiPy-compatible database through `XUVTOP`, including auxiliary files such as ionization-potential and abundance tables.  Do not point ChiantiPy at a cleaned/minimal `chianti-tools` database unless those extra files are still present.
+
+The saved `datapath` file is used only to remember local CHIANTI and `rc_data` roots for convenience.  Examples should not normally call `ct.set_root(...)` or `rc.set_rc_root(...)` unless the user intentionally wants to override the saved data paths for that Python process.
+
