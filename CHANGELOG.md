@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v0.1.81 — 2025-08-15
+
+- Removed very low-level CHIANTI parser/data-container helpers from the top-level `chianti_tools` namespace so they remain internal implementation details in their modules.
+- Expanded X-ray helper documentation for wavelength/energy conversion, line windows, band parsing, spectrum integration, local volume emissivity, transition matching, coronal fallback, and optional AtomDB/APEC benchmark utilities.
+- Documented alias/helper functions for CEL and RL wavelength/energy availability helpers, radio--Hbeta extinction, and extinction-correction wrappers.
+- Replaced the README with the workflow-oriented user guide so package-layer/design notes remain in the appendix instead of the front matter.
+- Synced the LaTeX guide with the expanded Markdown guide content.
+
+
+## v0.1.80 — 2025-08-14
+
+- Restored fuller user-guide content from the v0.1.76 documentation into the reorganized workflow structure.
+- Reintroduced the Package Layers and Supported CHIANTI Layouts tables.
+- Expanded recombination-line documentation with H I, He I, He II, heavy-element RL, wavelength/energy, vectorized, and generic dispatcher examples.
+- Restored fuller classical ICF and reddening/extinction examples in the current organized subsections.
+- Synced the Markdown, Sphinx Markdown, and LaTeX user guides.
+
+
 ## v0.1.79 — 2025-08-14
 
 - Kept the main user guide workflow-oriented and added appendix material for package layers and design notes.

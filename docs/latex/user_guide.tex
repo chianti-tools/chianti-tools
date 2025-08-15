@@ -40,7 +40,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{}
-\date{v0.1.80}
+\date{v0.1.81}
 
 \begin{document}
 \maketitle
@@ -195,13 +195,21 @@ ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
 j5007 = ct.calc_emissivity("o_iii", 10000.0, 5000.0, wave="5007", level_num=5)
 \end{lstlisting}
 
+
 \subsection{Wavelength and energy helpers}
 
+CEL wavelength and energy helpers report the CHIANTI radiative-transition wavelengths selected for an ion. They are useful for discovering available lines, checking units, and building wavelength-based workflows before calling the diagnostic or emissivity functions.
+
 \begin{lstlisting}[style=ctpython]
-ct.get_wavelengths("o_iii", level_num=5)
+ct.get_wavelengths("o_iii", level_num=5)          # Angstrom by default
 ct.get_wavelengths("o_iii", level_num=5, unit="um")
-ct.get_energies("o_iii", level_num=5)
+ct.available_wavelengths("o_iii", level_num=5)    # alias
+ct.get_energies("o_iii", level_num=5)             # eV by default
+ct.get_energies("o_iii", level_num=5, unit="keV")
+ct.available_energies("o_iii", level_num=5)       # alias
 \end{lstlisting}
+
+Supported wavelength units include \texttt{A}, \texttt{Angstrom}, \texttt{um}, and \texttt{cm}. Supported energy units include \texttt{eV} and \texttt{keV}.
 
 \subsection{Wavelength matching and transition reports}
 
@@ -674,6 +682,15 @@ c_radio = ext.c_hbeta_from_radio_hbeta(
     he_abund=0.11,
     he2_fraction=0.0,
 )
+
+# Short alias with the same calculation.
+c_radio_alias = ext.c_hbeta_from_radio(
+    s_5ghz_jy=0.10,
+    hbeta_flux=1.0e-11,
+    temperature=10000.0,
+    he_abund=0.11,
+    he2_fraction=0.0,
+)
 \end{lstlisting}
 
 \subsection{Dereddening relative line intensities}
@@ -686,6 +703,9 @@ rel_dered = ext.deredden_relflux(
     wavelength=6563.0, relflux=286.0, m_ext=1.0, ext_law="GAL"
 )
 I_rel = ext.deredden_intensity(
+    wavelength=6563.0, flux=286.0, c_hbeta=0.3, relative=True
+)
+I_rel_alias = ext.apply_extinction_correction(
     wavelength=6563.0, flux=286.0, c_hbeta=0.3, relative=True
 )
 \end{lstlisting}
@@ -706,22 +726,165 @@ ebv = ext.ebv_from_c_hbeta(c_hbeta)
 c_hbeta = ext.c_hbeta_from_ebv(ebv)
 \end{lstlisting}
 
+
 \section{X-ray Helpers}
-\subsection{CHIANTI X-ray line helpers}
+
+The \texttt{chianti\_tools.xray} module is a lightweight helper layer for X-ray line and band post-processing. It does not require AtomDB/PyAtomDB. The helpers support CHIANTI line-only products, optional comparison examples, and post-processing pipelines that need consistent wavelength/energy conversion, line-window selection, band integration, and conversion from emissivity coefficients to local volume emissivities.
+
+\subsection{Wavelength, energy, and line-window helpers}
+
+Use these helpers whenever an X-ray workflow needs to move between Angstrom wavelengths and keV photon energies:
+
 \begin{lstlisting}[style=ctpython]
 from chianti_tools import xray
-xray.line_volume_emissivity(1.0e-20, ne=1.0, nH=1.0, abundance=4.9e-4, ion_fraction=0.36)
+
+energy = xray.wavelength_to_energy_keV(18.967)  # O VIII Ly-alpha, keV
+wave = xray.energy_keV_to_wavelength_A(0.654)   # Angstrom
+label = xray.xray_band_label(0.5, 2.0)          # "XRAY_0p5_2p0"
+
+# Backward-compatible aliases.
+energy = xray.wavelength_to_keV(18.967)
+wave = xray.keV_to_wavelength(0.654)
 \end{lstlisting}
-\subsection{Coronal direct-excitation fallback}
+
+For line or complex extraction on an energy grid, define a wavelength-centered window and convert it to an increasing energy interval:
+
 \begin{lstlisting}[style=ctpython]
-xray.chianti_coeff_for_pairs_with_coronal_fallback("o_viii", [(1, 3), (1, 4)])
+window = xray.XrayLineWindow("O VIII Ly-alpha", wavelength_A=18.967, half_width_A=0.05)
+e_min, e_max = window.energy_range_keV
+mask = xray.line_window_mask(energy_grid_keV, wavelength_A=18.967, half_width_A=0.05)
 \end{lstlisting}
-\subsection{X-ray bands}
+
+\subsection{X-ray band parsing, masks, and line-only sums}
+
+Band strings may be supplied as named internal keys such as \texttt{XRAY\_0p5\_2p0}, numeric strings such as \texttt{0.5-2.0}, or \texttt{(emin, emax)} tuples in keV.
+
 \begin{lstlisting}[style=ctpython]
-xray.parse_xray_band_list("XRAY_0p5_2p0,0.6-1.0")
+band = xray.parse_band("0.5-2.0")
+bands = xray.parse_xray_band_list("XRAY_0p5_2p0,0.6-1.0")
+soft_bands = xray.xray_band_preset_list("erosita")
+all_bands = xray.merge_xray_band_strings(soft_bands, "2.0-10.0")
+
+mask_wave = xray.in_energy_band(wavelengths_A, "0.5-2.0")
+mask_energy = xray.energy_mask(energy_grid_keV, "XRAY_0p5_2p0")
+line_band_coeff = xray.band_sum(wavelengths_A, line_coefficients, "0.5-2.0")
 \end{lstlisting}
+
+For named line dictionaries, \texttt{sum\_lines\_by\_band(...)} accumulates line-only emissivities into requested bands.
+
+\begin{lstlisting}[style=ctpython]
+line_coeffs = {"O VIII Ly-alpha": 1.2e-23, "Ne X Ly-alpha": 3.0e-24}
+line_waves = {"O VIII Ly-alpha": 18.967, "Ne X Ly-alpha": 12.134}
+soft_totals = xray.sum_lines_by_band(line_coeffs, line_waves, ["XRAY_0p5_2p0"])
+\end{lstlisting}
+
+\subsection{Spectrum integration and photon-to-energy conversion}
+
+For binned spectra, the helpers assume \texttt{spectral\_values} are already integrated per bin. This matches the raw binned arrays used by the optional AtomDB/APEC benchmark example. If a spectrum is differential, multiply by bin widths before using \texttt{integrate\_energy\_spectrum(...)}.
+
+\begin{lstlisting}[style=ctpython]
+energy_coeff = xray.photon_spectrum_to_energy_spectrum(photon_spectrum, energy_grid_keV)
+soft_coeff = xray.integrate_energy_spectrum(energy_grid_keV, energy_coeff, band="0.5-2.0")
+coeffs_by_band = xray.spectrum_band_coefficients(
+    energy_grid_keV,
+    photon_spectrum,
+    bands=["0.5-2.0", "2.0-10.0"],
+)
+\end{lstlisting}
+
+\texttt{photon\_spectrum\_to\_energy\_spectrum(...)} multiplies photon-bin values by the bin-center photon energy and by 1 keV in erg, returning energy coefficients in the corresponding energy-bin convention.
+
+\subsection{CHIANTI line coefficients and local volume emissivity}
+
+\texttt{ct.calc\_emissivity(...)} returns a CHIANTI line coefficient approximately in \texttt{erg cm\^{}3 s\^{}-1} per ion per electron. For optically thin local emissivity, multiply by electron density, hydrogen density, elemental abundance, and ion fraction:
+
+\begin{lstlisting}[style=ctpython]
+j_coeff = ct.calc_emissivity(
+    "o_viii",
+    temperature=3.0e6,
+    density=1.0,
+    wave="18.967",
+    level_num=80,
+)
+
+j_vol = xray.line_volume_emissivity(
+    emissivity_coeff=j_coeff,
+    electron_density=1.0,
+    hydrogen_density=1.0,
+    abundance=4.9e-4,
+    ion_fraction=0.36,
+)
+
+j_atomdb = xray.atomdb_volume_emissivity(
+    energy_coeff=soft_coeff,
+    electron_density=1.0,
+    hydrogen_density=1.0,
+)
+\end{lstlisting}
+
+AtomDB/APEC-like energy coefficients are already per \(n_e n_H\), so \texttt{atomdb\_volume\_emissivity(...)} does not apply abundance or ion-fraction factors.
+
+\subsection{Wavelength-based CHIANTI transition matching}
+
+For X-ray complexes, several radiative components can fall inside one wavelength window. The matching helpers identify CHIANTI level pairs and can prefer transitions that also have collision data.
+
+\begin{lstlisting}[style=ctpython]
+from chianti_tools import io
+
+aij = io.read_aij("o_viii", level_num=80)
+omij = io.read_omij("o_viii", level_num=80)
+
+pairs = xray.match_transition_by_wavelength(
+    aij,
+    wavelength_A=18.967,
+    tolerance_A=0.05,
+    omij_data=omij,
+)
+level_string = xray.levels_string_from_pairs(pairs)
+\end{lstlisting}
+
+\subsection{Coronal direct-excitation fallback for high-A resonance lines}
+
+For high-A H-like X-ray resonance lines, the n-level population solver may return a zero or tiny upper-level population at low density. The direct-excitation fallback computes a coronal-limit coefficient for the same transition group and selects the larger of the population-solver and direct-excitation values.
+
+\begin{lstlisting}[style=ctpython]
+coeff, pairs, pop_coeff, direct_coeff = xray.chianti_line_coeff_with_coronal_fallback(
+    "o_viii",
+    temperature=3.0e6,
+    density=1.0,
+    wavelength_A=18.967,
+    tolerance_A=0.05,
+    level_num=80,
+)
+
+selected, pop_coeff, direct_coeff = xray.chianti_coeff_for_pairs_with_coronal_fallback(
+    "o_viii",
+    temperature=3.0e6,
+    density=1.0,
+    pairs=[(1, 3, 18.973), (1, 4, 18.967)],
+    level_num=80,
+)
+\end{lstlisting}
+
+\texttt{direct\_excitation\_line\_coeff(...)} is available for explicit single-transition checks when the caller already has the relevant \texttt{elj} and \texttt{omij} data.
+
 \subsection{AtomDB/APEC benchmark helper functions}
-AtomDB/APEC helpers are used in \ctpath{examples/benchmark_atomdb.py}; AtomDB is not a package dependency.
+
+AtomDB itself is optional and is not imported by the core package. These helpers operate on structured arrays and spectra returned by PyAtomDB examples.
+
+\begin{lstlisting}[style=ctpython]
+mask = xray.atomdb_linelist_mask(
+    linelist,
+    element=8,
+    ion=8,
+    wavelength_min_A=18.9,
+    wavelength_max_A=19.1,
+)
+energy_coeff = xray.atomdb_linelist_energy_coeff(linelist, mask=mask)
+rows = xray.summarize_atomdb_linelist(linelist, mask=mask)
+\end{lstlisting}
+
+These helpers are used by \ctpath{examples/benchmark_atomdb.py} to compare CHIANTI line-only coefficients and APEC/CIE line or band coefficients without making AtomDB a dependency of \texttt{chianti-tools}.
 
 \section{Validation and Benchmarks}
 Long benchmark interpretation is kept in \ctpath{docs/validation_report.md}.  Run optional benchmarks as needed:
@@ -744,13 +907,13 @@ See \ctpath{examples/README.md}.  Examples are grouped as basic CEL examples, re
 \subsection{\texttt{chianti\_tools} top-level CEL API}
 Readers, CEL emissivities, diagnostics, line matching, line lists, diagnostic registries, grids, and plotting-support helpers.
 \subsection{\texttt{chianti\_tools.rc}}
-Recombination-line readers, emissivities, abundances, and wavelength/energy helpers.
+Recombination-line readers, emissivities, abundances, and wavelength/energy helpers, including \texttt{get\_*} and \texttt{available\_*} aliases for H I, He I, He II, and generic RL wavelengths and energies.
 \subsection{\texttt{chianti\_tools.ext}}
-Extinction laws, Balmer/radio extinction, and dereddening helpers.
+Extinction laws, Balmer/radio extinction, \texttt{c\_hbeta\_from\_radio(...)} as the short radio--H\(\beta\) alias, and \texttt{apply\_extinction\_correction(...)} as a dereddening convenience wrapper.
 \subsection{\texttt{chianti\_tools.icf}}
 Classical ICFs, total abundances, abundance ratios, and ADFs.
 \subsection{\texttt{chianti\_tools.xray}}
-X-ray line, band, AtomDB/APEC conversion, and coronal fallback helpers.
+X-ray wavelength--energy conversion, band parsing, line-window masks, line-only sums, spectrum integration, local volume emissivity conversion, CHIANTI transition matching, coronal direct-excitation fallback helpers, and optional AtomDB/APEC comparison utilities.
 
 
 \appendix
