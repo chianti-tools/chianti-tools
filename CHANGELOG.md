@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.82 — 2025-08-16
+
+- Expanded descriptive prose in the Markdown/Sphinx/README user guides so subsections introduce the examples before code blocks.
+- Regenerated the LaTeX user guide from the expanded Markdown content so the LaTeX guide matches the Markdown guide more closely.
+- Kept the update documentation-only; no runtime API or solver behavior changed.
+
+
 ## v0.1.81 — 2025-08-15
 
 - Removed very low-level CHIANTI parser/data-container helpers from the top-level `chianti_tools` namespace so they remain internal implementation details in their modules.
