@@ -1,5 +1,13 @@
 # CHANGELOG
 
+# v0.1.83 — 2025-08-17
+
+- Reworked `README.md` into a concise project overview instead of duplicating the full user guide.
+- Regenerated and cleaned the LaTeX user guide as a print-oriented companion to the Markdown guide.
+- Promoted LaTeX section hierarchy, added table of contents, improved code-block styling, and removed the duplicate top-level Markdown title artifact.
+- Kept the expanded explanatory prose in the full Markdown/Sphinx user guide from v0.1.82.
+
+
 ## v0.1.82 — 2025-08-16
 
 - Expanded descriptive prose in the Markdown/Sphinx/README user guides so subsections introduce the examples before code blocks.

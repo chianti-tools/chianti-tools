@@ -1,18 +1,20 @@
 % Options for packages loaded elsewhere
 \PassOptionsToPackage{unicode}{hyperref}
 \PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
 %
-\documentclass[
-]{article}
+\documentclass[11pt]{article}
 \usepackage{amsmath,amssymb}
 \usepackage{iftex}
 \ifPDFTeX
   \usepackage[T1]{fontenc}
   \usepackage[utf8]{inputenc}
   \usepackage{textcomp} % provide euro and other symbols
-\DeclareUnicodeCharacter{03B2}{\ensuremath{\beta}}
-\DeclareUnicodeCharacter{03BB}{\ensuremath{\lambda}}
-\DeclareUnicodeCharacter{03B1}{\ensuremath{\alpha}}
+  \DeclareUnicodeCharacter{03B2}{\ensuremath{\beta}}
+  \DeclareUnicodeCharacter{03BB}{\ensuremath{\lambda}}
+  \DeclareUnicodeCharacter{03B1}{\ensuremath{\alpha}}
+  \DeclareUnicodeCharacter{03B3}{\ensuremath{\gamma}}
+  \DeclareUnicodeCharacter{03BC}{\ensuremath{\mu}}
 \else % if luatex or xetex
   \usepackage{unicode-math} % this also loads fontspec
   \defaultfontfeatures{Scale=MatchLowercase}
@@ -39,11 +41,9 @@
   \KOMAoptions{parskip=half}}
 \makeatother
 \usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
 \usepackage{listings}
 \newcommand{\passthrough}[1]{#1}
-\lstset{defaultdialect=[5.3]Lua}
-\lstset{defaultdialect=[x86masm]Assembler}
-\lstset{literate={λ}{{$\lambda$}}1 {β}{{$\beta$}}1 {α}{{$\alpha$}}1}
 \usepackage{longtable,booktabs,array}
 \usepackage{calc} % for calculating minipage widths
 % Correct order of tables after \paragraph or \subparagraph
@@ -57,7 +57,7 @@
 \setlength{\emergencystretch}{3em} % prevent overfull lines
 \providecommand{\tightlist}{%
   \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
-\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\setcounter{secnumdepth}{0}
 \ifLuaTeX
   \usepackage{selnolig}  % disable illegal ligatures
 \fi
@@ -65,33 +65,59 @@
 \IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
 \urlstyle{same}
 \hypersetup{
-  hidelinks,
+  colorlinks=true,
+  linkcolor={blue},
+  filecolor={Maroon},
+  citecolor={Blue},
+  urlcolor={Blue},
   pdfcreator={LaTeX via pandoc}}
 
+
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\sloppy
+
+\lstdefinestyle{ctpython}{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  frame=single,
+  framerule=0.2pt,
+  xleftmargin=0.5em,
+  xrightmargin=0.5em,
+  aboveskip=0.8em,
+  belowskip=0.8em
+}
+\lstset{style=ctpython}
+
 \title{chianti-tools User Guide}
-\author{}
-\date{v0.1.82}
+\author{Documentation for chianti-tools}
+\date{v0.1.83}
 
 \begin{document}
 \maketitle
+\tableofcontents
+\clearpage
 
-\section{chianti-tools user guide}\label{chianti-tools-user-guide}
-
-\passthrough{\lstinline!chianti-tools!} reads raw CHIANTI atomic data,
+\texttt{chianti-tools} reads raw CHIANTI atomic data,
 solves compact n-level atoms, computes collisionally excited line (CEL)
 and recombination-line (RL) emissivities, and provides
 PyNeb/pyEQUIB-style diagnostics, validation examples, extinction
-utilities, X-ray helpers, and classical ICF post-processing.
+utilities, X-ray helpers, and classical ICF post-processing. This LaTeX guide is the print-oriented companion to the Markdown user guide and keeps the same substantive coverage while using LaTeX-friendly formatting.
 
 \begin{lstlisting}[language=Python]
 import chianti_tools as ct
 from chianti_tools import rc, ext, icf
 \end{lstlisting}
 
-\subsection{1. Installation and Data
+\section{1. Installation and Data
 Setup}\label{installation-and-data-setup}
 
-\subsubsection{1.1 Installing
+\subsection{1.1 Installing
 chianti-tools}\label{installing-chianti-tools}
 
 From the source tree:
@@ -113,14 +139,14 @@ Optional plotting examples use Matplotlib:
 pip install chianti-tools[plot]
 \end{lstlisting}
 
-\subsubsection{1.2 CHIANTI data: full vs cleaned/minimal
+\subsection{1.2 CHIANTI data: full vs cleaned/minimal
 database}\label{chianti-data-full-vs-cleanedminimal-database}
 
-\passthrough{\lstinline!chianti-tools!} can work directly from raw
+\texttt{chianti-tools} can work directly from raw
 CHIANTI directory trees. The core CEL readers need only the level,
 radiative transition, and collision-strength files used by the n-level
 solver. A cleaned/minimal database is therefore sufficient for normal
-\passthrough{\lstinline!chianti-tools!} calculations, while external
+\texttt{chianti-tools} calculations, while external
 packages such as ChiantiPy require the full uncleaned CHIANTI tree.
 
 \begin{longtable}[]{@{}llll@{}}
@@ -130,12 +156,12 @@ Data source & Level file & A-value file & Collision file \\
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-CHIANTI 6/7 & \passthrough{\lstinline!.elvlc!} &
-\passthrough{\lstinline!.wgfa!} & \passthrough{\lstinline!.splups!} \\
-Original CHIANTI 8/9/10/11 & \passthrough{\lstinline!.elvlc!} &
-\passthrough{\lstinline!.wgfa!} & \passthrough{\lstinline!.scups!} \\
-Cloudy-converted CHIANTI 9-style & \passthrough{\lstinline!.elvlc!} &
-\passthrough{\lstinline!.wgfa!} & \passthrough{\lstinline!.splups!} \\
+CHIANTI 6/7 & \texttt{.elvlc} &
+\texttt{.wgfa} & \texttt{.splups} \\
+Original CHIANTI 8/9/10/11 & \texttt{.elvlc} &
+\texttt{.wgfa} & \texttt{.scups} \\
+Cloudy-converted CHIANTI 9-style & \texttt{.elvlc} &
+\texttt{.wgfa} & \texttt{.splups} \\
 \end{longtable}
 
 The CHIANTI cleaning utility keeps the files needed by the current
@@ -151,15 +177,15 @@ VERSION
 \end{lstlisting}
 
 A cleaned/minimal CHIANTI folder is sufficient for
-\passthrough{\lstinline!chianti-tools!}, but it is not sufficient for
+\texttt{chianti-tools}, but it is not sufficient for
 ChiantiPy. ChiantiPy needs a full, uncleaned CHIANTI tree with files
-such as \passthrough{\lstinline!ip/chianti.ip!}, abundance tables, and
+such as \texttt{ip/chianti.ip}, abundance tables, and
 ionization-potential tables. Use a full database for
-\passthrough{\lstinline!examples/benchmark\_chiantipy.py!}.
+\texttt{examples/benchmark\_chiantipy.py}.
 
-\subsubsection{1.3 Recombination rc\_data}\label{recombination-rc_data}
+\subsection{1.3 Recombination rc\_data}\label{recombination-rc_data}
 
-The \passthrough{\lstinline!chianti\_tools.rc!} module uses
+The \texttt{chianti\_tools.rc} module uses
 AtomNeb/rc2atomneb-style ASCII/TEXT recombination data. Download it
 with:
 
@@ -169,11 +195,11 @@ ct.download_rc()
 rc.download_rc()
 \end{lstlisting}
 
-\subsubsection{1.4 Datapath file and environment
+\subsection{1.4 Datapath file and environment
 variables}\label{datapath-file-and-environment-variables}
 
 Downloaded data roots are saved in the package
-\passthrough{\lstinline!datapath!} file so later imports can find them
+\texttt{datapath} file so later imports can find them
 automatically. The default locations are:
 
 \begin{lstlisting}
@@ -203,7 +229,7 @@ commented so they do not overwrite saved datapath settings:
 # rc.set_rc_root("/path/to/rc_data")
 \end{lstlisting}
 
-\subsubsection{1.5 Updating CHIANTI data}\label{updating-chianti-data}
+\subsection{1.5 Updating CHIANTI data}\label{updating-chianti-data}
 
 Download or update CHIANTI data:
 
@@ -214,15 +240,15 @@ ct.update_chianti()  # same as ct.download_chianti("latest", overwrite=True)
 \end{lstlisting}
 
 In interactive sessions,
-\passthrough{\lstinline!ct.download\_chianti("latest")!} asks where to
+\texttt{ct.download\_chianti("latest")} asks where to
 place the data and whether to clean the downloaded tree.
 
-\subsection{2. Quick Start}\label{quick-start}
+\section{2. Quick Start}\label{quick-start}
 
-\subsubsection{2.1 Set/check data roots}\label{setcheck-data-roots}
+\subsection{2.1 Set/check data roots}\label{setcheck-data-roots}
 
 Usually no explicit root call is needed if
-\passthrough{\lstinline!datapath!} is configured. To inspect or override
+\texttt{datapath} is configured. To inspect or override
 roots:
 
 \begin{lstlisting}[language=Python]
@@ -233,15 +259,15 @@ from chianti_tools import rc
 # rc.set_rc_root("../rc_data")
 \end{lstlisting}
 
-\subsubsection{2.2 Compute a CEL
+\subsection{2.2 Compute a CEL
 emissivity}\label{compute-a-cel-emissivity}
 
-This example computes the volume-emissivity coefficient for the {[}O
-III{]} 5007 Angstrom collisionally excited line at a specified electron
-temperature and density. The \passthrough{\lstinline!wave!} argument
-asks \passthrough{\lstinline!chianti-tools!} to match the requested
+This example computes the volume-emissivity coefficient for the [O
+III] 5007 Angstrom collisionally excited line at a specified electron
+temperature and density. The \texttt{wave} argument
+asks \texttt{chianti-tools} to match the requested
 wavelength to the closest CHIANTI transition within the selected
-\passthrough{\lstinline!level\_num!} model, so users do not need to
+\texttt{level\_num} model, so users do not need to
 write the explicit level string for common lines.
 
 \begin{lstlisting}[language=Python]
@@ -254,12 +280,12 @@ j5007 = ct.calc_emissivity(
 )
 \end{lstlisting}
 
-\subsubsection{2.3 Compute a recombination-line
+\subsection{2.3 Compute a recombination-line
 emissivity}\label{compute-a-recombination-line-emissivity}
 
 Recombination-line helpers live in
-\passthrough{\lstinline!chianti\_tools.rc!} and use the installed
-\passthrough{\lstinline!rc\_data!} tables. The H beta and He II 4686
+\texttt{chianti\_tools.rc} and use the installed
+\texttt{rc\_data} tables. The H beta and He II 4686
 examples below demonstrate the common scalar API: provide temperature,
 density, and a wavelength, and the function returns the interpolated
 effective-emissivity coefficient for that recombination line.
@@ -269,13 +295,13 @@ hbeta = rc.calc_emiss_h_i_rl(10000.0, 1000.0, wavelength=4861.33)
 heii4686 = rc.calc_emiss_he_ii_rl(10000.0, 1000.0, wavelength=4686.0)
 \end{lstlisting}
 
-\subsubsection{2.4 Compute Te, ne, and abundance from common
+\subsection{2.4 Compute Te, ne, and abundance from common
 diagnostics}\label{compute-te-ne-and-abundance-from-common-diagnostics}
 
 This short workflow combines the diagnostic registry with the abundance
-solver. First the {[}O III{]} auroral-to-nebular ratio gives an electron
-temperature, then the {[}S II{]} doublet gives an electron density, and
-finally the {[}O III{]} 5007 line intensity is converted to an O++/H+
+solver. First the [O III] auroral-to-nebular ratio gives an electron
+temperature, then the [S II] doublet gives an electron density, and
+finally the [O III] 5007 line intensity is converted to an O++/H+
 abundance using those physical conditions.
 
 \begin{lstlisting}[language=Python]
@@ -301,16 +327,16 @@ opp = ct.calc_abundance(
 )
 \end{lstlisting}
 
-\subsection{3. Collisionally Excited Lines:
+\section{3. Collisionally Excited Lines:
 CELs}\label{collisionally-excited-lines-cels}
 
-\subsubsection{3.1 Reading CHIANTI atomic
+\subsection{3.1 Reading CHIANTI atomic
 data}\label{reading-chianti-atomic-data}
 
 Flexible ion names are supported, for example
-\passthrough{\lstinline!"O III"!}, \passthrough{\lstinline!"o iii"!},
-\passthrough{\lstinline!"o\_iii"!}, \passthrough{\lstinline!"O-III"!},
-\passthrough{\lstinline!"OIII"!}, and \passthrough{\lstinline!"o3"!}.
+\texttt{"O III"}, \texttt{"o iii"},
+\texttt{"o\_iii"}, \texttt{"O-III"},
+\texttt{"OIII"}, and \texttt{"o3"}.
 The compact readers return the arrays normally needed for CEL
 diagnostics and emissivity calculations.
 
@@ -328,7 +354,7 @@ aij["level1"], aij["level2"], aij["wavelength"], aij["a_value"], aij["aij"]
 omij["level1"], omij["level2"], omij["temperature"], omij["strength"]
 \end{lstlisting}
 
-Use \passthrough{\lstinline!all\_info=True!} to include paths,
+Use \texttt{all\_info=True} to include paths,
 references, terms/configurations, raw scaled collision metadata, and
 extra table columns:
 
@@ -351,12 +377,12 @@ validating against pyEQUIB/AtomNeb workflows:
 omij_atomneb = ct.read_omij_atomneb("o_iii")
 \end{lstlisting}
 
-\subsubsection{3.2 n-level populations and critical
+\subsection{3.2 n-level populations and critical
 densities}\label{n-level-populations-and-critical-densities}
 
 The n-level solver computes statistical-equilibrium level populations
 for an ion at a chosen temperature and density. Critical densities and
-\passthrough{\lstinline!print\_ionic!} summaries use the same atomic
+\texttt{print\_ionic} summaries use the same atomic
 data and are useful for checking whether a line is in the low-density or
 high-density regime before interpreting diagnostics.
 
@@ -366,7 +392,7 @@ ncrit = ct.calc_crit_density("o_iii", temperature=10000.0, level_num=5)
 ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
 \end{lstlisting}
 
-\subsubsection{3.3 CEL emissivities}\label{cel-emissivities}
+\subsection{3.3 CEL emissivities}\label{cel-emissivities}
 
 Level strings remain supported:
 
@@ -386,12 +412,12 @@ The wavelength form is usually simpler:
 j5007 = ct.calc_emissivity("o_iii", 10000.0, 5000.0, wave="5007", level_num=5)
 \end{lstlisting}
 
-\subsubsection{3.4 Wavelength and energy
+\subsection{3.4 Wavelength and energy
 helpers}\label{wavelength-and-energy-helpers}
 
 The CEL wavelength/energy helpers list the radiative transitions
 available for an ion after the selected CHIANTI data and
-\passthrough{\lstinline!level\_num!} limit have been applied. They are
+\texttt{level\_num} limit have been applied. They are
 useful for interactive line discovery, checking unit conversions, and
 selecting wavelengths for the wavelength-based emissivity and diagnostic
 APIs.
@@ -403,7 +429,7 @@ ct.get_wavelengths("o_iii", level_num=5, unit="keV")
 ct.get_energies("o_iii", level_num=5)  # eV by default
 \end{lstlisting}
 
-The \passthrough{\lstinline!available\_*!} names are aliases retained
+The \texttt{available\_*} names are aliases retained
 for discoverability and for users who think of these as line-list
 availability queries:
 
@@ -414,12 +440,12 @@ ct.available_energies("o_iii", level_num=5, unit="keV")
 
 Both families use Angstrom wavelengths by default. Accepted spectral
 units include
-\passthrough{\lstinline!"A"!}/\passthrough{\lstinline!"Angstrom"!},
-\passthrough{\lstinline!"um"!}, \passthrough{\lstinline!"cm"!},
-\passthrough{\lstinline!"eV"!}, and \passthrough{\lstinline!"keV"!}
+\texttt{"A"}/\texttt{"Angstrom"},
+\texttt{"um"}, \texttt{"cm"},
+\texttt{"eV"}, and \texttt{"keV"}
 where the conversion is physically meaningful.
 
-\subsubsection{3.5 Wavelength matching and transition
+\subsection{3.5 Wavelength matching and transition
 reports}\label{wavelength-matching-and-transition-reports}
 
 These helpers translate user-facing wavelengths and wavelength-ratio
@@ -435,17 +461,17 @@ ct.print_transition("o_iii", "5007+4959", level_num=5)
 \end{lstlisting}
 
 For wavelength-based calculations,
-\passthrough{\lstinline!return\_info=True!} returns both the value and
+\texttt{return\_info=True} returns both the value and
 matched transitions.
 
-\subsubsection{3.6 Built-in CEL line
+\subsection{3.6 Built-in CEL line
 lists}\label{built-in-cel-line-lists}
 
 The built-in CEL line list provides familiar optical/IR line labels and
 approximate reference wavelengths. It is useful for discovering common
 lines and for checking which label corresponds to a wavelength such as
 5007. Calculations still use the selected CHIANTI
-\passthrough{\lstinline!.wgfa!} wavelengths and transition
+\texttt{.wgfa} wavelengths and transition
 probabilities, so the line list is a convenience catalog rather than a
 replacement for the CHIANTI atomic data.
 
@@ -456,12 +482,12 @@ ct.get_line_label("o_iii", 5007)  # e.g. a familiar O III 5007 label
 ct.print_line_list("o_iii")       # readable table for interactive use
 \end{lstlisting}
 
-\subsubsection{3.7 Built-in CEL diagnostic
+\subsection{3.7 Built-in CEL diagnostic
 definitions}\label{built-in-cel-diagnostic-definitions}
 
 Common nebular diagnostics are available by name. These definitions map
 a readable label such as
-\passthrough{\lstinline![O III] 4363/(5007+4959)!} to the ion name and
+\texttt{[O III] 4363/(5007+4959)} to the ion name and
 wavelength ratio used by the lower-level diagnostic solvers. This avoids
 retyping the same line ratios in scripts and makes examples closer to
 PyNeb-style workflows while keeping the syntax simple.
@@ -489,8 +515,8 @@ ne = ct.calc_density_diagnostic(
 \end{lstlisting}
 
 The same diagnostic names can also be passed directly to
-\passthrough{\lstinline!ct.calc\_temperature()!} and
-\passthrough{\lstinline!ct.calc\_density()!}:
+\texttt{ct.calc\_temperature()} and
+\texttt{ct.calc\_density()}:
 
 \begin{lstlisting}[language=Python]
 Te = ct.calc_temperature(
@@ -506,13 +532,13 @@ ne = ct.calc_density(
 )
 \end{lstlisting}
 
-\subsubsection{3.8 Temperature
+\subsection{3.8 Temperature
 diagnostics}\label{temperature-diagnostics}
 
-Temperature diagnostics solve for \passthrough{\lstinline!Te!} at a
+Temperature diagnostics solve for \texttt{Te} at a
 fixed density by matching an observed line ratio. The most compact form
 is the wavelength-ratio syntax. For example,
-\passthrough{\lstinline!4363/(5007+4959)!} is the standard {[}O III{]}
+\texttt{4363/(5007+4959)} is the standard [O III]
 auroral-to-nebular temperature ratio.
 
 \begin{lstlisting}[language=Python]
@@ -565,11 +591,11 @@ Te = ct.calc_temperature(
 )
 \end{lstlisting}
 
-\subsubsection{3.9 Density diagnostics}\label{density-diagnostics}
+\subsection{3.9 Density diagnostics}\label{density-diagnostics}
 
-Density diagnostics solve for \passthrough{\lstinline!ne!} at a fixed
-temperature. The {[}S II{]} doublet is a common example; the observed
-ratio below is interpreted as \passthrough{\lstinline!F(6731)/F(6716)!}.
+Density diagnostics solve for \texttt{ne} at a fixed
+temperature. The [S II] doublet is a common example; the observed
+ratio below is interpreted as \texttt{F(6731)/F(6716)}.
 
 \begin{lstlisting}[language=Python]
 ne = ct.calc_density(
@@ -606,15 +632,15 @@ ne = ct.calc_density(
 )
 \end{lstlisting}
 
-\subsubsection{3.10 Cross Te--ne
+\subsection{3.10 Cross Te--ne
 diagnostics}\label{cross-tene-diagnostics}
 
-\passthrough{\lstinline!ct.calc\_cross\_temden()!} iterates between one
+\texttt{ct.calc\_cross\_temden()} iterates between one
 temperature-sensitive ratio and one density-sensitive ratio. This is the
-\passthrough{\lstinline!chianti-tools!} analogue of a standard
+\texttt{chianti-tools} analogue of a standard
 cross-diagnostic workflow: use the current density to solve
-\passthrough{\lstinline!Te!}, then use that \passthrough{\lstinline!Te!}
-to solve \passthrough{\lstinline!ne!}, and repeat until convergence.
+\texttt{Te}, then use that \texttt{Te}
+to solve \texttt{ne}, and repeat until convergence.
 
 \begin{lstlisting}[language=Python]
 Te, ne = ct.calc_cross_temden(
@@ -632,10 +658,10 @@ Te, ne = ct.calc_cross_temden(
 \end{lstlisting}
 
 A typical result for this example is near
-\passthrough{\lstinline!Te = 1.27e4 K!} and
-\passthrough{\lstinline!ne = 3.6e3 cm\^-3!} when using CHIANTI 11.0.2.
+\texttt{Te = 1.27e4 K} and
+\texttt{ne = 3.6e3 cm\^-3} when using CHIANTI 11.0.2.
 
-\subsubsection{3.11 Emissivity and ratio
+\subsection{3.11 Emissivity and ratio
 grids}\label{emissivity-and-ratio-grids}
 
 Grid helpers evaluate emissivities or line ratios over arrays of
@@ -657,26 +683,26 @@ rgrid = ct.calc_ratio_grid(
 )
 \end{lstlisting}
 
-\subsubsection{3.12 Diagnostic plotting
+\subsection{3.12 Diagnostic plotting
 examples}\label{diagnostic-plotting-examples}
 
 The plotting example uses the grid helpers with Matplotlib to make
 diagnostic contour diagrams and an overlay of a temperature-sensitive
-{[}O III{]} ratio and a density-sensitive {[}S II{]} ratio.
+[O III] ratio and a density-sensitive [S II] ratio.
 
 \begin{lstlisting}[language=bash]
 python examples/diagnostic_grid_plot.py
 \end{lstlisting}
 
-The script writes \passthrough{\lstinline!diagnostic\_grid\_plot.png!}
-and \passthrough{\lstinline!diagnostic\_grid\_overlay.png!}.
+The script writes \texttt{diagnostic\_grid\_plot.png}
+and \texttt{diagnostic\_grid\_overlay.png}.
 
-\subsection{4. Recombination Lines: RLs}\label{recombination-lines-rls}
+\section{4. Recombination Lines: RLs}\label{recombination-lines-rls}
 
-\subsubsection{4.1 H I recombination
+\subsection{4.1 H I recombination
 lines}\label{h-i-recombination-lines}
 
-H I uses Storey \& Hummer (1995; \passthrough{\lstinline!SH95!}) by
+H I uses Storey \& Hummer (1995; \texttt{SH95}) by
 default. Case B is the default; case A is available when the
 corresponding table is present.
 
@@ -716,7 +742,7 @@ for label, wave in [
 \end{lstlisting}
 
 PPB91 H I rows can also be used when the
-\passthrough{\lstinline!rc\_PPB91/h\_ii\_aeff.dat!} table is available:
+\texttt{rc\_PPB91/h\_ii\_aeff.dat} table is available:
 
 \begin{lstlisting}[language=Python]
 j_hbeta_ppb91 = rc.calc_emiss_h_i_rl(
@@ -724,13 +750,13 @@ j_hbeta_ppb91 = rc.calc_emiss_h_i_rl(
 )
 \end{lstlisting}
 
-\subsubsection{4.2 He I recombination
+\subsection{4.2 He I recombination
 lines}\label{he-i-recombination-lines}
 
 The He I reader supports several sources.
-\passthrough{\lstinline!PFSD13!} is the default when available;
-\passthrough{\lstinline!PFSD12!}, \passthrough{\lstinline!S96!}, and
-\passthrough{\lstinline!PPB91!} can also be selected explicitly.
+\texttt{PFSD13} is the default when available;
+\texttt{PFSD12}, \texttt{S96}, and
+\texttt{PPB91} can also be selected explicitly.
 
 \begin{lstlisting}[language=Python]
 he_i = rc.read_he_i_aeff(source="PFSD13")
@@ -762,10 +788,10 @@ rc.calc_emiss_he_i_rl(10000.0, 5000.0, 4471.50)
 rc.calc_emiss_he_i_rl(10000.0, 5000.0, linenum=10)
 \end{lstlisting}
 
-\subsubsection{4.3 He II recombination
+\subsection{4.3 He II recombination
 lines}\label{he-ii-recombination-lines}
 
-\passthrough{\lstinline!SH95!} is the default He II source, with
+\texttt{SH95} is the default He II source, with
 wavelength mapping for hydrogenic He II transitions. PPB91 can be
 selected for explicitly tabulated lines.
 
@@ -789,7 +815,7 @@ rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=5412.0, he_ii_source="SH95")
 rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=3203.17, he_ii_source="PPB91")
 \end{lstlisting}
 
-\subsubsection{4.4 Heavy-element recombination
+\subsection{4.4 Heavy-element recombination
 lines}\label{heavy-element-recombination-lines}
 
 Concise auto-loading style is available for common C, N, O, and Ne
@@ -827,14 +853,14 @@ emiss = rc.calc_emiss_c_ii_rl(
 )
 \end{lstlisting}
 
-\subsubsection{4.5 RL wavelength and energy
+\subsection{4.5 RL wavelength and energy
 helpers}\label{rl-wavelength-and-energy-helpers}
 
 The default wavelength unit is Angstrom. Wavelength helpers also accept
-\passthrough{\lstinline!unit="um"!},
-\passthrough{\lstinline!unit="cm"!},
-\passthrough{\lstinline!unit="eV"!}, and
-\passthrough{\lstinline!unit="keV"!}; energy helpers default to eV.
+\texttt{unit="um"},
+\texttt{unit="cm"},
+\texttt{unit="eV"}, and
+\texttt{unit="keV"}; energy helpers default to eV.
 
 \begin{lstlisting}[language=Python]
 rc.get_h_i_wavelengths()
@@ -863,7 +889,7 @@ linenum = rc.he_i_wavelength_to_linenum(4471.50)
 upper, lower = rc.he_ii_wavelength_to_transition(4686.0, source="SH95")
 \end{lstlisting}
 
-\subsubsection{4.6 RL emissivities and
+\subsection{4.6 RL emissivities and
 abundances}\label{rl-emissivities-and-abundances}
 
 Vectorized recombination calls accept scalars, Python lists, and NumPy
@@ -894,15 +920,15 @@ rc.calc_abund_rl("he_i", 10000.0, 5000.0, 4471.50, line_flux=2.104)
 rc.calc_abund_rl("c_ii", 10000.0, 5000.0, 6151.43, line_flux=0.028)
 \end{lstlisting}
 
-\subsection{5. Ionic and Elemental
+\section{5. Ionic and Elemental
 Abundances}\label{ionic-and-elemental-abundances}
 
-\subsubsection{5.1 CEL ionic abundances}\label{cel-ionic-abundances}
+\subsection{5.1 CEL ionic abundances}\label{cel-ionic-abundances}
 
 CEL ionic abundances compare an observed line intensity with the model
 emissivity for a selected ion and transition. The wavelength form is
-usually the simplest: \passthrough{\lstinline!wave="5007"!} is matched
-to the closest available {[}O III{]} transition in the selected CHIANTI
+usually the simplest: \texttt{wave="5007"} is matched
+to the closest available [O III] transition in the selected CHIANTI
 database.
 
 \begin{lstlisting}[language=Python]
@@ -930,7 +956,7 @@ o2_cel = ct.calc_abundance(
 )
 \end{lstlisting}
 
-Use \passthrough{\lstinline!return\_info=True!} when you want to record
+Use \texttt{return\_info=True} when you want to record
 exactly which wavelength was matched for the abundance calculation.
 
 \begin{lstlisting}[language=Python]
@@ -947,7 +973,7 @@ print(result["value"])
 print(result["matches"])
 \end{lstlisting}
 
-\subsubsection{5.2 RL ionic abundances}\label{rl-ionic-abundances}
+\subsection{5.2 RL ionic abundances}\label{rl-ionic-abundances}
 
 RL ionic abundances invert the recombination emissivity calculation: an
 observed recombination-line intensity is compared with the H beta
@@ -959,16 +985,16 @@ recombination ions.
 o2_orl = rc.calc_abund_rl("o_ii", 10000.0, 5000.0, 4613.68, line_flux=0.009)
 \end{lstlisting}
 
-\subsubsection{5.3 Classical ICFs}\label{classical-icfs}
+\subsection{5.3 Classical ICFs}\label{classical-icfs}
 
-\passthrough{\lstinline!chianti\_tools.icf!} provides post-processing
+\texttt{chianti\_tools.icf} provides post-processing
 helpers for classical planetary-nebula ionization correction factors
 (ICFs). These functions operate on ionic abundances that have already
 been derived relative to H+. They do not replace the CEL/RL abundance
 solvers; they convert observed ionic abundances into approximate total
 elemental abundances.
 
-The implemented default scheme is \passthrough{\lstinline!"classic"!},
+The implemented default scheme is \texttt{"classic"},
 based on the classical Kingsburgh \& Barlow (1994, MNRAS, 271, 257)
 optical PN set, plus the Liu et al.~(2000, MNRAS, 312, 585) chlorine
 prescription. Modern model-grid ICFs such as Delgado-Inglada et
@@ -1007,12 +1033,12 @@ print(S_H.value, S_H.icf, S_H.note)
 \end{lstlisting}
 
 The main classical formulas include the common optical oxygen correction
-\passthrough{\lstinline!O/H = (O+ + O++) * (1 + He++/He+)\^(2/3)!},
-\passthrough{\lstinline!N/H = N+ * (O/O+)!},
-\passthrough{\lstinline!Ne/H = Ne++ * (O/O++)!}, the classical sulphur
+\texttt{O/H = (O+ + O++) * (1 + He++/He+)\^(2/3)},
+\texttt{N/H = N+ * (O/O+)},
+\texttt{Ne/H = Ne++ * (O/O++)}, the classical sulphur
 correction, argon branches, carbon branches, and
-\passthrough{\lstinline!Cl/H = Cl++ * (S/S++)!}. The returned
-\passthrough{\lstinline!ICFResult!} records the selected formula and
+\texttt{Cl/H = Cl++ * (S/S++)}. The returned
+\texttt{ICFResult} records the selected formula and
 note so the applied branch is transparent.
 
 \begin{lstlisting}[language=Python]
@@ -1029,17 +1055,17 @@ print(icf.calc_c_over_o(ions=ions).value)
 \end{lstlisting}
 
 Top-level convenience aliases are available as
-\passthrough{\lstinline!ct.calc\_element\_abundance(...)!},
-\passthrough{\lstinline!ct.calc\_total\_abundances(...)!},
-\passthrough{\lstinline!ct.calc\_adf(...)!}, and
-\passthrough{\lstinline!ct.calc\_log\_adf(...)!}. See
-\passthrough{\lstinline!examples/pn\_icf\_abundance\_workflow.py!}.
+\texttt{ct.calc\_element\_abundance(...)},
+\texttt{ct.calc\_total\_abundances(...)},
+\texttt{ct.calc\_adf(...)}, and
+\texttt{ct.calc\_log\_adf(...)}. See
+\texttt{examples/pn\_icf\_abundance\_workflow.py}.
 
-\subsubsection{5.4 Total elemental
+\subsection{5.4 Total elemental
 abundances}\label{total-elemental-abundances}
 
 When several ionic abundances are available,
-\passthrough{\lstinline!calc\_total\_abundances!} applies the supported
+\texttt{calc\_total\_abundances} applies the supported
 ICF recipes element by element and returns structured results. Each
 result includes the corrected abundance, the observed ionic sum, the ICF
 value, and a note describing which branch was used.
@@ -1050,7 +1076,7 @@ for element, result in totals.items():
     print(element, result.value, result.icf, result.note)
 \end{lstlisting}
 
-\subsubsection{5.5 Abundance discrepancy
+\subsection{5.5 Abundance discrepancy
 factors}\label{abundance-discrepancy-factors}
 
 The abundance-discrepancy helpers compare recombination-line and
@@ -1064,14 +1090,14 @@ log_adf = icf.calc_log_adf(orl_abundance=o2_orl, cel_abundance=o2_cel)
 \end{lstlisting}
 
 Top-level aliases are also available as
-\passthrough{\lstinline!ct.calc\_adf(...)!} and
-\passthrough{\lstinline!ct.calc\_log\_adf(...)!}.
+\texttt{ct.calc\_adf(...)} and
+\texttt{ct.calc\_log\_adf(...)}.
 
-\subsection{6. Reddening and Extinction}\label{reddening-and-extinction}
+\section{6. Reddening and Extinction}\label{reddening-and-extinction}
 
-\subsubsection{6.1 Extinction laws}\label{extinction-laws}
+\subsection{6.1 Extinction laws}\label{extinction-laws}
 
-The \passthrough{\lstinline!ext!} module provides a lightweight
+The \texttt{ext} module provides a lightweight
 reddening/extinction unit with pyEQUIB-like names. Wavelengths are in
 Angstrom unless otherwise noted.
 
@@ -1089,14 +1115,14 @@ ext.redlaw_lmc(wavelength)
 \end{lstlisting}
 
 The reddening law is normalized as
-\passthrough{\lstinline!f(lambda) = A(lambda) / A(Hbeta) - 1!}, so
-\passthrough{\lstinline!f(Hbeta) = 0!}.
+\texttt{f(lambda) = A(lambda) / A(Hbeta) - 1}, so
+\texttt{f(Hbeta) = 0}.
 
-\subsubsection{6.2 c(Hβ) from Balmer
+\subsection{6.2 c(H\\ensuremath{\\beta}) from Balmer
 decrement}\label{chux3b2-from-balmer-decrement}
 
 The Balmer-decrement estimator derives
-\passthrough{\lstinline!c(Hbeta)!} by comparing an observed
+\texttt{c(Hbeta)} by comparing an observed
 hydrogen-line ratio with an assumed intrinsic ratio. The example uses
 the common H alpha/H beta ratio, but the numerator and denominator
 wavelengths can be changed for other hydrogen-line pairs.
@@ -1130,10 +1156,10 @@ c_hbeta = ext.c_hbeta_from_balmer(
 )
 \end{lstlisting}
 
-\subsubsection{6.3 c(Hβ) from radio--Hβ}\label{chux3b2-from-radiohux3b2}
+\subsection{6.3 c(H\\ensuremath{\\beta}) from radio--H\\ensuremath{\\beta}}\label{chux3b2-from-radiohux3b2}
 
-Estimate the radio Hβ extinction from a 5 GHz radio free-free continuum
-flux density and observed Hβ flux using the Milne \& Aller relation:
+Estimate the radio H\\ensuremath{\\beta} extinction from a 5 GHz radio free-free continuum
+flux density and observed H\\ensuremath{\\beta} flux using the Milne \& Aller relation:
 
 \begin{lstlisting}[language=Python]
 c_radio = ext.c_hbeta_from_radio_hbeta(
@@ -1145,12 +1171,12 @@ c_radio = ext.c_hbeta_from_radio_hbeta(
 )
 \end{lstlisting}
 
-Here \passthrough{\lstinline!s\_5ghz\_jy!} is in Jy,
-\passthrough{\lstinline!hbeta\_flux!} is in erg cm\^{}-2 s\^{}-1,
-\passthrough{\lstinline!temperature!} is in K,
-\passthrough{\lstinline!he\_abund = N(He)/N(H)!}, and
-\passthrough{\lstinline!he2\_fraction = N(He++)/N(He)!}. The shorter
-name \passthrough{\lstinline!ext.c\_hbeta\_from\_radio(...)!} is an
+Here \texttt{s\_5ghz\_jy} is in Jy,
+\texttt{hbeta\_flux} is in erg cm\^{}-2 s\^{}-1,
+\texttt{temperature} is in K,
+\texttt{he\_abund = N(He)/N(H)}, and
+\texttt{he2\_fraction = N(He++)/N(He)}. The shorter
+name \texttt{ext.c\_hbeta\_from\_radio(...)} is an
 alias for the same estimator:
 
 \begin{lstlisting}[language=Python]
@@ -1161,13 +1187,13 @@ c_radio = ext.c_hbeta_from_radio(
 )
 \end{lstlisting}
 
-\subsubsection{6.4 Dereddening relative line
+\subsection{6.4 Dereddening relative line
 intensities}\label{dereddening-relative-line-intensities}
 
-For Hβ-normalized relative intensities, use:
+For H\\ensuremath{\\beta}-normalized relative intensities, use:
 
 \begin{lstlisting}
-I(λ) = F(λ) 10^{c(Hβ) f(λ)}
+I(\\ensuremath{\\lambda}) = F(\\ensuremath{\\lambda}) 10^{c(H\\ensuremath{\\beta}) f(\\ensuremath{\\lambda})}
 \end{lstlisting}
 
 In code:
@@ -1196,13 +1222,13 @@ I_rel = ext.apply_extinction_correction(
 )
 \end{lstlisting}
 
-\subsubsection{6.5 Dereddening absolute
+\subsection{6.5 Dereddening absolute
 fluxes}\label{dereddening-absolute-fluxes}
 
 For absolute observed fluxes, use:
 
 \begin{lstlisting}
-I(λ) = F(λ) 10^{c(Hβ) [1 + f(λ)]}
+I(\\ensuremath{\\lambda}) = F(\\ensuremath{\\lambda}) 10^{c(H\\ensuremath{\\beta}) [1 + f(\\ensuremath{\\lambda})]}
 \end{lstlisting}
 
 In code:
@@ -1223,17 +1249,17 @@ I_abs = ext.deredden_intensity(
 )
 \end{lstlisting}
 
-Convert between \passthrough{\lstinline!c(Hbeta)!} and
-\passthrough{\lstinline!E(B-V)!}:
+Convert between \texttt{c(Hbeta)} and
+\texttt{E(B-V)}:
 
 \begin{lstlisting}[language=Python]
 ebv = ext.ebv_from_c_hbeta(c_hbeta)
 c_hbeta = ext.c_hbeta_from_ebv(ebv)
 \end{lstlisting}
 
-\subsection{7. X-ray Helpers}\label{x-ray-helpers}
+\section{7. X-ray Helpers}\label{x-ray-helpers}
 
-The \passthrough{\lstinline!chianti\_tools.xray!} module is a
+The \texttt{chianti\_tools.xray} module is a
 lightweight helper layer for X-ray line and band post-processing. It
 does not require AtomDB/PyAtomDB. The functions are intended for CHIANTI
 line-only products, optional comparison examples, and post-processing
@@ -1241,7 +1267,7 @@ pipelines that need consistent wavelength/energy conversion, line-window
 selection, band integration, and conversion from emissivity coefficients
 to local volume emissivities.
 
-\subsubsection{7.1 Wavelength, energy, and line-window
+\subsection{7.1 Wavelength, energy, and line-window
 helpers}\label{wavelength-energy-and-line-window-helpers}
 
 Use these helpers whenever an X-ray workflow needs to move between
@@ -1272,13 +1298,13 @@ e_min, e_max = window.energy_range_keV
 mask = xray.line_window_mask(energy_grid_keV, wavelength_A=18.967, half_width_A=0.05)
 \end{lstlisting}
 
-\subsubsection{7.2 X-ray band parsing, masks, and line-only
+\subsection{7.2 X-ray band parsing, masks, and line-only
 sums}\label{x-ray-band-parsing-masks-and-line-only-sums}
 
 Band strings may be supplied as named internal keys such as
-\passthrough{\lstinline!"XRAY\_0p5\_2p0"!}, numeric strings such as
-\passthrough{\lstinline!"0.5-2.0"!}, or
-\passthrough{\lstinline!(emin, emax)!} tuples in keV:
+\texttt{"XRAY\_0p5\_2p0"}, numeric strings such as
+\texttt{"0.5-2.0"}, or
+\texttt{(emin, emax)} tuples in keV:
 
 \begin{lstlisting}[language=Python]
 band = xray.parse_band("0.5-2.0")
@@ -1297,7 +1323,7 @@ line_band_coeff = xray.band_sum(wavelengths_A, line_coefficients, "0.5-2.0")
 \end{lstlisting}
 
 For named line dictionaries,
-\passthrough{\lstinline!sum\_lines\_by\_band(...)!} accumulates
+\texttt{sum\_lines\_by\_band(...)} accumulates
 line-only emissivities into requested bands:
 
 \begin{lstlisting}[language=Python]
@@ -1306,15 +1332,15 @@ line_waves = {"O VIII Ly-alpha": 18.967, "Ne X Ly-alpha": 12.134}
 soft_totals = xray.sum_lines_by_band(line_coeffs, line_waves, ["XRAY_0p5_2p0"])
 \end{lstlisting}
 
-\subsubsection{7.3 Spectrum integration and photon-to-energy
+\subsection{7.3 Spectrum integration and photon-to-energy
 conversion}\label{spectrum-integration-and-photon-to-energy-conversion}
 
 For binned spectra, the helpers assume
-\passthrough{\lstinline!spectral\_values!} are already integrated per
+\texttt{spectral\_values} are already integrated per
 bin. This matches the raw binned arrays used by the optional AtomDB/APEC
 benchmark example. If a spectrum is differential, multiply by the bin
 widths before using
-\passthrough{\lstinline!integrate\_energy\_spectrum(...)!}.
+\texttt{integrate\_energy\_spectrum(...)}.
 
 \begin{lstlisting}[language=Python]
 energy_coeff = xray.photon_spectrum_to_energy_spectrum(
@@ -1333,17 +1359,17 @@ coeffs_by_band = xray.spectrum_band_coefficients(
 )
 \end{lstlisting}
 
-\passthrough{\lstinline!photon\_spectrum\_to\_energy\_spectrum(...)!}
+\texttt{photon\_spectrum\_to\_energy\_spectrum(...)}
 multiplies photon-bin values by the bin-center photon energy and by 1
 keV in erg, returning energy coefficients in the corresponding
 energy-bin convention.
 
-\subsubsection{7.4 CHIANTI line coefficients and local volume
+\subsection{7.4 CHIANTI line coefficients and local volume
 emissivity}\label{chianti-line-coefficients-and-local-volume-emissivity}
 
-\passthrough{\lstinline!ct.calc\_emissivity(...)!} returns a CHIANTI
+\texttt{ct.calc\_emissivity(...)} returns a CHIANTI
 line coefficient approximately in
-\passthrough{\lstinline!erg cm\^3 s\^-1!} per ion per electron. For
+\texttt{erg cm\^3 s\^-1} per ion per electron. For
 optically thin local emissivity, multiply by electron density, hydrogen
 density, elemental abundance, and ion fraction:
 
@@ -1366,7 +1392,7 @@ j_vol = xray.line_volume_emissivity(
 \end{lstlisting}
 
 For AtomDB/APEC-like energy coefficients, which are already per
-\passthrough{\lstinline!n\_e n\_H!}, use:
+\texttt{n\_e n\_H}, use:
 
 \begin{lstlisting}[language=Python]
 j_atomdb = xray.atomdb_volume_emissivity(
@@ -1376,7 +1402,7 @@ j_atomdb = xray.atomdb_volume_emissivity(
 )
 \end{lstlisting}
 
-\subsubsection{7.5 Wavelength-based CHIANTI transition
+\subsection{7.5 Wavelength-based CHIANTI transition
 matching}\label{wavelength-based-chianti-transition-matching}
 
 For X-ray complexes, several radiative components can fall inside one
@@ -1401,7 +1427,7 @@ level_string = xray.levels_string_from_pairs(pairs)
 The resulting level string can be used with the lower-level emissivity
 API when explicit level control is needed.
 
-\subsubsection{7.6 Coronal direct-excitation fallback for high-A
+\subsection{7.6 Coronal direct-excitation fallback for high-A
 resonance
 lines}\label{coronal-direct-excitation-fallback-for-high-a-resonance-lines}
 
@@ -1435,12 +1461,12 @@ selected, pop_coeff, direct_coeff = xray.chianti_coeff_for_pairs_with_coronal_fa
 )
 \end{lstlisting}
 
-\passthrough{\lstinline!direct\_excitation\_line\_coeff(...)!} is
+\texttt{direct\_excitation\_line\_coeff(...)} is
 available for explicit single-transition checks when the caller already
-has the relevant \passthrough{\lstinline!elj!} and
-\passthrough{\lstinline!omij!} data.
+has the relevant \texttt{elj} and
+\texttt{omij} data.
 
-\subsubsection{7.7 AtomDB/APEC benchmark helper
+\subsection{7.7 AtomDB/APEC benchmark helper
 functions}\label{atomdbapec-benchmark-helper-functions}
 
 AtomDB itself is optional and is not imported by the core package. The
@@ -1460,19 +1486,19 @@ rows = xray.summarize_atomdb_linelist(linelist, mask=mask)
 \end{lstlisting}
 
 These helpers are used by
-\passthrough{\lstinline!examples/benchmark\_atomdb.py!} to compare
+\texttt{examples/benchmark\_atomdb.py} to compare
 CHIANTI line-only coefficients and APEC/CIE line or band coefficients
 without making AtomDB a dependency of
-\passthrough{\lstinline!chianti-tools!}.
+\texttt{chianti-tools}.
 
-\subsection{8. Validation and
+\section{8. Validation and
 Benchmarks}\label{validation-and-benchmarks}
 
 Long benchmark interpretation is kept in
-\passthrough{\lstinline!docs/validation\_report.md!}. The user guide
+\texttt{docs/validation\_report.md}. The user guide
 only lists how to run each optional example.
 
-\subsubsection{8.1 ChiantiPy benchmark}\label{chiantipy-benchmark}
+\subsection{8.1 ChiantiPy benchmark}\label{chiantipy-benchmark}
 
 Requires ChiantiPy and a full uncleaned CHIANTI tree:
 
@@ -1481,7 +1507,7 @@ export XUVTOP=/path/to/full/CHIANTI_11.0.2_database
 python examples/benchmark_chiantipy.py
 \end{lstlisting}
 
-\subsubsection{8.2 PyNeb benchmark}\label{pyneb-benchmark}
+\subsection{8.2 PyNeb benchmark}\label{pyneb-benchmark}
 
 The PyNeb benchmark compares selected ionic quantities and
 emissivity-style outputs against PyNeb using the configured atomic data.
@@ -1494,7 +1520,7 @@ export XUVTOP=/path/to/CHIANTI_database
 python examples/benchmark_pyneb.py
 \end{lstlisting}
 
-\subsubsection{8.3 pyEQUIB benchmark}\label{pyequib-benchmark}
+\subsection{8.3 pyEQUIB benchmark}\label{pyequib-benchmark}
 
 The pyEQUIB benchmark is intended for AtomNeb-style validation. Point
 the example at the pyEQUIB AtomNeb data directory so that the comparison
@@ -1504,7 +1530,7 @@ uses the same external files expected by that package.
 python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
 \end{lstlisting}
 
-\subsubsection{8.4 AtomDB/APEC benchmark}\label{atomdbapec-benchmark}
+\subsection{8.4 AtomDB/APEC benchmark}\label{atomdbapec-benchmark}
 
 The AtomDB/APEC benchmark is optional and requires a local
 AtomDB/PyAtomDB installation. It compares CHIANTI line-only X-ray
@@ -1516,7 +1542,7 @@ export ATOMDB=/path/to/atomdb
 python examples/benchmark_atomdb.py
 \end{lstlisting}
 
-\subsubsection{8.5 XSTAR wavelength
+\subsection{8.5 XSTAR wavelength
 benchmark}\label{xstar-wavelength-benchmark}
 
 The XSTAR benchmark uses bundled CSV line lists to check wavelength and
@@ -1528,10 +1554,10 @@ model-context dependent rather than a local coefficient table.
 python examples/benchmark_xstar.py
 \end{lstlisting}
 
-\subsubsection{8.6 Cloudy line-ratio
+\subsection{8.6 Cloudy line-ratio
 benchmark}\label{cloudy-line-ratio-benchmark}
 
-The Cloudy benchmark compares robust line ratios, such as {[}O III{]}
+The Cloudy benchmark compares robust line ratios, such as [O III]
 ratios and H alpha/H beta, against bundled Cloudy output tables.
 Differences should be interpreted in the context of Cloudy's model
 physics and the CHIANTI version embedded in the Cloudy run.
@@ -1540,7 +1566,7 @@ physics and the CHIANTI version embedded in the Cloudy run.
 python examples/benchmark_cloudy.py
 \end{lstlisting}
 
-\subsubsection{8.7 Validation caveats: atomic-data
+\subsection{8.7 Validation caveats: atomic-data
 differences}\label{validation-caveats-atomic-data-differences}
 
 External packages use different atomic databases and physical
@@ -1548,9 +1574,9 @@ assumptions. Benchmarks validate line-ratio scale, wavelength matching,
 unit conventions, and bookkeeping; exact equality is not always
 expected.
 
-\subsection{9. Examples}\label{examples}
+\section{9. Examples}\label{examples}
 
-\subsubsection{9.1 Basic examples}\label{basic-examples}
+\subsection{9.1 Basic examples}\label{basic-examples}
 
 These examples cover data setup, root discovery, direct CHIANTI readers,
 AtomNeb-compatible collision data, and simple wavelength discovery. They
@@ -1565,7 +1591,7 @@ python examples/atomneb_compatible_omij.py
 python examples/cel_wavelengths.py
 \end{lstlisting}
 
-\subsubsection{9.2 Diagnostic and abundance
+\subsection{9.2 Diagnostic and abundance
 examples}\label{diagnostic-and-abundance-examples}
 
 These scripts demonstrate the common CEL analysis path: compute line
@@ -1580,12 +1606,12 @@ python examples/temperature_density_abundance_examples.py
 python examples/builtin_diagnostics.py
 \end{lstlisting}
 
-\subsubsection{9.3 Recombination-line
+\subsection{9.3 Recombination-line
 examples}\label{recombination-line-examples}
 
 The recombination examples show the H I, He I, He II, and heavy-element
 RL APIs, including vectorized calls and generic dispatchers. They are
-also useful for checking that \passthrough{\lstinline!rc\_data!} has
+also useful for checking that \texttt{rc\_data} has
 been installed and discovered correctly.
 
 \begin{lstlisting}[language=bash]
@@ -1599,7 +1625,7 @@ python examples/he_i_wavelength_linenum.py
 python examples/he_wavelength_sources.py
 \end{lstlisting}
 
-\subsubsection{9.4 Extinction examples}\label{extinction-examples}
+\subsection{9.4 Extinction examples}\label{extinction-examples}
 
 These examples combine reddening corrections with abundance
 post-processing. Use them as templates for dereddening observed line
@@ -1610,7 +1636,7 @@ python examples/reddening_extinction.py
 python examples/pn_icf_abundance_workflow.py
 \end{lstlisting}
 
-\subsubsection{9.5 Plotting examples}\label{plotting-examples}
+\subsection{9.5 Plotting examples}\label{plotting-examples}
 
 The plotting example builds diagnostic grids and produces contour plots
 for common line ratios. It requires the optional plotting dependency and
@@ -1620,11 +1646,11 @@ is useful for visually checking Te-ne diagnostic intersections.
 python examples/diagnostic_grid_plot.py
 \end{lstlisting}
 
-\subsubsection{9.6 Benchmark examples}\label{benchmark-examples}
+\subsection{9.6 Benchmark examples}\label{benchmark-examples}
 
 Benchmark examples are optional QA scripts for users who have the
 corresponding external packages or data installed. They are not required
-for normal \passthrough{\lstinline!chianti-tools!} calculations, but
+for normal \texttt{chianti-tools} calculations, but
 they help validate units, wavelength matching, and expected atomic-data
 differences.
 
@@ -1636,9 +1662,9 @@ python examples/benchmark_xstar.py
 python examples/benchmark_cloudy.py
 \end{lstlisting}
 
-\subsection{10. API Reference Summary}\label{api-reference-summary}
+\section{10. API Reference Summary}\label{api-reference-summary}
 
-\subsubsection{10.1 chianti\_tools top-level CEL
+\subsection{10.1 chianti\_tools top-level CEL
 API}\label{chianti_tools-top-level-cel-api}
 
 The top-level namespace exposes the user-facing CEL reader, solver,
@@ -1655,9 +1681,9 @@ list_diagnostics, get_diagnostic, list_lines, get_line
 calc_cross_temden, calc_emissivity_grid, calc_ratio_grid
 \end{lstlisting}
 
-\subsubsection{10.2 chianti\_tools.rc}\label{chianti_tools.rc}
+\subsection{10.2 chianti\_tools.rc}\label{chianti_tools.rc}
 
-The \passthrough{\lstinline!rc!} module contains recombination-data
+The \texttt{rc} module contains recombination-data
 readers, emissivity and abundance calculators, and wavelength/energy
 discovery utilities for supported recombination ions. Most user scripts
 should call these high-level functions rather than reading the raw rc
@@ -1669,50 +1695,50 @@ RL wavelength and energy helpers; generic calc_emiss_rl/calc_abund_rl dispatcher
 \end{lstlisting}
 
 Common wavelength/energy helper names include
-\passthrough{\lstinline!get\_h\_i\_wavelengths!},
-\passthrough{\lstinline!available\_h\_i\_wavelengths!},
-\passthrough{\lstinline!get\_h\_i\_energies!},
-\passthrough{\lstinline!available\_h\_i\_energies!},
-\passthrough{\lstinline!get\_he\_i\_wavelengths!},
-\passthrough{\lstinline!available\_he\_i\_wavelengths!},
-\passthrough{\lstinline!get\_he\_i\_energies!},
-\passthrough{\lstinline!available\_he\_i\_energies!},
-\passthrough{\lstinline!get\_he\_ii\_wavelengths!},
-\passthrough{\lstinline!available\_he\_ii\_wavelengths!},
-\passthrough{\lstinline!get\_he\_ii\_energies!},
-\passthrough{\lstinline!available\_he\_ii\_energies!},
-\passthrough{\lstinline!get\_rl\_wavelengths!},
-\passthrough{\lstinline!available\_rl\_wavelengths!},
-\passthrough{\lstinline!get\_rl\_energies!}, and
-\passthrough{\lstinline!available\_rl\_energies!}. The
-\passthrough{\lstinline!available\_*!} forms are aliases of the
-corresponding \passthrough{\lstinline!get\_*!} forms.
+\texttt{get\_h\_i\_wavelengths},
+\texttt{available\_h\_i\_wavelengths},
+\texttt{get\_h\_i\_energies},
+\texttt{available\_h\_i\_energies},
+\texttt{get\_he\_i\_wavelengths},
+\texttt{available\_he\_i\_wavelengths},
+\texttt{get\_he\_i\_energies},
+\texttt{available\_he\_i\_energies},
+\texttt{get\_he\_ii\_wavelengths},
+\texttt{available\_he\_ii\_wavelengths},
+\texttt{get\_he\_ii\_energies},
+\texttt{available\_he\_ii\_energies},
+\texttt{get\_rl\_wavelengths},
+\texttt{available\_rl\_wavelengths},
+\texttt{get\_rl\_energies}, and
+\texttt{available\_rl\_energies}. The
+\texttt{available\_*} forms are aliases of the
+corresponding \texttt{get\_*} forms.
 
-\subsubsection{10.3 chianti\_tools.ext}\label{chianti_tools.ext}
+\subsection{10.3 chianti\_tools.ext}\label{chianti_tools.ext}
 
-The \passthrough{\lstinline!ext!} module groups reddening laws,
-\passthrough{\lstinline!c(Hbeta)!} estimators, and dereddening helpers.
+The \texttt{ext} module groups reddening laws,
+\texttt{c(Hbeta)} estimators, and dereddening helpers.
 The API distinguishes relative H beta-normalized intensities from
 absolute observed fluxes because the correction formula differs by a
-factor of \passthrough{\lstinline!1 + f(lambda)!}.
+factor of \texttt{1 + f(lambda)}.
 
 \begin{lstlisting}
-Extinction laws, c(Hβ) from Balmer decrement, c(Hβ) from radio/Hβ, and
+Extinction laws, c(H\\ensuremath{\\beta}) from Balmer decrement, c(H\\ensuremath{\\beta}) from radio/H\\ensuremath{\\beta}, and
 relative/absolute dereddening helpers.
 \end{lstlisting}
 
-\passthrough{\lstinline!ext.c\_hbeta\_from\_radio(...)!} is an alias for
-\passthrough{\lstinline!ext.c\_hbeta\_from\_radio\_hbeta(...)!}.
-\passthrough{\lstinline!ext.deredden\_intensity(...)!} is an alias-style
+\texttt{ext.c\_hbeta\_from\_radio(...)} is an alias for
+\texttt{ext.c\_hbeta\_from\_radio\_hbeta(...)}.
+\texttt{ext.deredden\_intensity(...)} is an alias-style
 convenience wrapper around
-\passthrough{\lstinline!ext.apply\_extinction\_correction(...)!}, whose
-\passthrough{\lstinline!relative=True!} mode is for Hβ-normalized line
-intensities and whose \passthrough{\lstinline!relative=False!} mode is
+\texttt{ext.apply\_extinction\_correction(...)}, whose
+\texttt{relative=True} mode is for H\\ensuremath{\\beta}-normalized line
+intensities and whose \texttt{relative=False} mode is
 for absolute observed fluxes.
 
-\subsubsection{10.4 chianti\_tools.icf}\label{chianti_tools.icf}
+\subsection{10.4 chianti\_tools.icf}\label{chianti_tools.icf}
 
-The \passthrough{\lstinline!icf!} module performs classical PN
+The \texttt{icf} module performs classical PN
 ionization-correction post-processing after ionic abundances have been
 measured. It returns structured result objects so scripts can report
 both the corrected abundance and the selected ICF branch.
@@ -1721,9 +1747,9 @@ both the corrected abundance and the selected ICF branch.
 Classical PN ICF helpers, total elemental abundances, abundance ratios, and ADFs.
 \end{lstlisting}
 
-\subsubsection{10.5 chianti\_tools.xray}\label{chianti_tools.xray}
+\subsection{10.5 chianti\_tools.xray}\label{chianti_tools.xray}
 
-The \passthrough{\lstinline!xray!} module provides lightweight utilities
+The \texttt{xray} module provides lightweight utilities
 for line-window selection, band integration, CHIANTI line coefficients,
 optional AtomDB/APEC comparisons, and volume-emissivity scaling. These
 helpers are designed for post-processing and validation rather than
@@ -1735,7 +1761,7 @@ binned-spectrum integration, CHIANTI and AtomDB/APEC volume-emissivity scaling,
 transition matching, and coronal direct-excitation fallback helpers.
 \end{lstlisting}
 
-\subsection{Appendix A. Package Layers and Design
+\section{Appendix A. Package Layers and Design
 Notes}\label{appendix-a.-package-layers-and-design-notes}
 
 The main guide is organized around workflows, but the package layers are
@@ -1755,63 +1781,63 @@ Role
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-\passthrough{\lstinline!chianti\_tools.io!} & read CHIANTI
-\passthrough{\lstinline!.elvlc!}, \passthrough{\lstinline!.wgfa!},
-\passthrough{\lstinline!.scups!}, and \passthrough{\lstinline!.splups!}
+\texttt{chianti\_tools.io} & read CHIANTI
+\texttt{.elvlc}, \texttt{.wgfa},
+\texttt{.scups}, and \texttt{.splups}
 files \\
-\passthrough{\lstinline!chianti\_tools.atom!} & level, transition, and
+\texttt{chianti\_tools.atom} & level, transition, and
 collision containers \\
-\passthrough{\lstinline!chianti\_tools.solver!} & compact n-level
+\texttt{chianti\_tools.solver} & compact n-level
 statistical-equilibrium solver \\
-\passthrough{\lstinline!chianti\_tools.emissivity!} & CEL emissivity
+\texttt{chianti\_tools.emissivity} & CEL emissivity
 utilities \\
-\passthrough{\lstinline!chianti\_tools.diagnostics!} & temperature,
-density, abundance, \passthrough{\lstinline!print\_ionic!}, wavelength
+\texttt{chianti\_tools.diagnostics} & temperature,
+density, abundance, \texttt{print\_ionic}, wavelength
 matching, built-in diagnostics, grids \\
-\passthrough{\lstinline!chianti\_tools.xray!} & X-ray line, band,
+\texttt{chianti\_tools.xray} & X-ray line, band,
 AtomDB/APEC, and coronal-fallback helper layer \\
-\passthrough{\lstinline!chianti\_tools.convert!} & optional converter
-wrappers such as \passthrough{\lstinline!chianti2atomneb!} \\
-\passthrough{\lstinline!chianti\_tools.rc!} & recombination-data readers
+\texttt{chianti\_tools.convert} & optional converter
+wrappers such as \texttt{chianti2atomneb} \\
+\texttt{chianti\_tools.rc} & recombination-data readers
 and RL emissivities/abundances \\
-\passthrough{\lstinline!chianti\_tools.ext!} & reddening laws,
+\texttt{chianti\_tools.ext} & reddening laws,
 Balmer/radio extinction estimates, and dereddening helpers \\
-\passthrough{\lstinline!chianti\_tools.icf!} & classical PN ICFs, total
+\texttt{chianti\_tools.icf} & classical PN ICFs, total
 abundances, ratios, and ADF helpers \\
 \end{longtable}
 
 The package intentionally keeps heavy optional comparisons in
-\passthrough{\lstinline!examples/!} and
-\passthrough{\lstinline!docs/validation/!}. ChiantiPy, PyNeb, pyEQUIB,
+\texttt{examples/} and
+\texttt{docs/validation/}. ChiantiPy, PyNeb, pyEQUIB,
 AtomDB/PyAtomDB, XSTAR, and Cloudy are not required by the core package.
 Their benchmark examples validate units, line matching, and physical
 scale against external tools while keeping the installed package
 lightweight.
 
-\subsection{Appendix B. Full versus Minimal Data
+\section{Appendix B. Full versus Minimal Data
 Philosophy}\label{appendix-b.-full-versus-minimal-data-philosophy}
 
-\passthrough{\lstinline!chianti-tools!} only needs a compact subset of
+\texttt{chianti-tools} only needs a compact subset of
 CHIANTI files for the current CEL calculations: level files, radiative
 transition files, and collision-strength files such as
-\passthrough{\lstinline!.elvlc!}, \passthrough{\lstinline!.wgfa!},
-\passthrough{\lstinline!.scups!}, and \passthrough{\lstinline!.splups!}.
+\texttt{.elvlc}, \texttt{.wgfa},
+\texttt{.scups}, and \texttt{.splups}.
 A cleaned/minimal database is therefore enough for most
-\passthrough{\lstinline!chianti-tools!} CEL examples and diagnostics.
+\texttt{chianti-tools} CEL examples and diagnostics.
 
 Some external tools need a full uncleaned CHIANTI database. In
-particular, \passthrough{\lstinline!examples/benchmark\_chiantipy.py!}
+particular, \texttt{examples/benchmark\_chiantipy.py}
 requires a full ChiantiPy-compatible database through
-\passthrough{\lstinline!XUVTOP!}, including auxiliary files such as
+\texttt{XUVTOP}, including auxiliary files such as
 ionization-potential and abundance tables. Do not point ChiantiPy at a
-cleaned/minimal \passthrough{\lstinline!chianti-tools!} database unless
+cleaned/minimal \texttt{chianti-tools} database unless
 those extra files are still present.
 
-The saved \passthrough{\lstinline!datapath!} file is used only to
-remember local CHIANTI and \passthrough{\lstinline!rc\_data!} roots for
+The saved \texttt{datapath} file is used only to
+remember local CHIANTI and \texttt{rc\_data} roots for
 convenience. Examples should not normally call
-\passthrough{\lstinline!ct.set\_root(...)!} or
-\passthrough{\lstinline!rc.set\_rc\_root(...)!} unless the user
+\texttt{ct.set\_root(...)} or
+\texttt{rc.set\_rc\_root(...)} unless the user
 intentionally wants to override the saved data paths for that Python
 process.
 
