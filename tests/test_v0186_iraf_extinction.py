@@ -1,0 +1,34 @@
+import numpy as np
+
+from chianti_tools import ext
+
+
+def test_iraf_ext_law_names_are_available():
+    laws = ext.list_ext_laws()
+    for name in ["IRAF_GAL", "IRAF_GAL1", "IRAF_GAL2", "IRAF_GAL3", "IRAF_CCM", "IRAF_JBK", "IRAF_SMC", "IRAF_LMC"]:
+        assert name in laws
+
+
+def test_iraf_reddening_laws_match_reference_halpha_values():
+    # Reference values are the H-alpha f(lambda) values from the IRAF/STSDAS-style
+    # pyEQUIB reddening-law implementations, normalized to f(Hbeta)=0.
+    expected = {
+        "IRAF_GAL": -0.32013816,
+        "IRAF_GAL1": -0.32013816,
+        "IRAF_GAL2": -0.30925984,
+        "IRAF_GAL3": -0.29756615,
+        "IRAF_CCM": -0.29756615,
+        "IRAF_JBK": -0.33113684,
+        "IRAF_SMC": -0.22659261,
+        "IRAF_LMC": -0.30871187,
+    }
+    for law, ref in expected.items():
+        assert np.isclose(ext.redlaw(6563.0, ext_law=law), ref, atol=1e-7)
+
+
+def test_iraf_extinction_laws_are_vectorized_and_hbeta_normalized():
+    wave = np.array([4861.0, 5007.0, 6563.0])
+    vals = ext.redlaw(wave, ext_law="IRAF_GAL2")
+    assert vals.shape == wave.shape
+    assert vals[0] < 1e-3  # GAL2 is tabulated and close to, but not exactly, zero at 4861 A.
+    assert vals[-1] < 0.0

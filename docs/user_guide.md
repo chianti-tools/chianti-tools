@@ -828,7 +828,7 @@ Top-level aliases are also available as `ct.calc_adf(...)` and
 
 ### 6.1 Extinction laws
 
-The `ext` module provides a lightweight reddening/extinction unit with pyEQUIB-like names.  Wavelengths are in Angstrom unless otherwise noted.
+The `ext` module provides a lightweight reddening/extinction unit with pyEQUIB-like names.  Wavelengths are in Angstrom unless otherwise noted. The historical law names preserve the existing `chianti-tools` behavior, while the `IRAF_*` names reproduce the IRAF/STSDAS-style formulae and tabulations implemented in this module.
 
 ```python
 from chianti_tools import ext
@@ -841,9 +841,21 @@ ext.redlaw_jbk(wavelength)
 ext.redlaw_fm(wavelength, rv=3.1)
 ext.redlaw_smc(wavelength)
 ext.redlaw_lmc(wavelength)
+
+# List all supported names, including IRAF-compatible variants.
+ext.list_ext_laws()
+
+# IRAF/STSDAS-compatible laws are requested explicitly.
+ext.redlaw(wavelength, ext_law="IRAF_GAL1")  # Seaton/Howarth/CCM Galactic
+ext.redlaw(wavelength, ext_law="IRAF_GAL2")  # Savage & Mathis 1979
+ext.redlaw(wavelength, ext_law="IRAF_GAL3")  # Cardelli, Clayton & Mathis 1989
+ext.redlaw(wavelength, ext_law="IRAF_CCM")   # alias for IRAF_GAL3
+ext.redlaw(wavelength, ext_law="IRAF_JBK")   # Whitford/Seaton/Kaler
+ext.redlaw(wavelength, ext_law="IRAF_SMC")   # Prevot et al. 1984 SMC
+ext.redlaw(wavelength, ext_law="IRAF_LMC")   # Howarth 1983 LMC
 ```
 
-The reddening law is normalized as `f(lambda) = A(lambda) / A(Hbeta) - 1`, so `f(Hbeta) = 0`.
+The reddening law is normalized as `f(lambda) = A(lambda) / A(Hbeta) - 1`, so `f(Hbeta) = 0`. The `IRAF_*` names are intentionally separate from names such as `GAL2`, `SMC`, and `LMC` so older scripts keep their previous numerical behavior.
 
 ### 6.2 c(Hβ) from Balmer decrement
 
@@ -1315,7 +1327,7 @@ Extinction laws, c(Hβ) from Balmer decrement, c(Hβ) from radio/Hβ, and
 relative/absolute dereddening helpers.
 ```
 
-`ext.c_hbeta_from_radio(...)` is an alias for `ext.c_hbeta_from_radio_hbeta(...)`. `ext.deredden_intensity(...)` is an alias-style convenience wrapper around `ext.apply_extinction_correction(...)`, whose `relative=True` mode is for Hβ-normalized line intensities and whose `relative=False` mode is for absolute observed fluxes.
+`ext.c_hbeta_from_radio(...)` is an alias for `ext.c_hbeta_from_radio_hbeta(...)`. `ext.deredden_intensity(...)` is an alias-style convenience wrapper around `ext.apply_extinction_correction(...)`, whose `relative=True` mode is for Hβ-normalized line intensities and whose `relative=False` mode is for absolute observed fluxes. Use `ext.list_ext_laws()` to list the historical and `IRAF_*` extinction-law names; the `IRAF_*` names are provided for IRAF/STSDAS-compatible reddening calculations without changing older `GAL2`, `CCM`, `SMC`, or `LMC` behavior.
 
 ### 10.4 chianti_tools.icf
 

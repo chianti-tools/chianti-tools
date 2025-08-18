@@ -24,6 +24,15 @@ __all__ = [
     "redlaw_fm",
     "redlaw_smc",
     "redlaw_lmc",
+    "list_ext_laws",
+    "redlaw_iraf_gal",
+    "redlaw_iraf_gal1",
+    "redlaw_iraf_gal2",
+    "redlaw_iraf_gal3",
+    "redlaw_iraf_ccm",
+    "redlaw_iraf_jbk",
+    "redlaw_iraf_smc",
+    "redlaw_iraf_lmc",
     "deredden_flux",
     "deredden_relflux",
     "apply_extinction_correction",
@@ -190,6 +199,237 @@ def redlaw_lmc(wavelength):
     return redlaw_ccm(wavelength, rv=3.41)
 
 
+
+
+def _linear_interp_clamped(x, xtab, ytab):
+    """Linearly interpolate tabulated extinction curves with endpoint clamping."""
+
+    xx = np.asarray(x, dtype=float)
+    xp = np.asarray(xtab, dtype=float)
+    fp = np.asarray(ytab, dtype=float)
+    order = np.argsort(xp)
+    return np.interp(xx, xp[order], fp[order], left=fp[order][0], right=fp[order][-1])
+
+
+def list_ext_laws(include_aliases: bool = True):
+    """Return the supported reddening-law names.
+
+    The historical names preserve the existing ``chianti-tools`` behavior.  The
+    ``IRAF_*`` names reproduce the IRAF/STSDAS-style formulae and tabulations
+    implemented in this module.
+    """
+
+    laws = ["GAL", "GAL2", "CCM", "JBK", "FM", "SMC", "LMC"]
+    laws.extend([
+        "IRAF_GAL",
+        "IRAF_GAL1",
+        "IRAF_GAL2",
+        "IRAF_GAL3",
+        "IRAF_CCM",
+        "IRAF_JBK",
+        "IRAF_SMC",
+        "IRAF_LMC",
+    ])
+    if include_aliases:
+        laws.extend(["IRAF_GALACTIC", "IRAF_CARD", "IRAF_CARDELLI"])
+    return laws
+
+
+def redlaw_iraf_gal(wavelength, rv: float | None = None):
+    """Return IRAF/STSDAS GAL/GAL1 f(lambda), normalized to f(Hbeta)=0.
+
+    This is the Galactic curve combining Seaton (1979), Howarth (1983), and
+    CCM infrared behavior as used by the IRAF/STSDAS reddening routines.
+    """
+
+    r_v = 3.1 if rv is None else float(rv)
+    wave, scalar = _asarray(wavelength)
+    x = 1.0e4 / wave
+    val = np.empty_like(x, dtype=float)
+
+    mask = x <= 1.1
+    val[mask] = r_v * (0.574 * x[mask] ** 1.61) - 0.527 * x[mask] ** 1.61
+
+    mask = (x > 1.1) & (x < 1.83)
+    xx = x[mask]
+    val[mask] = (r_v - 3.1) + (1.86 * xx**2 - 0.48 * xx**3 - 0.1 * xx)
+
+    mask = (x >= 1.83) & (x < 2.75)
+    xx = x[mask]
+    val[mask] = r_v + 2.56 * (xx - 1.83) - 0.993 * (xx - 1.83) ** 2
+
+    mask = (x >= 2.75) & (x < 3.65)
+    xx = x[mask]
+    val[mask] = (r_v - 3.2) + 1.56 + 1.048 * xx + 1.01 / ((xx - 4.6) ** 2 + 0.280)
+
+    mask = (x >= 3.65) & (x < 7.14)
+    xx = x[mask]
+    val[mask] = (r_v - 3.2) + 2.29 + 0.848 * xx + 1.01 / ((xx - 4.6) ** 2 + 0.280)
+
+    mask = x >= 7.14
+    xx = np.minimum(x[mask], 50.0)
+    val[mask] = (r_v - 3.2) + 16.17 - 3.20 * xx + 0.2975 * xx**2
+
+    out = val / 3.63 - 1.0
+    return _return(out, scalar)
+
+
+redlaw_iraf_gal1 = redlaw_iraf_gal
+
+
+def redlaw_iraf_gal2(wavelength):
+    """Return IRAF/STSDAS GAL2 f(lambda), Savage & Mathis (1979)."""
+
+    wave, scalar = _asarray(wavelength)
+    x = np.minimum(1.0e4 / wave, 10.0)
+    xtable = np.array([
+        0.00, 0.29, 0.45, 0.80, 1.11, 1.43, 1.82, 2.27, 2.50, 2.91,
+        3.65, 4.00, 4.17, 4.35, 4.57, 4.76, 5.00, 5.26, 5.56, 5.88,
+        6.25, 6.71, 7.18, 8.00, 8.50, 9.00, 9.50, 10.00,
+    ])
+    etable = np.array([
+        0.00, 0.16, 0.38, 0.87, 1.50, 2.32, 3.10, 4.10, 4.40, 4.90,
+        6.20, 7.29, 8.00, 8.87, 9.67, 9.33, 8.62, 8.00, 7.75, 7.87,
+        8.12, 8.15, 8.49, 9.65, 10.55, 11.55, 12.90, 14.40,
+    ])
+    out = _linear_interp_clamped(x, xtable, etable) / 3.63 - 1.0
+    return _return(out, scalar)
+
+
+def redlaw_iraf_gal3(wavelength, rv: float | None = None):
+    """Return IRAF/STSDAS GAL3 f(lambda), Cardelli, Clayton & Mathis (1989).
+
+    This preserves the IRAF normalization and long-wavelength branch.  It is
+    intentionally separate from ``redlaw_ccm``, which keeps the historical
+    ``chianti-tools`` CCM/O'Donnell-style behavior.
+    """
+
+    r_v = 3.1 if rv is None else float(rv)
+    wave, scalar = _asarray(wavelength)
+    x = 1.0e4 / wave
+    a = np.zeros_like(x, dtype=float)
+    b = np.zeros_like(x, dtype=float)
+
+    mask = x < 0.29
+    a[mask] = 0.2759 * x[mask]
+    b[mask] = -0.2531 * x[mask]
+
+    mask = (x >= 0.29) & (x < 1.1)
+    y = x[mask] ** 1.61
+    a[mask] = 0.574 * y
+    b[mask] = -0.527 * y
+
+    mask = (x >= 1.1) & (x < 3.3)
+    y = x[mask] - 1.82
+    a[mask] = 1 + y * (0.17699 + y * (-0.50447 + y * (-0.02427 + y * (0.72085 + y * (0.01979 + y * (-0.77530 + y * 0.32999))))))
+    b[mask] = y * (1.41338 + y * (2.28305 + y * (1.07233 + y * (-5.38434 + y * (-0.62251 + y * (5.30260 - y * 2.09002))))))
+
+    mask = (x >= 3.3) & (x < 5.9)
+    xx = x[mask]
+    y = (xx - 4.67) ** 2
+    a[mask] = 1.752 - 0.316 * xx - 0.104 / (y + 0.341)
+    b[mask] = -3.090 + 1.825 * xx + 1.206 / (y + 0.263)
+
+    mask = (x >= 5.9) & (x < 8.0)
+    xx = x[mask]
+    y = (xx - 4.67) ** 2
+    a0 = 1.752 - 0.316 * xx - 0.104 / (y + 0.341)
+    b0 = -3.090 + 1.825 * xx + 1.206 / (y + 0.263)
+    yy = xx - 5.9
+    a[mask] = a0 - 0.04473 * yy**2 - 0.009779 * yy**3
+    b[mask] = b0 + 0.2130 * yy**2 + 0.1207 * yy**3
+
+    mask = x >= 8.0
+    xx = np.minimum(x[mask], 10.0) - 8.0
+    a[mask] = -1.073 - 0.628 * xx + 0.137 * xx**2 - 0.070 * xx**3
+    b[mask] = 13.670 + 4.257 * xx - 0.420 * xx**2 + 0.374 * xx**3
+
+    extl = a * r_v + b
+    out = extl / ((1.015452 * r_v) + 0.461000) - 1.0
+    return _return(out, scalar)
+
+
+redlaw_iraf_ccm = redlaw_iraf_gal3
+
+
+def redlaw_iraf_jbk(wavelength):
+    """Return IRAF/STSDAS JBK f(lambda), Whitford/Seaton/Kaler."""
+
+    wave, scalar = _asarray(wavelength)
+    x = np.minimum(1.0e4 / wave, 10.0)
+    refw = np.array([
+        1150., 1200., 1250., 1300., 1350., 1400., 1450., 1500., 1550.,
+        1600., 1650., 1700., 1750., 1800., 1850., 1900., 1950., 2000.,
+        2050., 2100., 2150., 2200., 2250., 2300., 2350., 2400., 2450.,
+        2500., 2550., 2600., 2650., 2700., 2750., 2800., 2850., 2900.,
+        2950., 3000., 3050., 3100., 3333., 3500., 3600., 3700., 3800.,
+        3900., 4000., 4100., 4200., 4300., 4400., 4500., 4600., 4700.,
+        4800., 4861.3, 5000., 5100., 5200., 5300., 5400., 5500., 5600.,
+        5700., 5800., 5900., 6000., 6100., 6200., 6300., 6400., 6500.,
+        6600., 6700., 6800., 6900., 7000., 7200., 7400., 7600., 7800.,
+        8000., 8200., 8400., 8600., 8800., 9000., 9500., 10000., 11000.,
+        12000., 14000., 16000., 20000., 1.e6,
+    ])
+    extab = np.array([
+        1.96, 1.78, 1.61, 1.49, 1.37, 1.29, 1.24, 1.20, 1.20, 1.20, 1.17,
+        1.13, 1.11, 1.10, 1.12, 1.17, 1.25, 1.35, 1.45, 1.53, 1.60, 1.62,
+        1.52, 1.40, 1.28, 1.17, 1.06, 0.98, 0.9, 0.84, 0.77, 0.72, 0.68,
+        0.64, 0.60, 0.57, 0.53, 0.51, 0.48, 0.46, 0.385, 0.358, 0.33,
+        0.306, 0.278, 0.248, 0.220, 0.195, 0.168, 0.143, 0.118, 0.095,
+        0.065, 0.040, 0.015, 0.000, -0.030, -0.055, -0.078, -0.10, -0.121,
+        -0.142, -0.164, -0.182, -0.201, -0.220, -0.238, -0.254, -0.273,
+        -0.291, -0.306, -0.321, -0.337, -0.351, -0.365, -0.377, -0.391,
+        -0.416, -0.441, -0.465, -0.490, -0.510, -0.529, -0.548, -0.566,
+        -0.582, -0.597, -0.633, -0.663, -0.718, -0.763, -0.840, -0.890,
+        -0.960, -1.000,
+    ])
+    out = _linear_interp_clamped(x, 1.0e4 / refw, extab)
+    return _return(out, scalar)
+
+
+def redlaw_iraf_smc(wavelength):
+    """Return IRAF/STSDAS SMC f(lambda), Prevot et al. (1984)."""
+
+    wave, scalar = _asarray(wavelength)
+    x = np.minimum(1.0e4 / wave, 10.0)
+    xtab = np.array([
+        0.00, 0.29, 0.45, 0.80, 1.11, 1.43, 1.82, 2.35, 2.70, 3.22,
+        3.34, 3.46, 3.60, 3.75, 3.92, 4.09, 4.28, 4.50, 4.73, 5.00,
+        5.24, 5.38, 5.52, 5.70, 5.88, 6.07, 6.27, 6.48, 6.72, 6.98,
+        7.23, 7.52, 7.84,
+    ])
+    extab = np.array([
+        -3.10, -2.94, -2.72, -2.23, -1.60, -0.78, 0.00, 1.00, 1.67, 2.29,
+        2.65, 3.00, 3.15, 3.49, 3.91, 4.24, 4.53, 5.30, 5.85, 6.38,
+        6.76, 6.90, 7.17, 7.71, 8.01, 8.49, 9.06, 9.28, 9.84, 10.80,
+        11.51, 12.52, 13.54,
+    ])
+    out = (_linear_interp_clamped(x, xtab, extab) + 3.1) / 3.242 - 1.0
+    return _return(out, scalar)
+
+
+def redlaw_iraf_lmc(wavelength):
+    """Return IRAF/STSDAS LMC f(lambda), Howarth (1983)."""
+
+    wave, scalar = _asarray(wavelength)
+    x = 1.0e4 / wave
+    val = np.empty_like(x, dtype=float)
+
+    mask = x <= 1.82
+    xx = x[mask]
+    val[mask] = ((1.86 - 0.48 * xx) * xx - 0.1) * xx
+
+    mask = (x > 1.82) & (x <= 2.75)
+    xx = x[mask]
+    val[mask] = 3.1 + (2.04 + 0.094 * (xx - 1.82)) * (xx - 1.82)
+
+    mask = x > 2.75
+    xx = np.minimum(x[mask], 10.0)
+    val[mask] = 3.1 - 0.236 + 0.462 * xx + 0.105 * xx**2 + 0.454 / ((xx - 4.557) ** 2 + 0.293)
+
+    out = val / 3.57 - 1.0
+    return _return(out, scalar)
+
 def redlaw(wavelength, ext_law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
     """Return reddening law f(lambda).
 
@@ -198,7 +438,13 @@ def redlaw(wavelength, ext_law: str | None = None, rv: float | None = None, fmla
     wavelength:
         Wavelength(s) in Angstrom.
     ext_law:
-        One of ``GAL``, ``GAL2``, ``CCM``, ``JBK``, ``FM``, ``SMC``, or ``LMC``.
+        One of the historical ``chianti-tools`` laws (``GAL``, ``GAL2``,
+        ``CCM``, ``JBK``, ``FM``, ``SMC``, or ``LMC``) or one of the
+        IRAF/STSDAS-compatible laws (``IRAF_GAL``, ``IRAF_GAL1``,
+        ``IRAF_GAL2``, ``IRAF_GAL3``, ``IRAF_CCM``, ``IRAF_JBK``,
+        ``IRAF_SMC``, or ``IRAF_LMC``).  The historical names are preserved
+        for backward compatibility; the ``IRAF_*`` names use the IRAF-style
+        tabulations/formulae implemented in this module.
     rv:
         R_V value for laws that use it.
     fmlaw:
@@ -220,7 +466,23 @@ def redlaw(wavelength, ext_law: str | None = None, rv: float | None = None, fmla
         return redlaw_smc(wavelength)
     if law == "LMC":
         return redlaw_lmc(wavelength)
-    raise ValueError("Unknown extinction law {!r}; use GAL, GAL2, CCM, JBK, FM, SMC, or LMC.".format(ext_law))
+    if law in {"IRAF_GAL", "IRAF_GALACTIC", "IRAF_GAL1"}:
+        return redlaw_iraf_gal(wavelength, rv=rv)
+    if law == "IRAF_GAL2":
+        return redlaw_iraf_gal2(wavelength)
+    if law in {"IRAF_GAL3", "IRAF_CCM", "IRAF_CARD", "IRAF_CARDELLI"}:
+        return redlaw_iraf_gal3(wavelength, rv=rv)
+    if law == "IRAF_JBK":
+        return redlaw_iraf_jbk(wavelength)
+    if law == "IRAF_SMC":
+        return redlaw_iraf_smc(wavelength)
+    if law == "IRAF_LMC":
+        return redlaw_iraf_lmc(wavelength)
+    raise ValueError(
+        "Unknown extinction law {!r}; use one of {}.".format(
+            ext_law, ", ".join(list_ext_laws(include_aliases=False))
+        )
+    )
 
 
 def deredden_flux(wavelength, flux, m_ext, ext_law: str | None = None, rv: float | None = None, fmlaw: str | None = None):

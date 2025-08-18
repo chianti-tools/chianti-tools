@@ -1109,7 +1109,10 @@ Top-level aliases are also available as
 
 The \texttt{ext} module provides a lightweight
 reddening/extinction unit with pyEQUIB-like names. Wavelengths are in
-Angstrom unless otherwise noted.
+Angstrom unless otherwise noted. The historical law names preserve the
+existing \texttt{chianti-tools} behavior, while the \texttt{IRAF\_*}
+names reproduce the IRAF/STSDAS-style formulae and tabulations
+implemented in this module.
 
 \begin{lstlisting}[language=Python]
 from chianti_tools import ext
@@ -1122,11 +1125,25 @@ ext.redlaw_jbk(wavelength)
 ext.redlaw_fm(wavelength, rv=3.1)
 ext.redlaw_smc(wavelength)
 ext.redlaw_lmc(wavelength)
+
+# List all supported names, including IRAF-compatible variants.
+ext.list_ext_laws()
+
+# IRAF/STSDAS-compatible laws are requested explicitly.
+ext.redlaw(wavelength, ext_law="IRAF_GAL1")  # Seaton/Howarth/CCM Galactic
+ext.redlaw(wavelength, ext_law="IRAF_GAL2")  # Savage & Mathis 1979
+ext.redlaw(wavelength, ext_law="IRAF_GAL3")  # Cardelli, Clayton & Mathis 1989
+ext.redlaw(wavelength, ext_law="IRAF_CCM")   # alias for IRAF_GAL3
+ext.redlaw(wavelength, ext_law="IRAF_JBK")   # Whitford/Seaton/Kaler
+ext.redlaw(wavelength, ext_law="IRAF_SMC")   # Prevot et al. 1984 SMC
+ext.redlaw(wavelength, ext_law="IRAF_LMC")   # Howarth 1983 LMC
 \end{lstlisting}
 
 The reddening law is normalized as
 \texttt{f(lambda) = A(lambda) / A(Hbeta) - 1}, so
-\texttt{f(Hbeta) = 0}.
+\texttt{f(Hbeta) = 0}. The \texttt{IRAF\_*} names are intentionally
+separate from names such as \texttt{GAL2}, \texttt{SMC}, and
+\texttt{LMC} so older scripts keep their previous numerical behavior.
 
 \subsection{c(H$\beta$) from Balmer
 decrement}\label{chux3b2-from-balmer-decrement}
@@ -1740,7 +1757,11 @@ convenience wrapper around
 \texttt{ext.apply\_extinction\_correction(...)}, whose
 \texttt{relative=True} mode is for H$\beta$-normalized line
 intensities and whose \texttt{relative=False} mode is
-for absolute observed fluxes.
+for absolute observed fluxes. Use \texttt{ext.list\_ext\_laws()} to
+list the historical and \texttt{IRAF\_*} extinction-law names; the
+\texttt{IRAF\_*} names are provided for IRAF/STSDAS-compatible
+reddening calculations without changing older \texttt{GAL2},
+\texttt{CCM}, \texttt{SMC}, or \texttt{LMC} behavior.
 
 \subsection{\texttt{chianti\_tools.icf}}\label{chianti_tools.icf}
 
