@@ -1,5 +1,20 @@
 # CHANGELOG
 
+# v0.1.85 — 2025-08-17
+
+- Cleaned LaTeX section/subsection titles so package and module names use `\texttt{...}` where appropriate, for example `Installing \texttt{chianti-tools}` and `\texttt{chianti_tools.rc}`.
+- Restored the LaTeX `listings` Python highlighting style to match the earlier v0.1.81 guide, including the light code background and blue/red/green syntax colors.
+- Kept automatic LaTeX section numbering and converted appendix titles to use LaTeX appendix numbering rather than manual `Appendix A/B` text.
+
+
+# v0.1.84 — 2025-08-17
+
+- Fixed the LaTeX user guide so section and subsection numbering is automatic instead of manually embedded in headings.
+- Cleaned LaTeX math rendering for H$\beta$, H$\alpha$, and reddening equations, including the relative and absolute dereddening formulae.
+- Enabled Python syntax highlighting for LaTeX `listings` blocks and explicitly disabled visible-space markers in code examples.
+- Replaced the `chianti_tools.ext` API-summary pseudo-code block with normal explanatory prose.
+
+
 # v0.1.83 — 2025-08-17
 
 - Reworked `README.md` into a concise project overview instead of duplicating the full user guide.

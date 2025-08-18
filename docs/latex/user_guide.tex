@@ -79,33 +79,35 @@
 \setlength{\parskip}{0.55em}
 \sloppy
 
+\definecolor{ctcodebackground}{RGB}{248,248,248}
+\definecolor{ctcodekeyword}{RGB}{0,92,175}
+\definecolor{ctcodestring}{RGB}{163,21,21}
+\definecolor{ctcodecomment}{RGB}{0,128,0}
+
 \lstdefinestyle{ctpython}{
   language=Python,
   basicstyle=\ttfamily\small,
-  keywordstyle=\color{blue}\bfseries,
-  commentstyle=\color{gray}\itshape,
-  stringstyle=\color{ForestGreen},
+  keywordstyle=\color{ctcodekeyword}\bfseries,
+  stringstyle=\color{ctcodestring},
+  commentstyle=\color{ctcodecomment}\itshape,
+  backgroundcolor=\color{ctcodebackground},
+  breaklines=true,
+  columns=fullflexible,
+  frame=single,
+  framerule=0.4pt,
+  keepspaces=true,
   showspaces=false,
   showstringspaces=false,
   showtabs=false,
+  numbers=none,
   tabsize=4,
-  breaklines=true,
-  breakatwhitespace=false,
-  columns=fullflexible,
-  keepspaces=true,
-  upquote=true,
-  frame=single,
-  framerule=0.2pt,
-  xleftmargin=0.5em,
-  xrightmargin=0.5em,
-  aboveskip=0.8em,
-  belowskip=0.8em
+  upquote=true
 }
 \lstset{style=ctpython}
 
-\title{chianti-tools User Guide}
-\author{Documentation for chianti-tools}
-\date{v0.1.84}
+\title{\texttt{chianti-tools} User Guide}
+\author{Documentation for \texttt{chianti-tools}}
+\date{v0.1.85}
 
 \begin{document}
 \maketitle
@@ -126,8 +128,7 @@ from chianti_tools import rc, ext, icf
 \section{Installation and Data
 Setup}\label{installation-and-data-setup}
 
-\subsection{Installing
-chianti-tools}\label{installing-chianti-tools}
+\subsection{Installing \texttt{chianti-tools}}\label{installing-chianti-tools}
 
 From the source tree:
 
@@ -192,7 +193,7 @@ such as \texttt{ip/chianti.ip}, abundance tables, and
 ionization-potential tables. Use a full database for
 \texttt{examples/benchmark\_chiantipy.py}.
 
-\subsection{Recombination rc\_data}\label{recombination-rc_data}
+\subsection{Recombination \texttt{rc\_data}}\label{recombination-rc_data}
 
 The \texttt{chianti\_tools.rc} module uses
 AtomNeb/rc2atomneb-style ASCII/TEXT recombination data. Download it
@@ -1673,8 +1674,7 @@ python examples/benchmark_cloudy.py
 
 \section{API Reference Summary}\label{api-reference-summary}
 
-\subsection{chianti\_tools top-level CEL
-API}\label{chianti_tools-top-level-cel-api}
+\subsection{\texttt{chianti\_tools} top-level CEL API}\label{chianti_tools-top-level-cel-api}
 
 The top-level namespace exposes the user-facing CEL reader, solver,
 diagnostic, wavelength-matching, and grid helpers. Very low-level parser
@@ -1690,7 +1690,7 @@ list_diagnostics, get_diagnostic, list_lines, get_line
 calc_cross_temden, calc_emissivity_grid, calc_ratio_grid
 \end{lstlisting}
 
-\subsection{chianti\_tools.rc}\label{chianti_tools.rc}
+\subsection{\texttt{chianti\_tools.rc}}\label{chianti_tools.rc}
 
 The \texttt{rc} module contains recombination-data
 readers, emissivity and abundance calculators, and wavelength/energy
@@ -1723,7 +1723,7 @@ Common wavelength/energy helper names include
 \texttt{available\_*} forms are aliases of the
 corresponding \texttt{get\_*} forms.
 
-\subsection{chianti\_tools.ext}\label{chianti_tools.ext}
+\subsection{\texttt{chianti\_tools.ext}}\label{chianti_tools.ext}
 
 The \texttt{ext} module groups reddening laws,
 \texttt{c(H$\beta$)} estimators, and dereddening helpers.
@@ -1742,7 +1742,7 @@ convenience wrapper around
 intensities and whose \texttt{relative=False} mode is
 for absolute observed fluxes.
 
-\subsection{chianti\_tools.icf}\label{chianti_tools.icf}
+\subsection{\texttt{chianti\_tools.icf}}\label{chianti_tools.icf}
 
 The \texttt{icf} module performs classical PN
 ionization-correction post-processing after ionic abundances have been
@@ -1753,7 +1753,7 @@ both the corrected abundance and the selected ICF branch.
 Classical PN ICF helpers, total elemental abundances, abundance ratios, and ADFs.
 \end{lstlisting}
 
-\subsection{chianti\_tools.xray}\label{chianti_tools.xray}
+\subsection{\texttt{chianti\_tools.xray}}\label{chianti_tools.xray}
 
 The \texttt{xray} module provides lightweight utilities
 for line-window selection, band integration, CHIANTI line coefficients,
@@ -1767,8 +1767,8 @@ binned-spectrum integration, CHIANTI and AtomDB/APEC volume-emissivity scaling,
 transition matching, and coronal direct-excitation fallback helpers.
 \end{lstlisting}
 
-\section{Appendix A. Package Layers and Design
-Notes}\label{appendix-a.-package-layers-and-design-notes}
+\appendix
+\section{Package Layers and Design Notes}\label{appendix-a.-package-layers-and-design-notes}
 
 The main guide is organized around workflows, but the package layers are
 useful when navigating the source tree or deciding where to add new
@@ -1820,8 +1820,7 @@ Their benchmark examples validate units, line matching, and physical
 scale against external tools while keeping the installed package
 lightweight.
 
-\section{Appendix B. Full versus Minimal Data
-Philosophy}\label{appendix-b.-full-versus-minimal-data-philosophy}
+\section{Full versus Minimal Data Philosophy}\label{appendix-b.-full-versus-minimal-data-philosophy}
 
 \texttt{chianti-tools} only needs a compact subset of
 CHIANTI files for the current CEL calculations: level files, radiative
