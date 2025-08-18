@@ -1,5 +1,13 @@
 # CHANGELOG
 
+# v0.1.86 — 2025-08-18
+
+- Added explicit IRAF/STSDAS-compatible reddening-law options under `IRAF_*` names while preserving the historical `GAL2`, `CCM`, `JBK`, `SMC`, and `LMC` behavior.
+- Added `ext.list_ext_laws()` and public helpers for `redlaw_iraf_gal`, `redlaw_iraf_gal1`, `redlaw_iraf_gal2`, `redlaw_iraf_gal3`, `redlaw_iraf_ccm`, `redlaw_iraf_jbk`, `redlaw_iraf_smc`, and `redlaw_iraf_lmc`.
+- Documented the new IRAF-compatible extinction-law names in the README, Markdown/Sphinx guide, and LaTeX guide.
+- Added tests against reference H-alpha `f(lambda)` values for the IRAF-style reddening laws.
+
+
 # v0.1.85 — 2025-08-17
 
 - Cleaned LaTeX section/subsection titles so package and module names use `\texttt{...}` where appropriate, for example `Installing \texttt{chianti-tools}` and `\texttt{chianti_tools.rc}`.

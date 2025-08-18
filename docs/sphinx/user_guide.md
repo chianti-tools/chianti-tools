@@ -830,10 +830,13 @@ Top-level aliases are also available as `ct.calc_adf(...)` and
 
 The `ext` module provides a lightweight reddening/extinction unit with pyEQUIB-like names.  Wavelengths are in Angstrom unless otherwise noted. The historical law names preserve the existing `chianti-tools` behavior, while the `IRAF_*` names reproduce the IRAF/STSDAS-style formulae and tabulations implemented in this module.
 
+The main entry point is `ext.redlaw(...)`.  It accepts either `ext_law=` or the shorter alias `law=`.  Both keywords mean the same thing, so users can write whichever style they prefer.
+
 ```python
 from chianti_tools import ext
 
 ext.redlaw(wavelength, ext_law="GAL")
+ext.redlaw(wavelength, law="IRAF_GAL")
 ext.redlaw_ccm(wavelength, rv=3.1)
 ext.redlaw_gal(wavelength, rv=3.1)
 ext.redlaw_gal2(wavelength)
@@ -856,6 +859,12 @@ ext.redlaw(wavelength, ext_law="IRAF_LMC")   # Howarth 1983 LMC
 ```
 
 The reddening law is normalized as `f(lambda) = A(lambda) / A(Hbeta) - 1`, so `f(Hbeta) = 0`. The `IRAF_*` names are intentionally separate from names such as `GAL2`, `SMC`, and `LMC` so older scripts keep their previous numerical behavior.
+
+For curve plotting it is often more convenient to work with `X(lambda) = A(lambda) / E(B-V) = R_V A(lambda) / A(V)`.  The helper `ext.redlaw_x(...)` returns this quantity directly for the supported extinction laws.
+
+```python
+x_lambda = ext.redlaw_x(wavelength, law="IRAF_GAL2")
+```
 
 ### 6.2 c(Hβ) from Balmer decrement
 
@@ -1274,11 +1283,14 @@ python examples/pn_icf_abundance_workflow.py
 
 ### 9.5 Plotting examples
 
-The plotting example builds diagnostic grids and produces contour plots for common line ratios. It requires the optional plotting dependency and is useful for visually checking Te-ne diagnostic intersections.
+The plotting examples require the optional plotting dependency.  They are useful for visually checking common diagnostics and for comparing extinction-law shapes.
 
 ```bash
 python examples/diagnostic_grid_plot.py
+python examples/extinction_law_plot.py
 ```
+
+`diagnostic_grid_plot.py` builds diagnostic grids and produces contour plots for common line ratios.  `extinction_law_plot.py` plots selected available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `ext.redlaw_x(...)`.
 
 ### 9.6 Benchmark examples
 

@@ -24,6 +24,8 @@ def main() -> None:
     c_hbeta = 1.0
 
     print("f(lambda), GAL:", ext.redlaw(waves, ext_law="GAL"))
+    print("f(lambda), IRAF_GAL using law= alias:", ext.redlaw(waves, law="IRAF_GAL"))
+    print("X(lambda), IRAF_GAL2:", ext.redlaw_x(waves, law="IRAF_GAL2"))
     print("f(lambda), CCM:", ext.redlaw_ccm(waves, rv=3.1))
     print("deredden relative flux:", ext.deredden_relflux(waves, relflux, c_hbeta))
     print("dereddened intensity alias:", ext.deredden_intensity(waves, relflux, c_hbeta))

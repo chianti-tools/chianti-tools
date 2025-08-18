@@ -36,3 +36,8 @@ def test_rc_collection_emissivity_smoke():
     val = rc.calc_emiss_c_ii_rl(10000.0, 5000.0, 6151.43, data)
     assert np.isfinite(val)
     assert val > 0
+
+
+def test_top_level_redlaw_x_export():
+    import chianti_tools as ct
+    assert hasattr(ct, "redlaw_x")

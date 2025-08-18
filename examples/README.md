@@ -52,7 +52,7 @@ python examples/reddening_extinction.py
 python examples/pn_icf_abundance_workflow.py
 ```
 
-`reddening_extinction.py` shows Balmer-decrement extinction, radio--Hβ extinction, relative line-intensity dereddening, absolute-flux dereddening, and SH95 H I emissivity-based Balmer ratios.
+`reddening_extinction.py` shows Balmer-decrement extinction, radio--Hβ extinction, relative line-intensity dereddening, absolute-flux dereddening, the `law=` alias for `ext.redlaw(...)`, and SH95 H I emissivity-based Balmer ratios.
 
 `pn_icf_abundance_workflow.py` starts from example ionic abundances and applies the classical ICF helpers in `chianti_tools.icf`, including total He, O, N, Ne, S, Ar, Cl, and C abundances plus ADF helpers.
 
@@ -60,9 +60,10 @@ python examples/pn_icf_abundance_workflow.py
 
 ```bash
 python examples/diagnostic_grid_plot.py
+python examples/extinction_law_plot.py
 ```
 
-This optional Matplotlib example uses `ct.calc_ratio_grid()` to make diagnostic diagrams for `[O III] 4363/(5007+4959)` and `[S II] 6731/6716`.  It writes:
+`diagnostic_grid_plot.py` uses `ct.calc_ratio_grid()` to make diagnostic diagrams for `[O III] 4363/(5007+4959)` and `[S II] 6731/6716`.  It writes:
 
 ```text
 diagnostic_grid_plot.png
@@ -103,3 +104,5 @@ python examples/xray_helpers.py
 ```
 
 `xray_helpers.py` demonstrates the `chianti_tools.xray` helper functions without requiring PyAtomDB.
+
+`extinction_law_plot.py` plots several available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `chianti_tools.ext.redlaw_x(...)`, and writes `extinction_law_plot.png`.

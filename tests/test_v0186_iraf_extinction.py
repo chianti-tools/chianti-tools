@@ -32,3 +32,19 @@ def test_iraf_extinction_laws_are_vectorized_and_hbeta_normalized():
     assert vals.shape == wave.shape
     assert vals[0] < 1e-3  # GAL2 is tabulated and close to, but not exactly, zero at 4861 A.
     assert vals[-1] < 0.0
+
+
+def test_law_keyword_alias_matches_ext_law_keyword():
+    wave = np.array([4861.0, 5007.0, 6563.0])
+    a = ext.redlaw(wave, ext_law="IRAF_GAL2")
+    b = ext.redlaw(wave, law="IRAF_GAL2")
+    assert np.allclose(a, b)
+
+
+def test_redlaw_x_returns_expected_hbeta_and_shape():
+    wave = np.array([4861.0, 5007.0, 6563.0])
+    xvals = ext.redlaw_x(wave, law="IRAF_GAL3")
+    expected_hbeta = (1.015452 * 3.1) + 0.461000
+    assert xvals.shape == wave.shape
+    assert np.isclose(xvals[0], expected_hbeta, atol=5e-4)
+    assert xvals[-1] < xvals[0]

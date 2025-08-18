@@ -25,6 +25,7 @@ __all__ = [
     "redlaw_smc",
     "redlaw_lmc",
     "list_ext_laws",
+    "redlaw_x",
     "redlaw_iraf_gal",
     "redlaw_iraf_gal1",
     "redlaw_iraf_gal2",
@@ -139,6 +140,15 @@ def _ccm_a_b(wavelength, rv: float = 3.1):
 def _a_over_av(wavelength, rv: float = 3.1):
     a, b = _ccm_a_b(wavelength, rv=rv)
     return np.asarray(a) + np.asarray(b) / float(rv)
+
+
+def _resolve_law_name(ext_law: str | None = None, law: str | None = None):
+    """Resolve the extinction-law name from ``ext_law``/``law`` aliases."""
+
+    if ext_law is not None and law is not None and str(ext_law).upper() != str(law).upper():
+        raise ValueError("ext_law and law were both provided but do not match.")
+    chosen = ext_law if ext_law is not None else law
+    return "GAL" if chosen is None else str(chosen).upper()
 
 
 def redlaw_ccm(wavelength, rv: float | None = None):
@@ -430,7 +440,7 @@ def redlaw_iraf_lmc(wavelength):
     out = val / 3.57 - 1.0
     return _return(out, scalar)
 
-def redlaw(wavelength, ext_law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
+def redlaw(wavelength, ext_law: str | None = None, law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
     """Return reddening law f(lambda).
 
     Parameters
@@ -445,13 +455,15 @@ def redlaw(wavelength, ext_law: str | None = None, rv: float | None = None, fmla
         ``IRAF_SMC``, or ``IRAF_LMC``).  The historical names are preserved
         for backward compatibility; the ``IRAF_*`` names use the IRAF-style
         tabulations/formulae implemented in this module.
+    law:
+        Alias for ``ext_law``.  If both are provided they must match.
     rv:
         R_V value for laws that use it.
     fmlaw:
         Accepted for API compatibility with pyEQUIB.
     """
 
-    law = "GAL" if ext_law is None else str(ext_law).upper()
+    law = _resolve_law_name(ext_law=ext_law, law=law)
     if law == "GAL":
         return redlaw_gal(wavelength, rv=rv)
     if law == "GAL2":
@@ -480,22 +492,81 @@ def redlaw(wavelength, ext_law: str | None = None, rv: float | None = None, fmla
         return redlaw_iraf_lmc(wavelength)
     raise ValueError(
         "Unknown extinction law {!r}; use one of {}.".format(
-            ext_law, ", ".join(list_ext_laws(include_aliases=False))
+            ext_law if ext_law is not None else law, ", ".join(list_ext_laws(include_aliases=False))
         )
     )
 
 
-def deredden_flux(wavelength, flux, m_ext, ext_law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
+def redlaw_x(wavelength, ext_law: str | None = None, law: str | None = None, rv: float | None = None):
+    r"""Return :math:`X(\lambda)=A(\lambda)/E(B-V)`.
+
+    This helper is convenient for plotting extinction curves in the common
+    form
+
+    .. math::
+
+        X(\lambda) = A(\lambda)/E(B-V) = R_V \; A(\lambda)/A(V).
+
+    For the historical ``chianti-tools`` law names, the returned values follow
+    the corresponding lightweight implementations used by :func:`redlaw`.  For
+    the ``IRAF_*`` names, the IRAF/STSDAS-compatible tabulations/formulae are
+    used where implemented.
+    """
+
+    law_name = _resolve_law_name(ext_law=ext_law, law=law)
+    r_v = 3.1 if rv is None else float(rv)
+    wave, scalar = _asarray(wavelength)
+
+    if law_name in {"GAL", "CCM"}:
+        out = _a_over_av(wave, rv=r_v) * r_v
+    elif law_name in {"GAL2", "JBK"}:
+        out = _a_over_av(wave, rv=3.1) * 3.1
+    elif law_name == "FM":
+        out = _a_over_av(wave, rv=r_v) * r_v
+    elif law_name == "SMC":
+        out = _a_over_av(wave, rv=2.74) * 2.74
+    elif law_name == "LMC":
+        out = _a_over_av(wave, rv=3.41) * 3.41
+    elif law_name in {"IRAF_GAL", "IRAF_GALACTIC", "IRAF_GAL1"}:
+        out = (np.asarray(redlaw_iraf_gal(wave, rv=r_v), dtype=float) + 1.0) * 3.63
+    elif law_name == "IRAF_GAL2":
+        x = np.minimum(1.0e4 / wave, 10.0)
+        xtable = np.array([
+            0.00, 0.29, 0.45, 0.80, 1.11, 1.43, 1.82, 2.27, 2.50, 2.91,
+            3.65, 4.00, 4.17, 4.35, 4.57, 4.76, 5.00, 5.26, 5.56, 5.88,
+            6.25, 6.71, 7.18, 8.00, 8.50, 9.00, 9.50, 10.00,
+        ])
+        etable = np.array([
+            0.00, 0.16, 0.38, 0.87, 1.50, 2.32, 3.10, 4.10, 4.40, 4.90,
+            6.20, 7.29, 8.00, 8.87, 9.67, 9.33, 8.62, 8.00, 7.75, 7.87,
+            8.12, 8.15, 8.49, 9.65, 10.55, 11.55, 12.90, 14.40,
+        ])
+        out = _linear_interp_clamped(x, xtable, etable)
+    elif law_name in {"IRAF_GAL3", "IRAF_CCM", "IRAF_CARD", "IRAF_CARDELLI"}:
+        out = (np.asarray(redlaw_iraf_gal3(wave, rv=r_v), dtype=float) + 1.0) * ((1.015452 * r_v) + 0.461000)
+    elif law_name == "IRAF_SMC":
+        out = (np.asarray(redlaw_iraf_smc(wave), dtype=float) + 1.0) * 3.242
+    elif law_name == "IRAF_LMC":
+        out = (np.asarray(redlaw_iraf_lmc(wave), dtype=float) + 1.0) * 3.57
+    else:
+        raise ValueError(
+            "X(lambda) is not implemented for extinction law {!r}.".format(law_name)
+        )
+
+    return _return(out, scalar)
+
+
+def deredden_flux(wavelength, flux, m_ext, ext_law: str | None = None, law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
     """Deredden absolute flux using ``flux * 10**(c(Hbeta) * (1 + f(lambda)))``."""
 
-    f_lambda = redlaw(wavelength, ext_law=ext_law, rv=rv, fmlaw=fmlaw)
+    f_lambda = redlaw(wavelength, ext_law=ext_law, law=law, rv=rv, fmlaw=fmlaw)
     return np.asarray(flux, dtype=float) * 10.0 ** (float(m_ext) * (1.0 + np.asarray(f_lambda, dtype=float)))
 
 
-def deredden_relflux(wavelength, relflux, m_ext, ext_law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
+def deredden_relflux(wavelength, relflux, m_ext, ext_law: str | None = None, law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
     """Deredden H-beta-relative flux using ``relflux * 10**(c(Hbeta) * f(lambda))``."""
 
-    f_lambda = redlaw(wavelength, ext_law=ext_law, rv=rv, fmlaw=fmlaw)
+    f_lambda = redlaw(wavelength, ext_law=ext_law, law=law, rv=rv, fmlaw=fmlaw)
     return np.asarray(relflux, dtype=float) * 10.0 ** (float(m_ext) * np.asarray(f_lambda, dtype=float))
 
 
@@ -506,6 +577,7 @@ def apply_extinction_correction(
     *,
     relative: bool = True,
     ext_law: str | None = None,
+    law: str | None = None,
     rv: float | None = None,
     fmlaw: str | None = None,
 ):
@@ -522,12 +594,13 @@ def apply_extinction_correction(
 
     Set ``relative=False`` for absolute observed fluxes.  In that case the
     H-beta absolute correction is included and the applied factor is
-    ``10**(c(Hbeta) * (1 + f(lambda)))``.
+    ``10**(c(Hbeta) * (1 + f(lambda)))``.  The ``law`` keyword is accepted as
+    an alias for ``ext_law``.
     """
 
     if relative:
-        return deredden_relflux(wavelength, flux, c_hbeta, ext_law=ext_law, rv=rv, fmlaw=fmlaw)
-    return deredden_flux(wavelength, flux, c_hbeta, ext_law=ext_law, rv=rv, fmlaw=fmlaw)
+        return deredden_relflux(wavelength, flux, c_hbeta, ext_law=ext_law, law=law, rv=rv, fmlaw=fmlaw)
+    return deredden_flux(wavelength, flux, c_hbeta, ext_law=ext_law, law=law, rv=rv, fmlaw=fmlaw)
 
 
 def deredden_intensity(
@@ -537,6 +610,7 @@ def deredden_intensity(
     *,
     relative: bool = True,
     ext_law: str | None = None,
+    law: str | None = None,
     rv: float | None = None,
     fmlaw: str | None = None,
 ):
@@ -552,6 +626,7 @@ def deredden_intensity(
         c_hbeta,
         relative=relative,
         ext_law=ext_law,
+        law=law,
         rv=rv,
         fmlaw=fmlaw,
     )
@@ -563,6 +638,7 @@ def c_hbeta_from_balmer(
     wavelength_num,
     wavelength_den=4861.0,
     ext_law: str | None = None,
+    law: str | None = None,
     rv: float | None = None,
     fmlaw: str | None = None,
 ):
@@ -571,10 +647,12 @@ def c_hbeta_from_balmer(
     The formula assumes both wavelengths are relative-flux measurements:
 
     ``c = log10((intrinsic_ratio)/(observed_ratio)) / (f(num)-f(den))``.
+
+    The ``law`` keyword is accepted as an alias for ``ext_law``.
     """
 
-    f_num = redlaw(wavelength_num, ext_law=ext_law, rv=rv, fmlaw=fmlaw)
-    f_den = redlaw(wavelength_den, ext_law=ext_law, rv=rv, fmlaw=fmlaw)
+    f_num = redlaw(wavelength_num, ext_law=ext_law, law=law, rv=rv, fmlaw=fmlaw)
+    f_den = redlaw(wavelength_den, ext_law=ext_law, law=law, rv=rv, fmlaw=fmlaw)
     return np.log10(float(intrinsic_ratio) / float(observed_ratio)) / (float(f_num) - float(f_den))
 
 
