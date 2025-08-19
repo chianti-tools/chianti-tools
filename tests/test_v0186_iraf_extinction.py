@@ -19,8 +19,8 @@ def test_iraf_reddening_laws_match_reference_halpha_values():
         "IRAF_GAL3": -0.29756615,
         "IRAF_CCM": -0.29756615,
         "IRAF_JBK": -0.33113684,
-        "IRAF_SMC": -0.22659261,
-        "IRAF_LMC": -0.30871187,
+        "IRAF_SMC": -0.29320168,
+        "IRAF_LMC": -0.30139925,
     }
     for law, ref in expected.items():
         assert np.isclose(ext.redlaw(6563.0, ext_law=law), ref, atol=1e-7)

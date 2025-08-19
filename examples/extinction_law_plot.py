@@ -24,8 +24,6 @@ curves = [
     ("IRAF_GAL3", {"law": "IRAF_GAL3"}),
     ("SMC", {"law": "SMC"}),
     ("LMC", {"law": "LMC"}),
-    ("IRAF_SMC", {"law": "IRAF_SMC"}),
-    ("IRAF_LMC", {"law": "IRAF_LMC"}),
 ]
 
 plt.figure(figsize=(9, 7))

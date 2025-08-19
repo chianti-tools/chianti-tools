@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.1.88 — 2025-08-18
+
+- Removed `IRAF_SMC` and `IRAF_LMC` from `examples/extinction_law_plot.py` so the default comparison plot focuses on smoother commonly compared curves.
+- Corrected the IRAF/STSDAS LMC port in `redlaw_iraf_lmc(...)` to use the Savage & Mathis optical/IR table for `x <= 1.82` before the Howarth (1983) polynomial branches, matching the IRAF source logic.
+- Updated `redlaw_iraf_smc(...)` and `redlaw_iraf_lmc(...)` to compute their Hbeta normalization from the same internal `X(lambda)` implementation instead of fixed rounded constants.
+- Updated `redlaw_x(...)` to return the direct IRAF SMC/LMC `X(lambda)` helpers.
+
+
+## v0.1.87 — 2025-08-18
+
+- Added ``law=`` as an alias for ``ext_law=`` in ``chianti_tools.ext.redlaw`` and the main dereddening helpers.
+- Added ``chianti_tools.ext.redlaw_x(...)`` to return the extinction-curve form ``X(lambda) = A(lambda)/E(B-V)`` for supported laws.
+- Added ``examples/extinction_law_plot.py`` to plot several available extinction laws in terms of ``X(lambda)``.
+- Updated the examples README and user-guide documentation to mention the new extinction-law plotting example and the ``law`` alias.
+
+
 # v0.1.86 — 2025-08-18
 
 - Added explicit IRAF/STSDAS-compatible reddening-law options under `IRAF_*` names while preserving the historical `GAL2`, `CCM`, `JBK`, `SMC`, and `LMC` behavior.

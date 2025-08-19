@@ -397,8 +397,8 @@ def redlaw_iraf_jbk(wavelength):
     return _return(out, scalar)
 
 
-def redlaw_iraf_smc(wavelength):
-    """Return IRAF/STSDAS SMC f(lambda), Prevot et al. (1984)."""
+def _iraf_smc_x(wavelength):
+    """Return IRAF/STSDAS SMC X(lambda)=A(lambda)/E(B-V)."""
 
     wave, scalar = _asarray(wavelength)
     x = np.minimum(1.0e4 / wave, 10.0)
@@ -414,30 +414,53 @@ def redlaw_iraf_smc(wavelength):
         6.76, 6.90, 7.17, 7.71, 8.01, 8.49, 9.06, 9.28, 9.84, 10.80,
         11.51, 12.52, 13.54,
     ])
-    out = (_linear_interp_clamped(x, xtab, extab) + 3.1) / 3.242 - 1.0
+    out = _linear_interp_clamped(x, xtab, extab) + 3.1
     return _return(out, scalar)
+
+
+def redlaw_iraf_smc(wavelength):
+    """Return IRAF/STSDAS SMC f(lambda), Prevot et al. (1984)."""
+
+    wave, scalar = _asarray(wavelength)
+    x_hbeta = float(_iraf_smc_x(4861.0))
+    out = np.asarray(_iraf_smc_x(wave), dtype=float) / x_hbeta - 1.0
+    return _return(out, scalar)
+
+
+def _iraf_lmc_x(wavelength):
+    """Return IRAF/STSDAS LMC X(lambda)=A(lambda)/E(B-V)."""
+
+    wave, scalar = _asarray(wavelength)
+    x = 1.0e4 / wave
+    val = np.empty_like(x, dtype=float)
+
+    # The IRAF/STSDAS LMC law uses the Savage & Mathis optical/IR table up to
+    # x=1.82 micron^-1, followed by the Howarth (1983) polynomial branches.
+    xtab = np.array([0.00, 0.29, 0.45, 0.80, 1.11, 1.43, 1.82])
+    extab = np.array([0.00, 0.16, 0.38, 0.87, 1.50, 2.32, 3.10])
+
+    mask = x <= 1.82
+    val[mask] = _linear_interp_clamped(x[mask], xtab, extab)
+
+    mask = (x > 1.82) & (x <= 2.75)
+    xx = x[mask]
+    delt = xx - 1.82
+    val[mask] = 3.1 + (2.04 + 0.094 * delt) * delt
+
+    mask = x > 2.75
+    xx = np.minimum(x[mask], 10.0)
+    delt = xx - 4.557
+    val[mask] = 3.1 - 0.236 + 0.462 * xx + 0.105 * xx**2 + 0.454 / (delt**2 + 0.293)
+
+    return _return(val, scalar)
 
 
 def redlaw_iraf_lmc(wavelength):
     """Return IRAF/STSDAS LMC f(lambda), Howarth (1983)."""
 
     wave, scalar = _asarray(wavelength)
-    x = 1.0e4 / wave
-    val = np.empty_like(x, dtype=float)
-
-    mask = x <= 1.82
-    xx = x[mask]
-    val[mask] = ((1.86 - 0.48 * xx) * xx - 0.1) * xx
-
-    mask = (x > 1.82) & (x <= 2.75)
-    xx = x[mask]
-    val[mask] = 3.1 + (2.04 + 0.094 * (xx - 1.82)) * (xx - 1.82)
-
-    mask = x > 2.75
-    xx = np.minimum(x[mask], 10.0)
-    val[mask] = 3.1 - 0.236 + 0.462 * xx + 0.105 * xx**2 + 0.454 / ((xx - 4.557) ** 2 + 0.293)
-
-    out = val / 3.57 - 1.0
+    x_hbeta = float(_iraf_lmc_x(4861.0))
+    out = np.asarray(_iraf_lmc_x(wave), dtype=float) / x_hbeta - 1.0
     return _return(out, scalar)
 
 def redlaw(wavelength, ext_law: str | None = None, law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
@@ -545,9 +568,9 @@ def redlaw_x(wavelength, ext_law: str | None = None, law: str | None = None, rv:
     elif law_name in {"IRAF_GAL3", "IRAF_CCM", "IRAF_CARD", "IRAF_CARDELLI"}:
         out = (np.asarray(redlaw_iraf_gal3(wave, rv=r_v), dtype=float) + 1.0) * ((1.015452 * r_v) + 0.461000)
     elif law_name == "IRAF_SMC":
-        out = (np.asarray(redlaw_iraf_smc(wave), dtype=float) + 1.0) * 3.242
+        out = _iraf_smc_x(wave)
     elif law_name == "IRAF_LMC":
-        out = (np.asarray(redlaw_iraf_lmc(wave), dtype=float) + 1.0) * 3.57
+        out = _iraf_lmc_x(wave)
     else:
         raise ValueError(
             "X(lambda) is not implemented for extinction law {!r}.".format(law_name)
