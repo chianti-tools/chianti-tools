@@ -48,3 +48,11 @@ def test_redlaw_x_returns_expected_hbeta_and_shape():
     assert xvals.shape == wave.shape
     assert np.isclose(xvals[0], expected_hbeta, atol=5e-4)
     assert xvals[-1] < xvals[0]
+
+
+def test_redlaw_x_supports_iraf_jbk():
+    wave = np.array([4861.3, 5007.0, 6563.0])
+    xvals = ext.redlaw_x(wave, law="IRAF_JBK")
+    assert xvals.shape == wave.shape
+    assert np.isclose(xvals[0], 3.675, atol=1e-3)
+    assert xvals[-1] < xvals[0]

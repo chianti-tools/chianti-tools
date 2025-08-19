@@ -567,6 +567,11 @@ def redlaw_x(wavelength, ext_law: str | None = None, law: str | None = None, rv:
         out = _linear_interp_clamped(x, xtable, etable)
     elif law_name in {"IRAF_GAL3", "IRAF_CCM", "IRAF_CARD", "IRAF_CARDELLI"}:
         out = (np.asarray(redlaw_iraf_gal3(wave, rv=r_v), dtype=float) + 1.0) * ((1.015452 * r_v) + 0.461000)
+    elif law_name == "IRAF_JBK":
+        # IRAF JBK is tabulated as an H-beta-normalized f(lambda) curve.
+        # Use the standard nebular conversion c(Hbeta) ~= 1.47 E(B-V),
+        # so X(Hbeta)=A(Hbeta)/E(B-V)=c(Hbeta)/(0.4 E(B-V)) ~= 3.675.
+        out = (np.asarray(redlaw_iraf_jbk(wave), dtype=float) + 1.0) * 3.675
     elif law_name == "IRAF_SMC":
         out = _iraf_smc_x(wave)
     elif law_name == "IRAF_LMC":

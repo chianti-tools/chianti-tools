@@ -67,7 +67,7 @@ from .icf import (
 )
 from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, list_ext_laws, redlaw_iraf_gal, redlaw_iraf_gal1, redlaw_iraf_gal2, redlaw_iraf_gal3, redlaw_iraf_ccm, redlaw_iraf_jbk, redlaw_iraf_smc, redlaw_iraf_lmc, deredden_flux, deredden_relflux
 
-__version__ = "0.1.88"
+__version__ = "0.1.89"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with

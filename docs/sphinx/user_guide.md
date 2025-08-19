@@ -860,11 +860,13 @@ ext.redlaw(wavelength, ext_law="IRAF_LMC")   # Howarth 1983 LMC
 
 The reddening law is normalized as `f(lambda) = A(lambda) / A(Hbeta) - 1`, so `f(Hbeta) = 0`. The `IRAF_*` names are intentionally separate from names such as `GAL2`, `SMC`, and `LMC` so older scripts keep their previous numerical behavior.
 
-For curve plotting it is often more convenient to work with `X(lambda) = A(lambda) / E(B-V) = R_V A(lambda) / A(V)`.  The helper `ext.redlaw_x(...)` returns this quantity directly for the supported extinction laws.
+For curve plotting it is often more convenient to work with `X(lambda) = A(lambda) / E(B-V) = R_V A(lambda) / A(V)`.  The helper `ext.redlaw_x(...)` returns this quantity directly for the supported extinction laws, including `IRAF_JBK`.
 
 ```python
 x_lambda = ext.redlaw_x(wavelength, law="IRAF_GAL2")
 ```
+
+A practical choice of law depends on the goal.  Use `CCM` for the current `chianti-tools` CCM/O'Donnell-style Galactic default. Use `IRAF_GAL2`, `IRAF_GAL3`/`IRAF_CCM`, or `IRAF_JBK` when reproducing IRAF/STSDAS, pyEQUIB, or older nebular-analysis results. Use the historical `SMC` and `LMC` names for the simple compatibility curves, and the `IRAF_SMC` or `IRAF_LMC` names only when the exact IRAF/STSDAS form is desired.
 
 ### 6.2 c(Hβ) from Balmer decrement
 
@@ -1274,10 +1276,11 @@ python examples/he_wavelength_sources.py
 
 ### 9.4 Extinction examples
 
-These examples combine reddening corrections with abundance post-processing. Use them as templates for dereddening observed line intensities before computing ionic and elemental abundances.
+These examples combine reddening corrections with abundance post-processing. Use them as templates for dereddening observed line intensities before computing ionic and elemental abundances.  `extinction_law_values.py` prints numerical `f(lambda)` and `X(lambda)` tables at common nebular wavelengths for quick validation and comparison.
 
 ```bash
 python examples/reddening_extinction.py
+python examples/extinction_law_values.py
 python examples/pn_icf_abundance_workflow.py
 ```
 

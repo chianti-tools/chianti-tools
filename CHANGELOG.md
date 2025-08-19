@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.89 — 2025-08-19
+
+- Added `examples/extinction_law_values.py`, which prints validation tables of `f(lambda)` and `X(lambda)` at common nebular wavelengths for selected extinction laws.
+- Added `redlaw_x(..., law="IRAF_JBK")` support using the conventional nebular `c(Hbeta) ~= 1.47 E(B-V)` scaling for the IRAF JBK f(lambda) table.
+- Expanded the Markdown/Sphinx/LaTeX docs with a short "which law should I use?" note for the extinction laws.
+- Updated the examples README and documentation to include the new extinction-law values example.
+
 ## v0.1.88 — 2025-08-18
 
 - Removed `IRAF_SMC` and `IRAF_LMC` from `examples/extinction_law_plot.py` so the default comparison plot focuses on smoother commonly compared curves.

@@ -49,10 +49,11 @@ python examples/builtin_diagnostics.py
 
 ```bash
 python examples/reddening_extinction.py
+python examples/extinction_law_values.py
 python examples/pn_icf_abundance_workflow.py
 ```
 
-`reddening_extinction.py` shows Balmer-decrement extinction, radio--Hβ extinction, relative line-intensity dereddening, absolute-flux dereddening, the `law=` alias for `ext.redlaw(...)`, and SH95 H I emissivity-based Balmer ratios.
+`reddening_extinction.py` shows Balmer-decrement extinction, radio--Hβ extinction, relative line-intensity dereddening, absolute-flux dereddening, the `law=` alias for `ext.redlaw(...)`, and SH95 H I emissivity-based Balmer ratios. `extinction_law_values.py` prints numerical `f(lambda)` and `X(lambda)` values for common nebular wavelengths and selected extinction laws.
 
 `pn_icf_abundance_workflow.py` starts from example ionic abundances and applies the classical ICF helpers in `chianti_tools.icf`, including total He, O, N, Ne, S, Ar, Cl, and C abundances plus ADF helpers.
 
