@@ -3,7 +3,7 @@
 
 The table lists both forms used by ``chianti_tools.ext``:
 
-* ``f(lambda) = A(lambda) / A(Hbeta) - 1`` for nebular dereddening; and
+* ``ext.redlaw(lambda)`` values used for nebular dereddening; and
 * ``X(lambda) = A(lambda) / E(B-V)`` for plotting extinction curves.
 
 The selected wavelengths are common optical/near-IR nebular lines.
@@ -15,12 +15,12 @@ from chianti_tools import ext
 
 
 WAVELENGTHS = [3727.0, 3869.0, 4363.0, 4861.0, 5007.0, 6563.0, 6716.0, 6731.0, 9069.0, 9532.0]
-LAWS = ["CCM", "IRAF_GAL", "IRAF_GAL2", "IRAF_GAL3", "IRAF_JBK", "SMC", "LMC"]
+LAWS = ["GAL", "GAL2", "CCM", "JBK", "SMC", "LMC", "IRAF_GAL3"]
 
 
 def print_table(kind: str) -> None:
     if kind == "f":
-        title = "f(lambda) = A(lambda)/A(Hbeta) - 1"
+        title = "ext.redlaw(lambda) values"
         func = ext.redlaw
     elif kind == "x":
         title = "X(lambda) = A(lambda)/E(B-V)"

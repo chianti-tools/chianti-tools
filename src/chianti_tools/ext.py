@@ -4,11 +4,15 @@ This module provides a lightweight Reddening Unit inspired by the pyEQUIB
 interface.  The functions are intended for nebular-line workflows where users
 need f(lambda), absolute-flux dereddening, and H-beta-relative dereddening.
 
-The returned reddening law value is normalized as::
+The main ``redlaw`` function returns the reddening-law value used by
+nebular dereddening workflows.  For the Galactic/CCM-style laws this is the
+usual H-beta-relative form, approximately::
 
     f(lambda) = A(lambda) / A(Hbeta) - 1
 
-so that f(Hbeta) = 0.
+For pyEQUIB/IRAF SMC and LMC compatibility, the historical pyEQUIB
+normalization constants are preserved.  Use ``redlaw_x`` when the desired
+quantity is explicitly ``X(lambda)=A(lambda)/E(B-V)``.
 """
 
 from __future__ import annotations
@@ -162,29 +166,26 @@ def redlaw_ccm(wavelength, rv: float | None = None):
 
 
 def redlaw_gal(wavelength, rv: float | None = None):
-    """Galactic reddening-law alias.
+    """Return pyEQUIB/IRAF GAL f(lambda), Seaton+Howarth Galactic law.
 
-    Uses the CCM/O'Donnell optical/UV law normalized to H-beta.  This is the
-    default law for the lightweight implementation.
+    This follows the pyEQUIB ``GAL`` behavior: Seaton (1979) UV,
+    Howarth (1983) optical/NIR, and the Cardelli et al. (1989) IR branch,
+    normalized as ``f(lambda) = A(lambda)/A(Hbeta) - 1``.
     """
 
-    return redlaw_ccm(wavelength, rv=rv)
+    return redlaw_iraf_gal(wavelength, rv=rv)
 
 
 def redlaw_gal2(wavelength):
-    """Savage-Mathis-style Galactic placeholder.
+    """Return pyEQUIB/IRAF GAL2 f(lambda), Savage & Mathis (1979)."""
 
-    The implementation uses the same H-beta-normalized CCM curve for numerical
-    stability while preserving the pyEQUIB-like API name.
-    """
-
-    return redlaw_ccm(wavelength, rv=3.1)
+    return redlaw_iraf_gal2(wavelength)
 
 
 def redlaw_jbk(wavelength):
-    """Whitford/Seaton/Kaler-style API alias using the default Galactic curve."""
+    """Return pyEQUIB/IRAF JBK f(lambda), Whitford/Seaton/Kaler."""
 
-    return redlaw_ccm(wavelength, rv=3.1)
+    return redlaw_iraf_jbk(wavelength)
 
 
 def redlaw_fm(wavelength, rv: float | None = None, fmlaw: str | None = None):
@@ -198,15 +199,15 @@ def redlaw_fm(wavelength, rv: float | None = None, fmlaw: str | None = None):
 
 
 def redlaw_smc(wavelength):
-    """SMC API alias using a steeper effective R_V."""
+    """Return pyEQUIB/IRAF SMC f(lambda), Prevot et al. (1984)."""
 
-    return redlaw_ccm(wavelength, rv=2.74)
+    return redlaw_iraf_smc(wavelength)
 
 
 def redlaw_lmc(wavelength):
-    """LMC API alias using a typical LMC-like R_V."""
+    """Return pyEQUIB/IRAF LMC f(lambda), Howarth (1983)."""
 
-    return redlaw_ccm(wavelength, rv=3.41)
+    return redlaw_iraf_lmc(wavelength)
 
 
 
@@ -419,28 +420,27 @@ def _iraf_smc_x(wavelength):
 
 
 def redlaw_iraf_smc(wavelength):
-    """Return IRAF/STSDAS SMC f(lambda), Prevot et al. (1984)."""
+    """Return pyEQUIB/IRAF SMC f(lambda), Prevot et al. (1984).
+
+    pyEQUIB normalizes this law with the IRAF/STSDAS constant 3.242.
+    """
 
     wave, scalar = _asarray(wavelength)
-    x_hbeta = float(_iraf_smc_x(4861.0))
-    out = np.asarray(_iraf_smc_x(wave), dtype=float) / x_hbeta - 1.0
+    out = np.asarray(_iraf_smc_x(wave), dtype=float) / 3.242 - 1.0
     return _return(out, scalar)
 
 
 def _iraf_lmc_x(wavelength):
-    """Return IRAF/STSDAS LMC X(lambda)=A(lambda)/E(B-V)."""
+    """Return pyEQUIB/IRAF LMC X(lambda)=A(lambda)/E(B-V)."""
 
     wave, scalar = _asarray(wavelength)
     x = 1.0e4 / wave
     val = np.empty_like(x, dtype=float)
 
-    # The IRAF/STSDAS LMC law uses the Savage & Mathis optical/IR table up to
-    # x=1.82 micron^-1, followed by the Howarth (1983) polynomial branches.
-    xtab = np.array([0.00, 0.29, 0.45, 0.80, 1.11, 1.43, 1.82])
-    extab = np.array([0.00, 0.16, 0.38, 0.87, 1.50, 2.32, 3.10])
-
+    # This follows pyEQUIB/redlaw_lmc: Howarth (1983) polynomial branches.
     mask = x <= 1.82
-    val[mask] = _linear_interp_clamped(x[mask], xtab, extab)
+    xx = x[mask]
+    val[mask] = ((1.86 - 0.48 * xx) * xx - 0.1) * xx
 
     mask = (x > 1.82) & (x <= 2.75)
     xx = x[mask]
@@ -456,15 +456,17 @@ def _iraf_lmc_x(wavelength):
 
 
 def redlaw_iraf_lmc(wavelength):
-    """Return IRAF/STSDAS LMC f(lambda), Howarth (1983)."""
+    """Return pyEQUIB/IRAF LMC f(lambda), Howarth (1983).
+
+    pyEQUIB normalizes this law with the IRAF/STSDAS constant 3.57.
+    """
 
     wave, scalar = _asarray(wavelength)
-    x_hbeta = float(_iraf_lmc_x(4861.0))
-    out = np.asarray(_iraf_lmc_x(wave), dtype=float) / x_hbeta - 1.0
+    out = np.asarray(_iraf_lmc_x(wave), dtype=float) / 3.57 - 1.0
     return _return(out, scalar)
 
 def redlaw(wavelength, ext_law: str | None = None, law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
-    """Return reddening law f(lambda).
+    """Return the selected reddening-law value.
 
     Parameters
     ----------
@@ -540,16 +542,20 @@ def redlaw_x(wavelength, ext_law: str | None = None, law: str | None = None, rv:
     r_v = 3.1 if rv is None else float(rv)
     wave, scalar = _asarray(wavelength)
 
-    if law_name in {"GAL", "CCM"}:
+    if law_name == "GAL":
+        out = (np.asarray(redlaw_gal(wave, rv=r_v), dtype=float) + 1.0) * 3.63
+    elif law_name == "CCM":
         out = _a_over_av(wave, rv=r_v) * r_v
-    elif law_name in {"GAL2", "JBK"}:
-        out = _a_over_av(wave, rv=3.1) * 3.1
+    elif law_name == "GAL2":
+        out = redlaw_x(wave, law="IRAF_GAL2")
+    elif law_name == "JBK":
+        out = redlaw_x(wave, law="IRAF_JBK")
     elif law_name == "FM":
         out = _a_over_av(wave, rv=r_v) * r_v
     elif law_name == "SMC":
-        out = _a_over_av(wave, rv=2.74) * 2.74
+        out = _iraf_smc_x(wave)
     elif law_name == "LMC":
-        out = _a_over_av(wave, rv=3.41) * 3.41
+        out = _iraf_lmc_x(wave)
     elif law_name in {"IRAF_GAL", "IRAF_GALACTIC", "IRAF_GAL1"}:
         out = (np.asarray(redlaw_iraf_gal(wave, rv=r_v), dtype=float) + 1.0) * 3.63
     elif law_name == "IRAF_GAL2":

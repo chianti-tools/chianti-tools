@@ -107,3 +107,5 @@ python examples/xray_helpers.py
 `xray_helpers.py` demonstrates the `chianti_tools.xray` helper functions without requiring PyAtomDB.
 
 `extinction_law_plot.py` plots several available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `chianti_tools.ext.redlaw_x(...)`, and writes `extinction_law_plot.png`.
+
+For extinction examples, `GAL`, `SMC`, and `LMC` follow pyEQUIB/IRAF-style laws directly, while `CCM` remains a separate Cardelli, Clayton & Mathis / O'Donnell-style law.

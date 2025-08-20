@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.1.90 — 2025-08-19
+
+- Changed the public `GAL`, `SMC`, and `LMC` reddening-law names to follow the pyEQUIB/IRAF-style implementations directly.
+- `GAL` now uses the Seaton (1979) + Howarth (1983) standard Galactic law, with the CCM IR branch, as in pyEQUIB.
+- `SMC` now uses the Prevot et al. (1984) SMC law as in pyEQUIB.
+- `LMC` now uses the Howarth (1983) LMC law as in pyEQUIB.
+- `CCM` remains a separate Cardelli, Clayton & Mathis / O'Donnell-style law and is no longer the implementation behind `GAL`, `SMC`, or `LMC`.
+- Updated tests, examples, and documentation to clarify the pyEQUIB/IRAF-style behavior.
+
+
 ## v0.1.89 — 2025-08-19
 
 - Added `examples/extinction_law_values.py`, which prints validation tables of `f(lambda)` and `X(lambda)` at common nebular wavelengths for selected extinction laws.
