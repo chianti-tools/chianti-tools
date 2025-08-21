@@ -7,17 +7,18 @@ def test_public_ext_law_names_match_pyequib_style():
     assert ext.list_ext_laws() == ["GAL", "GAL2", "CCM", "JBK", "FM", "SMC", "LMC"]
 
 
-def test_pyequib_reddening_laws_match_reference_halpha_values():
-    # Reference H-alpha f(lambda) values from the pyEQUIB reddening-law
-    # implementations, normalized according to each law's pyEQUIB convention.
+def test_reddening_laws_match_reference_halpha_values():
+    # Reference H-alpha f(lambda) values for the public laws.  GAL/GAL2/CCM/JBK/FM
+    # follow the pyEQUIB-style implementations.  SMC/LMC are the smooth
+    # chianti-tools SMC/LMC-style curves used for practical plotting.
     expected = {
         "GAL": -0.32013816,
         "GAL2": -0.30925984,
         "CCM": -0.29756615,
         "JBK": -0.33113684,
         "FM": -0.35054942,
-        "SMC": -0.22659261,
-        "LMC": -0.30871187,
+        "SMC": -0.31926922,
+        "LMC": -0.28211784,
     }
     for law, ref in expected.items():
         assert np.isclose(ext.redlaw(6563.0, law=law), ref, atol=1e-4)

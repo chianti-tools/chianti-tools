@@ -108,4 +108,4 @@ python examples/xray_helpers.py
 
 `extinction_law_plot.py` plots several available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `chianti_tools.ext.redlaw_x(...)`, and writes `extinction_law_plot.png`.
 
-For extinction examples, the public law names follow pyEQUIB: `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC`. Duplicate `IRAF_*` aliases are intentionally not part of the public law list.
+For extinction examples, the public law names are `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC`. `GAL`, `GAL2`, `CCM`, `JBK`, and `FM` follow the pyEQUIB-style interface, while `SMC` and `LMC` are smooth SMC/LMC-style curves for practical plotting. Duplicate `IRAF_*` aliases are intentionally not part of the public law list.

@@ -10,9 +10,12 @@ usual H-beta-relative form, approximately::
 
     f(lambda) = A(lambda) / A(Hbeta) - 1
 
-The public law names follow pyEQUIB: ``GAL``, ``GAL2``, ``CCM``,
-``JBK``, ``FM``, ``SMC``, and ``LMC``.  Use ``redlaw_x`` when the desired
-quantity is explicitly ``X(lambda)=A(lambda)/E(B-V)``.
+The public law names are ``GAL``, ``GAL2``, ``CCM``, ``JBK``, ``FM``,
+``SMC``, and ``LMC``.  The Galactic/CCM/JBK/FM names follow the pyEQUIB
+interface, while the public ``SMC`` and ``LMC`` names use smooth
+CCM/O'Donnell-like SMC/LMC-style curves for practical plotting and nebular
+workflows.  Use ``redlaw_x`` when the desired quantity is explicitly
+``X(lambda)=A(lambda)/E(B-V)``.
 """
 
 from __future__ import annotations
@@ -266,15 +269,26 @@ def redlaw_fm(wavelength, rv: float | None = None, fmlaw: str | None = None):
 
 
 def redlaw_smc(wavelength):
-    """Return pyEQUIB/IRAF SMC f(lambda), Prevot et al. (1984)."""
+    """Return the smooth SMC-style f(lambda) used by chianti-tools.
 
-    return redlaw_iraf_smc(wavelength)
+    This law intentionally uses a CCM/O'Donnell-like curve with an SMC-like
+    effective ``R_V = 2.74``.  The tabulated pyEQUIB/IRAF SMC curve is not
+    used because it introduces a visually jagged far-UV/UV shape in the
+    simple comparison plots.
+    """
+
+    return redlaw_ccm(wavelength, rv=2.74)
 
 
 def redlaw_lmc(wavelength):
-    """Return pyEQUIB/IRAF LMC f(lambda), Howarth (1983)."""
+    """Return the smooth LMC-style f(lambda) used by chianti-tools.
 
-    return redlaw_iraf_lmc(wavelength)
+    This law intentionally uses a CCM/O'Donnell-like curve with a typical
+    LMC-like effective ``R_V = 3.41``.  The tabulated pyEQUIB/IRAF LMC curve
+    is not used by the public ``LMC`` law.
+    """
+
+    return redlaw_ccm(wavelength, rv=3.41)
 
 
 
@@ -292,9 +306,9 @@ def _linear_interp_clamped(x, xtab, ytab):
 def list_ext_laws(include_aliases: bool = True):
     """Return the supported public reddening-law names.
 
-    The public names follow pyEQUIB: ``GAL``, ``GAL2``, ``CCM``, ``JBK``,
-    ``FM``, ``SMC``, and ``LMC``.  ``include_aliases`` is accepted for backward
-    API compatibility but no duplicate IRAF-style aliases are returned.
+    The public names are ``GAL``, ``GAL2``, ``CCM``, ``JBK``, ``FM``,
+    ``SMC``, and ``LMC``.  ``include_aliases`` is accepted for backward API
+    compatibility but no duplicate IRAF-style aliases are returned.
     """
 
     return ["GAL", "GAL2", "CCM", "JBK", "FM", "SMC", "LMC"]
@@ -599,9 +613,11 @@ def redlaw_x(wavelength, ext_law: str | None = None, law: str | None = None, rv:
     elif law_name == "FM":
         out = _fm_x(wave, rv=r_v, fmlaw=fmlaw)
     elif law_name == "SMC":
-        out = _iraf_smc_x(wave)
+        a, b = _ccm_a_b(wave, rv=2.74)
+        out = np.asarray(a, dtype=float) * 2.74 + np.asarray(b, dtype=float)
     elif law_name == "LMC":
-        out = _iraf_lmc_x(wave)
+        a, b = _ccm_a_b(wave, rv=3.41)
+        out = np.asarray(a, dtype=float) * 3.41 + np.asarray(b, dtype=float)
     else:
         raise ValueError(
             "X(lambda) is not implemented for extinction law {!r}.".format(law_name)
