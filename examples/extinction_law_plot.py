@@ -1,7 +1,6 @@
 """Plot selected chianti-tools extinction laws as X(lambda)=A(lambda)/E(B-V).
 
-This example compares a small set of available historical and IRAF-compatible
-extinction laws.  The y-axis follows the common convention
+This example compares a small set of available pyEQUIB-style extinction laws.  The y-axis follows the common convention
 
     X(lambda) = A(lambda) / E(B-V) = R_V * A(lambda) / A(V)
 
@@ -19,9 +18,9 @@ wavelength = np.linspace(1000.0, 10000.0, 1200)
 
 curves = [
     ("CCM", {"law": "CCM"}),
-    ("IRAF_GAL", {"law": "IRAF_GAL"}),
-    ("IRAF_GAL2", {"law": "IRAF_GAL2"}),
-    ("IRAF_GAL3", {"law": "IRAF_GAL3"}),
+    ("GAL", {"law": "GAL"}),
+    ("GAL2", {"law": "GAL2"}),
+    ("FM", {"law": "FM"}),
     ("SMC", {"law": "SMC"}),
     ("LMC", {"law": "LMC"}),
 ]

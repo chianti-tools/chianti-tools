@@ -12,7 +12,7 @@ The full workflow guide is in [`docs/user_guide.md`](docs/user_guide.md).  The R
 - Use wavelength-based line selection, for example `wave="5007"` or `wave_ratio="4363/(5007+4959)"`.
 - Use built-in diagnostic and line-list registries for common nebular CELs.
 - Compute recombination-line emissivities and abundances from AtomNeb/rc2atomneb-style `rc_data` tables.
-- Estimate reddening/extinction from Balmer decrements or radio--Hβ comparisons, with explicit `IRAF_*` reddening-law options for IRAF/STSDAS-compatible calculations.
+- Estimate reddening/extinction from Balmer decrements or radio--Hβ comparisons using pyEQUIB-style public laws (`GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, `LMC`).
 - Apply classical planetary-nebula ICF recipes and abundance-discrepancy helpers.
 - Use compact X-ray helper functions for line/band emissivity checks and CHIANTI/AtomDB-style comparisons.
 - Run optional validation examples without making external packages required dependencies.

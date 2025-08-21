@@ -10,8 +10,8 @@ usual H-beta-relative form, approximately::
 
     f(lambda) = A(lambda) / A(Hbeta) - 1
 
-For pyEQUIB/IRAF SMC and LMC compatibility, the historical pyEQUIB
-normalization constants are preserved.  Use ``redlaw_x`` when the desired
+The public law names follow pyEQUIB: ``GAL``, ``GAL2``, ``CCM``,
+``JBK``, ``FM``, ``SMC``, and ``LMC``.  Use ``redlaw_x`` when the desired
 quantity is explicitly ``X(lambda)=A(lambda)/E(B-V)``.
 """
 
@@ -30,14 +30,6 @@ __all__ = [
     "redlaw_lmc",
     "list_ext_laws",
     "redlaw_x",
-    "redlaw_iraf_gal",
-    "redlaw_iraf_gal1",
-    "redlaw_iraf_gal2",
-    "redlaw_iraf_gal3",
-    "redlaw_iraf_ccm",
-    "redlaw_iraf_jbk",
-    "redlaw_iraf_smc",
-    "redlaw_iraf_lmc",
     "deredden_flux",
     "deredden_relflux",
     "apply_extinction_correction",
@@ -156,12 +148,13 @@ def _resolve_law_name(ext_law: str | None = None, law: str | None = None):
 
 
 def redlaw_ccm(wavelength, rv: float | None = None):
-    """Return CCM/O'Donnell f(lambda), normalized to f(Hbeta)=0."""
+    """Return pyEQUIB CCM f(lambda), Cardelli, Clayton & Mathis (1989)."""
 
     r_v = 3.1 if rv is None else float(rv)
     wave, scalar = _asarray(wavelength)
-    ahb = _a_over_av(4861.0, rv=r_v)
-    out = _a_over_av(wave, rv=r_v) / ahb - 1.0
+    a, b = _ccm_a_b(wave, rv=r_v)
+    extl = np.asarray(a, dtype=float) * r_v + np.asarray(b, dtype=float)
+    out = extl / ((1.015452 * r_v) + 0.461000) - 1.0
     return _return(out, scalar)
 
 
@@ -188,14 +181,88 @@ def redlaw_jbk(wavelength):
     return redlaw_iraf_jbk(wavelength)
 
 
-def redlaw_fm(wavelength, rv: float | None = None, fmlaw: str | None = None):
-    """Fitzpatrick-Massa-style API alias.
+def _fm_x(wavelength, rv: float | None = None, fmlaw: str | None = None):
+    """Return pyEQUIB Fitzpatrick--Massa X(lambda)=A(lambda)/E(B-V)."""
 
-    The optional ``fmlaw`` argument is accepted for API compatibility.  The
-    lightweight implementation uses the CCM/O'Donnell normalized curve.
+    r_v = 3.1 if rv is None else float(rv)
+    law = "GAL" if fmlaw is None else str(fmlaw).upper()
+
+    x0 = 4.596
+    gamma1 = 0.99
+    c3 = 3.23
+    c4 = 0.41
+    c2 = -0.824 + 4.717 / r_v
+    c1 = 2.030 - 3.007 * c2
+    if law == "LMC2":
+        x0 = 4.626
+        gamma1 = 1.05
+        c4 = 0.42
+        c3 = 1.92
+        c2 = 1.31
+        c1 = -2.16
+    elif law == "AVGLMC":
+        x0 = 4.596
+        gamma1 = 0.91
+        c4 = 0.64
+        c3 = 2.73
+        c2 = 1.11
+        c1 = -1.28
+
+    wave, scalar = _asarray(wavelength)
+    x = 1.0e4 / wave
+    flat_x = np.ravel(x)
+    curve = np.zeros_like(flat_x, dtype=float)
+
+    xcutuv = 1.0e4 / 2700.0
+    xspluv = 1.0e4 / np.array([2700.0, 2600.0])
+    iuv = np.where(flat_x >= xcutuv)[0]
+    iopir = np.where(flat_x <= xcutuv)[0]
+
+    if len(iuv) > 0:
+        xuv = np.concatenate((xspluv, flat_x[iuv]))
+    else:
+        xuv = xspluv
+    yuv = c1 + c2 * xuv
+    yuv += c3 * xuv**2 / ((xuv**2 - x0**2) ** 2 + (xuv * gamma1) ** 2)
+    yuv += c4 * (0.5392 * (np.maximum(xuv, 5.9) - 5.9) ** 2 + 0.05644 * (np.maximum(xuv, 5.9) - 5.9) ** 3)
+    yuv += r_v
+    yspluv = yuv[0:2]
+    if len(iuv) > 0:
+        curve[iuv] = yuv[2:]
+
+    xsplopir = np.concatenate(([0.0], 1.0e4 / np.array([26500.0, 12200.0, 6000.0, 5470.0, 4670.0, 4110.0])))
+    ysplir = np.array([0.0, 0.26469, 0.82925]) * r_v / 3.1
+    ysplop = np.array([
+        np.polyval([-4.22809e-01, 1.00270, 2.13572e-04][::-1], r_v),
+        np.polyval([-5.13540e-02, 1.00216, -7.35778e-05][::-1], r_v),
+        np.polyval([7.00127e-01, 1.00184, -3.32598e-05][::-1], r_v),
+        np.polyval([1.19456, 1.01707, -5.46959e-03, 7.97809e-04, -4.45636e-05][::-1], r_v),
+    ])
+    xspline = np.concatenate((xsplopir, xspluv))
+    yspline = np.concatenate((ysplir, ysplop, yspluv))
+
+    if len(iopir) > 0:
+        try:
+            from scipy import interpolate  # type: ignore
+            tck = interpolate.splrep(xspline, yspline, s=0)
+            curve[iopir] = interpolate.splev(flat_x[iopir], tck)
+        except Exception:
+            curve[iopir] = np.interp(flat_x[iopir], xspline, yspline)
+
+    out = curve.reshape(np.shape(x))
+    return _return(out, scalar)
+
+
+def redlaw_fm(wavelength, rv: float | None = None, fmlaw: str | None = None):
+    """Return pyEQUIB Fitzpatrick--Massa f(lambda).
+
+    ``fmlaw`` may be ``"GAL"`` (default), ``"LMC2"``, or ``"AVGLMC"``.
+    The result follows pyEQUIB's normalization, ``X(lambda)/3.63 - 1``.
     """
 
-    return redlaw_ccm(wavelength, rv=rv)
+    wave, scalar = _asarray(wavelength)
+    out = np.asarray(_fm_x(wave, rv=rv, fmlaw=fmlaw), dtype=float) / 3.63 - 1.0
+    return _return(out, scalar)
 
 
 def redlaw_smc(wavelength):
@@ -223,27 +290,14 @@ def _linear_interp_clamped(x, xtab, ytab):
 
 
 def list_ext_laws(include_aliases: bool = True):
-    """Return the supported reddening-law names.
+    """Return the supported public reddening-law names.
 
-    The historical names preserve the existing ``chianti-tools`` behavior.  The
-    ``IRAF_*`` names reproduce the IRAF/STSDAS-style formulae and tabulations
-    implemented in this module.
+    The public names follow pyEQUIB: ``GAL``, ``GAL2``, ``CCM``, ``JBK``,
+    ``FM``, ``SMC``, and ``LMC``.  ``include_aliases`` is accepted for backward
+    API compatibility but no duplicate IRAF-style aliases are returned.
     """
 
-    laws = ["GAL", "GAL2", "CCM", "JBK", "FM", "SMC", "LMC"]
-    laws.extend([
-        "IRAF_GAL",
-        "IRAF_GAL1",
-        "IRAF_GAL2",
-        "IRAF_GAL3",
-        "IRAF_CCM",
-        "IRAF_JBK",
-        "IRAF_SMC",
-        "IRAF_LMC",
-    ])
-    if include_aliases:
-        laws.extend(["IRAF_GALACTIC", "IRAF_CARD", "IRAF_CARDELLI"])
-    return laws
+    return ["GAL", "GAL2", "CCM", "JBK", "FM", "SMC", "LMC"]
 
 
 def redlaw_iraf_gal(wavelength, rv: float | None = None):
@@ -466,26 +520,22 @@ def redlaw_iraf_lmc(wavelength):
     return _return(out, scalar)
 
 def redlaw(wavelength, ext_law: str | None = None, law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
-    """Return the selected reddening-law value.
+    """Return the selected pyEQUIB-style reddening-law value.
 
     Parameters
     ----------
     wavelength:
         Wavelength(s) in Angstrom.
     ext_law:
-        One of the historical ``chianti-tools`` laws (``GAL``, ``GAL2``,
-        ``CCM``, ``JBK``, ``FM``, ``SMC``, or ``LMC``) or one of the
-        IRAF/STSDAS-compatible laws (``IRAF_GAL``, ``IRAF_GAL1``,
-        ``IRAF_GAL2``, ``IRAF_GAL3``, ``IRAF_CCM``, ``IRAF_JBK``,
-        ``IRAF_SMC``, or ``IRAF_LMC``).  The historical names are preserved
-        for backward compatibility; the ``IRAF_*`` names use the IRAF-style
-        tabulations/formulae implemented in this module.
+        One of ``GAL``, ``GAL2``, ``CCM``, ``JBK``, ``FM``, ``SMC``, or
+        ``LMC``.  The default is ``GAL``, matching pyEQUIB.
     law:
         Alias for ``ext_law``.  If both are provided they must match.
     rv:
         R_V value for laws that use it.
     fmlaw:
-        Accepted for API compatibility with pyEQUIB.
+        Fitzpatrick--Massa variant for ``FM``: ``GAL`` (default), ``LMC2``, or
+        ``AVGLMC``.
     """
 
     law = _resolve_law_name(ext_law=ext_law, law=law)
@@ -503,26 +553,13 @@ def redlaw(wavelength, ext_law: str | None = None, law: str | None = None, rv: f
         return redlaw_smc(wavelength)
     if law == "LMC":
         return redlaw_lmc(wavelength)
-    if law in {"IRAF_GAL", "IRAF_GALACTIC", "IRAF_GAL1"}:
-        return redlaw_iraf_gal(wavelength, rv=rv)
-    if law == "IRAF_GAL2":
-        return redlaw_iraf_gal2(wavelength)
-    if law in {"IRAF_GAL3", "IRAF_CCM", "IRAF_CARD", "IRAF_CARDELLI"}:
-        return redlaw_iraf_gal3(wavelength, rv=rv)
-    if law == "IRAF_JBK":
-        return redlaw_iraf_jbk(wavelength)
-    if law == "IRAF_SMC":
-        return redlaw_iraf_smc(wavelength)
-    if law == "IRAF_LMC":
-        return redlaw_iraf_lmc(wavelength)
     raise ValueError(
         "Unknown extinction law {!r}; use one of {}.".format(
-            ext_law if ext_law is not None else law, ", ".join(list_ext_laws(include_aliases=False))
+            ext_law if ext_law is not None else law, ", ".join(list_ext_laws())
         )
     )
 
-
-def redlaw_x(wavelength, ext_law: str | None = None, law: str | None = None, rv: float | None = None):
+def redlaw_x(wavelength, ext_law: str | None = None, law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
     r"""Return :math:`X(\lambda)=A(\lambda)/E(B-V)`.
 
     This helper is convenient for plotting extinction curves in the common
@@ -532,10 +569,7 @@ def redlaw_x(wavelength, ext_law: str | None = None, law: str | None = None, rv:
 
         X(\lambda) = A(\lambda)/E(B-V) = R_V \; A(\lambda)/A(V).
 
-    For the historical ``chianti-tools`` law names, the returned values follow
-    the corresponding lightweight implementations used by :func:`redlaw`.  For
-    the ``IRAF_*`` names, the IRAF/STSDAS-compatible tabulations/formulae are
-    used where implemented.
+    The supported public law names follow pyEQUIB.
     """
 
     law_name = _resolve_law_name(ext_law=ext_law, law=law)
@@ -544,21 +578,7 @@ def redlaw_x(wavelength, ext_law: str | None = None, law: str | None = None, rv:
 
     if law_name == "GAL":
         out = (np.asarray(redlaw_gal(wave, rv=r_v), dtype=float) + 1.0) * 3.63
-    elif law_name == "CCM":
-        out = _a_over_av(wave, rv=r_v) * r_v
     elif law_name == "GAL2":
-        out = redlaw_x(wave, law="IRAF_GAL2")
-    elif law_name == "JBK":
-        out = redlaw_x(wave, law="IRAF_JBK")
-    elif law_name == "FM":
-        out = _a_over_av(wave, rv=r_v) * r_v
-    elif law_name == "SMC":
-        out = _iraf_smc_x(wave)
-    elif law_name == "LMC":
-        out = _iraf_lmc_x(wave)
-    elif law_name in {"IRAF_GAL", "IRAF_GALACTIC", "IRAF_GAL1"}:
-        out = (np.asarray(redlaw_iraf_gal(wave, rv=r_v), dtype=float) + 1.0) * 3.63
-    elif law_name == "IRAF_GAL2":
         x = np.minimum(1.0e4 / wave, 10.0)
         xtable = np.array([
             0.00, 0.29, 0.45, 0.80, 1.11, 1.43, 1.82, 2.27, 2.50, 2.91,
@@ -571,16 +591,16 @@ def redlaw_x(wavelength, ext_law: str | None = None, law: str | None = None, rv:
             8.12, 8.15, 8.49, 9.65, 10.55, 11.55, 12.90, 14.40,
         ])
         out = _linear_interp_clamped(x, xtable, etable)
-    elif law_name in {"IRAF_GAL3", "IRAF_CCM", "IRAF_CARD", "IRAF_CARDELLI"}:
-        out = (np.asarray(redlaw_iraf_gal3(wave, rv=r_v), dtype=float) + 1.0) * ((1.015452 * r_v) + 0.461000)
-    elif law_name == "IRAF_JBK":
-        # IRAF JBK is tabulated as an H-beta-normalized f(lambda) curve.
-        # Use the standard nebular conversion c(Hbeta) ~= 1.47 E(B-V),
-        # so X(Hbeta)=A(Hbeta)/E(B-V)=c(Hbeta)/(0.4 E(B-V)) ~= 3.675.
-        out = (np.asarray(redlaw_iraf_jbk(wave), dtype=float) + 1.0) * 3.675
-    elif law_name == "IRAF_SMC":
+    elif law_name == "CCM":
+        a, b = _ccm_a_b(wave, rv=r_v)
+        out = np.asarray(a, dtype=float) * r_v + np.asarray(b, dtype=float)
+    elif law_name == "JBK":
+        out = (np.asarray(redlaw_jbk(wave), dtype=float) + 1.0) * 3.675
+    elif law_name == "FM":
+        out = _fm_x(wave, rv=r_v, fmlaw=fmlaw)
+    elif law_name == "SMC":
         out = _iraf_smc_x(wave)
-    elif law_name == "IRAF_LMC":
+    elif law_name == "LMC":
         out = _iraf_lmc_x(wave)
     else:
         raise ValueError(
@@ -588,7 +608,6 @@ def redlaw_x(wavelength, ext_law: str | None = None, law: str | None = None, rv:
         )
 
     return _return(out, scalar)
-
 
 def deredden_flux(wavelength, flux, m_ext, ext_law: str | None = None, law: str | None = None, rv: float | None = None, fmlaw: str | None = None):
     """Deredden absolute flux using ``flux * 10**(c(Hbeta) * (1 + f(lambda)))``."""

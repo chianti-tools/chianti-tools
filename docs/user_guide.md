@@ -828,45 +828,36 @@ Top-level aliases are also available as `ct.calc_adf(...)` and
 
 ### 6.1 Extinction laws
 
-The `ext` module provides a lightweight reddening/extinction unit with pyEQUIB-like names.  Wavelengths are in Angstrom unless otherwise noted. The public `GAL`, `SMC`, and `LMC` names follow the pyEQUIB/IRAF-style laws directly, while `CCM` is kept as a separate Cardelli, Clayton & Mathis / O'Donnell-style law.
+The `ext` module provides a lightweight reddening/extinction unit with pyEQUIB-like public law names.  Wavelengths are in Angstrom unless otherwise noted.  The supported public laws are `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC`, matching the pyEQUIB interface.  Duplicate `IRAF_*` names are not part of the public API because the corresponding pyEQUIB names already perform those tasks.
 
 The main entry point is `ext.redlaw(...)`.  It accepts either `ext_law=` or the shorter alias `law=`.  Both keywords mean the same thing, so users can write whichever style they prefer.
 
 ```python
 from chianti_tools import ext
 
+ext.redlaw(wavelength)                # default: law="GAL"
 ext.redlaw(wavelength, ext_law="GAL")
-ext.redlaw(wavelength, law="IRAF_GAL")
+ext.redlaw(wavelength, law="GAL")
 ext.redlaw_ccm(wavelength, rv=3.1)
 ext.redlaw_gal(wavelength, rv=3.1)
 ext.redlaw_gal2(wavelength)
 ext.redlaw_jbk(wavelength)
-ext.redlaw_fm(wavelength, rv=3.1)
+ext.redlaw_fm(wavelength, rv=3.1, fmlaw="GAL")
 ext.redlaw_smc(wavelength)
 ext.redlaw_lmc(wavelength)
 
-# List all supported names, including IRAF-compatible variants.
+# List all supported public names.
 ext.list_ext_laws()
-
-# IRAF/STSDAS-compatible laws are requested explicitly.
-ext.redlaw(wavelength, ext_law="IRAF_GAL1")  # Seaton/Howarth/CCM Galactic
-ext.redlaw(wavelength, ext_law="IRAF_GAL2")  # Savage & Mathis 1979
-ext.redlaw(wavelength, ext_law="IRAF_GAL3")  # Cardelli, Clayton & Mathis 1989
-ext.redlaw(wavelength, ext_law="IRAF_CCM")   # alias for IRAF_GAL3
-ext.redlaw(wavelength, ext_law="IRAF_JBK")   # Whitford/Seaton/Kaler
-ext.redlaw(wavelength, ext_law="IRAF_SMC")   # Prevot et al. 1984 SMC
-ext.redlaw(wavelength, ext_law="IRAF_LMC")   # Howarth 1983 LMC
 ```
 
-For the Galactic and CCM-style laws, `ext.redlaw(...)` is the usual H-beta-relative form, approximately `f(lambda) = A(lambda) / A(Hbeta) - 1`. For pyEQUIB/IRAF SMC and LMC compatibility, the historical pyEQUIB normalization constants are preserved, so H beta is not forced to be exactly zero for those laws. `GAL` and `IRAF_GAL` are equivalent; `SMC` and `IRAF_SMC` are equivalent; `LMC` and `IRAF_LMC` are equivalent. `CCM` remains separate from `GAL`.
-
-For curve plotting it is often more convenient to work with `X(lambda) = A(lambda) / E(B-V) = R_V A(lambda) / A(V)`.  The helper `ext.redlaw_x(...)` returns this quantity directly for the supported extinction laws, including `IRAF_JBK`.
+For curve plotting it is often more convenient to work with `X(lambda) = A(lambda) / E(B-V) = R_V A(lambda) / A(V)`.  The helper `ext.redlaw_x(...)` returns this quantity directly for the supported public laws.
 
 ```python
-x_lambda = ext.redlaw_x(wavelength, law="IRAF_GAL2")
+x_lambda = ext.redlaw_x(wavelength, law="GAL2")
+x_fm = ext.redlaw_x(wavelength, law="FM", fmlaw="AVGLMC")
 ```
 
-A practical choice of law depends on the goal.  Use `GAL` for the standard Galactic Seaton (1979) + Howarth (1983) nebular law used by pyEQUIB/IRAF-style workflows. Use `CCM` only when you explicitly want the Cardelli, Clayton & Mathis / O'Donnell-style law. Use `GAL2` for Savage & Mathis (1979), `GAL3`/`IRAF_CCM` for CCM-style IRAF naming, `JBK`/`IRAF_JBK` for Whitford/Seaton/Kaler, and `SMC` or `LMC` for the pyEQUIB/IRAF SMC and LMC laws.
+A practical choice of law depends on the goal.  Use `GAL` for the standard Galactic Seaton (1979) + Howarth (1983) nebular law used by pyEQUIB/IRAF-style workflows.  Use `CCM` when you explicitly want the Cardelli, Clayton & Mathis law.  Use `GAL2` for Savage & Mathis (1979), `JBK` for Whitford/Seaton/Kaler, `FM` for Fitzpatrick--Massa/Fitzpatrick curves, and `SMC` or `LMC` for the pyEQUIB SMC and LMC laws.  The `FM` law supports `fmlaw="GAL"`, `fmlaw="LMC2"`, and `fmlaw="AVGLMC"`.
 
 ### 6.2 c(Hβ) from Balmer decrement
 
@@ -1342,7 +1333,7 @@ Extinction laws, c(Hβ) from Balmer decrement, c(Hβ) from radio/Hβ, and
 relative/absolute dereddening helpers.
 ```
 
-`ext.c_hbeta_from_radio(...)` is an alias for `ext.c_hbeta_from_radio_hbeta(...)`. `ext.deredden_intensity(...)` is an alias-style convenience wrapper around `ext.apply_extinction_correction(...)`, whose `relative=True` mode is for Hβ-normalized line intensities and whose `relative=False` mode is for absolute observed fluxes. Use `ext.list_ext_laws()` to list the pyEQUIB-style and `IRAF_*` extinction-law names. `GAL`, `SMC`, and `LMC` follow pyEQUIB/IRAF behavior directly, while `CCM` remains a separate law.
+`ext.c_hbeta_from_radio(...)` is an alias for `ext.c_hbeta_from_radio_hbeta(...)`. `ext.deredden_intensity(...)` is an alias-style convenience wrapper around `ext.apply_extinction_correction(...)`, whose `relative=True` mode is for Hβ-normalized line intensities and whose `relative=False` mode is for absolute observed fluxes. Use `ext.list_ext_laws()` to list the supported pyEQUIB-style public extinction-law names. `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC` are the public laws; duplicate `IRAF_*` aliases are intentionally omitted from the public API.
 
 ### 10.4 chianti_tools.icf
 

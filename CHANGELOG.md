@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.1.91 — 2025-08-20
+
+- Aligned the public reddening-law API with pyEQUIB: `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC`.
+- Removed duplicate `IRAF_*` extinction-law aliases from the public law list and top-level exports because the corresponding pyEQUIB names now perform those tasks directly.
+- Implemented a real Fitzpatrick--Massa/Fitzpatrick `FM` law with `fmlaw="GAL"`, `fmlaw="LMC2"`, and `fmlaw="AVGLMC"` options, instead of falling back to CCM.
+- Updated `redlaw_x(...)` to support the pyEQUIB public laws, including `FM` with `fmlaw` variants.
+- Updated extinction-law examples, documentation, and tests for the pyEQUIB-style public API.
+
+
 ## v0.1.90 — 2025-08-19
 
 - Changed the public `GAL`, `SMC`, and `LMC` reddening-law names to follow the pyEQUIB/IRAF-style implementations directly.
