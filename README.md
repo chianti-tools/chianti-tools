@@ -14,6 +14,7 @@ The full workflow guide is in [`docs/user_guide.md`](docs/user_guide.md).  The R
 - Compute recombination-line emissivities and abundances from AtomNeb/rc2atomneb-style `rc_data` tables.
 - Estimate reddening/extinction from Balmer decrements or radio--Hβ comparisons using compact public laws (`GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, `LMC`).
 - Apply classical planetary-nebula ICF recipes and abundance-discrepancy helpers.
+- Read real observational emission-line tables, select objects, parse compact line labels, and compute line ratios.
 - Use compact X-ray helper functions for line/band emissivity checks and CHIANTI/AtomDB-style comparisons.
 - Run optional validation examples without making external packages required dependencies.
 
@@ -149,6 +150,18 @@ totals = icf.calc_total_abundances({
 })
 ```
 
+### Observational line table
+
+The observation-table helpers can read CDS/VizieR `table4.dat`-style emission-line lists, normalize line metadata, and compute ratios from dereddened intensities.
+
+```python
+tab = ct.read_line_table("table4.dat", format="cds")
+pb6 = ct.select_object(tab, name="PB 6")
+ratio = ct.calc_line_ratio_from_table(
+    pb6, ion="o_iii", wave_ratio="4363/(5007+4959)"
+)
+```
+
 ### X-ray helper functions
 
 The X-ray helpers are intended for compact CHIANTI/AtomDB-style line and band checks rather than full plasma modeling.
@@ -176,6 +189,7 @@ python examples/builtin_diagnostics.py
 python examples/diagnostic_grid_plot.py
 python examples/reddening_extinction.py
 python examples/pn_icf_abundance_workflow.py
+python examples/observational_line_table.py /path/to/table4.dat --name "PB 6"
 python examples/xray_helpers.py
 ```
 

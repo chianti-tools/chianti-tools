@@ -57,6 +57,15 @@ python examples/pn_icf_abundance_workflow.py
 
 `pn_icf_abundance_workflow.py` starts from example ionic abundances and applies the classical ICF helpers in `chianti_tools.icf`, including total He, O, N, Ne, S, Ar, Cl, and C abundances plus ADF helpers.
 
+
+## Observational line-table examples
+
+```bash
+python examples/observational_line_table.py /path/to/table4.dat --name "PB 6"
+```
+
+`observational_line_table.py` demonstrates the first real observation-table workflow: reading a CDS/VizieR `table4.dat` emission-line list, selecting one object, printing normalized line metadata, and computing [O III] and [S II] ratios from dereddened intensities.
+
 ## Plotting examples
 
 ```bash

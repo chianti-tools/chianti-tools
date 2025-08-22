@@ -1225,9 +1225,91 @@ External packages use different atomic databases and physical assumptions.
 Benchmarks validate line-ratio scale, wavelength matching, unit conventions, and
 bookkeeping; exact equality is not always expected.
 
-## 9. Examples
+## 9. Observational Line Tables
 
-### 9.1 Basic examples
+The first observation-table workflow supports real CDS/VizieR emission-line lists such as `table4.dat` from Danehkar (2021, ApJS, 257, 58).  The reader keeps the original observational information, but it also adds analysis-friendly fields such as CHIANTI-style ion names, compact line labels, line classifications, and blend flags.  The output is a lightweight `LineTable`, which behaves like a list of dictionaries and therefore does not require pandas.
+
+### 9.1 Reading a CDS/VizieR line table
+
+Use `read_line_table(..., format="cds")` for the pipe-delimited `table4.dat` file.  The parser normalizes columns such as `F(lambda)`, `I(lambda)`, wavelength, ion label, multiplet, lower/upper terms, and statistical weights.
+
+```python
+import chianti_tools as ct
+
+tab = ct.read_line_table("table4.dat", format="cds", readme="ReadMe")
+print(len(tab))
+print(tab.object_names[:5])
+```
+
+Each row contains original columns and derived columns.  For example, `[O III] 5006.84` is converted into `ion="o_iii"`, `line_label="O3_5007A"`, and `line_kind="CEL"`.  Hydrogen rows such as `H 4` are treated as H I lines and become labels such as `H1_4861A`.
+
+### 9.2 Selecting one object
+
+Large CDS tables often contain many nebulae or several apertures for the same nebula.  Use `select_object(...)` to work on one object before computing ratios or abundances.
+
+```python
+pb6 = ct.select_object(tab, name="PB 6")
+# or
+pb6 = ct.select_object(tab, png="PNG278.8+04.9")
+```
+
+The selected table remains a `LineTable`, so it can be passed directly to the line-intensity and line-ratio helpers.
+
+### 9.3 Compact line labels
+
+Compact labels make observational tables easier to connect to existing CHIANTI-style calculations.  The label parser is intentionally simple and covers common optical and infrared line notation.
+
+```python
+ct.parse_line_label("O3_5007A")
+ct.parse_line_label("Ne3_15.5um")
+ct.make_line_label("[N II]", 6583.50)
+ct.make_line_label("H 4", 4861.33)
+```
+
+The parser returns the element, ion stage, CHIANTI-style ion name, wavelength, and unit.  The generated labels are useful when extracting intensities or writing compact ratio expressions.
+
+### 9.4 Line intensities and ratios from tables
+
+The helper `get_line_intensity(...)` extracts one line from a selected object using either a compact label or an ion plus wavelength.  By default it uses the dereddened intensity column and ignores rows marked as blended-only entries.
+
+```python
+I5007 = ct.get_line_intensity(pb6, "O3_5007A")
+I4363 = ct.get_line_intensity(pb6, ion="o_iii", wavelength=4363)
+```
+
+Line ratios can then be computed directly from the table.  Wavelength-only expressions require an `ion=` argument, while compact label expressions already encode the ion.
+
+```python
+ratio_o3 = ct.calc_line_ratio_from_table(
+    pb6,
+    ion="o_iii",
+    wave_ratio="4363/(5007+4959)",
+    value_col="intensity_dered",
+)
+
+ratio_o3_label = ct.calc_line_ratio_from_table(
+    pb6,
+    ratio="O3_4363A/(O3_5007A+O3_4959A)",
+)
+```
+
+The resulting ratios can be passed to the existing diagnostic functions, for example `ct.calc_temperature(...)` or `ct.calc_density(...)`.  This keeps the first observation-table implementation lightweight while connecting it to the mature CEL solver and diagnostic API.
+
+### 9.5 Blend handling
+
+The CDS table marks blended rows with `*`.  The reader records these rows with `is_blend=True` and stores `blend_parent_index` when the blend belongs to the previous measured line.  This prevents blank blended components from being accidentally treated as independent measurements.
+
+```python
+for row in pb6:
+    if row["is_blend"]:
+        print(row["line_label"], "is blended with row", row["blend_parent_index"])
+```
+
+Future abundance-table helpers can use these blend flags to combine or skip blended features consistently.
+
+## 10. Examples
+
+### 10.1 Basic examples
 
 These examples cover data setup, root discovery, direct CHIANTI readers, AtomNeb-compatible collision data, and simple wavelength discovery. They are good first checks after installing the package or changing the local CHIANTI data path.
 
@@ -1239,7 +1321,7 @@ python examples/atomneb_compatible_omij.py
 python examples/cel_wavelengths.py
 ```
 
-### 9.2 Diagnostic and abundance examples
+### 10.2 Diagnostic and abundance examples
 
 These scripts demonstrate the common CEL analysis path: compute line diagnostics, use named diagnostic definitions, and convert observed line intensities into ionic abundances. They are the closest examples to a small PyNeb-style nebular-analysis workflow.
 
@@ -1250,7 +1332,7 @@ python examples/temperature_density_abundance_examples.py
 python examples/builtin_diagnostics.py
 ```
 
-### 9.3 Recombination-line examples
+### 10.3 Recombination-line examples
 
 The recombination examples show the H I, He I, He II, and heavy-element RL APIs, including vectorized calls and generic dispatchers. They are also useful for checking that `rc_data` has been installed and discovered correctly.
 
@@ -1265,7 +1347,7 @@ python examples/he_i_wavelength_linenum.py
 python examples/he_wavelength_sources.py
 ```
 
-### 9.4 Extinction examples
+### 10.4 Extinction examples
 
 These examples combine reddening corrections with abundance post-processing. Use them as templates for dereddening observed line intensities before computing ionic and elemental abundances.  `extinction_law_values.py` prints numerical `f(lambda)` and `X(lambda)` tables at common nebular wavelengths for quick validation and comparison.
 
@@ -1275,7 +1357,7 @@ python examples/extinction_law_values.py
 python examples/pn_icf_abundance_workflow.py
 ```
 
-### 9.5 Plotting examples
+### 10.5 Plotting examples
 
 The plotting examples require the optional plotting dependency.  They are useful for visually checking common diagnostics and for comparing extinction-law shapes.
 
@@ -1286,7 +1368,7 @@ python examples/extinction_law_plot.py
 
 `diagnostic_grid_plot.py` builds diagnostic grids and produces contour plots for common line ratios.  `extinction_law_plot.py` plots selected available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `ext.redlaw_x(...)`.
 
-### 9.6 Benchmark examples
+### 10.6 Benchmark examples
 
 Benchmark examples are optional QA scripts for users who have the corresponding external packages or data installed. They are not required for normal `chianti-tools` calculations, but they help validate units, wavelength matching, and expected atomic-data differences.
 
@@ -1298,9 +1380,9 @@ python examples/benchmark_xstar.py
 python examples/benchmark_cloudy.py
 ```
 
-## 10. API Reference Summary
+## 11. API Reference Summary
 
-### 10.1 chianti_tools top-level CEL API
+### 11.1 chianti_tools top-level CEL API
 
 The top-level namespace exposes the user-facing CEL reader, solver, diagnostic, wavelength-matching, and grid helpers. Very low-level parser and container utilities are intentionally kept internal or module-scoped so the public namespace remains focused on analysis workflows.
 
@@ -1313,7 +1395,7 @@ list_diagnostics, get_diagnostic, list_lines, get_line
 calc_cross_temden, calc_emissivity_grid, calc_ratio_grid
 ```
 
-### 10.2 chianti_tools.rc
+### 11.2 chianti_tools.rc
 
 The `rc` module contains recombination-data readers, emissivity and abundance calculators, and wavelength/energy discovery utilities for supported recombination ions. Most user scripts should call these high-level functions rather than reading the raw rc tables directly.
 
@@ -1324,7 +1406,17 @@ RL wavelength and energy helpers; generic calc_emiss_rl/calc_abund_rl dispatcher
 
 Common wavelength/energy helper names include `get_h_i_wavelengths`, `available_h_i_wavelengths`, `get_h_i_energies`, `available_h_i_energies`, `get_he_i_wavelengths`, `available_he_i_wavelengths`, `get_he_i_energies`, `available_he_i_energies`, `get_he_ii_wavelengths`, `available_he_ii_wavelengths`, `get_he_ii_energies`, `available_he_ii_energies`, `get_rl_wavelengths`, `available_rl_wavelengths`, `get_rl_energies`, and `available_rl_energies`. The `available_*` forms are aliases of the corresponding `get_*` forms.
 
-### 10.3 chianti_tools.ext
+### 11.3 chianti_tools.obs
+
+The `obs` module contains lightweight observational emission-line-table helpers.  They are designed to read real CDS/VizieR line lists, normalize columns, parse line labels, select objects, and compute line ratios before calling the existing diagnostic and abundance functions.
+
+```text
+LineTable, read_line_table, read_cds_line_table, select_object
+parse_line_label, make_line_label, classify_line
+get_line_intensity, calc_line_ratio_from_table
+```
+
+### 11.4 chianti_tools.ext
 
 The `ext` module groups reddening laws, `c(Hbeta)` estimators, and dereddening helpers. The API distinguishes relative H beta-normalized intensities from absolute observed fluxes because the correction formula differs by a factor of `1 + f(lambda)`.
 
@@ -1335,7 +1427,7 @@ relative/absolute dereddening helpers.
 
 `ext.c_hbeta_from_radio(...)` is an alias for `ext.c_hbeta_from_radio_hbeta(...)`. `ext.deredden_intensity(...)` is an alias-style convenience wrapper around `ext.apply_extinction_correction(...)`, whose `relative=True` mode is for Hβ-normalized line intensities and whose `relative=False` mode is for absolute observed fluxes. Use `ext.list_ext_laws()` to list the supported public extinction-law names. `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC` are the public laws; duplicate `IRAF_*` aliases are intentionally omitted from the public API. The public `SMC` and `LMC` curves are the smooth chianti-tools SMC/LMC-style curves, not the jagged pyEQUIB/IRAF tabulated SMC/LMC variants.
 
-### 10.4 chianti_tools.icf
+### 11.5 chianti_tools.icf
 
 The `icf` module performs classical PN ionization-correction post-processing after ionic abundances have been measured. It returns structured result objects so scripts can report both the corrected abundance and the selected ICF branch.
 
@@ -1343,7 +1435,7 @@ The `icf` module performs classical PN ionization-correction post-processing aft
 Classical PN ICF helpers, total elemental abundances, abundance ratios, and ADFs.
 ```
 
-### 10.5 chianti_tools.xray
+### 11.6 chianti_tools.xray
 
 The `xray` module provides lightweight utilities for line-window selection, band integration, CHIANTI line coefficients, optional AtomDB/APEC comparisons, and volume-emissivity scaling. These helpers are designed for post-processing and validation rather than replacing a full X-ray plasma-code backend.
 

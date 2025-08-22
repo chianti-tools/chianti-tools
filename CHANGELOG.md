@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.1.93 — 2025-08-22
+
+- Added the first observational emission-line-table workflow in `chianti_tools.obs`.
+- Added `LineTable`, `read_line_table`, `read_cds_line_table`, `select_object`, `parse_line_label`, `make_line_label`, `classify_line`, `get_line_intensity`, and `calc_line_ratio_from_table`.
+- Added support for CDS/VizieR pipe-delimited `table4.dat` style line lists from Danehkar (2021, ApJS, 257, 58).
+- Added blend detection, compact labels such as `O3_5007A`, CHIANTI-style ion names such as `o_iii`, and basic line-kind classification (`CEL`, `RL`, `H`, `unknown`).
+- Added `examples/observational_line_table.py`.
+- Updated README, examples README, Markdown guide, Sphinx guide, and LaTeX guide with observational line-list workflow documentation.
+
+
+## v0.1.92 — 2025-08-21
+
+- Restored the public `SMC` and `LMC` laws to smooth chianti-tools SMC/LMC-style curves.
+- Kept `GAL`, `GAL2`, `CCM`, `JBK`, and `FM` aligned with the pyEQUIB-style public interface where appropriate.
+- Removed the jagged pyEQUIB/IRAF-style SMC/LMC behavior from the public `SMC`/`LMC` laws.
+- Updated `redlaw_x(...)`, tests, examples, and documentation for the revised SMC/LMC behavior.
+
 ## v0.1.91 — 2025-08-20
 
 - Aligned the public reddening-law API with pyEQUIB: `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC`.

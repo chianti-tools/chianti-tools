@@ -1614,6 +1614,109 @@ assumptions. Benchmarks validate line-ratio scale, wavelength matching,
 unit conventions, and bookkeeping; exact equality is not always
 expected.
 
+
+\section{Observational Line Tables}\label{observational-line-tables}
+
+The first observation-table workflow supports real CDS/VizieR emission-line
+lists such as \texttt{table4.dat} from Danehkar (2021, ApJS, 257, 58). The
+reader keeps the original observational information, but it also adds
+analysis-friendly fields such as CHIANTI-style ion names, compact line labels,
+line classifications, and blend flags. The output is a lightweight
+\texttt{LineTable}, which behaves like a list of dictionaries and does not
+require pandas.
+
+\subsection{Reading a CDS/VizieR line table}\label{reading-a-cds-line-table}
+
+Use \texttt{read\_line\_table(..., format="cds")} for the pipe-delimited
+\texttt{table4.dat} file. The parser normalizes columns such as
+\texttt{F(lambda)}, \texttt{I(lambda)}, wavelength, ion label, multiplet,
+lower/upper terms, and statistical weights.
+
+\begin{lstlisting}[language=Python]
+import chianti_tools as ct
+
+tab = ct.read_line_table("table4.dat", format="cds", readme="ReadMe")
+print(len(tab))
+print(tab.object_names[:5])
+\end{lstlisting}
+
+Each row contains original columns and derived columns. For example,
+\texttt{[O III] 5006.84} is converted into \texttt{ion="o\_iii"},
+\texttt{line\_label="O3\_5007A"}, and \texttt{line\_kind="CEL"}.
+Hydrogen rows such as \texttt{H 4} are treated as H I lines and become labels
+such as \texttt{H1\_4861A}.
+
+\subsection{Selecting one object}\label{selecting-one-object}
+
+Large CDS tables often contain many nebulae or several apertures for the same
+nebula. Use \texttt{select\_object(...)} to work on one object before computing
+ratios or abundances.
+
+\begin{lstlisting}[language=Python]
+pb6 = ct.select_object(tab, name="PB 6")
+# or
+pb6 = ct.select_object(tab, png="PNG278.8+04.9")
+\end{lstlisting}
+
+\subsection{Compact line labels}\label{compact-line-labels}
+
+Compact labels make observational tables easier to connect to existing
+CHIANTI-style calculations. The label parser covers common optical and infrared
+line notation.
+
+\begin{lstlisting}[language=Python]
+ct.parse_line_label("O3_5007A")
+ct.parse_line_label("Ne3_15.5um")
+ct.make_line_label("[N II]", 6583.50)
+ct.make_line_label("H 4", 4861.33)
+\end{lstlisting}
+
+\subsection{Line intensities and ratios from tables}\label{line-intensities-and-ratios-from-tables}
+
+The helper \texttt{get\_line\_intensity(...)} extracts one line from a selected
+object using either a compact label or an ion plus wavelength. By default it
+uses the dereddened intensity column and ignores rows marked as blended-only
+entries.
+
+\begin{lstlisting}[language=Python]
+I5007 = ct.get_line_intensity(pb6, "O3_5007A")
+I4363 = ct.get_line_intensity(pb6, ion="o_iii", wavelength=4363)
+\end{lstlisting}
+
+Line ratios can then be computed directly from the table. Wavelength-only
+expressions require an \texttt{ion=} argument, while compact label expressions
+already encode the ion.
+
+\begin{lstlisting}[language=Python]
+ratio_o3 = ct.calc_line_ratio_from_table(
+    pb6,
+    ion="o_iii",
+    wave_ratio="4363/(5007+4959)",
+    value_col="intensity_dered",
+)
+
+ratio_o3_label = ct.calc_line_ratio_from_table(
+    pb6,
+    ratio="O3_4363A/(O3_5007A+O3_4959A)",
+)
+\end{lstlisting}
+
+The resulting ratios can be passed to the existing diagnostic functions, for
+example \texttt{ct.calc\_temperature(...)} or \texttt{ct.calc\_density(...)}.
+
+\subsection{Blend handling}\label{blend-handling}
+
+The CDS table marks blended rows with \texttt{*}. The reader records these rows
+with \texttt{is\_blend=True} and stores \texttt{blend\_parent\_index} when the
+blend belongs to the previous measured line.
+
+\begin{lstlisting}[language=Python]
+for row in pb6:
+    if row["is_blend"]:
+        print(row["line_label"], "is blended with row", row["blend_parent_index"])
+\end{lstlisting}
+
+
 \section{Examples}\label{examples}
 
 \subsection{Basic examples}\label{basic-examples}
