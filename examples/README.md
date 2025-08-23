@@ -39,9 +39,12 @@ python examples/diagnostics_o3.py
 python examples/equib_like_diagnostics.py
 python examples/temperature_density_abundance_examples.py
 python examples/builtin_diagnostics.py
+python examples/benchmark_diagnostic_solvers.py
 ```
 
 `temperature_density_abundance_examples.py` is the main compact workflow.  It shows wavelength-ratio diagnostics, CEL emissivity and abundance calculations, transition matching, emissivity grids, ratio grids, and cross Te--ne diagnostics.
+
+`benchmark_diagnostic_solvers.py` compares the historical grid diagnostic solver with the faster pyEQUIB-style `diag_solver="equib"` search.
 
 `builtin_diagnostics.py` demonstrates named diagnostics and common CEL line-list helpers such as `ct.list_diagnostics()`, `ct.get_diagnostic(...)`, `ct.list_lines(...)`, and `ct.get_line(...)`.
 

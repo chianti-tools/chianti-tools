@@ -61,6 +61,99 @@ def _solve_log_grid(func, lo: float, hi: float, target: float, n_iter: int = 80,
     return float(xs[idx])
 
 
+
+
+def _normalize_diag_solver(diag_solver: str | None = None, solver: str | None = None) -> str:
+    """Normalize diagnostic/root-solver names."""
+
+    if diag_solver is not None and solver is not None and str(diag_solver).lower() != str(solver).lower():
+        raise ValueError("diag_solver and solver were both supplied but do not match.")
+    name = diag_solver if diag_solver is not None else solver
+    name = "grid" if name is None else str(name).lower()
+    aliases = {
+        "default": "grid",
+        "log_grid": "grid",
+        "loggrid": "grid",
+        "old": "grid",
+        "pyneb": "equib",
+        "pyequib": "equib",
+        "coarse": "equib",
+        "coarse_to_fine": "equib",
+    }
+    name = aliases.get(name, name)
+    if name not in {"grid", "equib"}:
+        raise ValueError("Unknown diagnostic solver {!r}; use 'grid' or 'equib'.".format(name))
+    return name
+
+
+def _solve_equib_style(
+    func,
+    lo: float,
+    hi: float,
+    target: float,
+    *,
+    n_sample: int = 4,
+    n_iter: int = 9,
+    guess: float | None = None,
+) -> float:
+    """Fast pyEQUIB-style coarse-to-fine logarithmic bracket search."""
+
+    lo = float(lo)
+    hi = float(hi)
+    target = float(target)
+    if lo <= 0 or hi <= lo:
+        return np.nan
+
+    best_x = np.nan
+    best_abs = np.inf
+    roots: list[float] = []
+    intervals: list[tuple[float, float, float]] = [(lo, hi, np.nan)]
+    ns = max(int(n_sample), 3)
+
+    for _ in range(max(int(n_iter), 1)):
+        new_intervals: list[tuple[float, float, float]] = []
+        for a0, b0, _old in intervals:
+            xs = np.logspace(np.log10(a0), np.log10(b0), ns)
+            ys = []
+            for x in xs:
+                try:
+                    y = float(func(float(x)) - target)
+                except Exception:
+                    y = np.nan
+                ys.append(y)
+                if np.isfinite(y) and abs(y) < best_abs:
+                    best_abs = abs(y)
+                    best_x = float(x)
+            for i in range(len(xs) - 1):
+                y0 = ys[i]
+                y1 = ys[i + 1]
+                if not (np.isfinite(y0) and np.isfinite(y1)):
+                    continue
+                if y0 == 0.0:
+                    roots.append(float(xs[i]))
+                elif y0 * y1 <= 0:
+                    new_intervals.append((float(xs[i]), float(xs[i + 1]), y0))
+        if not new_intervals:
+            break
+        intervals = new_intervals
+
+    if intervals:
+        # Geometric midpoint of all remaining sign-change intervals.
+        roots.extend([(a * b) ** 0.5 for a, b, _ in intervals])
+    if roots:
+        if guess is not None and np.isfinite(guess) and guess > 0:
+            lg = np.log10(float(guess))
+            return float(min(roots, key=lambda r: abs(np.log10(r) - lg)))
+        return float(roots[0])
+    return float(best_x) if np.isfinite(best_x) else np.nan
+
+
+def _solve_diagnostic(func, lo: float, hi: float, target: float, *, guess: float | None, diag_solver: str, n_iter: int = 80) -> float:
+    if diag_solver == "equib":
+        return _solve_equib_style(func, lo, hi, target, guess=guess)
+    return _solve_log_grid(func, lo, hi, target, n_iter=n_iter, guess=guess)
+
+
 def _load_atomic_data(ion_name: str, level_num: int | None = None, root: str | None = None):
     from . import io
     elj = io.read_elj(ion_name, root=root, level_num=level_num)
@@ -88,6 +181,9 @@ def calc_temperature(
     nlevels: int | None = None,
     level_num: int | None = None,
     root: str | None = None,
+    diag_solver: str | None = None,
+    solver: str | None = None,
+    pop_solver: str | None = None,
     return_info: bool = False,
 ) -> float | dict[str, Any]:
     """Solve electron temperature from a line-ratio diagnostic.
@@ -98,6 +194,7 @@ def calc_temperature(
 
     if nlevels is None:
         nlevels = level_num
+    diag_solver_name = _normalize_diag_solver(diag_solver=diag_solver, solver=solver)
 
     if diagnostic is not None:
         from .cel import get_diagnostic
@@ -131,11 +228,11 @@ def calc_temperature(
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
     def f(T):
-        return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+        return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
 
-    value = _solve_log_grid(f, temp_min, temp_max, float(line_flux_ratio), guess=temperature_guess)
+    value = _solve_diagnostic(f, temp_min, temp_max, float(line_flux_ratio), guess=temperature_guess, diag_solver=diag_solver_name)
     if return_info:
-        info: dict[str, Any] = {"value": value, "upper_levels": upper_levels, "lower_levels": lower_levels}
+        info: dict[str, Any] = {"value": value, "upper_levels": upper_levels, "lower_levels": lower_levels, "diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy"}
         if wave_ratio is not None:
             info["wave_ratio"] = wavelength_ratio_match_report(wave_ratio, aij_data, nlevels=nlevels)
         elif upper_wave is not None or lower_wave is not None:
@@ -164,6 +261,9 @@ def calc_density(
     nlevels: int | None = None,
     level_num: int | None = None,
     root: str | None = None,
+    diag_solver: str | None = None,
+    solver: str | None = None,
+    pop_solver: str | None = None,
     return_info: bool = False,
 ) -> float | dict[str, Any]:
     """Solve electron density from a line-ratio diagnostic.
@@ -174,6 +274,7 @@ def calc_density(
 
     if nlevels is None:
         nlevels = level_num
+    diag_solver_name = _normalize_diag_solver(diag_solver=diag_solver, solver=solver)
 
     if diagnostic is not None:
         from .cel import get_diagnostic
@@ -207,11 +308,11 @@ def calc_density(
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
     def f(ne):
-        return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+        return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
 
-    value = _solve_log_grid(f, dens_min, dens_max, float(line_flux_ratio), guess=density_guess)
+    value = _solve_diagnostic(f, dens_min, dens_max, float(line_flux_ratio), guess=density_guess, diag_solver=diag_solver_name)
     if return_info:
-        info: dict[str, Any] = {"value": value, "upper_levels": upper_levels, "lower_levels": lower_levels}
+        info: dict[str, Any] = {"value": value, "upper_levels": upper_levels, "lower_levels": lower_levels, "diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy"}
         if wave_ratio is not None:
             info["wave_ratio"] = wavelength_ratio_match_report(wave_ratio, aij_data, nlevels=nlevels)
         elif upper_wave is not None or lower_wave is not None:
@@ -288,6 +389,9 @@ def calc_cross_temden(
     dens_max: float = 1.0e8,
     max_iter: int = 20,
     tol: float = 1.0e-3,
+    diag_solver: str | None = None,
+    solver: str | None = None,
+    pop_solver: str | None = None,
     return_info: bool = False,
 ) -> tuple[float, float] | dict[str, Any]:
     """Iteratively solve a coupled temperature-density diagnostic pair.
@@ -302,6 +406,8 @@ def calc_cross_temden(
     Wavelength ratios use the chianti-tools expression syntax, for example
     ``"5755/6548"``, ``"4363/(5007+4959)"``, and ``"6731/6716"``.
     """
+
+    diag_solver_name = _normalize_diag_solver(diag_solver=diag_solver, solver=solver)
 
     if temp_level_num is None:
         temp_level_num = level_num
@@ -330,6 +436,8 @@ def calc_cross_temden(
             temp_min=temp_min,
             temp_max=temp_max,
             temperature_guess=T,
+            diag_solver=diag_solver_name,
+            pop_solver=pop_solver,
         ))
         new_ne = float(calc_density(
             line_flux_ratio=float(dens_ratio),
@@ -343,6 +451,8 @@ def calc_cross_temden(
             dens_min=dens_min,
             dens_max=dens_max,
             density_guess=ne,
+            diag_solver=diag_solver_name,
+            pop_solver=pop_solver,
         ))
         dT = abs(new_T - T) / max(abs(T), 1.0)
         dne = abs(new_ne - ne) / max(abs(ne), 1.0)
@@ -358,6 +468,8 @@ def calc_cross_temden(
             "density": ne,
             "converged": converged,
             "iterations": len(history),
+            "diag_solver": diag_solver_name,
+            "pop_solver": pop_solver or "numpy",
             "history": history,
             "temperature_levels": {"upper_levels": temp_upper, "lower_levels": temp_lower},
             "density_levels": {"upper_levels": dens_upper, "lower_levels": dens_lower},

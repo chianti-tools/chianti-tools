@@ -85,6 +85,21 @@ def collisional_rate_matrix(
     return C
 
 
+def _normalize_population_solver(solver: str | None = None) -> str:
+    """Return the normalized population-solver backend name."""
+
+    name = "numpy" if solver is None else str(solver).lower()
+    if name in {"numpy", "python", "auto"}:
+        return "numpy"
+    if name in {"cpp", "c++"}:
+        raise ImportError(
+            "pop_solver='cpp' is not available yet. Use pop_solver='numpy' or "
+            "pop_solver='auto'. The C++ shared-library backend is planned as an "
+            "optional acceleration layer."
+        )
+    raise ValueError("Unknown population solver {!r}; use 'numpy', 'auto', or later 'cpp'.".format(solver))
+
+
 def _calc_populations_from_data(
     temperature: float,
     density: float,
@@ -92,8 +107,11 @@ def _calc_populations_from_data(
     omij_data: dict[str, Any],
     aij_data: dict[str, Any],
     nlevels: int | None = None,
+    solver: str | None = None,
 ) -> np.ndarray:
     """Solve statistical-equilibrium populations for one ion."""
+
+    _normalize_population_solver(solver)
 
     n = int(nlevels or _nlevels(elj_data, aij_data))
     A_lower_upper = np.asarray(aij_data["aij"], dtype=float)[:n, :n]
@@ -175,6 +193,8 @@ def calc_populations(
     nlevels: int | None = None,
     level_num: int | None = None,
     root: str | None = None,
+    solver: str | None = None,
+    pop_solver: str | None = None,
 ) -> np.ndarray:
     """Solve statistical-equilibrium populations.
 
@@ -185,10 +205,16 @@ def calc_populations(
     ``calc_populations(10000.0, 1000.0, elj, omij, aij)``
 
     ``calc_populations("s_ii", temperature=10000.0, density=1000.0, level_num=5)``
+
+    ``solver`` and ``pop_solver`` are aliases for the population backend.  The
+    current implemented backend is ``"numpy"``; ``"auto"`` also falls back to
+    NumPy.  ``"cpp"`` is reserved for the future optional shared-library
+    backend and raises a clear error until that backend is installed.
     """
 
     if nlevels is None:
         nlevels = level_num
+    backend = pop_solver if pop_solver is not None else solver
 
     # Ion-name style
     if isinstance(ion_or_temperature, str):
@@ -196,19 +222,19 @@ def calc_populations(
             raise ValueError("Use calc_populations('s_ii', temperature=..., density=...).")
         if elj_data is None or omij_data is None or aij_data is None:
             elj_data, omij_data, aij_data = _load_atomic_data_for_solver(ion_or_temperature, level_num=nlevels, root=root)
-        return _calc_populations_from_data(float(temperature), float(density), elj_data, omij_data, aij_data, nlevels=nlevels)
+        return _calc_populations_from_data(float(temperature), float(density), elj_data, omij_data, aij_data, nlevels=nlevels, solver=backend)
 
     # Old positional style: calc_populations(T, ne, elj, omij, aij)
     if ion_or_temperature is not None and not isinstance(ion_or_temperature, str):
         if isinstance(density, dict) and isinstance(elj_data, dict) and isinstance(omij_data, dict):
-            return _calc_populations_from_data(float(ion_or_temperature), float(temperature), density, elj_data, omij_data, nlevels=nlevels)
+            return _calc_populations_from_data(float(ion_or_temperature), float(temperature), density, elj_data, omij_data, nlevels=nlevels, solver=backend)
         if temperature is not None and density is not None and elj_data is not None and omij_data is not None and aij_data is not None:
-            return _calc_populations_from_data(float(ion_or_temperature), float(temperature), density, elj_data, omij_data, nlevels=nlevels)
+            return _calc_populations_from_data(float(ion_or_temperature), float(temperature), density, elj_data, omij_data, nlevels=nlevels, solver=backend)
 
     # Keyword explicit-data style
     if temperature is None or density is None or elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("temperature, density, elj_data, omij_data, and aij_data are required.")
-    return _calc_populations_from_data(float(temperature), float(density), elj_data, omij_data, aij_data, nlevels=nlevels)
+    return _calc_populations_from_data(float(temperature), float(density), elj_data, omij_data, aij_data, nlevels=nlevels, solver=backend)
 
 
 def calc_crit_density(

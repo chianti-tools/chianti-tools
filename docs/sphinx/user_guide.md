@@ -343,6 +343,24 @@ ne = ct.calc_density(
 )
 ```
 
+For faster exploratory work, temperature and density diagnostics accept a
+pyEQUIB-style coarse-to-fine root search through `diag_solver="equib"`.  The
+older robust logarithmic-grid search remains available as `diag_solver="grid"`.
+The `solver="equib"` keyword is also accepted as an alias for `diag_solver`.  The
+population backend is controlled separately with `pop_solver`; in v0.1.94 the
+implemented backend is `"numpy"`, while `"auto"` falls back to NumPy and
+`"cpp"` is reserved for a future optional shared-library backend.
+
+```python
+Te_fast = ct.calc_temperature(
+    diagnostic="[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+    diag_solver="equib",
+    pop_solver="numpy",
+)
+```
+
 ### 3.8 Temperature diagnostics
 
 Temperature diagnostics solve for `Te` at a fixed density by matching an observed

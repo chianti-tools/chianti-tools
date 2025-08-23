@@ -337,6 +337,26 @@ opp = ct.calc_abundance(
 )
 \end{lstlisting}
 
+For faster exploratory work, temperature and density diagnostics accept a
+pyEQUIB-style coarse-to-fine root search through
+\texttt{diag\_solver="equib"}. The older robust logarithmic-grid search
+remains available as \texttt{diag\_solver="grid"}. The
+\texttt{solver="equib"} keyword is also accepted as an alias for
+\texttt{diag\_solver}. The population backend is controlled separately with
+\texttt{pop\_solver}; in v0.1.94 the implemented backend is
+\texttt{"numpy"}, while \texttt{"auto"} falls back to NumPy and
+\texttt{"cpp"} is reserved for a future optional shared-library backend.
+
+\begin{lstlisting}[language=Python]
+Te_fast = ct.calc_temperature(
+    diagnostic="[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+    diag_solver="equib",
+    pop_solver="numpy",
+)
+\end{lstlisting}
+
 \section{Collisionally Excited Lines:
 CELs}\label{collisionally-excited-lines-cels}
 

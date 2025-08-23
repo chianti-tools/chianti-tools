@@ -268,6 +268,7 @@ def _calc_emissivity_from_data(
     aij_data: dict[str, Any],
     nlevels: int | None = None,
     level_num: int | None = None,
+    pop_solver: str | None = None,
 ) -> float:
     """Return line emissivity coefficient per ion per electron.
 
@@ -278,7 +279,7 @@ def _calc_emissivity_from_data(
     if nlevels is None:
         nlevels = level_num
     pairs = levels_to_pairs(atomic_levels)
-    pop = calc_populations(temperature, density, elj_data, omij_data, aij_data, nlevels=nlevels)
+    pop = calc_populations(temperature, density, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
     A = np.asarray(aij_data["aij"], dtype=float)
     total = 0.0
     for lower, upper in pairs:
@@ -339,29 +340,29 @@ def line_ratio(
     aij_data: dict[str, Any],
     nlevels: int | None = None,
     level_num: int | None = None,
+    pop_solver: str | None = None,
 ) -> float:
-    """Return emissivity ratio between two transition groups."""
+    """Return emissivity ratio between two transition groups.
+
+    The statistical-equilibrium system is solved once and the same population
+    vector is reused for numerator and denominator.  This is much faster than
+    evaluating two independent emissivities during temperature/density root
+    searches.
+    """
 
     if nlevels is None:
         nlevels = level_num
-    num = calc_emissivity(
-        temperature=temperature,
-        density=density,
-        atomic_levels=upper_levels,
-        elj_data=elj_data,
-        omij_data=omij_data,
-        aij_data=aij_data,
+    pop = calc_populations(
+        temperature,
+        density,
+        elj_data,
+        omij_data,
+        aij_data,
         nlevels=nlevels,
+        pop_solver=pop_solver,
     )
-    den = calc_emissivity(
-        temperature=temperature,
-        density=density,
-        atomic_levels=lower_levels,
-        elj_data=elj_data,
-        omij_data=omij_data,
-        aij_data=aij_data,
-        nlevels=nlevels,
-    )
+    num = _emissivity_from_pop(pop, float(density), upper_levels, elj_data, aij_data)
+    den = _emissivity_from_pop(pop, float(density), lower_levels, elj_data, aij_data)
     return num / den if den > 0 else np.nan
 
 
@@ -492,6 +493,7 @@ def calc_emissivity_grid(
     level_num: int | None = None,
     nlevels: int | None = None,
     root: str | None = None,
+    pop_solver: str | None = None,
     return_info: bool = False,
 ) -> np.ndarray | dict[str, Any]:
     """Return a temperature-density grid of CEL emissivity coefficients.
@@ -515,7 +517,7 @@ def calc_emissivity_grid(
     grid = np.empty((temps.size, dens.size), dtype=float)
     for i, T in enumerate(temps):
         for j, ne in enumerate(dens):
-            grid[i, j] = _calc_emissivity_from_data(float(T), float(ne), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+            grid[i, j] = _calc_emissivity_from_data(float(T), float(ne), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
     if return_info:
         return {
             "value": grid,
@@ -540,6 +542,7 @@ def calc_ratio_grid(
     level_num: int | None = None,
     nlevels: int | None = None,
     root: str | None = None,
+    pop_solver: str | None = None,
     return_info: bool = False,
 ) -> np.ndarray | dict[str, Any]:
     """Return a temperature-density grid for a CEL line-ratio diagnostic.
@@ -576,7 +579,7 @@ def calc_ratio_grid(
     # makes diagnostic plots noticeably faster.
     for i, T in enumerate(temps):
         for j, ne in enumerate(dens):
-            pop = calc_populations(float(T), float(ne), elj_data, omij_data, aij_data, nlevels=nlevels)
+            pop = calc_populations(float(T), float(ne), elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
             num = _emissivity_from_pop(pop, float(ne), upper_levels, elj_data, aij_data)
             den = _emissivity_from_pop(pop, float(ne), lower_levels, elj_data, aij_data)
             grid[i, j] = num / den if den > 0 else np.nan
@@ -603,6 +606,7 @@ def calc_emissivity(
     nlevels: int | None = None,
     level_num: int | None = None,
     root: str | None = None,
+    pop_solver: str | None = None,
     return_info: bool = False,
 ) -> float | dict[str, Any]:
     """Return line emissivity coefficient per ion per electron.
@@ -632,7 +636,7 @@ def calc_emissivity(
         if atomic_levels is None and wave is not None:
             match_info = match_wavelengths_in_aij(wave, aij_data, nlevels=nlevels)
             atomic_levels = ",".join(f"{m['level1']},{m['level2']}" for m in match_info) + ("/" if match_info else "")
-        value = _calc_emissivity_from_data(float(temperature), float(density), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+        value = _calc_emissivity_from_data(float(temperature), float(density), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
         if return_info:
             return {"value": value, "atomic_levels": atomic_levels, "matches": match_info or []}
         return value
@@ -652,7 +656,7 @@ def calc_emissivity(
         atomic_levels = ",".join(f"{m['level1']},{m['level2']}" for m in match_info) + ("/" if match_info else "")
     if temperature is None or density is None or atomic_levels is None or elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("temperature, density, atomic_levels or wave, elj_data, omij_data, and aij_data are required.")
-    value = _calc_emissivity_from_data(float(temperature), float(density), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels)
+    value = _calc_emissivity_from_data(float(temperature), float(density), atomic_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
     if return_info:
         return {"value": value, "atomic_levels": atomic_levels, "matches": match_info or []}
     return value
