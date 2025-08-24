@@ -86,46 +86,35 @@ def collisional_rate_matrix(
 
 
 def _normalize_population_solver(solver: str | None = None) -> str:
-    """Return the normalized population-solver backend name."""
+    """Return the normalized population-solver backend name.
+
+    ``auto`` uses the optional C++ shared library when it is available and
+    otherwise falls back to NumPy.  ``cpp`` requires the shared library and
+    raises a clear error if it has not been built or cannot be loaded.
+    """
 
     name = "numpy" if solver is None else str(solver).lower()
-    if name in {"numpy", "python", "auto"}:
+    if name in {"numpy", "python"}:
         return "numpy"
     if name in {"cpp", "c++"}:
-        raise ImportError(
-            "pop_solver='cpp' is not available yet. Use pop_solver='numpy' or "
-            "pop_solver='auto'. The C++ shared-library backend is planned as an "
-            "optional acceleration layer."
-        )
-    raise ValueError("Unknown population solver {!r}; use 'numpy', 'auto', or later 'cpp'.".format(solver))
+        from . import cpp_backend
+        cpp_backend.load_library()
+        return "cpp"
+    if name == "auto":
+        try:
+            from . import cpp_backend
+            cpp_backend.load_library()
+            return "cpp"
+        except Exception:
+            return "numpy"
+    raise ValueError("Unknown population solver {!r}; use 'numpy', 'auto', or 'cpp'.".format(solver))
 
 
-def _calc_populations_from_data(
-    temperature: float,
-    density: float,
-    elj_data: dict[str, Any],
-    omij_data: dict[str, Any],
-    aij_data: dict[str, Any],
-    nlevels: int | None = None,
-    solver: str | None = None,
-) -> np.ndarray:
-    """Solve statistical-equilibrium populations for one ion."""
+def _solve_populations_numpy_from_rates(rate_matrix: np.ndarray) -> np.ndarray:
+    """Solve statistical equilibrium from a zero-based rate matrix using NumPy."""
 
-    _normalize_population_solver(solver)
-
-    n = int(nlevels or _nlevels(elj_data, aij_data))
-    A_lower_upper = np.asarray(aij_data["aij"], dtype=float)[:n, :n]
-    R = np.zeros((n, n), dtype=float)
-
-    # Radiative decay upper -> lower. aij[lower-1, upper-1].
-    for lower in range(n):
-        for upper in range(n):
-            aval = A_lower_upper[lower, upper]
-            if aval > 0:
-                R[upper, lower] += aval
-
-    R += collisional_rate_matrix(temperature, density, elj_data, omij_data, nlevels=n)
-
+    R = np.asarray(rate_matrix, dtype=float)
+    n = int(R.shape[0])
     M = np.zeros((n, n), dtype=float)
     b = np.zeros(n, dtype=float)
     for i in range(n):
@@ -141,12 +130,62 @@ def _calc_populations_from_data(
     except np.linalg.LinAlgError:
         pop = np.zeros(n, dtype=float)
         pop[0] = 1.0
-    pop = np.where(np.isfinite(pop), pop, 0.0)
-    pop = np.maximum(pop, 0.0)
-    s = pop.sum()
+    return _clean_population(pop)
+
+
+def _clean_population(pop: np.ndarray) -> np.ndarray:
+    """Return finite, non-negative, normalized populations."""
+
+    out = np.asarray(pop, dtype=float)
+    out = np.where(np.isfinite(out), out, 0.0)
+    out = np.maximum(out, 0.0)
+    s = float(out.sum())
     if s > 0:
-        pop /= s
-    return pop
+        out = out / s
+    return out
+
+
+def _solve_populations_from_rates(rate_matrix: np.ndarray, solver: str | None = None) -> np.ndarray:
+    """Solve populations from a zero-based rate matrix with the requested backend."""
+
+    backend = _normalize_population_solver(solver)
+    if backend == "cpp":
+        from . import cpp_backend
+        try:
+            return _clean_population(cpp_backend.solve_populations_from_rates(rate_matrix))
+        except RuntimeError:
+            # Match the robustness of the NumPy path for singular or
+            # ill-conditioned systems by falling back to the established NumPy
+            # behavior.  Missing-library errors are raised earlier by
+            # _normalize_population_solver for explicit ``cpp`` requests.
+            return _solve_populations_numpy_from_rates(rate_matrix)
+    return _solve_populations_numpy_from_rates(rate_matrix)
+
+
+def _calc_populations_from_data(
+    temperature: float,
+    density: float,
+    elj_data: dict[str, Any],
+    omij_data: dict[str, Any],
+    aij_data: dict[str, Any],
+    nlevels: int | None = None,
+    solver: str | None = None,
+) -> np.ndarray:
+    """Solve statistical-equilibrium populations for one ion."""
+
+    n = int(nlevels or _nlevels(elj_data, aij_data))
+    A_lower_upper = np.asarray(aij_data["aij"], dtype=float)[:n, :n]
+    R = np.zeros((n, n), dtype=float)
+
+    # Radiative decay upper -> lower. aij[lower-1, upper-1].
+    for lower in range(n):
+        for upper in range(n):
+            aval = A_lower_upper[lower, upper]
+            if aval > 0:
+                R[upper, lower] += aval
+
+    R += collisional_rate_matrix(temperature, density, elj_data, omij_data, nlevels=n)
+    return _solve_populations_from_rates(R, solver=solver)
 
 
 def _calc_crit_density_from_data(
@@ -206,10 +245,11 @@ def calc_populations(
 
     ``calc_populations("s_ii", temperature=10000.0, density=1000.0, level_num=5)``
 
-    ``solver`` and ``pop_solver`` are aliases for the population backend.  The
-    current implemented backend is ``"numpy"``; ``"auto"`` also falls back to
-    NumPy.  ``"cpp"`` is reserved for the future optional shared-library
-    backend and raises a clear error until that backend is installed.
+    ``solver`` and ``pop_solver`` are aliases for the population backend.
+    Supported values are ``"numpy"``, ``"auto"``, and ``"cpp"``.  ``"auto"``
+    uses the optional C++ shared library when it is available and otherwise
+    falls back to NumPy.  ``"cpp"`` requires the shared library and raises a
+    clear error if it has not been built.
     """
 
     if nlevels is None:

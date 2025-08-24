@@ -69,12 +69,13 @@ def test_population_solver_auto_matches_numpy():
     assert np.allclose(p_numpy, p_auto)
 
 
-def test_population_solver_cpp_placeholder_is_clear():
+def test_population_solver_cpp_or_auto_is_clear():
     try:
         elj = io.read_elj("o_iii", level_num=5)
         aij = io.read_aij("o_iii", level_num=5)
         omij = io.read_omij("o_iii", level_num=5)
     except (FileNotFoundError, ValueError):
         pytest.skip("CHIANTI O III test data not available")
-    with pytest.raises(ImportError, match="cpp"):
-        calc_populations(10000.0, 1000.0, elj, omij, aij, nlevels=5, pop_solver="cpp")
+    pop_auto = calc_populations(10000.0, 1000.0, elj, omij, aij, nlevels=5, pop_solver="auto")
+    pop_numpy = calc_populations(10000.0, 1000.0, elj, omij, aij, nlevels=5, pop_solver="numpy")
+    assert np.allclose(pop_auto, pop_numpy, rtol=1e-10, atol=1e-12)

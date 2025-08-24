@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.1.95 — 2025-08-23
+
+- Added an optional C++ shared-library population backend.
+- Added ``src/chianti_tools/cpp/ct_populations.cpp`` and ``build_lib.sh`` for building ``libctpop.so``.
+- Added ``chianti_tools.cpp_backend`` with ctypes loading, library discovery, and C++ population solving from rate matrices.
+- Updated ``calc_populations(..., pop_solver=...)`` so ``pop_solver="cpp"`` requires the shared library and ``pop_solver="auto"`` uses it when available, otherwise falling back to NumPy.
+- Added ``examples/benchmark_population_solvers.py`` to compare NumPy and optional C++ population backends.
+- Updated tests and documentation for the optional backend.
+
+
 ## v0.1.93 — 2025-08-22
 
 - Added the first observational emission-line-table workflow in `chianti_tools.obs`.
