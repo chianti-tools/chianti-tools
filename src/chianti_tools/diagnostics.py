@@ -6,8 +6,11 @@ from typing import Any, Sequence
 
 import numpy as np
 
+from .atom import levels_to_pairs
+
 from .emissivity import (
     calc_emissivity,
+    wavelength_for_pair,
     line_ratio,
     wavelength_for_pair,
     levels_from_wavelengths,
@@ -16,7 +19,7 @@ from .emissivity import (
     match_wavelengths_in_aij,
     match_wave_ratio,
 )
-from .solver import HC_ERG_A, calc_crit_density, calc_populations
+from .solver import HC_ERG_A, calc_crit_density, calc_populations, collisional_rate_matrix
 
 
 def _solve_log_grid(func, lo: float, hi: float, target: float, n_iter: int = 80, guess: float | None = None) -> float:
@@ -81,8 +84,8 @@ def _normalize_diag_solver(diag_solver: str | None = None, solver: str | None = 
         "coarse_to_fine": "equib",
     }
     name = aliases.get(name, name)
-    if name not in {"grid", "equib"}:
-        raise ValueError("Unknown diagnostic solver {!r}; use 'grid' or 'equib'.".format(name))
+    if name not in {"grid", "equib", "cpp"}:
+        raise ValueError("Unknown diagnostic solver {!r}; use 'grid', 'equib', or 'cpp'.".format(name))
     return name
 
 
@@ -149,7 +152,7 @@ def _solve_equib_style(
 
 
 def _solve_diagnostic(func, lo: float, hi: float, target: float, *, guess: float | None, diag_solver: str, n_iter: int = 80) -> float:
-    if diag_solver == "equib":
+    if diag_solver in {"equib", "cpp"}:
         return _solve_equib_style(func, lo, hi, target, guess=guess)
     return _solve_log_grid(func, lo, hi, target, n_iter=n_iter, guess=guess)
 
@@ -160,6 +163,84 @@ def _load_atomic_data(ion_name: str, level_num: int | None = None, root: str | N
     aij = io.read_aij(ion_name, root=root, level_num=level_num)
     omij = io.read_omij(ion_name, root=root, level_num=level_num)
     return elj, omij, aij
+
+
+def _radiative_rate_matrix(aij_data: dict[str, Any], nlevels: int | None = None) -> np.ndarray:
+    """Return density-independent radiative rates as a zero-based rate matrix."""
+
+    A_lower_upper = np.asarray(aij_data["aij"], dtype=float)
+    n = int(nlevels or A_lower_upper.shape[0])
+    A_lower_upper = A_lower_upper[:n, :n]
+    R = np.zeros((n, n), dtype=float)
+    for lower in range(n):
+        for upper in range(n):
+            aval = float(A_lower_upper[lower, upper])
+            if aval > 0.0:
+                R[upper, lower] += aval
+    return R
+
+
+def _line_weight_vector(
+    levels: str | Sequence[int],
+    elj_data: dict[str, Any],
+    aij_data: dict[str, Any],
+    nlevels: int | None = None,
+) -> np.ndarray:
+    """Return per-level emissivity weights for a transition group."""
+
+    A = np.asarray(aij_data["aij"], dtype=float)
+    n = int(nlevels or A.shape[0])
+    coeff = np.zeros(n, dtype=float)
+    for lower, upper in levels_to_pairs(levels):
+        if lower < 1 or upper < 1 or lower > A.shape[0] or upper > A.shape[1] or upper > n:
+            continue
+        aval = float(A[lower - 1, upper - 1])
+        if aval <= 0.0:
+            continue
+        wave = wavelength_for_pair(aij_data, lower, upper)
+        if not np.isfinite(wave) or wave <= 0.0:
+            e = np.asarray(elj_data["ej"], dtype=float)
+            de = float(e[upper - 1] - e[lower - 1])
+            wave = 1.0e8 / de if de > 0 else np.nan
+        if np.isfinite(wave) and wave > 0.0:
+            coeff[upper - 1] += aval * HC_ERG_A / wave
+    return coeff
+
+
+def _solve_density_cpp(
+    *,
+    temperature: float,
+    target_ratio: float,
+    upper_levels: str | Sequence[int],
+    lower_levels: str | Sequence[int],
+    elj_data: dict[str, Any],
+    omij_data: dict[str, Any],
+    aij_data: dict[str, Any],
+    nlevels: int | None,
+    dens_min: float,
+    dens_max: float,
+    density_guess: float | None,
+) -> float:
+    """Solve a density diagnostic with the optional C++ coarse-to-fine loop."""
+
+    from . import cpp_backend
+
+    n = int(nlevels or np.asarray(aij_data["aij"]).shape[0])
+    radiative = _radiative_rate_matrix(aij_data, nlevels=n)
+    coll_per_density = collisional_rate_matrix(float(temperature), 1.0, elj_data, omij_data, nlevels=n)
+    numerator = _line_weight_vector(upper_levels, elj_data, aij_data, nlevels=n)
+    denominator = _line_weight_vector(lower_levels, elj_data, aij_data, nlevels=n)
+    value, _ratio = cpp_backend.solve_density_equib(
+        radiative,
+        coll_per_density,
+        numerator,
+        denominator,
+        float(target_ratio),
+        float(dens_min),
+        float(dens_max),
+        density_guess=1000.0 if density_guess is None else float(density_guess),
+    )
+    return float(value)
 
 
 def calc_temperature(
@@ -307,10 +388,32 @@ def calc_density(
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
-    def f(ne):
-        return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
+    if diag_solver_name == "cpp":
+        try:
+            value = _solve_density_cpp(
+                temperature=float(temperature),
+                target_ratio=float(line_flux_ratio),
+                upper_levels=upper_levels,
+                lower_levels=lower_levels,
+                elj_data=elj_data,
+                omij_data=omij_data,
+                aij_data=aij_data,
+                nlevels=nlevels,
+                dens_min=dens_min,
+                dens_max=dens_max,
+                density_guess=density_guess,
+            )
+        except Exception:
+            if str(pop_solver).lower() == "cpp":
+                raise
+            def f(ne):
+                return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
+            value = _solve_diagnostic(f, dens_min, dens_max, float(line_flux_ratio), guess=density_guess, diag_solver="equib")
+    else:
+        def f(ne):
+            return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
 
-    value = _solve_diagnostic(f, dens_min, dens_max, float(line_flux_ratio), guess=density_guess, diag_solver=diag_solver_name)
+        value = _solve_diagnostic(f, dens_min, dens_max, float(line_flux_ratio), guess=density_guess, diag_solver=diag_solver_name)
     if return_info:
         info: dict[str, Any] = {"value": value, "upper_levels": upper_levels, "lower_levels": lower_levels, "diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy"}
         if wave_ratio is not None:

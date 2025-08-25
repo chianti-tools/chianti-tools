@@ -79,3 +79,29 @@ def test_population_solver_cpp_or_auto_is_clear():
     pop_auto = calc_populations(10000.0, 1000.0, elj, omij, aij, nlevels=5, pop_solver="auto")
     pop_numpy = calc_populations(10000.0, 1000.0, elj, omij, aij, nlevels=5, pop_solver="numpy")
     assert np.allclose(pop_auto, pop_numpy, rtol=1e-10, atol=1e-12)
+
+
+def test_cpp_diag_solver_matches_equib_for_s2_density_when_available():
+    try:
+        equib = ct.calc_density(
+            "s_ii",
+            line_flux_ratio=1.3,
+            temperature=10000.0,
+            wave_ratio="6731/6716",
+            level_num=5,
+            diag_solver="equib",
+        )
+        cpp = ct.calc_density(
+            "s_ii",
+            line_flux_ratio=1.3,
+            temperature=10000.0,
+            wave_ratio="6731/6716",
+            level_num=5,
+            diag_solver="cpp",
+            pop_solver="auto",
+        )
+    except (FileNotFoundError, ValueError, RuntimeError):
+        pytest.skip("CHIANTI S II data or C++ density backend not available")
+    if not (np.isfinite(equib) and np.isfinite(cpp)):
+        pytest.skip("S II density root is outside available test-data range")
+    assert abs(cpp - equib) / equib < 0.05

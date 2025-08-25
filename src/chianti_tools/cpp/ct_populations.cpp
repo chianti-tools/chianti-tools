@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <vector>
+#include <limits>
 
 extern "C" {
 
@@ -112,6 +113,157 @@ int ct_solve_populations_from_rates(int nlevel, const double* rates, double* pop
     for (int i = 0; i < n; ++i) {
         populations[static_cast<std::size_t>(i)] /= sum;
     }
+    return 0;
+}
+
+
+static double ct_eval_density_ratio(
+    int n,
+    const double* radiative_rates,
+    const double* collisional_rates_per_density,
+    const double* numerator_coeff,
+    const double* denominator_coeff,
+    double density,
+    int* status_out
+) {
+    std::vector<double> rates(static_cast<std::size_t>(n) * static_cast<std::size_t>(n), 0.0);
+    std::vector<double> pop(static_cast<std::size_t>(n), 0.0);
+    for (int i = 0; i < n * n; ++i) {
+        rates[static_cast<std::size_t>(i)] = radiative_rates[static_cast<std::size_t>(i)]
+                                      + density * collisional_rates_per_density[static_cast<std::size_t>(i)];
+    }
+    const int status = ct_solve_populations_from_rates(n, rates.data(), pop.data());
+    if (status_out != nullptr) {
+        *status_out = status;
+    }
+    if (status != 0) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    double num = 0.0;
+    double den = 0.0;
+    for (int i = 0; i < n; ++i) {
+        num += pop[static_cast<std::size_t>(i)] * numerator_coeff[static_cast<std::size_t>(i)];
+        den += pop[static_cast<std::size_t>(i)] * denominator_coeff[static_cast<std::size_t>(i)];
+    }
+    if (!(den > 0.0) || !std::isfinite(num) || !std::isfinite(den)) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    return num / den;
+}
+
+// Fast density diagnostic solve for fixed temperature.
+// radiative_rates[i,j] is the density-independent radiative transition rate.
+// collisional_rates_per_density[i,j] is the collisional transition rate at ne=1.
+// numerator_coeff/denominator_coeff are per-upper-level line-emissivity weights;
+// the ratio is dot(pop, numerator_coeff) / dot(pop, denominator_coeff).
+int ct_solve_density_equib(
+    int nlevel,
+    const double* radiative_rates,
+    const double* collisional_rates_per_density,
+    const double* numerator_coeff,
+    const double* denominator_coeff,
+    double target_ratio,
+    double density_min,
+    double density_max,
+    double density_guess,
+    int n_sample,
+    int n_iter,
+    double* out_density,
+    double* out_ratio
+) {
+    if (nlevel <= 0 || radiative_rates == nullptr || collisional_rates_per_density == nullptr ||
+        numerator_coeff == nullptr || denominator_coeff == nullptr || out_density == nullptr || out_ratio == nullptr ||
+        !(density_min > 0.0) || !(density_max > density_min) || !(target_ratio > 0.0)) {
+        return 1;
+    }
+    const int n = nlevel;
+    const int ns = std::max(3, n_sample);
+    const int nit = std::max(1, n_iter);
+
+    struct Interval { double a; double b; };
+    std::vector<Interval> intervals;
+    intervals.push_back({density_min, density_max});
+    std::vector<double> roots;
+    double best_x = std::numeric_limits<double>::quiet_NaN();
+    double best_abs = std::numeric_limits<double>::infinity();
+
+    for (int it = 0; it < nit; ++it) {
+        std::vector<Interval> new_intervals;
+        for (const auto& interval : intervals) {
+            std::vector<double> xs(static_cast<std::size_t>(ns));
+            std::vector<double> ys(static_cast<std::size_t>(ns));
+            const double loga = std::log10(interval.a);
+            const double logb = std::log10(interval.b);
+            for (int k = 0; k < ns; ++k) {
+                const double frac = (ns == 1) ? 0.0 : static_cast<double>(k) / static_cast<double>(ns - 1);
+                xs[static_cast<std::size_t>(k)] = std::pow(10.0, loga + frac * (logb - loga));
+                int status = 0;
+                const double ratio = ct_eval_density_ratio(n, radiative_rates, collisional_rates_per_density,
+                                                           numerator_coeff, denominator_coeff, xs[static_cast<std::size_t>(k)], &status);
+                const double y = ratio - target_ratio;
+                ys[static_cast<std::size_t>(k)] = y;
+                if (status == 0 && std::isfinite(y)) {
+                    const double ay = std::fabs(y);
+                    if (ay < best_abs) {
+                        best_abs = ay;
+                        best_x = xs[static_cast<std::size_t>(k)];
+                    }
+                }
+            }
+            for (int k = 0; k < ns - 1; ++k) {
+                const double y0 = ys[static_cast<std::size_t>(k)];
+                const double y1 = ys[static_cast<std::size_t>(k + 1)];
+                if (!(std::isfinite(y0) && std::isfinite(y1))) {
+                    continue;
+                }
+                if (y0 == 0.0) {
+                    roots.push_back(xs[static_cast<std::size_t>(k)]);
+                } else if (y0 * y1 <= 0.0) {
+                    new_intervals.push_back({xs[static_cast<std::size_t>(k)], xs[static_cast<std::size_t>(k + 1)]});
+                }
+            }
+        }
+        if (new_intervals.empty()) {
+            break;
+        }
+        intervals.swap(new_intervals);
+    }
+
+    for (const auto& interval : intervals) {
+        roots.push_back(std::sqrt(interval.a * interval.b));
+    }
+
+    double chosen = std::numeric_limits<double>::quiet_NaN();
+    if (!roots.empty()) {
+        if (density_guess > 0.0 && std::isfinite(density_guess)) {
+            const double lg = std::log10(density_guess);
+            double best_dist = std::numeric_limits<double>::infinity();
+            for (double r : roots) {
+                if (!(r > 0.0) || !std::isfinite(r)) continue;
+                const double dist = std::fabs(std::log10(r) - lg);
+                if (dist < best_dist) {
+                    best_dist = dist;
+                    chosen = r;
+                }
+            }
+        }
+        if (!(chosen > 0.0) || !std::isfinite(chosen)) {
+            chosen = roots.front();
+        }
+    } else {
+        chosen = best_x;
+    }
+    if (!(chosen > 0.0) || !std::isfinite(chosen)) {
+        return 2;
+    }
+    int status = 0;
+    const double final_ratio = ct_eval_density_ratio(n, radiative_rates, collisional_rates_per_density,
+                                                     numerator_coeff, denominator_coeff, chosen, &status);
+    if (status != 0 || !std::isfinite(final_ratio)) {
+        return 3;
+    }
+    *out_density = chosen;
+    *out_ratio = final_ratio;
     return 0;
 }
 

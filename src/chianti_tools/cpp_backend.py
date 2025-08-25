@@ -73,6 +73,23 @@ def load_library():
             np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED", "WRITEABLE")),
         ]
         lib.ct_solve_populations_from_rates.restype = ctypes.c_int
+        if hasattr(lib, "ct_solve_density_equib"):
+            lib.ct_solve_density_equib.argtypes = [
+                ctypes.c_int,
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=2, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=2, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.POINTER(ctypes.c_double),
+                ctypes.POINTER(ctypes.c_double),
+            ]
+            lib.ct_solve_density_equib.restype = ctypes.c_int
     except Exception as exc:
         _LIB_ERROR = exc
         raise
@@ -100,3 +117,67 @@ def solve_populations_from_rates(rate_matrix) -> np.ndarray:
     if status != 0:
         raise RuntimeError(f"C++ population solver failed with status {status}")
     return pop
+
+
+
+def solve_density_equib(
+    radiative_rates,
+    collisional_rates_per_density,
+    numerator_coeff,
+    denominator_coeff,
+    target_ratio: float,
+    density_min: float,
+    density_max: float,
+    density_guess: float | None = None,
+    n_sample: int = 4,
+    n_iter: int = 9,
+) -> tuple[float, float]:
+    """Solve a density diagnostic in C++ for fixed-temperature rate components.
+
+    Parameters
+    ----------
+    radiative_rates:
+        Density-independent radiative rate matrix, where ``R[i,j]`` is the
+        transition rate from level ``i`` to level ``j``.
+    collisional_rates_per_density:
+        Collisional rate matrix at ``ne=1``.  The C++ backend internally uses
+        ``radiative_rates + ne * collisional_rates_per_density``.
+    numerator_coeff, denominator_coeff:
+        Per-level emissivity weights.  The diagnostic ratio is
+        ``dot(pop, numerator_coeff) / dot(pop, denominator_coeff)``.
+    """
+
+    A = np.ascontiguousarray(radiative_rates, dtype=np.float64)
+    C = np.ascontiguousarray(collisional_rates_per_density, dtype=np.float64)
+    num = np.ascontiguousarray(numerator_coeff, dtype=np.float64)
+    den = np.ascontiguousarray(denominator_coeff, dtype=np.float64)
+    if A.ndim != 2 or A.shape[0] != A.shape[1]:
+        raise ValueError("radiative_rates must be a square 2D array")
+    if C.shape != A.shape:
+        raise ValueError("collisional_rates_per_density must match radiative_rates shape")
+    n = int(A.shape[0])
+    if num.shape != (n,) or den.shape != (n,):
+        raise ValueError("numerator_coeff and denominator_coeff must have length nlevel")
+    out_density = ctypes.c_double(0.0)
+    out_ratio = ctypes.c_double(0.0)
+    lib = load_library()
+    if not hasattr(lib, "ct_solve_density_equib"):
+        raise RuntimeError("C++ library does not provide ct_solve_density_equib; rebuild libctpop.so")
+    status = int(lib.ct_solve_density_equib(
+        n,
+        A,
+        C,
+        num,
+        den,
+        float(target_ratio),
+        float(density_min),
+        float(density_max),
+        float(1000.0 if density_guess is None else density_guess),
+        int(n_sample),
+        int(n_iter),
+        ctypes.byref(out_density),
+        ctypes.byref(out_ratio),
+    ))
+    if status != 0:
+        raise RuntimeError(f"C++ density diagnostic solver failed with status {status}")
+    return float(out_density.value), float(out_ratio.value)

@@ -1,19 +1,41 @@
-# Optional C++ population backend
+# Optional C++ backend
 
-Build the optional shared library from the source tree with:
+This directory contains the optional C++ shared library used by `chianti-tools`
+for selected accelerated numerical kernels.
+
+Build with either:
 
 ```bash
-cd src/chianti_tools/cpp
 ./build_lib.sh
 ```
 
-This creates `libctpop.so`.  When the library is present, use:
+or:
 
-```python
-ct.calc_populations(..., pop_solver="cpp")
-ct.calc_temperature(..., pop_solver="auto")
+```bash
+make
 ```
 
-`pop_solver="auto"` uses the C++ backend if the shared library is found and
-falls back to NumPy otherwise.  `pop_solver="cpp"` raises a clear error if the
-library has not been built.
+Both commands create `libctpop.so` in this directory.  The Python wrapper also
+honors:
+
+```bash
+export CHIANTI_TOOLS_CPP_LIB=/path/to/libctpop.so
+```
+
+Current C++ entry points:
+
+- `ct_solve_populations_from_rates`: dense statistical-equilibrium solve from a
+  precomputed rate matrix.
+- `ct_solve_density_equib`: fixed-temperature density-diagnostic loop.  Python
+  still builds the radiative and collisional rate components; C++ performs the
+  repeated population solves and line-ratio evaluations for the density search.
+
+Use from Python with:
+
+```python
+ct.calc_density(..., diag_solver="cpp", pop_solver="auto")
+```
+
+Temperature diagnostics still use the Python `grid` or `equib` diagnostic
+solvers because temperature-dependent collision-strength interpolation remains
+in Python.

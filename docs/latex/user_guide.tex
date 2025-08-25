@@ -357,7 +357,19 @@ Te_fast = ct.calc_temperature(
     diag_solver="equib",
     pop_solver="numpy",
 )
+
+ne_cpp = ct.calc_density(
+    diagnostic="[S II] 6731/6716",
+    line_flux_ratio=1.3,
+    temperature=10000.0,
+    diag_solver="cpp",
+    pop_solver="auto",
+)
 \end{lstlisting}
+
+Build the optional C++ shared library with 	exttt{./build\_lib.sh} or
+	exttt{make} in 	exttt{src/chianti\_tools/cpp} before using explicit
+	exttt{pop\_solver="cpp"} or 	exttt{diag\_solver="cpp"}.
 
 \section{Collisionally Excited Lines:
 CELs}\label{collisionally-excited-lines-cels}

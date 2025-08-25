@@ -2,9 +2,9 @@
 """Benchmark diagnostic/root-solver choices for common CEL diagnostics.
 
 The benchmark compares the historical logarithmic grid solver with the faster
-pyEQUIB-style coarse-to-fine solver.  The population backend is still NumPy by
-default; ``pop_solver='auto'`` currently falls back to NumPy and is reserved for
-future optional compiled backends.
+pyEQUIB-style coarse-to-fine solver.  It also tries ``diag_solver='cpp'`` for
+fixed-temperature density diagnostics when the optional C++ shared library has
+been built.
 """
 
 from __future__ import annotations
@@ -93,11 +93,23 @@ def main() -> int:
                 pop_solver="numpy",
             ),
         )
+        timed(
+            "S II Ne cpp",
+            lambda: ct.calc_density(
+                "s_ii",
+                line_flux_ratio=1.3,
+                temperature=10000.0,
+                wave_ratio="6731/6716",
+                level_num=level_num,
+                diag_solver="cpp",
+                pop_solver="auto",
+            ),
+        )
         print()
 
     print("Use diag_solver='equib' for faster exploratory diagnostics.")
     print("Use diag_solver='grid' for the older robust logarithmic-grid search.")
-    print("Use pop_solver='auto' or 'numpy' today; pop_solver='cpp' is reserved for a future optional backend.")
+    print("Use diag_solver='cpp' for the optional C++ density-diagnostic loop when libctpop.so is available.")
     return 0
 
 

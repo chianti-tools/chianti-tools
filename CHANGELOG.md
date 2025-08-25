@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.1.96 — 2025-08-24
+
+- Added a simple `src/chianti_tools/cpp/Makefile` for building the optional C++ backend with `make`.
+- Added a C++ fixed-temperature density-diagnostic solver, exposed through `diag_solver="cpp"`.
+- Added `cpp_backend.solve_density_equib(...)` to run the C++ coarse-to-fine density diagnostic loop from precomputed radiative and collisional rate components.
+- Updated `examples/benchmark_diagnostic_solvers.py` to benchmark `S II Ne cpp` when `libctpop.so` is available.
+- Kept `diag_solver="cpp"` focused on density diagnostics for this release; temperature diagnostics still use the Python grid/equib loops because temperature-dependent collision-strength interpolation remains in Python.
+
+
 ## v0.1.95 — 2025-08-23
 
 - Added an optional C++ shared-library population backend.

@@ -351,7 +351,9 @@ population backend is controlled separately with `pop_solver`. Supported values
 are `"numpy"`, `"auto"`, and `"cpp"`. The optional C++ shared-library backend
 is used by `pop_solver="cpp"` when `libctpop.so` has been built, while
 `pop_solver="auto"` uses the C++ backend if it is available and otherwise falls
-back to NumPy.
+back to NumPy.  Fixed-temperature density diagnostics can also use
+`diag_solver="cpp"`, which moves the repeated density-loop population solves and
+line-ratio evaluations into C++.
 
 ```python
 Te_fast = ct.calc_temperature(
@@ -361,7 +363,19 @@ Te_fast = ct.calc_temperature(
     diag_solver="equib",
     pop_solver="numpy",
 )
+
+ne_cpp = ct.calc_density(
+    diagnostic="[S II] 6731/6716",
+    line_flux_ratio=1.3,
+    temperature=10000.0,
+    diag_solver="cpp",
+    pop_solver="auto",
+)
 ```
+
+Build the optional C++ shared library with `./build_lib.sh` or `make` in
+`src/chianti_tools/cpp` before using explicit `pop_solver="cpp"` or
+`diag_solver="cpp"`.
 
 ### 3.8 Temperature diagnostics
 
