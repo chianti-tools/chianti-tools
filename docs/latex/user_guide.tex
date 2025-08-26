@@ -347,7 +347,12 @@ remains available as \texttt{diag\_solver="grid"}. The
 \texttt{"auto"}, and \texttt{"cpp"}. The optional C++ shared-library backend
 is used by \texttt{pop\_solver="cpp"} when \texttt{libctpop.so} has been built,
 while \texttt{pop\_solver="auto"} uses the C++ backend if it is available and
-otherwise falls back to NumPy.
+otherwise falls back to NumPy. Fast C++ diagnostic loops are available with
+\texttt{diag\_solver="cpp\_fast"} when \texttt{libctpop.so} has been built.
+This moves the coarse-to-fine diagnostic loop, repeated population solves, and
+line-ratio evaluations into C++ for supported temperature and density
+diagnostics. The older \texttt{diag\_solver="cpp"} spelling is retained for
+the v0.1.96 density-only C++ path.
 
 \begin{lstlisting}[language=Python]
 Te_fast = ct.calc_temperature(
@@ -362,14 +367,15 @@ ne_cpp = ct.calc_density(
     diagnostic="[S II] 6731/6716",
     line_flux_ratio=1.3,
     temperature=10000.0,
-    diag_solver="cpp",
+    diag_solver="cpp_fast",
     pop_solver="auto",
 )
 \end{lstlisting}
 
-Build the optional C++ shared library with 	exttt{./build\_lib.sh} or
-	exttt{make} in 	exttt{src/chianti\_tools/cpp} before using explicit
-	exttt{pop\_solver="cpp"} or 	exttt{diag\_solver="cpp"}.
+Build the optional C++ shared library with \texttt{./build\_lib.sh} or
+\texttt{make} in \texttt{src/chianti\_tools/cpp} before using explicit
+\texttt{pop\_solver="cpp"}, \texttt{diag\_solver="cpp"}, or
+\texttt{diag\_solver="cpp\_fast"}.
 
 \section{Collisionally Excited Lines:
 CELs}\label{collisionally-excited-lines-cels}

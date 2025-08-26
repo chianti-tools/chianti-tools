@@ -84,8 +84,8 @@ def _normalize_diag_solver(diag_solver: str | None = None, solver: str | None = 
         "coarse_to_fine": "equib",
     }
     name = aliases.get(name, name)
-    if name not in {"grid", "equib", "cpp"}:
-        raise ValueError("Unknown diagnostic solver {!r}; use 'grid', 'equib', or 'cpp'.".format(name))
+    if name not in {"grid", "equib", "cpp", "cpp_fast"}:
+        raise ValueError("Unknown diagnostic solver {!r}; use 'grid', 'equib', 'cpp', or 'cpp_fast'.".format(name))
     return name
 
 
@@ -152,7 +152,7 @@ def _solve_equib_style(
 
 
 def _solve_diagnostic(func, lo: float, hi: float, target: float, *, guess: float | None, diag_solver: str, n_iter: int = 80) -> float:
-    if diag_solver in {"equib", "cpp"}:
+    if diag_solver in {"equib", "cpp", "cpp_fast"}:
         return _solve_equib_style(func, lo, hi, target, guess=guess)
     return _solve_log_grid(func, lo, hi, target, n_iter=n_iter, guess=guess)
 
@@ -243,6 +243,59 @@ def _solve_density_cpp(
     return float(value)
 
 
+def _solve_temperature_cpp_fast(
+    *,
+    density: float,
+    target_ratio: float,
+    upper_levels: str | Sequence[int],
+    lower_levels: str | Sequence[int],
+    elj_data: dict[str, Any],
+    omij_data: dict[str, Any],
+    aij_data: dict[str, Any],
+    nlevels: int | None,
+    temp_min: float,
+    temp_max: float,
+    temperature_guess: float | None,
+) -> float:
+    """Solve a temperature diagnostic with the full C++ coarse-to-fine loop."""
+
+    from . import cpp_backend
+
+    n = int(nlevels or np.asarray(aij_data["aij"]).shape[0])
+    radiative = _radiative_rate_matrix(aij_data, nlevels=n)
+    numerator = _line_weight_vector(upper_levels, elj_data, aij_data, nlevels=n)
+    denominator = _line_weight_vector(lower_levels, elj_data, aij_data, nlevels=n)
+    level_g = np.asarray(elj_data["g"], dtype=float)[:n]
+    level_energy = np.asarray(elj_data["ej"], dtype=float)[:n]
+    level1 = np.asarray(omij_data.get("level1", []), dtype=np.int32)
+    level2 = np.asarray(omij_data.get("level2", []), dtype=np.int32)
+    temperatures = np.asarray(omij_data.get("temperature", []), dtype=float)
+    strengths = np.asarray(omij_data.get("strength", []), dtype=float)
+    if level1.size == 0 or level2.size == 0 or temperatures.size == 0 or strengths.size == 0:
+        raise RuntimeError("C++ fast temperature solver requires tabulated collision strengths")
+    mask = (level1 >= 1) & (level1 <= n) & (level2 >= 1) & (level2 <= n)
+    level1 = np.ascontiguousarray(level1[mask], dtype=np.int32)
+    level2 = np.ascontiguousarray(level2[mask], dtype=np.int32)
+    strengths = np.ascontiguousarray(strengths[mask, :], dtype=float)
+    value, _ratio = cpp_backend.solve_temperature_equib(
+        radiative,
+        level_g,
+        level_energy,
+        level1,
+        level2,
+        temperatures,
+        strengths,
+        numerator,
+        denominator,
+        float(target_ratio),
+        float(density),
+        float(temp_min),
+        float(temp_max),
+        temp_guess=10000.0 if temperature_guess is None else float(temperature_guess),
+    )
+    return float(value)
+
+
 def calc_temperature(
     ion_or_line_flux_ratio=None,
     line_flux_ratio: float | None = None,
@@ -308,10 +361,32 @@ def calc_temperature(
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
-    def f(T):
-        return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
+    if diag_solver_name == "cpp_fast":
+        try:
+            value = _solve_temperature_cpp_fast(
+                density=float(density),
+                target_ratio=float(line_flux_ratio),
+                upper_levels=upper_levels,
+                lower_levels=lower_levels,
+                elj_data=elj_data,
+                omij_data=omij_data,
+                aij_data=aij_data,
+                nlevels=nlevels,
+                temp_min=temp_min,
+                temp_max=temp_max,
+                temperature_guess=temperature_guess,
+            )
+        except Exception:
+            if str(pop_solver).lower() == "cpp":
+                raise
+            def f(T):
+                return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
+            value = _solve_diagnostic(f, temp_min, temp_max, float(line_flux_ratio), guess=temperature_guess, diag_solver="equib")
+    else:
+        def f(T):
+            return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
 
-    value = _solve_diagnostic(f, temp_min, temp_max, float(line_flux_ratio), guess=temperature_guess, diag_solver=diag_solver_name)
+        value = _solve_diagnostic(f, temp_min, temp_max, float(line_flux_ratio), guess=temperature_guess, diag_solver=diag_solver_name)
     if return_info:
         info: dict[str, Any] = {"value": value, "upper_levels": upper_levels, "lower_levels": lower_levels, "diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy"}
         if wave_ratio is not None:
@@ -388,7 +463,7 @@ def calc_density(
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
-    if diag_solver_name == "cpp":
+    if diag_solver_name in {"cpp", "cpp_fast"}:
         try:
             value = _solve_density_cpp(
                 temperature=float(temperature),

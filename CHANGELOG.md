@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.1.97 — 2025-08-25
+
+- Added `diag_solver="cpp_fast"` as the new optional full C++ diagnostic-loop backend.
+- Added the C++ entry point `ct_solve_temperature_equib(...)`, which performs the coarse-to-fine temperature diagnostic loop inside `libctpop.so`, including effective-collision-strength interpolation, rate-matrix construction, population solves, and line-ratio evaluation.
+- Reused the C++ density diagnostic entry point for `diag_solver="cpp_fast"` density diagnostics.
+- Added `cpp_backend.solve_temperature_equib(...)` to expose the new C++ temperature diagnostic loop through `ctypes`.
+- Updated `examples/benchmark_diagnostic_solvers.py` to benchmark `O III Te cpp_fast` and `S II Ne cpp_fast`.
+- Kept `diag_solver="cpp"` as the v0.1.96 density-only C++ path and documented `cpp_fast` as the preferred full C++ diagnostic-loop solver.
+
+
 ## v0.1.96 — 2025-08-24
 
 - Added a simple `src/chianti_tools/cpp/Makefile` for building the optional C++ backend with `make`.

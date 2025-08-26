@@ -90,6 +90,31 @@ def load_library():
                 ctypes.POINTER(ctypes.c_double),
             ]
             lib.ct_solve_density_equib.restype = ctypes.c_int
+        if hasattr(lib, "ct_solve_temperature_equib"):
+            lib.ct_solve_temperature_equib.argtypes = [
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=2, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.int32, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.int32, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=2, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.POINTER(ctypes.c_double),
+                ctypes.POINTER(ctypes.c_double),
+            ]
+            lib.ct_solve_temperature_equib.restype = ctypes.c_int
     except Exception as exc:
         _LIB_ERROR = exc
         raise
@@ -181,3 +206,74 @@ def solve_density_equib(
     if status != 0:
         raise RuntimeError(f"C++ density diagnostic solver failed with status {status}")
     return float(out_density.value), float(out_ratio.value)
+
+
+def solve_temperature_equib(
+    radiative_rates,
+    level_g,
+    level_energy_cm,
+    level1,
+    level2,
+    temperatures,
+    strengths,
+    numerator_coeff,
+    denominator_coeff,
+    target_ratio: float,
+    density: float,
+    temp_min: float,
+    temp_max: float,
+    temp_guess: float | None = None,
+    n_sample: int = 4,
+    n_iter: int = 9,
+) -> tuple[float, float]:
+    """Solve a temperature diagnostic with the full C++ coarse-to-fine loop."""
+
+    A = np.ascontiguousarray(radiative_rates, dtype=np.float64)
+    g = np.ascontiguousarray(level_g, dtype=np.float64)
+    e = np.ascontiguousarray(level_energy_cm, dtype=np.float64)
+    l1 = np.ascontiguousarray(level1, dtype=np.int32)
+    l2 = np.ascontiguousarray(level2, dtype=np.int32)
+    temps = np.ascontiguousarray(temperatures, dtype=np.float64)
+    ups = np.ascontiguousarray(strengths, dtype=np.float64)
+    num = np.ascontiguousarray(numerator_coeff, dtype=np.float64)
+    den = np.ascontiguousarray(denominator_coeff, dtype=np.float64)
+    if A.ndim != 2 or A.shape[0] != A.shape[1]:
+        raise ValueError("radiative_rates must be a square 2D array")
+    n = int(A.shape[0])
+    if g.shape != (n,) or e.shape != (n,) or num.shape != (n,) or den.shape != (n,):
+        raise ValueError("level and coefficient arrays must have length nlevel")
+    if l1.shape != l2.shape:
+        raise ValueError("level1 and level2 must have the same shape")
+    if ups.ndim != 2 or ups.shape[0] != l1.size or ups.shape[1] != temps.size:
+        raise ValueError("strengths must have shape (n_transitions, n_temperatures)")
+    out_temperature = ctypes.c_double(0.0)
+    out_ratio = ctypes.c_double(0.0)
+    lib = load_library()
+    if not hasattr(lib, "ct_solve_temperature_equib"):
+        raise RuntimeError("C++ library does not provide ct_solve_temperature_equib; rebuild libctpop.so")
+    status = int(lib.ct_solve_temperature_equib(
+        n,
+        int(l1.size),
+        int(temps.size),
+        A,
+        g,
+        e,
+        l1,
+        l2,
+        temps,
+        ups,
+        num,
+        den,
+        float(target_ratio),
+        float(density),
+        float(temp_min),
+        float(temp_max),
+        float(10000.0 if temp_guess is None else temp_guess),
+        int(n_sample),
+        int(n_iter),
+        ctypes.byref(out_temperature),
+        ctypes.byref(out_ratio),
+    ))
+    if status != 0:
+        raise RuntimeError(f"C++ temperature diagnostic solver failed with status {status}")
+    return float(out_temperature.value), float(out_ratio.value)

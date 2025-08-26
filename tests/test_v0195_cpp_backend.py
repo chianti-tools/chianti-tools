@@ -81,3 +81,12 @@ def test_cpp_density_solver_matches_two_level_analytic_solution_when_available()
     )
     assert np.isclose(ne, 66.6666667, rtol=1e-2)
     assert np.isclose(ratio, 0.5, rtol=1e-2)
+
+
+def test_cpp_backend_temperature_symbol_if_built():
+    from chianti_tools import cpp_backend
+    try:
+        lib = cpp_backend.load_library()
+    except Exception:
+        return
+    assert hasattr(lib, "ct_solve_temperature_equib")

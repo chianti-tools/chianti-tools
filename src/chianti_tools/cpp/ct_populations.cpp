@@ -268,3 +268,234 @@ int ct_solve_density_equib(
 }
 
 } // extern "C"
+
+extern "C" {
+
+// ---- v0.1.97 full temperature-diagnostic loop ----------------------------
+
+static double ct_interp_strength_logt(
+    const double* temperatures,
+    const double* strengths,
+    int n_temp,
+    int transition_index,
+    double temperature
+) {
+    if (temperatures == nullptr || strengths == nullptr || n_temp <= 0 || !(temperature > 0.0)) {
+        return 0.0;
+    }
+    const double logT = std::log10(std::max(temperature, 1.0e-300));
+    // Find valid finite grid points.  This mirrors numpy.interp over log10(T).
+    int first = -1;
+    int last = -1;
+    for (int i = 0; i < n_temp; ++i) {
+        const double t = temperatures[i];
+        const double y = strengths[static_cast<std::size_t>(transition_index) * n_temp + i];
+        if (t > 0.0 && std::isfinite(t) && std::isfinite(y)) {
+            if (first < 0) first = i;
+            last = i;
+        }
+    }
+    if (first < 0) return 0.0;
+    if (first == last) {
+        return strengths[static_cast<std::size_t>(transition_index) * n_temp + first];
+    }
+    const double xfirst = std::log10(temperatures[first]);
+    const double xlast = std::log10(temperatures[last]);
+    if (logT <= xfirst) return strengths[static_cast<std::size_t>(transition_index) * n_temp + first];
+    if (logT >= xlast) return strengths[static_cast<std::size_t>(transition_index) * n_temp + last];
+
+    int prev = first;
+    for (int i = first + 1; i <= last; ++i) {
+        const double t = temperatures[i];
+        const double y = strengths[static_cast<std::size_t>(transition_index) * n_temp + i];
+        if (!(t > 0.0 && std::isfinite(t) && std::isfinite(y))) {
+            continue;
+        }
+        const double x0 = std::log10(temperatures[prev]);
+        const double x1 = std::log10(t);
+        if (logT <= x1) {
+            const double y0 = strengths[static_cast<std::size_t>(transition_index) * n_temp + prev];
+            if (x1 == x0) return y0;
+            const double frac = (logT - x0) / (x1 - x0);
+            return y0 + frac * (y - y0);
+        }
+        prev = i;
+    }
+    return strengths[static_cast<std::size_t>(transition_index) * n_temp + last];
+}
+
+static double ct_eval_temperature_ratio(
+    int n,
+    int n_trans,
+    int n_temp,
+    const double* radiative_rates,
+    const double* level_g,
+    const double* level_energy_cm,
+    const int* level1,
+    const int* level2,
+    const double* temperatures,
+    const double* strengths,
+    const double* numerator_coeff,
+    const double* denominator_coeff,
+    double temperature,
+    double density,
+    int* status_out
+) {
+    if (status_out != nullptr) *status_out = 0;
+    if (!(temperature > 0.0) || !(density >= 0.0)) {
+        if (status_out != nullptr) *status_out = 1;
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    const double COLL_COEFF_CPP = 8.629e-6;
+    const double CM_TO_K_CPP = 1.438776877;
+    std::vector<double> rates(static_cast<std::size_t>(n) * static_cast<std::size_t>(n), 0.0);
+    std::vector<double> pop(static_cast<std::size_t>(n), 0.0);
+    for (int i = 0; i < n * n; ++i) {
+        rates[static_cast<std::size_t>(i)] = radiative_rates[static_cast<std::size_t>(i)];
+    }
+    const double sqrtT = std::sqrt(std::max(temperature, 1.0e-300));
+    for (int tr = 0; tr < n_trans; ++tr) {
+        int lower = level1[tr];
+        int upper = level2[tr];
+        if (lower == upper) continue;
+        if (lower > upper) std::swap(lower, upper);
+        if (lower < 1 || upper < 1 || lower > n || upper > n) continue;
+        const double ups = ct_interp_strength_logt(temperatures, strengths, n_temp, tr, temperature);
+        if (!(ups > 0.0) || !std::isfinite(ups)) continue;
+        const int li = lower - 1;
+        const int ui = upper - 1;
+        const double gl = std::max(level_g[li], 1.0e-300);
+        const double gu = std::max(level_g[ui], 1.0e-300);
+        const double de_cm = std::max(level_energy_cm[ui] - level_energy_cm[li], 0.0);
+        const double de_over_k = CM_TO_K_CPP * de_cm;
+        const double boltz = (de_over_k > 0.0) ? std::exp(-de_over_k / temperature) : 1.0;
+        const double q_lu = COLL_COEFF_CPP * ups / (gl * sqrtT) * boltz;
+        const double q_ul = COLL_COEFF_CPP * ups / (gu * sqrtT);
+        rates[static_cast<std::size_t>(li) * n + ui] += density * q_lu;
+        rates[static_cast<std::size_t>(ui) * n + li] += density * q_ul;
+    }
+    const int status = ct_solve_populations_from_rates(n, rates.data(), pop.data());
+    if (status_out != nullptr) *status_out = status;
+    if (status != 0) return std::numeric_limits<double>::quiet_NaN();
+    double num = 0.0;
+    double den = 0.0;
+    for (int i = 0; i < n; ++i) {
+        num += pop[static_cast<std::size_t>(i)] * numerator_coeff[static_cast<std::size_t>(i)];
+        den += pop[static_cast<std::size_t>(i)] * denominator_coeff[static_cast<std::size_t>(i)];
+    }
+    if (!(den > 0.0) || !std::isfinite(num) || !std::isfinite(den)) {
+        if (status_out != nullptr) *status_out = 4;
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    return num / den;
+}
+
+int ct_solve_temperature_equib(
+    int nlevel,
+    int n_trans,
+    int n_temp,
+    const double* radiative_rates,
+    const double* level_g,
+    const double* level_energy_cm,
+    const int* level1,
+    const int* level2,
+    const double* temperatures,
+    const double* strengths,
+    const double* numerator_coeff,
+    const double* denominator_coeff,
+    double target_ratio,
+    double density,
+    double temp_min,
+    double temp_max,
+    double temp_guess,
+    int n_sample,
+    int n_iter,
+    double* out_temperature,
+    double* out_ratio
+) {
+    if (nlevel <= 0 || n_trans < 0 || n_temp <= 0 || radiative_rates == nullptr ||
+        level_g == nullptr || level_energy_cm == nullptr || level1 == nullptr || level2 == nullptr ||
+        temperatures == nullptr || strengths == nullptr || numerator_coeff == nullptr || denominator_coeff == nullptr ||
+        out_temperature == nullptr || out_ratio == nullptr || !(target_ratio > 0.0) || !(density >= 0.0) ||
+        !(temp_min > 0.0) || !(temp_max > temp_min)) {
+        return 1;
+    }
+    const int n = nlevel;
+    const int ns = std::max(3, n_sample);
+    const int nit = std::max(1, n_iter);
+    struct Interval { double a; double b; };
+    std::vector<Interval> intervals;
+    intervals.push_back({temp_min, temp_max});
+    std::vector<double> roots;
+    double best_x = std::numeric_limits<double>::quiet_NaN();
+    double best_abs = std::numeric_limits<double>::infinity();
+
+    for (int it = 0; it < nit; ++it) {
+        std::vector<Interval> new_intervals;
+        for (const auto& interval : intervals) {
+            std::vector<double> xs(static_cast<std::size_t>(ns));
+            std::vector<double> ys(static_cast<std::size_t>(ns));
+            const double loga = std::log10(interval.a);
+            const double logb = std::log10(interval.b);
+            for (int k = 0; k < ns; ++k) {
+                const double frac = static_cast<double>(k) / static_cast<double>(ns - 1);
+                xs[static_cast<std::size_t>(k)] = std::pow(10.0, loga + frac * (logb - loga));
+                int status = 0;
+                const double ratio = ct_eval_temperature_ratio(
+                    n, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2,
+                    temperatures, strengths, numerator_coeff, denominator_coeff, xs[static_cast<std::size_t>(k)], density, &status);
+                const double y = ratio - target_ratio;
+                ys[static_cast<std::size_t>(k)] = y;
+                if (status == 0 && std::isfinite(y)) {
+                    const double ay = std::fabs(y);
+                    if (ay < best_abs) {
+                        best_abs = ay;
+                        best_x = xs[static_cast<std::size_t>(k)];
+                    }
+                }
+            }
+            for (int k = 0; k < ns - 1; ++k) {
+                const double y0 = ys[static_cast<std::size_t>(k)];
+                const double y1 = ys[static_cast<std::size_t>(k + 1)];
+                if (!(std::isfinite(y0) && std::isfinite(y1))) continue;
+                if (y0 == 0.0) {
+                    roots.push_back(xs[static_cast<std::size_t>(k)]);
+                } else if (y0 * y1 <= 0.0) {
+                    new_intervals.push_back({xs[static_cast<std::size_t>(k)], xs[static_cast<std::size_t>(k + 1)]});
+                }
+            }
+        }
+        if (new_intervals.empty()) break;
+        intervals = new_intervals;
+    }
+
+    for (const auto& interval : intervals) {
+        roots.push_back(std::sqrt(interval.a * interval.b));
+    }
+    double result = best_x;
+    if (!roots.empty()) {
+        result = roots[0];
+        if (temp_guess > 0.0 && std::isfinite(temp_guess)) {
+            const double lg = std::log10(temp_guess);
+            double bestdist = std::fabs(std::log10(result) - lg);
+            for (double r : roots) {
+                const double d = std::fabs(std::log10(r) - lg);
+                if (d < bestdist) {
+                    bestdist = d;
+                    result = r;
+                }
+            }
+        }
+    }
+    if (!(result > 0.0) || !std::isfinite(result)) return 5;
+    int status = 0;
+    const double ratio = ct_eval_temperature_ratio(
+        n, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2,
+        temperatures, strengths, numerator_coeff, denominator_coeff, result, density, &status);
+    if (status != 0 || !std::isfinite(ratio)) return 6;
+    *out_temperature = result;
+    *out_ratio = ratio;
+    return 0;
+}
+
+} // extern "C"
