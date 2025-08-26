@@ -1852,22 +1852,25 @@ python examples/benchmark_xstar.py
 python examples/benchmark_cloudy.py
 \end{lstlisting}
 
-\subsection{Optional C++ population backend}\label{optional-c-population-backend}
+\subsection{Optional compiled population backends}\label{optional-compiled-population-backends}
 
 The default population backend is pure NumPy and requires no compilation. For
-experiments with the optional C++ linear-solver backend, build the shared
-library from a source checkout:
+experiments with the optional C++ or Fortran90 linear-solver backends, build the
+shared libraries from a source checkout:
 
 \begin{lstlisting}[language=bash]
 cd src/chianti_tools/cpp
-./build_lib.sh
+make
+cd ../f90
+make
 \end{lstlisting}
 
 Then use:
 
 \begin{lstlisting}[language=Python]
 ct.calc_populations("o_iii", temperature=10000.0, density=1000.0, level_num=5, pop_solver="cpp")
-ct.calc_temperature("o_iii", line_flux_ratio=0.01, density=1000.0, wave_ratio="4363/(5007+4959)", pop_solver="auto")
+ct.calc_populations("o_iii", temperature=10000.0, density=1000.0, level_num=5, pop_solver="f90")
+ct.calc_temperature("o_iii", line_flux_ratio=0.01, density=1000.0, wave_ratio="4363/(5007+4959)", diag_solver="f90_fast")
 \end{lstlisting}
 
 \texttt{pop\_solver="auto"} is safe in scripts because it uses the C++ backend

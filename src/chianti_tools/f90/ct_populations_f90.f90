@@ -1,0 +1,470 @@
+! Optional chianti-tools Fortran90 population/diagnostic backend.
+!
+! This module follows the same public C ABI idea as ct_populations.cpp.  It is
+! not a direct copy of the historical EQUIB source; it is a compact modern
+! Fortran implementation of the same statistical-equilibrium workflow so it can
+! be loaded from Python via ctypes.
+
+module ct_populations_f90_mod
+  use iso_c_binding
+  implicit none
+  real(c_double), parameter :: tiny = 1.0d-300
+  real(c_double), parameter :: coll_coeff = 8.629d-6
+  real(c_double), parameter :: cm_to_k = 1.438776877d0
+contains
+
+  pure integer function idx(i, j, n) result(k)
+    integer(c_int), intent(in) :: i, j, n
+    k = (i - 1) * n + j
+  end function idx
+
+  subroutine clean_population(n, x, status)
+    integer(c_int), intent(in) :: n
+    real(c_double), intent(inout) :: x(n)
+    integer(c_int), intent(out) :: status
+    integer :: i
+    real(c_double) :: s
+    s = 0.0d0
+    do i = 1, n
+       if (.not. ieee_is_finite_local(x(i))) x(i) = 0.0d0
+       if (x(i) < 0.0d0 .and. x(i) > -1.0d-14) x(i) = 0.0d0
+       if (x(i) < 0.0d0) x(i) = 0.0d0
+       s = s + x(i)
+    end do
+    if (.not. (s > 0.0d0) .or. .not. ieee_is_finite_local(s)) then
+       status = 3
+       return
+    end if
+    do i = 1, n
+       x(i) = x(i) / s
+    end do
+    status = 0
+  end subroutine clean_population
+
+  pure logical function ieee_is_finite_local(x) result(ok)
+    real(c_double), intent(in) :: x
+    ok = (x == x) .and. (abs(x) < huge(x))
+  end function ieee_is_finite_local
+
+  integer(c_int) function solve_pop_from_flat(nlevel, rates, populations) bind(C, name="ct_f90_solve_populations_from_rates")
+    integer(c_int), value, intent(in) :: nlevel
+    real(c_double), intent(in) :: rates(*)
+    real(c_double), intent(out) :: populations(*)
+    integer :: n, i, j, k, pivot, status
+    real(c_double), allocatable :: a(:,:), b(:), x(:)
+    real(c_double) :: out_sum, max_abs, val, diag, factor, rhs, tmp
+
+    if (nlevel <= 0) then
+       solve_pop_from_flat = 1
+       return
+    end if
+    n = nlevel
+    allocate(a(n,n), b(n), x(n))
+    a = 0.0d0
+    b = 0.0d0
+    x = 0.0d0
+
+    do i = 1, n
+       out_sum = 0.0d0
+       do j = 1, n
+          out_sum = out_sum + rates(idx(i,j,n))
+       end do
+       a(i,i) = -out_sum
+       do j = 1, n
+          if (j /= i) a(i,j) = rates(idx(j,i,n))
+       end do
+    end do
+    do j = 1, n
+       a(n,j) = 1.0d0
+    end do
+    b(n) = 1.0d0
+
+    do k = 1, n
+       pivot = k
+       max_abs = abs(a(k,k))
+       do i = k + 1, n
+          val = abs(a(i,k))
+          if (val > max_abs) then
+             max_abs = val
+             pivot = i
+          end if
+       end do
+       if (.not. ieee_is_finite_local(max_abs) .or. max_abs < tiny) then
+          solve_pop_from_flat = 2
+          deallocate(a,b,x)
+          return
+       end if
+       if (pivot /= k) then
+          do j = k, n
+             tmp = a(k,j)
+             a(k,j) = a(pivot,j)
+             a(pivot,j) = tmp
+          end do
+          tmp = b(k)
+          b(k) = b(pivot)
+          b(pivot) = tmp
+       end if
+       diag = a(k,k)
+       do i = k + 1, n
+          factor = a(i,k) / diag
+          if (factor == 0.0d0) cycle
+          a(i,k) = 0.0d0
+          do j = k + 1, n
+             a(i,j) = a(i,j) - factor * a(k,j)
+          end do
+          b(i) = b(i) - factor * b(k)
+       end do
+    end do
+
+    do i = n, 1, -1
+       rhs = b(i)
+       do j = i + 1, n
+          rhs = rhs - a(i,j) * x(j)
+       end do
+       diag = a(i,i)
+       if (.not. ieee_is_finite_local(diag) .or. abs(diag) < tiny) then
+          solve_pop_from_flat = 2
+          deallocate(a,b,x)
+          return
+       end if
+       x(i) = rhs / diag
+    end do
+
+    call clean_population(n, x, status)
+    if (status /= 0) then
+       solve_pop_from_flat = status
+       deallocate(a,b,x)
+       return
+    end if
+    do i = 1, n
+       populations(i) = x(i)
+    end do
+    solve_pop_from_flat = 0
+    deallocate(a,b,x)
+  end function solve_pop_from_flat
+
+  real(c_double) function eval_density_ratio(n, radiative_rates, coll_rates_per_density, num_coeff, den_coeff, density, status) result(ratio)
+    integer(c_int), intent(in) :: n
+    real(c_double), intent(in) :: radiative_rates(*), coll_rates_per_density(*), num_coeff(*), den_coeff(*)
+    real(c_double), intent(in) :: density
+    integer(c_int), intent(out) :: status
+    real(c_double), allocatable :: rates(:), pop(:)
+    real(c_double) :: num, den
+    integer :: i, nn
+    nn = n * n
+    allocate(rates(nn), pop(n))
+    do i = 1, nn
+       rates(i) = radiative_rates(i) + density * coll_rates_per_density(i)
+    end do
+    status = solve_pop_from_flat(n, rates, pop)
+    if (status /= 0) then
+       ratio = ieee_nan_local()
+       deallocate(rates,pop)
+       return
+    end if
+    num = 0.0d0
+    den = 0.0d0
+    do i = 1, n
+       num = num + pop(i) * num_coeff(i)
+       den = den + pop(i) * den_coeff(i)
+    end do
+    if (.not. (den > 0.0d0) .or. .not. ieee_is_finite_local(num) .or. .not. ieee_is_finite_local(den)) then
+       status = 4
+       ratio = ieee_nan_local()
+    else
+       ratio = num / den
+       status = 0
+    end if
+    deallocate(rates,pop)
+  end function eval_density_ratio
+
+  pure real(c_double) function ieee_nan_local() result(x)
+    real(c_double) :: z
+    z = 0.0d0
+    x = z / z
+  end function ieee_nan_local
+
+  integer(c_int) function solve_density_equib(nlevel, radiative_rates, collisional_rates_per_density, numerator_coeff, denominator_coeff, &
+       target_ratio, density_min, density_max, density_guess, n_sample, n_iter, out_density, out_ratio) &
+       bind(C, name="ct_f90_solve_density_equib")
+    integer(c_int), value, intent(in) :: nlevel, n_sample, n_iter
+    real(c_double), intent(in) :: radiative_rates(*), collisional_rates_per_density(*), numerator_coeff(*), denominator_coeff(*)
+    real(c_double), value, intent(in) :: target_ratio, density_min, density_max, density_guess
+    real(c_double), intent(out) :: out_density, out_ratio
+    integer :: n, ns, nit, it, m, k, nint, nnew, nroots, status
+    real(c_double), allocatable :: ia(:), ib(:), na(:), nb(:), roots(:), xs(:), ys(:)
+    real(c_double) :: loga, logb, frac, y, ay, best_x, best_abs, chosen, lg, dist, best_dist, ratio
+
+    if (nlevel <= 0 .or. .not.(density_min > 0.0d0) .or. .not.(density_max > density_min) .or. .not.(target_ratio > 0.0d0)) then
+       solve_density_equib = 1
+       return
+    end if
+    n = nlevel
+    ns = max(3, n_sample)
+    nit = max(1, n_iter)
+    allocate(ia(1024), ib(1024), na(1024), nb(1024), roots(4096), xs(ns), ys(ns))
+    nint = 1
+    ia(1) = density_min
+    ib(1) = density_max
+    nroots = 0
+    best_x = ieee_nan_local()
+    best_abs = huge(1.0d0)
+
+    do it = 1, nit
+       nnew = 0
+       do m = 1, nint
+          loga = log10(ia(m)); logb = log10(ib(m))
+          do k = 1, ns
+             frac = real(k - 1, c_double) / real(ns - 1, c_double)
+             xs(k) = 10.0d0 ** (loga + frac * (logb - loga))
+             ratio = eval_density_ratio(n, radiative_rates, collisional_rates_per_density, numerator_coeff, denominator_coeff, xs(k), status)
+             y = ratio - target_ratio
+             ys(k) = y
+             if (status == 0 .and. ieee_is_finite_local(y)) then
+                ay = abs(y)
+                if (ay < best_abs) then
+                   best_abs = ay; best_x = xs(k)
+                end if
+             end if
+          end do
+          do k = 1, ns - 1
+             if (.not.(ieee_is_finite_local(ys(k)) .and. ieee_is_finite_local(ys(k+1)))) cycle
+             if (ys(k) == 0.0d0) then
+                nroots = nroots + 1; roots(nroots) = xs(k)
+             else if (ys(k) * ys(k+1) <= 0.0d0) then
+                nnew = nnew + 1
+                if (nnew <= size(na)) then
+                   na(nnew) = xs(k); nb(nnew) = xs(k+1)
+                end if
+             end if
+          end do
+       end do
+       if (nnew == 0) exit
+       nint = min(nnew, size(ia))
+       ia(1:nint) = na(1:nint); ib(1:nint) = nb(1:nint)
+    end do
+    do m = 1, nint
+       nroots = nroots + 1
+       if (nroots <= size(roots)) roots(nroots) = sqrt(ia(m) * ib(m))
+    end do
+    chosen = best_x
+    if (nroots > 0) then
+       chosen = roots(1)
+       if (density_guess > 0.0d0 .and. ieee_is_finite_local(density_guess)) then
+          lg = log10(density_guess); best_dist = huge(1.0d0)
+          do k = 1, nroots
+             if (.not.(roots(k) > 0.0d0) .or. .not.ieee_is_finite_local(roots(k))) cycle
+             dist = abs(log10(roots(k)) - lg)
+             if (dist < best_dist) then
+                best_dist = dist; chosen = roots(k)
+             end if
+          end do
+       end if
+    end if
+    if (.not.(chosen > 0.0d0) .or. .not.ieee_is_finite_local(chosen)) then
+       solve_density_equib = 2
+       deallocate(ia,ib,na,nb,roots,xs,ys)
+       return
+    end if
+    ratio = eval_density_ratio(n, radiative_rates, collisional_rates_per_density, numerator_coeff, denominator_coeff, chosen, status)
+    if (status /= 0 .or. .not.ieee_is_finite_local(ratio)) then
+       solve_density_equib = 3
+    else
+       out_density = chosen; out_ratio = ratio; solve_density_equib = 0
+    end if
+    deallocate(ia,ib,na,nb,roots,xs,ys)
+  end function solve_density_equib
+
+  real(c_double) function interp_strength_logt(temperatures, strengths, n_temp, transition_index, temperature) result(ups)
+    real(c_double), intent(in) :: temperatures(*), strengths(*)
+    integer(c_int), intent(in) :: n_temp, transition_index
+    real(c_double), intent(in) :: temperature
+    integer :: i, first, last, prev, offset
+    real(c_double) :: logt, x0, x1, y0, y1, frac
+    if (n_temp <= 0 .or. .not.(temperature > 0.0d0)) then
+       ups = 0.0d0; return
+    end if
+    offset = (transition_index - 1) * n_temp
+    logt = log10(max(temperature, tiny))
+    first = -1; last = -1
+    do i = 1, n_temp
+       if (temperatures(i) > 0.0d0 .and. ieee_is_finite_local(temperatures(i)) .and. ieee_is_finite_local(strengths(offset+i))) then
+          if (first < 0) first = i
+          last = i
+       end if
+    end do
+    if (first < 0) then
+       ups = 0.0d0; return
+    end if
+    if (first == last) then
+       ups = strengths(offset+first); return
+    end if
+    x0 = log10(temperatures(first)); x1 = log10(temperatures(last))
+    if (logt <= x0) then
+       ups = strengths(offset+first); return
+    end if
+    if (logt >= x1) then
+       ups = strengths(offset+last); return
+    end if
+    prev = first
+    do i = first + 1, last
+       if (.not.(temperatures(i) > 0.0d0 .and. ieee_is_finite_local(temperatures(i)) .and. ieee_is_finite_local(strengths(offset+i)))) cycle
+       x0 = log10(temperatures(prev)); x1 = log10(temperatures(i))
+       if (logt <= x1) then
+          y0 = strengths(offset+prev); y1 = strengths(offset+i)
+          if (x1 == x0) then
+             ups = y0
+          else
+             frac = (logt - x0) / (x1 - x0)
+             ups = y0 + frac * (y1 - y0)
+          end if
+          return
+       end if
+       prev = i
+    end do
+    ups = strengths(offset+last)
+  end function interp_strength_logt
+
+  real(c_double) function eval_temperature_ratio(n, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+       temperatures, strengths, numerator_coeff, denominator_coeff, temperature, density, status) result(ratio)
+    integer(c_int), intent(in) :: n, n_trans, n_temp
+    real(c_double), intent(in) :: radiative_rates(*), level_g(*), level_energy_cm(*), temperatures(*), strengths(*), numerator_coeff(*), denominator_coeff(*)
+    integer(c_int), intent(in) :: level1(*), level2(*)
+    real(c_double), intent(in) :: temperature, density
+    integer(c_int), intent(out) :: status
+    real(c_double), allocatable :: rates(:), pop(:)
+    real(c_double) :: sqrtT, ups, gl, gu, de_cm, de_over_k, boltz, q_lu, q_ul, num, den
+    integer :: tr, lower, upper, li, ui, i, nn
+    if (.not.(temperature > 0.0d0) .or. .not.(density >= 0.0d0)) then
+       status = 1; ratio = ieee_nan_local(); return
+    end if
+    nn = n * n
+    allocate(rates(nn), pop(n))
+    do i = 1, nn
+       rates(i) = radiative_rates(i)
+    end do
+    sqrtT = sqrt(max(temperature, tiny))
+    do tr = 1, n_trans
+       lower = level1(tr); upper = level2(tr)
+       if (lower == upper) cycle
+       if (lower > upper) then
+          i = lower; lower = upper; upper = i
+       end if
+       if (lower < 1 .or. upper < 1 .or. lower > n .or. upper > n) cycle
+       ups = interp_strength_logt(temperatures, strengths, n_temp, tr, temperature)
+       if (.not.(ups > 0.0d0) .or. .not.ieee_is_finite_local(ups)) cycle
+       li = lower; ui = upper
+       gl = max(level_g(li), tiny); gu = max(level_g(ui), tiny)
+       de_cm = max(level_energy_cm(ui) - level_energy_cm(li), 0.0d0)
+       de_over_k = cm_to_k * de_cm
+       if (de_over_k > 0.0d0) then
+          boltz = exp(-de_over_k / temperature)
+       else
+          boltz = 1.0d0
+       end if
+       q_lu = coll_coeff * ups / (gl * sqrtT) * boltz
+       q_ul = coll_coeff * ups / (gu * sqrtT)
+       rates(idx(li,ui,n)) = rates(idx(li,ui,n)) + density * q_lu
+       rates(idx(ui,li,n)) = rates(idx(ui,li,n)) + density * q_ul
+    end do
+    status = solve_pop_from_flat(n, rates, pop)
+    if (status /= 0) then
+       ratio = ieee_nan_local(); deallocate(rates,pop); return
+    end if
+    num = 0.0d0; den = 0.0d0
+    do i = 1, n
+       num = num + pop(i) * numerator_coeff(i)
+       den = den + pop(i) * denominator_coeff(i)
+    end do
+    if (.not.(den > 0.0d0) .or. .not.ieee_is_finite_local(num) .or. .not.ieee_is_finite_local(den)) then
+       status = 4; ratio = ieee_nan_local()
+    else
+       status = 0; ratio = num / den
+    end if
+    deallocate(rates,pop)
+  end function eval_temperature_ratio
+
+  integer(c_int) function solve_temperature_equib(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+       temperatures, strengths, numerator_coeff, denominator_coeff, target_ratio, density, temp_min, temp_max, temp_guess, n_sample, n_iter, &
+       out_temperature, out_ratio) bind(C, name="ct_f90_solve_temperature_equib")
+    integer(c_int), value, intent(in) :: nlevel, n_trans, n_temp, n_sample, n_iter
+    real(c_double), intent(in) :: radiative_rates(*), level_g(*), level_energy_cm(*), temperatures(*), strengths(*), numerator_coeff(*), denominator_coeff(*)
+    integer(c_int), intent(in) :: level1(*), level2(*)
+    real(c_double), value, intent(in) :: target_ratio, density, temp_min, temp_max, temp_guess
+    real(c_double), intent(out) :: out_temperature, out_ratio
+    integer :: n, ns, nit, it, m, k, nint, nnew, nroots, status
+    real(c_double), allocatable :: ia(:), ib(:), na(:), nb(:), roots(:), xs(:), ys(:)
+    real(c_double) :: loga, logb, frac, y, ay, best_x, best_abs, result, lg, dist, best_dist, ratio
+
+    if (nlevel <= 0 .or. n_trans < 0 .or. n_temp <= 0 .or. .not.(target_ratio > 0.0d0) .or. .not.(density >= 0.0d0) .or. &
+        .not.(temp_min > 0.0d0) .or. .not.(temp_max > temp_min)) then
+       solve_temperature_equib = 1; return
+    end if
+    n = nlevel; ns = max(3, n_sample); nit = max(1, n_iter)
+    allocate(ia(1024), ib(1024), na(1024), nb(1024), roots(4096), xs(ns), ys(ns))
+    nint = 1; ia(1) = temp_min; ib(1) = temp_max; nroots = 0
+    best_x = ieee_nan_local(); best_abs = huge(1.0d0)
+    do it = 1, nit
+       nnew = 0
+       do m = 1, nint
+          loga = log10(ia(m)); logb = log10(ib(m))
+          do k = 1, ns
+             frac = real(k - 1, c_double) / real(ns - 1, c_double)
+             xs(k) = 10.0d0 ** (loga + frac * (logb - loga))
+             ratio = eval_temperature_ratio(n, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, temperatures, strengths, &
+                  numerator_coeff, denominator_coeff, xs(k), density, status)
+             y = ratio - target_ratio; ys(k) = y
+             if (status == 0 .and. ieee_is_finite_local(y)) then
+                ay = abs(y)
+                if (ay < best_abs) then
+                   best_abs = ay; best_x = xs(k)
+                end if
+             end if
+          end do
+          do k = 1, ns - 1
+             if (.not.(ieee_is_finite_local(ys(k)) .and. ieee_is_finite_local(ys(k+1)))) cycle
+             if (ys(k) == 0.0d0) then
+                nroots = nroots + 1; roots(nroots) = xs(k)
+             else if (ys(k) * ys(k+1) <= 0.0d0) then
+                nnew = nnew + 1
+                if (nnew <= size(na)) then
+                   na(nnew) = xs(k); nb(nnew) = xs(k+1)
+                end if
+             end if
+          end do
+       end do
+       if (nnew == 0) exit
+       nint = min(nnew, size(ia)); ia(1:nint) = na(1:nint); ib(1:nint) = nb(1:nint)
+    end do
+    do m = 1, nint
+       nroots = nroots + 1
+       if (nroots <= size(roots)) roots(nroots) = sqrt(ia(m) * ib(m))
+    end do
+    result = best_x
+    if (nroots > 0) then
+       result = roots(1)
+       if (temp_guess > 0.0d0 .and. ieee_is_finite_local(temp_guess)) then
+          lg = log10(temp_guess); best_dist = huge(1.0d0)
+          do k = 1, nroots
+             if (.not.(roots(k) > 0.0d0) .or. .not.ieee_is_finite_local(roots(k))) cycle
+             dist = abs(log10(roots(k)) - lg)
+             if (dist < best_dist) then
+                best_dist = dist; result = roots(k)
+             end if
+          end do
+       end if
+    end if
+    if (.not.(result > 0.0d0) .or. .not.ieee_is_finite_local(result)) then
+       solve_temperature_equib = 5; deallocate(ia,ib,na,nb,roots,xs,ys); return
+    end if
+    ratio = eval_temperature_ratio(n, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, temperatures, strengths, &
+         numerator_coeff, denominator_coeff, result, density, status)
+    if (status /= 0 .or. .not.ieee_is_finite_local(ratio)) then
+       solve_temperature_equib = 6
+    else
+       out_temperature = result; out_ratio = ratio; solve_temperature_equib = 0
+    end if
+    deallocate(ia,ib,na,nb,roots,xs,ys)
+  end function solve_temperature_equib
+
+end module ct_populations_f90_mod

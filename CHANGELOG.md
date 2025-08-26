@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v0.1.98 — 2025-08-26
+
+- Added an experimental optional Fortran90 shared-library backend in `src/chianti_tools/f90`.
+- Added `libctpop_f90.so` build support with a simple `Makefile` and `build_lib.sh`.
+- Added `chianti_tools.f90_backend` with ctypes loading, population solving, and coarse-to-fine diagnostic loops.
+- Added `pop_solver="f90"` for the Fortran population backend.
+- Added `diag_solver="f90"` / `diag_solver="f90_fast"` for the Fortran diagnostic-loop backend.
+- Updated diagnostic and population benchmark examples to include the Fortran backend when available.
+- Added tests for the Fortran backend on synthetic rate matrices.
+
+
 ## v0.1.97 — 2025-08-25
 
 - Added `diag_solver="cpp_fast"` as the new optional full C++ diagnostic-loop backend.

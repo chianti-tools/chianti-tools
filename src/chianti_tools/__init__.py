@@ -10,7 +10,7 @@ data access and custom post-processing workflows across CHIANTI 6--11 and
 Cloudy-converted CHIANTI 9-style data.
 """
 
-from . import atom, cel, convert, cpp_backend, diagnostics, emissivity, ext, icf, io, obs, rc, solver, xray
+from . import atom, cel, convert, cpp_backend, f90_backend, diagnostics, emissivity, ext, icf, io, obs, rc, solver, xray
 from .data import CHIANTI_DATABASE_URLS, CHIANTI_VERSION_ALIASES, resolve_chianti_version
 
 from .io import (
@@ -68,7 +68,7 @@ from .icf import (
 from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_jbk, redlaw_fm, redlaw_smc, redlaw_lmc, list_ext_laws, deredden_flux, deredden_relflux
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table
 
-__version__ = "0.1.97"
+__version__ = "0.1.98"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
@@ -81,6 +81,7 @@ __all__ = [
     "atom",
     "convert",
     "cpp_backend",
+    "f90_backend",
     "cel",
     "diagnostics",
     "emissivity",

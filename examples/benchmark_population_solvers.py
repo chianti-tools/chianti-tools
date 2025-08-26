@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Benchmark NumPy and optional C++ population backends.
+"""Benchmark NumPy and optional C++/Fortran population backends.
 
-Build the optional C++ backend first with:
+Build optional backends first with:
 
-    cd src/chianti_tools/cpp
-    ./build_lib.sh
+    cd src/chianti_tools/cpp && make
+    cd src/chianti_tools/f90 && make
 
 Then run this example from the source tree:
 
@@ -19,16 +19,14 @@ import time
 import numpy as np
 
 import chianti_tools as ct
-from chianti_tools import cpp_backend
+from chianti_tools import cpp_backend, f90_backend
 
 
 def time_call(label, func, repeat: int = 5):
-    values = []
     t0 = time.perf_counter()
     last = None
     for _ in range(repeat):
         last = func()
-        values.append(last)
     dt = time.perf_counter() - t0
     print(f"{label:<18} time={dt / repeat:9.5f} s  first_pop={float(last[0]):.8f}")
     return last, dt / repeat
@@ -51,6 +49,7 @@ def main() -> int:
     print(f"level_num  : {args.level_num}")
     print(f"repeat     : {args.repeat}")
     print(f"cpp found  : {cpp_backend.find_library_path()}")
+    print(f"f90 found  : {f90_backend.find_library_path()}")
     print()
 
     try:
@@ -70,33 +69,59 @@ def main() -> int:
         print("This example needs CHIANTI data for the selected ion. Configure a data root or run ct.download_chianti(...).")
         return 0
 
+    cpp_pop = None
+    cpp_time = None
     if cpp_backend.find_library_path() is None:
         print("\nC++ backend library not found.")
-        print("Build it with: cd src/chianti_tools/cpp && ./build_lib.sh")
-        print("pop_solver='auto' will fall back to NumPy until the library exists.")
-        return 0
+        print("Build it with: cd src/chianti_tools/cpp && make")
+    else:
+        try:
+            cpp_pop, cpp_time = time_call(
+                "cpp",
+                lambda: ct.calc_populations(
+                    args.ion,
+                    temperature=args.temperature,
+                    density=args.density,
+                    level_num=args.level_num,
+                    pop_solver="cpp",
+                ),
+                repeat=args.repeat,
+            )
+        except Exception as exc:
+            print(f"Could not run C++ backend: {exc}")
 
-    try:
-        cpp_pop, cpp_time = time_call(
-            "cpp",
-            lambda: ct.calc_populations(
-                args.ion,
-                temperature=args.temperature,
-                density=args.density,
-                level_num=args.level_num,
-                pop_solver="cpp",
-            ),
-            repeat=args.repeat,
-        )
-    except Exception as exc:
-        print(f"Could not run C++ backend: {exc}")
-        return 1
+    f90_pop = None
+    f90_time = None
+    if f90_backend.find_library_path() is None:
+        print("\nFortran backend library not found.")
+        print("Build it with: cd src/chianti_tools/f90 && make")
+    else:
+        try:
+            f90_pop, f90_time = time_call(
+                "f90",
+                lambda: ct.calc_populations(
+                    args.ion,
+                    temperature=args.temperature,
+                    density=args.density,
+                    level_num=args.level_num,
+                    pop_solver="f90",
+                ),
+                repeat=args.repeat,
+            )
+        except Exception as exc:
+            print(f"Could not run Fortran backend: {exc}")
 
-    max_diff = float(np.max(np.abs(np.asarray(np_pop) - np.asarray(cpp_pop))))
-    speedup = np_time / cpp_time if cpp_time > 0 else float("inf")
     print()
-    print(f"max |numpy-cpp| = {max_diff:.3e}")
-    print(f"speedup         = {speedup:.2f}x")
+    if cpp_pop is not None and cpp_time is not None:
+        max_diff = float(np.max(np.abs(np.asarray(np_pop) - np.asarray(cpp_pop))))
+        speedup = np_time / cpp_time if cpp_time > 0 else float("inf")
+        print(f"max |numpy-cpp| = {max_diff:.3e}")
+        print(f"cpp speedup     = {speedup:.2f}x")
+    if f90_pop is not None and f90_time is not None:
+        max_diff = float(np.max(np.abs(np.asarray(np_pop) - np.asarray(f90_pop))))
+        speedup = np_time / f90_time if f90_time > 0 else float("inf")
+        print(f"max |numpy-f90| = {max_diff:.3e}")
+        print(f"f90 speedup     = {speedup:.2f}x")
     return 0
 
 

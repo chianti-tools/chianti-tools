@@ -373,11 +373,21 @@ ne_cpp = ct.calc_density(
     diag_solver="cpp_fast",
     pop_solver="auto",
 )
+
+Te_f90 = ct.calc_temperature(
+    diagnostic="[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+    diag_solver="f90_fast",
+    pop_solver="auto",
+)
 ```
 
 Build the optional C++ shared library with `./build_lib.sh` or `make` in
 `src/chianti_tools/cpp` before using explicit `pop_solver="cpp"`,
-`diag_solver="cpp"`, or `diag_solver="cpp_fast"`.
+`diag_solver="cpp"`, or `diag_solver="cpp_fast"`. Build the optional Fortran90
+shared library with `make` in `src/chianti_tools/f90` before using
+`pop_solver="f90"` or `diag_solver="f90_fast"`.
 
 ### 3.8 Temperature diagnostics
 

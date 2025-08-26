@@ -100,14 +100,23 @@ def _normalize_population_solver(solver: str | None = None) -> str:
         from . import cpp_backend
         cpp_backend.load_library()
         return "cpp"
+    if name in {"f90", "fortran", "fortran90"}:
+        from . import f90_backend
+        f90_backend.load_library()
+        return "f90"
     if name == "auto":
         try:
             from . import cpp_backend
             cpp_backend.load_library()
             return "cpp"
         except Exception:
-            return "numpy"
-    raise ValueError("Unknown population solver {!r}; use 'numpy', 'auto', or 'cpp'.".format(solver))
+            try:
+                from . import f90_backend
+                f90_backend.load_library()
+                return "f90"
+            except Exception:
+                return "numpy"
+    raise ValueError("Unknown population solver {!r}; use 'numpy', 'auto', 'cpp', or 'f90'.".format(solver))
 
 
 def _solve_populations_numpy_from_rates(rate_matrix: np.ndarray) -> np.ndarray:
@@ -158,6 +167,12 @@ def _solve_populations_from_rates(rate_matrix: np.ndarray, solver: str | None = 
             # ill-conditioned systems by falling back to the established NumPy
             # behavior.  Missing-library errors are raised earlier by
             # _normalize_population_solver for explicit ``cpp`` requests.
+            return _solve_populations_numpy_from_rates(rate_matrix)
+    if backend == "f90":
+        from . import f90_backend
+        try:
+            return _clean_population(f90_backend.solve_populations_from_rates(rate_matrix))
+        except RuntimeError:
             return _solve_populations_numpy_from_rates(rate_matrix)
     return _solve_populations_numpy_from_rates(rate_matrix)
 
@@ -246,7 +261,7 @@ def calc_populations(
     ``calc_populations("s_ii", temperature=10000.0, density=1000.0, level_num=5)``
 
     ``solver`` and ``pop_solver`` are aliases for the population backend.
-    Supported values are ``"numpy"``, ``"auto"``, and ``"cpp"``.  ``"auto"``
+    Supported values are ``"numpy"``, ``"auto"``, ``"cpp"``, and ``"f90"``.  ``"auto"``
     uses the optional C++ shared library when it is available and otherwise
     falls back to NumPy.  ``"cpp"`` requires the shared library and raises a
     clear error if it has not been built.
