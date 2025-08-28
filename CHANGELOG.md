@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v0.2.00 — 2025-08-28
+
+- Renamed the Fortran source file from `ct_populations_f90.f90` to `ct_populations.f90`.
+- Added compiled Monte Carlo diagnostic entry points with the agreed names:
+  - C++: `ct_solve_temperature_mc`, `ct_solve_density_mc`
+  - Fortran90: `ct_f90_solve_temperature_mc`, `ct_f90_solve_density_mc`
+- Added Python ctypes wrappers `cpp_backend.solve_temperature_mc`, `cpp_backend.solve_density_mc`, `f90_backend.solve_temperature_mc`, and `f90_backend.solve_density_mc`.
+- Routed `error_method="mc"` with `diag_solver="cpp_fast"` or `diag_solver="f90_fast"` through the compiled MC solvers when available, falling back to the existing Python loop if the optional library is unavailable.
+- Updated build files and documentation references for the renamed Fortran source.
+
+
 ## v0.1.99 — 2025-08-27
 
 - Added `DiagnosticResult`, a small container for deterministic/Monte Carlo diagnostic results.

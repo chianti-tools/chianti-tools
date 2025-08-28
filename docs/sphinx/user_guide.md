@@ -1553,3 +1553,8 @@ Some external tools need a full uncleaned CHIANTI database.  In particular, `exa
 
 The saved `datapath` file is used only to remember local CHIANTI and `rc_data` roots for convenience.  Examples should not normally call `ct.set_root(...)` or `rc.set_rc_root(...)` unless the user intentionally wants to override the saved data paths for that Python process.
 
+
+
+### Compiled Monte Carlo diagnostic entry points
+
+The public Python API uses `error_method="mc"`.  When `diag_solver="cpp_fast"` is selected, the optional C++ backend uses `ct_solve_temperature_mc` and `ct_solve_density_mc` internally.  When `diag_solver="f90_fast"` is selected, the optional Fortran90 backend uses `ct_f90_solve_temperature_mc` and `ct_f90_solve_density_mc` internally.

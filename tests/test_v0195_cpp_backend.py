@@ -90,3 +90,12 @@ def test_cpp_backend_temperature_symbol_if_built():
     except Exception:
         return
     assert hasattr(lib, "ct_solve_temperature_equib")
+
+
+def test_cpp_mc_symbols_if_built():
+    try:
+        lib = cpp_backend.load_library()
+    except Exception:
+        return
+    assert hasattr(lib, "ct_solve_temperature_mc")
+    assert hasattr(lib, "ct_solve_density_mc")

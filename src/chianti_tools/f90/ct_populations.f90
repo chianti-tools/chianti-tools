@@ -467,4 +467,149 @@ contains
     deallocate(ia,ib,na,nb,roots,xs,ys)
   end function solve_temperature_equib
 
+
+  integer(c_int) function solve_temperature_mc(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+       temperatures, strengths, numerator_coeff, denominator_coeff, target_ratios, densities, nsample, temp_min, temp_max, temp_guess, &
+       n_sample, n_iter, out_temperatures, out_ratios) bind(C, name="ct_f90_solve_temperature_mc")
+    integer(c_int), value, intent(in) :: nlevel, n_trans, n_temp, nsample, n_sample, n_iter
+    real(c_double), intent(in) :: radiative_rates(*), level_g(*), level_energy_cm(*), temperatures(*), strengths(*), numerator_coeff(*), denominator_coeff(*)
+    integer(c_int), intent(in) :: level1(*), level2(*)
+    real(c_double), intent(in) :: target_ratios(*), densities(*)
+    real(c_double), value, intent(in) :: temp_min, temp_max, temp_guess
+    real(c_double), intent(out) :: out_temperatures(*), out_ratios(*)
+    integer :: i, status, failures
+    real(c_double) :: tv, rv
+    if (nlevel <= 0 .or. n_trans < 0 .or. n_temp <= 0 .or. nsample < 0 .or. .not.(temp_min > 0.0d0) .or. .not.(temp_max > temp_min)) then
+       solve_temperature_mc = -1; return
+    end if
+    failures = 0
+    do i = 1, nsample
+       tv = ieee_nan_local(); rv = ieee_nan_local(); status = 1
+       if (target_ratios(i) > 0.0d0 .and. densities(i) >= 0.0d0 .and. ieee_is_finite_local(target_ratios(i)) .and. ieee_is_finite_local(densities(i))) then
+          status = solve_temperature_equib(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+               temperatures, strengths, numerator_coeff, denominator_coeff, target_ratios(i), densities(i), temp_min, temp_max, temp_guess, &
+               n_sample, n_iter, tv, rv)
+       end if
+       if (status /= 0) then
+          failures = failures + 1
+          tv = ieee_nan_local(); rv = ieee_nan_local()
+       end if
+       out_temperatures(i) = tv; out_ratios(i) = rv
+    end do
+    solve_temperature_mc = failures
+  end function solve_temperature_mc
+
+  integer(c_int) function solve_density_one_grid(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+       temperatures, strengths, numerator_coeff, denominator_coeff, target_ratio, temperature, density_min, density_max, density_guess, &
+       n_sample, n_iter, out_density, out_ratio)
+    integer(c_int), value, intent(in) :: nlevel, n_trans, n_temp, n_sample, n_iter
+    real(c_double), intent(in) :: radiative_rates(*), level_g(*), level_energy_cm(*), temperatures(*), strengths(*), numerator_coeff(*), denominator_coeff(*)
+    integer(c_int), intent(in) :: level1(*), level2(*)
+    real(c_double), value, intent(in) :: target_ratio, temperature, density_min, density_max, density_guess
+    real(c_double), intent(out) :: out_density, out_ratio
+    integer :: ns, nit, it, m, k, nint, nnew, nroots, status
+    real(c_double), allocatable :: ia(:), ib(:), na(:), nb(:), roots(:), xs(:), ys(:)
+    real(c_double) :: loga, logb, frac, y, ay, best_x, best_abs, result, lg, dist, best_dist, ratio
+    if (nlevel <= 0 .or. n_trans < 0 .or. n_temp <= 0 .or. .not.(target_ratio > 0.0d0) .or. .not.(temperature > 0.0d0) .or. &
+        .not.(density_min > 0.0d0) .or. .not.(density_max > density_min)) then
+       solve_density_one_grid = 1; return
+    end if
+    ns = max(3, n_sample); nit = max(1, n_iter)
+    allocate(ia(1024), ib(1024), na(1024), nb(1024), roots(4096), xs(ns), ys(ns))
+    nint = 1; ia(1) = density_min; ib(1) = density_max; nroots = 0
+    best_x = ieee_nan_local(); best_abs = huge(1.0d0)
+    do it = 1, nit
+       nnew = 0
+       do m = 1, nint
+          loga = log10(ia(m)); logb = log10(ib(m))
+          do k = 1, ns
+             frac = real(k - 1, c_double) / real(ns - 1, c_double)
+             xs(k) = 10.0d0 ** (loga + frac * (logb - loga))
+             ratio = eval_temperature_ratio(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, temperatures, strengths, &
+                  numerator_coeff, denominator_coeff, temperature, xs(k), status)
+             y = ratio - target_ratio; ys(k) = y
+             if (status == 0 .and. ieee_is_finite_local(y)) then
+                ay = abs(y)
+                if (ay < best_abs) then
+                   best_abs = ay; best_x = xs(k)
+                end if
+             end if
+          end do
+          do k = 1, ns - 1
+             if (.not.(ieee_is_finite_local(ys(k)) .and. ieee_is_finite_local(ys(k+1)))) cycle
+             if (ys(k) == 0.0d0) then
+                nroots = nroots + 1; roots(nroots) = xs(k)
+             else if (ys(k) * ys(k+1) <= 0.0d0) then
+                nnew = nnew + 1
+                if (nnew <= size(na)) then
+                   na(nnew) = xs(k); nb(nnew) = xs(k+1)
+                end if
+             end if
+          end do
+       end do
+       if (nnew == 0) exit
+       nint = min(nnew, size(ia)); ia(1:nint) = na(1:nint); ib(1:nint) = nb(1:nint)
+    end do
+    do m = 1, nint
+       nroots = nroots + 1
+       if (nroots <= size(roots)) roots(nroots) = sqrt(ia(m) * ib(m))
+    end do
+    result = best_x
+    if (nroots > 0) then
+       result = roots(1)
+       if (density_guess > 0.0d0 .and. ieee_is_finite_local(density_guess)) then
+          lg = log10(density_guess); best_dist = huge(1.0d0)
+          do k = 1, nroots
+             if (.not.(roots(k) > 0.0d0) .or. .not.ieee_is_finite_local(roots(k))) cycle
+             dist = abs(log10(roots(k)) - lg)
+             if (dist < best_dist) then
+                best_dist = dist; result = roots(k)
+             end if
+          end do
+       end if
+    end if
+    if (.not.(result > 0.0d0) .or. .not.ieee_is_finite_local(result)) then
+       solve_density_one_grid = 5; deallocate(ia,ib,na,nb,roots,xs,ys); return
+    end if
+    ratio = eval_temperature_ratio(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, temperatures, strengths, &
+         numerator_coeff, denominator_coeff, temperature, result, status)
+    if (status /= 0 .or. .not.ieee_is_finite_local(ratio)) then
+       solve_density_one_grid = 6
+    else
+       out_density = result; out_ratio = ratio; solve_density_one_grid = 0
+    end if
+    deallocate(ia,ib,na,nb,roots,xs,ys)
+  end function solve_density_one_grid
+
+  integer(c_int) function solve_density_mc(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+       temperatures, strengths, numerator_coeff, denominator_coeff, target_ratios, sample_temperatures, nsample, density_min, density_max, density_guess, &
+       n_sample, n_iter, out_densities, out_ratios) bind(C, name="ct_f90_solve_density_mc")
+    integer(c_int), value, intent(in) :: nlevel, n_trans, n_temp, nsample, n_sample, n_iter
+    real(c_double), intent(in) :: radiative_rates(*), level_g(*), level_energy_cm(*), temperatures(*), strengths(*), numerator_coeff(*), denominator_coeff(*)
+    integer(c_int), intent(in) :: level1(*), level2(*)
+    real(c_double), intent(in) :: target_ratios(*), sample_temperatures(*)
+    real(c_double), value, intent(in) :: density_min, density_max, density_guess
+    real(c_double), intent(out) :: out_densities(*), out_ratios(*)
+    integer :: i, status, failures
+    real(c_double) :: dv, rv
+    if (nlevel <= 0 .or. n_trans < 0 .or. n_temp <= 0 .or. nsample < 0 .or. .not.(density_min > 0.0d0) .or. .not.(density_max > density_min)) then
+       solve_density_mc = -1; return
+    end if
+    failures = 0
+    do i = 1, nsample
+       dv = ieee_nan_local(); rv = ieee_nan_local(); status = 1
+       if (target_ratios(i) > 0.0d0 .and. sample_temperatures(i) > 0.0d0 .and. ieee_is_finite_local(target_ratios(i)) .and. ieee_is_finite_local(sample_temperatures(i))) then
+          status = solve_density_one_grid(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+               temperatures, strengths, numerator_coeff, denominator_coeff, target_ratios(i), sample_temperatures(i), density_min, density_max, density_guess, &
+               n_sample, n_iter, dv, rv)
+       end if
+       if (status /= 0) then
+          failures = failures + 1
+          dv = ieee_nan_local(); rv = ieee_nan_local()
+       end if
+       out_densities(i) = dv; out_ratios(i) = rv
+    end do
+    solve_density_mc = failures
+  end function solve_density_mc
+
 end module ct_populations_f90_mod

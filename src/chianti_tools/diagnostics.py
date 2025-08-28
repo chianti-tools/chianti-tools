@@ -559,6 +559,107 @@ def _solve_temperature_f90_fast(
     return float(value)
 
 
+
+
+def _fast_temperature_arrays(
+    *,
+    upper_levels: str | Sequence[int],
+    lower_levels: str | Sequence[int],
+    elj_data: dict[str, Any],
+    omij_data: dict[str, Any],
+    aij_data: dict[str, Any],
+    nlevels: int | None,
+):
+    """Prepare shared arrays for compiled temperature/density MC solvers."""
+
+    n = int(nlevels or np.asarray(aij_data["aij"]).shape[0])
+    radiative = _radiative_rate_matrix(aij_data, nlevels=n)
+    numerator = _line_weight_vector(upper_levels, elj_data, aij_data, nlevels=n)
+    denominator = _line_weight_vector(lower_levels, elj_data, aij_data, nlevels=n)
+    level_g = np.asarray(elj_data["g"], dtype=float)[:n]
+    level_energy = np.asarray(elj_data["ej"], dtype=float)[:n]
+    level1 = np.asarray(omij_data.get("level1", []), dtype=np.int32)
+    level2 = np.asarray(omij_data.get("level2", []), dtype=np.int32)
+    temperatures = np.asarray(omij_data.get("temperature", []), dtype=float)
+    strengths = np.asarray(omij_data.get("strength", []), dtype=float)
+    if level1.size == 0 or level2.size == 0 or temperatures.size == 0 or strengths.size == 0:
+        raise RuntimeError("compiled MC solver requires tabulated collision strengths")
+    mask = (level1 >= 1) & (level1 <= n) & (level2 >= 1) & (level2 <= n)
+    return (
+        radiative,
+        level_g,
+        level_energy,
+        np.ascontiguousarray(level1[mask], dtype=np.int32),
+        np.ascontiguousarray(level2[mask], dtype=np.int32),
+        temperatures,
+        np.ascontiguousarray(strengths[mask, :], dtype=float),
+        numerator,
+        denominator,
+    )
+
+
+def _solve_temperature_mc_compiled(
+    *,
+    backend: str,
+    ratio_samples,
+    density_samples,
+    upper_levels: str | Sequence[int],
+    lower_levels: str | Sequence[int],
+    elj_data: dict[str, Any],
+    omij_data: dict[str, Any],
+    aij_data: dict[str, Any],
+    nlevels: int | None,
+    temp_min: float,
+    temp_max: float,
+    temperature_guess: float | None,
+):
+    arrays = _fast_temperature_arrays(
+        upper_levels=upper_levels, lower_levels=lower_levels,
+        elj_data=elj_data, omij_data=omij_data, aij_data=aij_data, nlevels=nlevels
+    )
+    mod = __import__(f"chianti_tools.{backend}_backend", fromlist=["solve_temperature_mc"])
+    values, solved_ratios, failures = mod.solve_temperature_mc(
+        *arrays,
+        np.asarray(ratio_samples, dtype=float),
+        np.asarray(density_samples, dtype=float),
+        float(temp_min),
+        float(temp_max),
+        temp_guess=10000.0 if temperature_guess is None else float(temperature_guess),
+    )
+    return values, solved_ratios, failures
+
+
+def _solve_density_mc_compiled(
+    *,
+    backend: str,
+    ratio_samples,
+    temperature_samples,
+    upper_levels: str | Sequence[int],
+    lower_levels: str | Sequence[int],
+    elj_data: dict[str, Any],
+    omij_data: dict[str, Any],
+    aij_data: dict[str, Any],
+    nlevels: int | None,
+    dens_min: float,
+    dens_max: float,
+    density_guess: float | None,
+):
+    arrays = _fast_temperature_arrays(
+        upper_levels=upper_levels, lower_levels=lower_levels,
+        elj_data=elj_data, omij_data=omij_data, aij_data=aij_data, nlevels=nlevels
+    )
+    mod = __import__(f"chianti_tools.{backend}_backend", fromlist=["solve_density_mc"])
+    values, solved_ratios, failures = mod.solve_density_mc(
+        *arrays,
+        np.asarray(ratio_samples, dtype=float),
+        np.asarray(temperature_samples, dtype=float),
+        float(dens_min),
+        float(dens_max),
+        density_guess=1000.0 if density_guess is None else float(density_guess),
+    )
+    return values, solved_ratios, failures
+
+
 def calc_temperature(
     ion_or_line_flux_ratio=None,
     line_flux_ratio: float | None = None,
@@ -642,29 +743,71 @@ def calc_temperature(
             wave_ratio, line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes
         )
         density_samples = _sample_auxiliary(density, int(nsample), rng)
-        values = np.empty(int(nsample), dtype=float)
-        for i, (rs, dens_i) in enumerate(zip(ratio_samples, density_samples)):
+        if diag_solver_name in {"cpp_fast", "f90", "f90_fast"}:
             try:
-                values[i] = calc_temperature(
-                    ion_or_line_flux_ratio,
-                    line_flux_ratio=float(rs),
-                    density=float(dens_i),
+                backend = "cpp" if diag_solver_name == "cpp_fast" else "f90"
+                values, _solved_ratios, _failures = _solve_temperature_mc_compiled(
+                    backend=backend,
+                    ratio_samples=ratio_samples,
+                    density_samples=density_samples,
                     upper_levels=upper_levels,
                     lower_levels=lower_levels,
-                    wave_ratio=wave_ratio,
                     elj_data=elj_data,
                     omij_data=omij_data,
                     aij_data=aij_data,
-                    temp_min=temp_min,
-                    temperature_guess=temperature_guess,
-                    temp_max=temp_max,
                     nlevels=nlevels,
-                    diag_solver=diag_solver_name,
-                    pop_solver=pop_solver,
-                    return_info=False,
+                    temp_min=temp_min,
+                    temp_max=temp_max,
+                    temperature_guess=temperature_guess,
                 )
             except Exception:
-                values[i] = np.nan
+                values = np.empty(int(nsample), dtype=float)
+                for i, (rs, dens_i) in enumerate(zip(ratio_samples, density_samples)):
+                    try:
+                        values[i] = calc_temperature(
+                            ion_or_line_flux_ratio,
+                            line_flux_ratio=float(rs),
+                            density=float(dens_i),
+                            upper_levels=upper_levels,
+                            lower_levels=lower_levels,
+                            wave_ratio=wave_ratio,
+                            elj_data=elj_data,
+                            omij_data=omij_data,
+                            aij_data=aij_data,
+                            temp_min=temp_min,
+                            temperature_guess=temperature_guess,
+                            temp_max=temp_max,
+                            nlevels=nlevels,
+                            diag_solver=diag_solver_name,
+                            pop_solver=pop_solver,
+                            return_info=False,
+                        )
+                    except Exception:
+                        values[i] = np.nan
+        else:
+            values = np.empty(int(nsample), dtype=float)
+            for i, (rs, dens_i) in enumerate(zip(ratio_samples, density_samples)):
+                try:
+                    values[i] = calc_temperature(
+                        ion_or_line_flux_ratio,
+                        line_flux_ratio=float(rs),
+                        density=float(dens_i),
+                        upper_levels=upper_levels,
+                        lower_levels=lower_levels,
+                        wave_ratio=wave_ratio,
+                        elj_data=elj_data,
+                        omij_data=omij_data,
+                        aij_data=aij_data,
+                        temp_min=temp_min,
+                        temperature_guess=temperature_guess,
+                        temp_max=temp_max,
+                        nlevels=nlevels,
+                        diag_solver=diag_solver_name,
+                        pop_solver=pop_solver,
+                        return_info=False,
+                    )
+                except Exception:
+                    values[i] = np.nan
         res = _summarize_samples(
             values,
             unit="K",
@@ -813,29 +956,71 @@ def calc_density(
             wave_ratio, line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes
         )
         temperature_samples = _sample_auxiliary(temperature, int(nsample), rng)
-        values = np.empty(int(nsample), dtype=float)
-        for i, (rs, temp_i) in enumerate(zip(ratio_samples, temperature_samples)):
+        if diag_solver_name in {"cpp_fast", "f90", "f90_fast"}:
             try:
-                values[i] = calc_density(
-                    ion_or_line_flux_ratio,
-                    line_flux_ratio=float(rs),
-                    temperature=float(temp_i),
+                backend = "cpp" if diag_solver_name == "cpp_fast" else "f90"
+                values, _solved_ratios, _failures = _solve_density_mc_compiled(
+                    backend=backend,
+                    ratio_samples=ratio_samples,
+                    temperature_samples=temperature_samples,
                     upper_levels=upper_levels,
                     lower_levels=lower_levels,
-                    wave_ratio=wave_ratio,
                     elj_data=elj_data,
                     omij_data=omij_data,
                     aij_data=aij_data,
+                    nlevels=nlevels,
                     dens_min=dens_min,
                     dens_max=dens_max,
                     density_guess=density_guess,
-                    nlevels=nlevels,
-                    diag_solver=diag_solver_name,
-                    pop_solver=pop_solver,
-                    return_info=False,
                 )
             except Exception:
-                values[i] = np.nan
+                values = np.empty(int(nsample), dtype=float)
+                for i, (rs, temp_i) in enumerate(zip(ratio_samples, temperature_samples)):
+                    try:
+                        values[i] = calc_density(
+                            ion_or_line_flux_ratio,
+                            line_flux_ratio=float(rs),
+                            temperature=float(temp_i),
+                            upper_levels=upper_levels,
+                            lower_levels=lower_levels,
+                            wave_ratio=wave_ratio,
+                            elj_data=elj_data,
+                            omij_data=omij_data,
+                            aij_data=aij_data,
+                            dens_min=dens_min,
+                            dens_max=dens_max,
+                            density_guess=density_guess,
+                            nlevels=nlevels,
+                            diag_solver=diag_solver_name,
+                            pop_solver=pop_solver,
+                            return_info=False,
+                        )
+                    except Exception:
+                        values[i] = np.nan
+        else:
+            values = np.empty(int(nsample), dtype=float)
+            for i, (rs, temp_i) in enumerate(zip(ratio_samples, temperature_samples)):
+                try:
+                    values[i] = calc_density(
+                        ion_or_line_flux_ratio,
+                        line_flux_ratio=float(rs),
+                        temperature=float(temp_i),
+                        upper_levels=upper_levels,
+                        lower_levels=lower_levels,
+                        wave_ratio=wave_ratio,
+                        elj_data=elj_data,
+                        omij_data=omij_data,
+                        aij_data=aij_data,
+                        dens_min=dens_min,
+                        dens_max=dens_max,
+                        density_guess=density_guess,
+                        nlevels=nlevels,
+                        diag_solver=diag_solver_name,
+                        pop_solver=pop_solver,
+                        return_info=False,
+                    )
+                except Exception:
+                    values[i] = np.nan
         res = _summarize_samples(
             values,
             unit="cm^-3",

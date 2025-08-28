@@ -499,3 +499,236 @@ int ct_solve_temperature_equib(
 }
 
 } // extern "C"
+
+
+extern "C" {
+
+// Monte Carlo/batch temperature diagnostic solve.  Each sample provides its
+// own target ratio and density; all atomic data are shared.  Failures are
+// recorded as NaN values in the output arrays so one bad sample does not abort
+// the full Monte Carlo run.
+int ct_solve_temperature_mc(
+    int nlevel,
+    int n_trans,
+    int n_temp,
+    const double* radiative_rates,
+    const double* level_g,
+    const double* level_energy_cm,
+    const int* level1,
+    const int* level2,
+    const double* temperatures,
+    const double* strengths,
+    const double* numerator_coeff,
+    const double* denominator_coeff,
+    const double* target_ratios,
+    const double* densities,
+    int nsample,
+    double temp_min,
+    double temp_max,
+    double temp_guess,
+    int n_sample,
+    int n_iter,
+    double* out_temperatures,
+    double* out_ratios
+) {
+    if (nlevel <= 0 || n_trans < 0 || n_temp <= 0 || nsample < 0 ||
+        radiative_rates == nullptr || level_g == nullptr || level_energy_cm == nullptr ||
+        level1 == nullptr || level2 == nullptr || temperatures == nullptr || strengths == nullptr ||
+        numerator_coeff == nullptr || denominator_coeff == nullptr || target_ratios == nullptr ||
+        densities == nullptr || out_temperatures == nullptr || out_ratios == nullptr ||
+        !(temp_min > 0.0) || !(temp_max > temp_min)) {
+        return 1;
+    }
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    int failures = 0;
+    for (int i = 0; i < nsample; ++i) {
+        double t_out = nan;
+        double r_out = nan;
+        const double ratio = target_ratios[i];
+        const double dens = densities[i];
+        int status = 1;
+        if (ratio > 0.0 && dens >= 0.0 && std::isfinite(ratio) && std::isfinite(dens)) {
+            status = ct_solve_temperature_equib(
+                nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm,
+                level1, level2, temperatures, strengths, numerator_coeff, denominator_coeff,
+                ratio, dens, temp_min, temp_max, temp_guess, n_sample, n_iter,
+                &t_out, &r_out);
+        }
+        if (status != 0) {
+            ++failures;
+            t_out = nan;
+            r_out = nan;
+        }
+        out_temperatures[i] = t_out;
+        out_ratios[i] = r_out;
+    }
+    return failures;
+}
+
+static int ct_solve_density_equib_temperature_grid(
+    int nlevel,
+    int n_trans,
+    int n_temp,
+    const double* radiative_rates,
+    const double* level_g,
+    const double* level_energy_cm,
+    const int* level1,
+    const int* level2,
+    const double* temperatures,
+    const double* strengths,
+    const double* numerator_coeff,
+    const double* denominator_coeff,
+    double target_ratio,
+    double temperature,
+    double density_min,
+    double density_max,
+    double density_guess,
+    int n_sample,
+    int n_iter,
+    double* out_density,
+    double* out_ratio
+) {
+    if (nlevel <= 0 || n_trans < 0 || n_temp <= 0 || radiative_rates == nullptr ||
+        level_g == nullptr || level_energy_cm == nullptr || level1 == nullptr || level2 == nullptr ||
+        temperatures == nullptr || strengths == nullptr || numerator_coeff == nullptr || denominator_coeff == nullptr ||
+        out_density == nullptr || out_ratio == nullptr || !(target_ratio > 0.0) || !(temperature > 0.0) ||
+        !(density_min > 0.0) || !(density_max > density_min)) {
+        return 1;
+    }
+    const int n = nlevel;
+    const int ns = std::max(3, n_sample);
+    const int nit = std::max(1, n_iter);
+    struct Interval { double a; double b; };
+    std::vector<Interval> intervals;
+    intervals.push_back({density_min, density_max});
+    std::vector<double> roots;
+    double best_x = std::numeric_limits<double>::quiet_NaN();
+    double best_abs = std::numeric_limits<double>::infinity();
+
+    for (int it = 0; it < nit; ++it) {
+        std::vector<Interval> new_intervals;
+        for (const auto& interval : intervals) {
+            std::vector<double> xs(static_cast<std::size_t>(ns));
+            std::vector<double> ys(static_cast<std::size_t>(ns));
+            const double loga = std::log10(interval.a);
+            const double logb = std::log10(interval.b);
+            for (int k = 0; k < ns; ++k) {
+                const double frac = static_cast<double>(k) / static_cast<double>(ns - 1);
+                xs[static_cast<std::size_t>(k)] = std::pow(10.0, loga + frac * (logb - loga));
+                int status = 0;
+                const double ratio = ct_eval_temperature_ratio(
+                    n, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2,
+                    temperatures, strengths, numerator_coeff, denominator_coeff, temperature, xs[static_cast<std::size_t>(k)], &status);
+                const double y = ratio - target_ratio;
+                ys[static_cast<std::size_t>(k)] = y;
+                if (status == 0 && std::isfinite(y)) {
+                    const double ay = std::fabs(y);
+                    if (ay < best_abs) {
+                        best_abs = ay;
+                        best_x = xs[static_cast<std::size_t>(k)];
+                    }
+                }
+            }
+            for (int k = 0; k < ns - 1; ++k) {
+                const double y0 = ys[static_cast<std::size_t>(k)];
+                const double y1 = ys[static_cast<std::size_t>(k + 1)];
+                if (!(std::isfinite(y0) && std::isfinite(y1))) continue;
+                if (y0 == 0.0) {
+                    roots.push_back(xs[static_cast<std::size_t>(k)]);
+                } else if (y0 * y1 <= 0.0) {
+                    new_intervals.push_back({xs[static_cast<std::size_t>(k)], xs[static_cast<std::size_t>(k + 1)]});
+                }
+            }
+        }
+        if (new_intervals.empty()) break;
+        intervals = new_intervals;
+    }
+    for (const auto& interval : intervals) roots.push_back(std::sqrt(interval.a * interval.b));
+    double result = best_x;
+    if (!roots.empty()) {
+        result = roots[0];
+        if (density_guess > 0.0 && std::isfinite(density_guess)) {
+            const double lg = std::log10(density_guess);
+            double bestdist = std::fabs(std::log10(result) - lg);
+            for (double r : roots) {
+                if (!(r > 0.0) || !std::isfinite(r)) continue;
+                const double d = std::fabs(std::log10(r) - lg);
+                if (d < bestdist) {
+                    bestdist = d;
+                    result = r;
+                }
+            }
+        }
+    }
+    if (!(result > 0.0) || !std::isfinite(result)) return 5;
+    int status = 0;
+    const double ratio = ct_eval_temperature_ratio(
+        n, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2,
+        temperatures, strengths, numerator_coeff, denominator_coeff, temperature, result, &status);
+    if (status != 0 || !std::isfinite(ratio)) return 6;
+    *out_density = result;
+    *out_ratio = ratio;
+    return 0;
+}
+
+// Monte Carlo/batch density diagnostic solve.  Each sample provides its own
+// target ratio and temperature; all atomic data are shared.
+int ct_solve_density_mc(
+    int nlevel,
+    int n_trans,
+    int n_temp,
+    const double* radiative_rates,
+    const double* level_g,
+    const double* level_energy_cm,
+    const int* level1,
+    const int* level2,
+    const double* temperatures,
+    const double* strengths,
+    const double* numerator_coeff,
+    const double* denominator_coeff,
+    const double* target_ratios,
+    const double* sample_temperatures,
+    int nsample,
+    double density_min,
+    double density_max,
+    double density_guess,
+    int n_sample,
+    int n_iter,
+    double* out_densities,
+    double* out_ratios
+) {
+    if (nlevel <= 0 || n_trans < 0 || n_temp <= 0 || nsample < 0 ||
+        radiative_rates == nullptr || level_g == nullptr || level_energy_cm == nullptr ||
+        level1 == nullptr || level2 == nullptr || temperatures == nullptr || strengths == nullptr ||
+        numerator_coeff == nullptr || denominator_coeff == nullptr || target_ratios == nullptr ||
+        sample_temperatures == nullptr || out_densities == nullptr || out_ratios == nullptr ||
+        !(density_min > 0.0) || !(density_max > density_min)) {
+        return 1;
+    }
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    int failures = 0;
+    for (int i = 0; i < nsample; ++i) {
+        double d_out = nan;
+        double r_out = nan;
+        const double ratio = target_ratios[i];
+        const double temp = sample_temperatures[i];
+        int status = 1;
+        if (ratio > 0.0 && temp > 0.0 && std::isfinite(ratio) && std::isfinite(temp)) {
+            status = ct_solve_density_equib_temperature_grid(
+                nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm,
+                level1, level2, temperatures, strengths, numerator_coeff, denominator_coeff,
+                ratio, temp, density_min, density_max, density_guess, n_sample, n_iter,
+                &d_out, &r_out);
+        }
+        if (status != 0) {
+            ++failures;
+            d_out = nan;
+            r_out = nan;
+        }
+        out_densities[i] = d_out;
+        out_ratios[i] = r_out;
+    }
+    return failures;
+}
+
+} // extern "C"

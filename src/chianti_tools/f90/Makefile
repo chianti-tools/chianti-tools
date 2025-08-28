@@ -1,7 +1,7 @@
 FC = gfortran
 FFLAGS ?= -O3 -fPIC
 LIB = libctpop_f90.so
-SRC = ct_populations_f90.f90
+SRC = ct_populations.f90
 
 all: $(LIB)
 

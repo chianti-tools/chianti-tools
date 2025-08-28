@@ -44,3 +44,15 @@ def test_f90_density_loop_synthetic_matches_simple_limit():
     assert density > 0
     assert np.isfinite(ratio)
     assert abs(ratio - 0.5) < 1e-2
+
+
+def test_f90_source_renamed_and_mc_symbols_if_built():
+    root = __import__("pathlib").Path(__file__).resolve().parents[1]
+    assert (root / "src" / "chianti_tools" / "f90" / "ct_populations.f90").exists()
+    assert not (root / "src" / "chianti_tools" / "f90" / "ct_populations_f90.f90").exists()
+    try:
+        lib = f90_backend.load_library()
+    except Exception:
+        return
+    assert hasattr(lib, "ct_f90_solve_temperature_mc")
+    assert hasattr(lib, "ct_f90_solve_density_mc")
