@@ -682,6 +682,50 @@ ne = ct.calc_density(
 )
 \end{lstlisting}
 
+
+\subsection{Line-flux-level Monte Carlo diagnostics}\label{line-flux-level-monte-carlo-diagnostics}
+
+For uncertainty propagation, diagnostic functions can accept individual line
+fluxes instead of a precomputed ratio.  When \texttt{error\_method="mc"} is
+used, \texttt{chianti-tools} samples the line fluxes first, forms the diagnostic
+ratio for each draw, and then solves the temperature or density.  This is
+preferred over perturbing a precomputed ratio because it preserves summed
+numerators/denominators and asymmetric line errors.
+
+\begin{lstlisting}[language=Python]
+Te_dist = ct.calc_temperature(
+    "o_iii",
+    density=1800.0,
+    wave_ratio="4363/(4959+5007)",
+    line_fluxes={
+        "4363": (15.2, 0.8),
+        "4959": (430.0, 10.0),
+        "5007": (1280.0, 25.0),
+    },
+    error_method="mc",
+    nsample=10000,
+    diag_solver="equib",
+)
+
+ne_dist = ct.calc_density(
+    "s_ii",
+    temperature=Te_dist,
+    wave_ratio="6731/6716",
+    line_fluxes={
+        "6731": (85.0, 5.0),
+        "6716": (64.0, 4.0),
+    },
+    error_method="mc",
+    nsample=10000,
+)
+\end{lstlisting}
+
+The returned \texttt{DiagnosticResult} stores the median value, asymmetric
+16th/84th-percentile uncertainties, the nominal ratio, and optionally the Monte
+Carlo samples.  If a \texttt{DiagnosticResult} is supplied as the fixed
+temperature or density of another diagnostic, its samples are propagated into
+the next calculation.
+
 \subsection{Cross Te--ne
 diagnostics}\label{cross-tene-diagnostics}
 

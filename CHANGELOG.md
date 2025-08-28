@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.1.99 — 2025-08-27
+
+- Added `DiagnosticResult`, a small container for deterministic/Monte Carlo diagnostic results.
+- Added line-flux input support to `calc_temperature(...)` and `calc_density(...)` via `line_fluxes={...}`.
+- Added line-flux-level Monte Carlo propagation with `error_method="mc"`, `nsample=...`, and `random_seed=...`.
+- Monte Carlo mode samples the individual line fluxes before constructing diagnostic ratios, so summed numerator/denominator lines and asymmetric errors propagate naturally.
+- Added propagation of a `DiagnosticResult` into a downstream diagnostic, e.g. using a sampled temperature distribution in `calc_density(...)`.
+- Added `examples/diagnostic_monte_carlo.py`.
+- Updated documentation and examples README for line-flux-level uncertainty propagation.
+
 ## v0.1.98 — 2025-08-26
 
 - Added an experimental optional Fortran90 shared-library backend in `src/chianti_tools/f90`.

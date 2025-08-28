@@ -481,7 +481,42 @@ ne = ct.calc_density(
 )
 ```
 
-### 3.10 Cross Te–ne diagnostics
+
+### 3.10 Line-flux-level Monte Carlo diagnostics
+
+For uncertainty propagation, diagnostic functions can accept individual line fluxes instead of a precomputed ratio.  When `error_method="mc"` is used, `chianti-tools` samples the line fluxes first, forms the diagnostic ratio for each draw, and then solves the temperature or density.  This is preferred over perturbing a precomputed ratio because it preserves numerator/denominator sums, asymmetric line errors, and later blend or reddening uncertainty models.
+
+```python
+Te_dist = ct.calc_temperature(
+    "o_iii",
+    density=1800.0,
+    wave_ratio="4363/(4959+5007)",
+    line_fluxes={
+        "4363": (15.2, 0.8),
+        "4959": (430.0, 10.0),
+        "5007": (1280.0, 25.0),
+    },
+    error_method="mc",
+    nsample=10000,
+    diag_solver="equib",
+)
+
+ne_dist = ct.calc_density(
+    "s_ii",
+    temperature=Te_dist,
+    wave_ratio="6731/6716",
+    line_fluxes={
+        "6731": (85.0, 5.0),
+        "6716": (64.0, 4.0),
+    },
+    error_method="mc",
+    nsample=10000,
+)
+```
+
+The returned `DiagnosticResult` stores the median value, 16th/84th-percentile uncertainties, the nominal ratio, and optionally the Monte Carlo samples.  If a `DiagnosticResult` is supplied as the fixed temperature or density of another diagnostic, its samples are propagated into the next calculation.
+
+### 3.11 Cross Te–ne diagnostics
 
 `ct.calc_cross_temden()` iterates between one temperature-sensitive ratio and one
 density-sensitive ratio. This is the `chianti-tools` analogue of a standard
@@ -506,7 +541,7 @@ Te, ne = ct.calc_cross_temden(
 A typical result for this example is near `Te = 1.27e4 K` and
 `ne = 3.6e3 cm^-3` when using CHIANTI 11.0.2.
 
-### 3.11 Emissivity and ratio grids
+### 3.12 Emissivity and ratio grids
 
 Grid helpers evaluate emissivities or line ratios over arrays of temperature and
 density. They are useful for diagnostic plots and for precomputing lookup tables.
@@ -527,7 +562,7 @@ rgrid = ct.calc_ratio_grid(
 )
 ```
 
-### 3.12 Diagnostic plotting examples
+### 3.13 Diagnostic plotting examples
 
 The plotting example uses the grid helpers with Matplotlib to make diagnostic
 contour diagrams and an overlay of a temperature-sensitive [O III] ratio and a

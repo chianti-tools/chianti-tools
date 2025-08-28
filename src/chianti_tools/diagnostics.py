@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Sequence
 
 import numpy as np
@@ -20,6 +21,179 @@ from .emissivity import (
     match_wave_ratio,
 )
 from .solver import HC_ERG_A, calc_crit_density, calc_populations, collisional_rate_matrix
+
+
+@dataclass
+class DiagnosticResult:
+    """Result container for deterministic or Monte Carlo diagnostics."""
+
+    value: float
+    err_minus: float | None = None
+    err_plus: float | None = None
+    unit: str | None = None
+    samples: np.ndarray | None = None
+    ratio: float | None = None
+    ratio_samples: np.ndarray | None = None
+    info: dict[str, Any] | None = None
+
+    def __float__(self) -> float:
+        return float(self.value)
+
+    def __array__(self, dtype=None):
+        return np.asarray(self.samples if self.samples is not None else self.value, dtype=dtype)
+
+    def __repr__(self) -> str:
+        unit = "" if self.unit is None else f" {self.unit}"
+        if self.err_minus is None or self.err_plus is None:
+            return f"DiagnosticResult(value={self.value:.6g}{unit})"
+        return (
+            f"DiagnosticResult(value={self.value:.6g}, "
+            f"err_minus={self.err_minus:.6g}, err_plus={self.err_plus:.6g}, unit={self.unit!r})"
+        )
+
+
+def _extract_nominal(x):
+    if isinstance(x, DiagnosticResult):
+        return float(x.value)
+    return float(x)
+
+
+def _parse_flux_spec(spec):
+    """Return nominal, lower sigma, upper sigma for a flux specification."""
+
+    if isinstance(spec, dict):
+        value = float(spec.get("value", spec.get("flux", spec.get("intensity"))))
+        if "err_minus" in spec or "err_plus" in spec:
+            em = abs(float(spec.get("err_minus", spec.get("err", 0.0))))
+            ep = abs(float(spec.get("err_plus", spec.get("err", em))))
+        elif "err_low" in spec or "err_high" in spec:
+            em = abs(float(spec.get("err_low", spec.get("err", 0.0))))
+            ep = abs(float(spec.get("err_high", spec.get("err", em))))
+        else:
+            em = ep = abs(float(spec.get("err", spec.get("sigma", 0.0))))
+        return value, em, ep
+    if isinstance(spec, (tuple, list, np.ndarray)):
+        vals = list(spec)
+        if len(vals) == 0:
+            raise ValueError("empty flux specification")
+        value = float(vals[0])
+        if len(vals) == 1:
+            return value, 0.0, 0.0
+        if len(vals) == 2:
+            err = abs(float(vals[1]))
+            return value, err, err
+        return value, abs(float(vals[1])), abs(float(vals[2]))
+    return float(spec), 0.0, 0.0
+
+
+def _normalize_flux_key(key: Any) -> str:
+    s = str(key).strip().lower()
+    s = s.replace("angstrom", "").replace("ang", "").replace("a", "")
+    s = s.replace("[", "").replace("]", "").replace(" ", "")
+    return s
+
+
+def _find_flux_spec(line_fluxes: dict[str, Any], token: str):
+    token_norm = _normalize_flux_key(token)
+    if token in line_fluxes:
+        return line_fluxes[token]
+    for key, val in line_fluxes.items():
+        key_norm = _normalize_flux_key(key)
+        if key_norm == token_norm:
+            return val
+        try:
+            if abs(float(key_norm) - float(token_norm)) <= 2.0:
+                return val
+        except Exception:
+            pass
+    raise KeyError(f"No flux supplied for wavelength/token {token!r}.")
+
+
+def _split_ratio_terms(expr: str):
+    text = str(expr).strip().replace(" ", "")
+    if "/" not in text:
+        raise ValueError("wave_ratio must have form 'num/(den1+den2)' when line_fluxes are used")
+    left, right = text.split("/", 1)
+    def terms(part):
+        part = part.strip()
+        if part.startswith("(") and part.endswith(")"):
+            part = part[1:-1]
+        return [t for t in part.split("+") if t]
+    return terms(left), terms(right)
+
+
+def _line_flux_ratio_from_fluxes(wave_ratio: str, line_fluxes: dict[str, Any]) -> float:
+    num_terms, den_terms = _split_ratio_terms(wave_ratio)
+    num = sum(_parse_flux_spec(_find_flux_spec(line_fluxes, t))[0] for t in num_terms)
+    den = sum(_parse_flux_spec(_find_flux_spec(line_fluxes, t))[0] for t in den_terms)
+    return float(num / den)
+
+
+def _draw_flux_samples(
+    wave_ratio: str,
+    line_fluxes: dict[str, Any],
+    nsample: int,
+    rng: np.random.Generator,
+    *,
+    clip_positive: bool = True,
+) -> tuple[float, np.ndarray]:
+    """Draw line-flux-level samples and return nominal ratio plus ratio samples."""
+
+    num_terms, den_terms = _split_ratio_terms(wave_ratio)
+    all_terms = list(dict.fromkeys(num_terms + den_terms))
+    samples: dict[str, np.ndarray] = {}
+    for term in all_terms:
+        value, err_m, err_p = _parse_flux_spec(_find_flux_spec(line_fluxes, term))
+        if err_m == 0.0 and err_p == 0.0:
+            arr = np.full(int(nsample), value, dtype=float)
+        elif abs(err_m - err_p) <= 1e-30:
+            arr = rng.normal(value, err_p, int(nsample))
+        else:
+            # Split-normal approximation for asymmetric published errors.
+            z = rng.normal(0.0, 1.0, int(nsample))
+            arr = value + np.where(z < 0.0, z * err_m, z * err_p)
+        if clip_positive:
+            tiny = max(abs(value), 1.0) * 1e-30
+            arr = np.clip(arr, tiny, np.inf)
+        samples[term] = arr
+    num = sum(samples[t] for t in num_terms)
+    den = sum(samples[t] for t in den_terms)
+    ratio_samples = num / den
+    nominal = _line_flux_ratio_from_fluxes(wave_ratio, line_fluxes)
+    return nominal, ratio_samples
+
+
+def _summarize_samples(samples, unit=None, ratio=None, ratio_samples=None, info=None) -> DiagnosticResult:
+    arr = np.asarray(samples, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    if arr.size == 0:
+        return DiagnosticResult(value=np.nan, err_minus=np.nan, err_plus=np.nan, unit=unit, samples=np.asarray(samples), ratio=ratio, ratio_samples=ratio_samples, info=info)
+    p16, p50, p84 = np.percentile(arr, [16.0, 50.0, 84.0])
+    return DiagnosticResult(
+        value=float(p50),
+        err_minus=float(p50 - p16),
+        err_plus=float(p84 - p50),
+        unit=unit,
+        samples=np.asarray(samples, dtype=float),
+        ratio=ratio,
+        ratio_samples=ratio_samples,
+        info=info,
+    )
+
+
+def _sample_auxiliary(value, nsample: int, rng: np.random.Generator):
+    if isinstance(value, DiagnosticResult):
+        if value.samples is not None and len(value.samples) > 0:
+            arr = np.asarray(value.samples, dtype=float)
+            idx = rng.integers(0, len(arr), int(nsample))
+            return arr[idx]
+        sigma = 0.0
+        if value.err_minus is not None and value.err_plus is not None:
+            sigma = 0.5 * (abs(float(value.err_minus)) + abs(float(value.err_plus)))
+        if sigma > 0.0:
+            return rng.normal(float(value.value), sigma, int(nsample))
+        return np.full(int(nsample), float(value.value), dtype=float)
+    return np.full(int(nsample), float(value), dtype=float)
 
 
 def _solve_log_grid(func, lo: float, hi: float, target: float, n_iter: int = 80, guess: float | None = None) -> float:
@@ -388,7 +562,13 @@ def _solve_temperature_f90_fast(
 def calc_temperature(
     ion_or_line_flux_ratio=None,
     line_flux_ratio: float | None = None,
-    density: float | None = None,
+    density: float | DiagnosticResult | None = None,
+    line_fluxes: dict[str, Any] | None = None,
+    error_method: str | None = None,
+    nsample: int = 1000,
+    random_seed: int | None = None,
+    keep_samples: bool = True,
+    clip_positive_fluxes: bool = True,
     upper_levels: str | Sequence[int] | None = None,
     lower_levels: str | Sequence[int] | None = None,
     upper_wave: str | float | Sequence[float] | None = None,
@@ -408,7 +588,7 @@ def calc_temperature(
     solver: str | None = None,
     pop_solver: str | None = None,
     return_info: bool = False,
-) -> float | dict[str, Any]:
+) -> float | DiagnosticResult | dict[str, Any]:
     """Solve electron temperature from a line-ratio diagnostic.
 
     Wavelength ratios may be supplied either with ``upper_wave``/``lower_wave``
@@ -431,7 +611,7 @@ def calc_temperature(
 
     if isinstance(ion_or_line_flux_ratio, str):
         ion_name = ion_or_line_flux_ratio
-        if line_flux_ratio is None or density is None or ((upper_levels is None or lower_levels is None) and (upper_wave is None or lower_wave is None) and wave_ratio is None):
+        if (line_flux_ratio is None and line_fluxes is None) or density is None or ((upper_levels is None or lower_levels is None) and (upper_wave is None or lower_wave is None) and wave_ratio is None):
             raise ValueError("Use calc_temperature('s_ii', line_flux_ratio=..., density=..., upper_levels/lower_levels=..., upper_wave/lower_wave=..., or wave_ratio='4363/(5007+4959)').")
         if elj_data is None or omij_data is None or aij_data is None:
             elj_data, omij_data, aij_data = _load_atomic_data(ion_name, level_num=nlevels, root=root)
@@ -445,16 +625,64 @@ def calc_temperature(
         upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
     if aij_data is not None and lower_levels is None and lower_wave is not None:
         lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
+    if line_flux_ratio is None and line_fluxes is not None:
+        if wave_ratio is None:
+            raise ValueError("wave_ratio is required when line_fluxes are supplied.")
+        line_flux_ratio = _line_flux_ratio_from_fluxes(wave_ratio, line_fluxes)
     if line_flux_ratio is None or density is None or upper_levels is None or lower_levels is None:
-        raise ValueError("line_flux_ratio, density, and upper/lower levels, wavelengths, or wave_ratio are required.")
+        raise ValueError("line_flux_ratio or line_fluxes, density, and upper/lower levels, wavelengths, or wave_ratio are required.")
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
+
+    if error_method is not None and str(error_method).lower() in {"mc", "mcmc", "montecarlo", "monte_carlo"}:
+        if line_fluxes is None:
+            raise ValueError("line_fluxes are required for error_method='mc'.")
+        rng = np.random.default_rng(random_seed)
+        nominal_ratio, ratio_samples = _draw_flux_samples(
+            wave_ratio, line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes
+        )
+        density_samples = _sample_auxiliary(density, int(nsample), rng)
+        values = np.empty(int(nsample), dtype=float)
+        for i, (rs, dens_i) in enumerate(zip(ratio_samples, density_samples)):
+            try:
+                values[i] = calc_temperature(
+                    ion_or_line_flux_ratio,
+                    line_flux_ratio=float(rs),
+                    density=float(dens_i),
+                    upper_levels=upper_levels,
+                    lower_levels=lower_levels,
+                    wave_ratio=wave_ratio,
+                    elj_data=elj_data,
+                    omij_data=omij_data,
+                    aij_data=aij_data,
+                    temp_min=temp_min,
+                    temperature_guess=temperature_guess,
+                    temp_max=temp_max,
+                    nlevels=nlevels,
+                    diag_solver=diag_solver_name,
+                    pop_solver=pop_solver,
+                    return_info=False,
+                )
+            except Exception:
+                values[i] = np.nan
+        res = _summarize_samples(
+            values,
+            unit="K",
+            ratio=float(nominal_ratio),
+            ratio_samples=ratio_samples if keep_samples else None,
+            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": wave_ratio},
+        )
+        if not keep_samples:
+            res.samples = None
+        return res
+
+    density_value = _extract_nominal(density)
 
     if diag_solver_name in {"cpp_fast", "f90", "f90_fast"}:
         try:
             if diag_solver_name == "cpp_fast":
                 value = _solve_temperature_cpp_fast(
-                    density=float(density),
+                    density=float(density_value),
                     target_ratio=float(line_flux_ratio),
                     upper_levels=upper_levels,
                     lower_levels=lower_levels,
@@ -468,7 +696,7 @@ def calc_temperature(
                 )
             else:
                 value = _solve_temperature_f90_fast(
-                    density=float(density),
+                    density=float(density_value),
                     target_ratio=float(line_flux_ratio),
                     upper_levels=upper_levels,
                     lower_levels=lower_levels,
@@ -484,11 +712,11 @@ def calc_temperature(
             if str(pop_solver).lower() in {"cpp", "f90"}:
                 raise
             def f(T):
-                return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
+                return line_ratio(T, density_value, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
             value = _solve_diagnostic(f, temp_min, temp_max, float(line_flux_ratio), guess=temperature_guess, diag_solver="equib")
     else:
         def f(T):
-            return line_ratio(T, density, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
+            return line_ratio(T, density_value, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
 
         value = _solve_diagnostic(f, temp_min, temp_max, float(line_flux_ratio), guess=temperature_guess, diag_solver=diag_solver_name)
     if return_info:
@@ -505,7 +733,13 @@ def calc_temperature(
 def calc_density(
     ion_or_line_flux_ratio=None,
     line_flux_ratio: float | None = None,
-    temperature: float | None = None,
+    temperature: float | DiagnosticResult | None = None,
+    line_fluxes: dict[str, Any] | None = None,
+    error_method: str | None = None,
+    nsample: int = 1000,
+    random_seed: int | None = None,
+    keep_samples: bool = True,
+    clip_positive_fluxes: bool = True,
     upper_levels: str | Sequence[int] | None = None,
     lower_levels: str | Sequence[int] | None = None,
     upper_wave: str | float | Sequence[float] | None = None,
@@ -525,7 +759,7 @@ def calc_density(
     solver: str | None = None,
     pop_solver: str | None = None,
     return_info: bool = False,
-) -> float | dict[str, Any]:
+) -> float | DiagnosticResult | dict[str, Any]:
     """Solve electron density from a line-ratio diagnostic.
 
     Wavelength ratios may be supplied either with ``upper_wave``/``lower_wave``
@@ -548,7 +782,7 @@ def calc_density(
 
     if isinstance(ion_or_line_flux_ratio, str):
         ion_name = ion_or_line_flux_ratio
-        if line_flux_ratio is None or temperature is None or ((upper_levels is None or lower_levels is None) and (upper_wave is None or lower_wave is None) and wave_ratio is None):
+        if (line_flux_ratio is None and line_fluxes is None) or temperature is None or ((upper_levels is None or lower_levels is None) and (upper_wave is None or lower_wave is None) and wave_ratio is None):
             raise ValueError("Use calc_density('s_ii', line_flux_ratio=..., temperature=..., upper_levels/lower_levels=..., upper_wave/lower_wave=..., or wave_ratio='6716/6731').")
         if elj_data is None or omij_data is None or aij_data is None:
             elj_data, omij_data, aij_data = _load_atomic_data(ion_name, level_num=nlevels, root=root)
@@ -562,16 +796,64 @@ def calc_density(
         upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
     if aij_data is not None and lower_levels is None and lower_wave is not None:
         lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
+    if line_flux_ratio is None and line_fluxes is not None:
+        if wave_ratio is None:
+            raise ValueError("wave_ratio is required when line_fluxes are supplied.")
+        line_flux_ratio = _line_flux_ratio_from_fluxes(wave_ratio, line_fluxes)
     if line_flux_ratio is None or temperature is None or upper_levels is None or lower_levels is None:
-        raise ValueError("line_flux_ratio, temperature, and upper/lower levels, wavelengths, or wave_ratio are required.")
+        raise ValueError("line_flux_ratio or line_fluxes, temperature, and upper/lower levels, wavelengths, or wave_ratio are required.")
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
+
+    if error_method is not None and str(error_method).lower() in {"mc", "mcmc", "montecarlo", "monte_carlo"}:
+        if line_fluxes is None:
+            raise ValueError("line_fluxes are required for error_method='mc'.")
+        rng = np.random.default_rng(random_seed)
+        nominal_ratio, ratio_samples = _draw_flux_samples(
+            wave_ratio, line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes
+        )
+        temperature_samples = _sample_auxiliary(temperature, int(nsample), rng)
+        values = np.empty(int(nsample), dtype=float)
+        for i, (rs, temp_i) in enumerate(zip(ratio_samples, temperature_samples)):
+            try:
+                values[i] = calc_density(
+                    ion_or_line_flux_ratio,
+                    line_flux_ratio=float(rs),
+                    temperature=float(temp_i),
+                    upper_levels=upper_levels,
+                    lower_levels=lower_levels,
+                    wave_ratio=wave_ratio,
+                    elj_data=elj_data,
+                    omij_data=omij_data,
+                    aij_data=aij_data,
+                    dens_min=dens_min,
+                    dens_max=dens_max,
+                    density_guess=density_guess,
+                    nlevels=nlevels,
+                    diag_solver=diag_solver_name,
+                    pop_solver=pop_solver,
+                    return_info=False,
+                )
+            except Exception:
+                values[i] = np.nan
+        res = _summarize_samples(
+            values,
+            unit="cm^-3",
+            ratio=float(nominal_ratio),
+            ratio_samples=ratio_samples if keep_samples else None,
+            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": wave_ratio},
+        )
+        if not keep_samples:
+            res.samples = None
+        return res
+
+    temperature_value = _extract_nominal(temperature)
 
     if diag_solver_name in {"cpp", "cpp_fast", "f90", "f90_fast"}:
         try:
             if diag_solver_name in {"cpp", "cpp_fast"}:
                 value = _solve_density_cpp(
-                    temperature=float(temperature),
+                    temperature=float(temperature_value),
                     target_ratio=float(line_flux_ratio),
                     upper_levels=upper_levels,
                     lower_levels=lower_levels,
@@ -585,7 +867,7 @@ def calc_density(
                 )
             else:
                 value = _solve_density_f90(
-                    temperature=float(temperature),
+                    temperature=float(temperature_value),
                     target_ratio=float(line_flux_ratio),
                     upper_levels=upper_levels,
                     lower_levels=lower_levels,
@@ -601,11 +883,11 @@ def calc_density(
             if str(pop_solver).lower() in {"cpp", "f90"}:
                 raise
             def f(ne):
-                return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
+                return line_ratio(temperature_value, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
             value = _solve_diagnostic(f, dens_min, dens_max, float(line_flux_ratio), guess=density_guess, diag_solver="equib")
     else:
         def f(ne):
-            return line_ratio(temperature, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
+            return line_ratio(temperature_value, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
 
         value = _solve_diagnostic(f, dens_min, dens_max, float(line_flux_ratio), guess=density_guess, diag_solver=diag_solver_name)
     if return_info:
