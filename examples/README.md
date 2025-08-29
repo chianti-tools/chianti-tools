@@ -40,6 +40,7 @@ python examples/equib_like_diagnostics.py
 python examples/temperature_density_abundance_examples.py
 python examples/builtin_diagnostics.py
 python examples/diagnostic_monte_carlo.py
+python examples/benchmark_diagnostic_monte_carlo.py
 python examples/benchmark_diagnostic_solvers.py
 python examples/benchmark_population_solvers.py
 ```
@@ -51,6 +52,8 @@ python examples/benchmark_population_solvers.py
 `benchmark_population_solvers.py` compares the NumPy population backend with the optional C++ shared-library backend when `libctpop.so` has been built.
 
 `diagnostic_monte_carlo.py` demonstrates line-flux-level Monte Carlo uncertainty propagation for Te and Ne diagnostics.
+
+`benchmark_diagnostic_monte_carlo.py` compares `error_method="mc"` with `diag_solver="equib"`, `diag_solver="cpp_fast"`, and `diag_solver="f90_fast"` where the optional shared libraries are available.
 
 `builtin_diagnostics.py` demonstrates named diagnostics and common CEL line-list helpers such as `ct.list_diagnostics()`, `ct.get_diagnostic(...)`, `ct.list_lines(...)`, and `ct.get_line(...)`.
 

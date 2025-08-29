@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v0.2.01 — 2025-08-29
+
+- Added `examples/benchmark_diagnostic_monte_carlo.py` to compare `error_method="mc"` with `diag_solver="equib"`, `diag_solver="cpp_fast"`, and `diag_solver="f90_fast"`.
+- Updated examples README and user-guide documentation for the dedicated Monte Carlo backend benchmark.
+
 ## v0.2.00 — 2025-08-28
 
 - Renamed the Fortran source file from `ct_populations_f90.f90` to `ct_populations.f90`.

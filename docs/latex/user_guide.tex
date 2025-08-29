@@ -726,6 +726,14 @@ Carlo samples.  If a \texttt{DiagnosticResult} is supplied as the fixed
 temperature or density of another diagnostic, its samples are propagated into
 the next calculation.
 
+Use \texttt{examples/benchmark\textunderscore diagnostic\textunderscore monte\textunderscore carlo.py} to compare the pure-Python MC path with the optional compiled MC paths:
+
+\begin{lstlisting}[language=bash]
+python examples/benchmark_diagnostic_monte_carlo.py --nsample 1000 --repeat 3
+\end{lstlisting}
+
+This script compares \texttt{error\textunderscore method="mc", diag\textunderscore solver="equib"}, \texttt{error\textunderscore method="mc", diag\textunderscore solver="cpp\textunderscore fast"}, and \texttt{error\textunderscore method="mc", diag\textunderscore solver="f90\textunderscore fast"} when the optional shared libraries are available.
+
 \subsection{Cross Te--ne
 diagnostics}\label{cross-tene-diagnostics}
 
@@ -1831,6 +1839,8 @@ python examples/diagnostics_o3.py
 python examples/equib_like_diagnostics.py
 python examples/temperature_density_abundance_examples.py
 python examples/builtin_diagnostics.py
+python examples/diagnostic_monte_carlo.py
+python examples/benchmark_diagnostic_monte_carlo.py
 \end{lstlisting}
 
 \subsection{Recombination-line

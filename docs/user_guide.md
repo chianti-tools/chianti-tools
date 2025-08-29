@@ -516,6 +516,14 @@ ne_dist = ct.calc_density(
 
 The returned `DiagnosticResult` stores the median value, 16th/84th-percentile uncertainties, the nominal ratio, and optionally the Monte Carlo samples.  If a `DiagnosticResult` is supplied as the fixed temperature or density of another diagnostic, its samples are propagated into the next calculation.
 
+Use `examples/benchmark_diagnostic_monte_carlo.py` to compare the pure-Python MC path with the optional compiled MC paths:
+
+```bash
+python examples/benchmark_diagnostic_monte_carlo.py --nsample 1000 --repeat 3
+```
+
+This script compares `error_method="mc", diag_solver="equib"`, `error_method="mc", diag_solver="cpp_fast"`, and `error_method="mc", diag_solver="f90_fast"` when the optional shared libraries are available.
+
 ### 3.11 Cross Te–ne diagnostics
 
 `ct.calc_cross_temden()` iterates between one temperature-sensitive ratio and one
@@ -1411,6 +1419,8 @@ python examples/diagnostics_o3.py
 python examples/equib_like_diagnostics.py
 python examples/temperature_density_abundance_examples.py
 python examples/builtin_diagnostics.py
+python examples/diagnostic_monte_carlo.py
+python examples/benchmark_diagnostic_monte_carlo.py
 ```
 
 ### 10.3 Recombination-line examples
