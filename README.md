@@ -132,8 +132,9 @@ back to NumPy.
 
 Recommended solver choices: for deterministic single diagnostics,
 `diag_solver="equib"` is usually sufficient; for Monte Carlo uncertainty
-propagation, `diag_solver="cpp_fast"` is recommended; and the Fortran90 backend
-is retained as an independent compiled validation backend.
+propagation, `diag_solver="cpp_fast"` is recommended and is the default MC
+solver when no diagnostic solver is specified; and the Fortran90 backend is
+retained as an independent compiled validation backend.
 
 ```python
 Te_fast = ct.calc_temperature(

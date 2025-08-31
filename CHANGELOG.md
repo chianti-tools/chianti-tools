@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.03 — 2025-08-31
+
+- Updated Monte Carlo diagnostic examples in the README, examples README, Markdown/Sphinx user guide, and LaTeX guide to use `nsample=1000` and `diag_solver="cpp_fast"`.
+- Changed the default diagnostic solver for `error_method="mc"` to `diag_solver="cpp_fast"` when no solver is explicitly specified. Deterministic scalar diagnostics keep their normal default behavior.
+- Clarified that users can still request the pure-Python Monte Carlo reference path explicitly with `diag_solver="equib"`.
+- Updated `examples/diagnostic_monte_carlo.py` to demonstrate the recommended production MC path.
+
+
 ## v0.2.02 — 2025-08-30
 
 - Updated README, examples README, Markdown user guide, Sphinx user guide, and LaTeX user guide with recommended diagnostic backend choices.

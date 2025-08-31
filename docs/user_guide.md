@@ -503,8 +503,8 @@ Te_dist = ct.calc_temperature(
         "5007": (1280.0, 25.0),
     },
     error_method="mc",
-    nsample=10000,
-    diag_solver="equib",
+    nsample=1000,
+    diag_solver="cpp_fast",
 )
 
 ne_dist = ct.calc_density(
@@ -516,11 +516,11 @@ ne_dist = ct.calc_density(
         "6716": (64.0, 4.0),
     },
     error_method="mc",
-    nsample=10000,
+    nsample=1000,
 )
 ```
 
-The returned `DiagnosticResult` stores the median value, 16th/84th-percentile uncertainties, the nominal ratio, and optionally the Monte Carlo samples.  If a `DiagnosticResult` is supplied as the fixed temperature or density of another diagnostic, its samples are propagated into the next calculation.
+The returned `DiagnosticResult` stores the median value, 16th/84th-percentile uncertainties, the nominal ratio, and optionally the Monte Carlo samples.  If a `DiagnosticResult` is supplied as the fixed temperature or density of another diagnostic, its samples are propagated into the next calculation.  For Monte Carlo diagnostics, the default solver is `diag_solver="cpp_fast"`; this uses the compiled C++ backend when available and falls back to the Python path if needed.  Use `diag_solver="equib"` explicitly for the pure-Python reference path.
 
 Use `examples/benchmark_diagnostic_monte_carlo.py` to compare the pure-Python MC path with the optional compiled MC paths:
 

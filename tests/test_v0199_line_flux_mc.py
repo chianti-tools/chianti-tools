@@ -30,3 +30,11 @@ def test_flux_sampling_is_line_flux_level_and_reproducible():
     assert np.allclose(samples1, samples2)
     assert samples1.shape == (32,)
     assert np.nanstd(samples1) > 0.0
+
+
+def test_mc_default_solver_is_cpp_fast_when_unspecified():
+    name = d._normalize_diag_solver(diag_solver=None, solver=None)
+    assert name == "grid"
+    assert d._default_mc_diag_solver(name, error_method="mc") == "cpp_fast"
+    assert d._default_mc_diag_solver("equib", diag_solver="equib", error_method="mc") == "equib"
+    assert d._default_mc_diag_solver("grid", error_method=None) == "grid"

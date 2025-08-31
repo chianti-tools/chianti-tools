@@ -709,8 +709,8 @@ Te_dist = ct.calc_temperature(
         "5007": (1280.0, 25.0),
     },
     error_method="mc",
-    nsample=10000,
-    diag_solver="equib",
+    nsample=1000,
+    diag_solver="cpp_fast",
 )
 
 ne_dist = ct.calc_density(
@@ -722,7 +722,7 @@ ne_dist = ct.calc_density(
         "6716": (64.0, 4.0),
     },
     error_method="mc",
-    nsample=10000,
+    nsample=1000,
 )
 \end{lstlisting}
 

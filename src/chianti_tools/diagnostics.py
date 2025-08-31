@@ -263,6 +263,27 @@ def _normalize_diag_solver(diag_solver: str | None = None, solver: str | None = 
     return name
 
 
+def _is_mc_error_method(error_method: str | None) -> bool:
+    """Return True for Monte Carlo uncertainty-propagation requests."""
+
+    return error_method is not None and str(error_method).lower() in {"mc", "mcmc", "montecarlo", "monte_carlo"}
+
+
+def _default_mc_diag_solver(diag_solver_name: str, diag_solver: str | None = None, solver: str | None = None, error_method: str | None = None) -> str:
+    """Use the compiled C++ MC backend by default for MC diagnostics.
+
+    Deterministic scalar diagnostics keep their normal default.  For
+    ``error_method='mc'`` the public default is ``diag_solver='cpp_fast'``
+    unless the user explicitly selected another solver.  The compiled path
+    falls back to the Python path if the optional shared library is not
+    available.
+    """
+
+    if _is_mc_error_method(error_method) and diag_solver is None and solver is None:
+        return "cpp_fast"
+    return diag_solver_name
+
+
 def _solve_equib_style(
     func,
     lo: float,
@@ -699,6 +720,7 @@ def calc_temperature(
     if nlevels is None:
         nlevels = level_num
     diag_solver_name = _normalize_diag_solver(diag_solver=diag_solver, solver=solver)
+    diag_solver_name = _default_mc_diag_solver(diag_solver_name, diag_solver=diag_solver, solver=solver, error_method=error_method)
 
     if diagnostic is not None:
         from .cel import get_diagnostic
@@ -735,7 +757,7 @@ def calc_temperature(
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
-    if error_method is not None and str(error_method).lower() in {"mc", "mcmc", "montecarlo", "monte_carlo"}:
+    if _is_mc_error_method(error_method):
         if line_fluxes is None:
             raise ValueError("line_fluxes are required for error_method='mc'.")
         rng = np.random.default_rng(random_seed)
@@ -778,7 +800,7 @@ def calc_temperature(
                             temperature_guess=temperature_guess,
                             temp_max=temp_max,
                             nlevels=nlevels,
-                            diag_solver=diag_solver_name,
+                            diag_solver="equib",
                             pop_solver=pop_solver,
                             return_info=False,
                         )
@@ -912,6 +934,7 @@ def calc_density(
     if nlevels is None:
         nlevels = level_num
     diag_solver_name = _normalize_diag_solver(diag_solver=diag_solver, solver=solver)
+    diag_solver_name = _default_mc_diag_solver(diag_solver_name, diag_solver=diag_solver, solver=solver, error_method=error_method)
 
     if diagnostic is not None:
         from .cel import get_diagnostic
@@ -948,7 +971,7 @@ def calc_density(
     if elj_data is None or omij_data is None or aij_data is None:
         raise ValueError("elj_data, omij_data, and aij_data are required unless an ion name is supplied.")
 
-    if error_method is not None and str(error_method).lower() in {"mc", "mcmc", "montecarlo", "monte_carlo"}:
+    if _is_mc_error_method(error_method):
         if line_fluxes is None:
             raise ValueError("line_fluxes are required for error_method='mc'.")
         rng = np.random.default_rng(random_seed)
@@ -991,7 +1014,7 @@ def calc_density(
                             dens_max=dens_max,
                             density_guess=density_guess,
                             nlevels=nlevels,
-                            diag_solver=diag_solver_name,
+                            diag_solver="equib",
                             pop_solver=pop_solver,
                             return_info=False,
                         )
