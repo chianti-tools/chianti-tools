@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.02 — 2025-08-30
+
+- Updated README, examples README, Markdown user guide, Sphinx user guide, and LaTeX user guide with recommended diagnostic backend choices.
+- Documented that `diag_solver="equib"` is usually sufficient for deterministic single diagnostics.
+- Documented that `diag_solver="cpp_fast"` is recommended for Monte Carlo uncertainty propagation.
+- Documented that the Fortran90 backend is retained as an independent compiled validation backend.
+
+
 ## v0.2.01 — 2025-08-29
 
 - Added `examples/benchmark_diagnostic_monte_carlo.py` to compare `error_method="mc"` with `diag_solver="equib"`, `diag_solver="cpp_fast"`, and `diag_solver="f90_fast"`.

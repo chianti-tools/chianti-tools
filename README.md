@@ -130,6 +130,11 @@ is used by `pop_solver="cpp"` when `libctpop.so` has been built, while
 `pop_solver="auto"` uses the C++ backend if it is available and otherwise falls
 back to NumPy.
 
+Recommended solver choices: for deterministic single diagnostics,
+`diag_solver="equib"` is usually sufficient; for Monte Carlo uncertainty
+propagation, `diag_solver="cpp_fast"` is recommended; and the Fortran90 backend
+is retained as an independent compiled validation backend.
+
 ```python
 Te_fast = ct.calc_temperature(
     diagnostic="[O III] 4363/(5007+4959)",

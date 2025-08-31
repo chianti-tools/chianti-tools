@@ -377,6 +377,12 @@ Build the optional C++ shared library with \texttt{./build\_lib.sh} or
 \texttt{pop\_solver="cpp"}, \texttt{diag\_solver="cpp"}, or
 \texttt{diag\_solver="cpp\_fast"}.
 
+Recommended solver choices are: for deterministic single diagnostics,
+\texttt{diag\_solver="equib"} is usually sufficient; for Monte Carlo
+uncertainty propagation, \texttt{diag\_solver="cpp\_fast"} is recommended;
+and the Fortran90 backend is retained as an independent compiled validation
+backend.
+
 \section{Collisionally Excited Lines:
 CELs}\label{collisionally-excited-lines-cels}
 
@@ -732,7 +738,7 @@ Use \texttt{examples/benchmark\textunderscore diagnostic\textunderscore monte\te
 python examples/benchmark_diagnostic_monte_carlo.py --nsample 1000 --repeat 3
 \end{lstlisting}
 
-This script compares \texttt{error\textunderscore method="mc", diag\textunderscore solver="equib"}, \texttt{error\textunderscore method="mc", diag\textunderscore solver="cpp\textunderscore fast"}, and \texttt{error\textunderscore method="mc", diag\textunderscore solver="f90\textunderscore fast"} when the optional shared libraries are available.
+This script compares \texttt{error\textunderscore method="mc", diag\textunderscore solver="equib"}, \texttt{error\textunderscore method="mc", diag\textunderscore solver="cpp\textunderscore fast"}, and \texttt{error\textunderscore method="mc", diag\textunderscore solver="f90\textunderscore fast"} when the optional shared libraries are available. The pure-Python \texttt{equib} path is the reference/debug path; for production Monte Carlo runs, \texttt{cpp\textunderscore fast} is recommended because it keeps the sampled diagnostic solves inside the compiled backend. The \texttt{f90\textunderscore fast} path is useful as an independent compiled cross-check.
 
 \subsection{Cross Te--ne
 diagnostics}\label{cross-tene-diagnostics}

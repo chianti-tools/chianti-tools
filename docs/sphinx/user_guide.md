@@ -389,6 +389,12 @@ Build the optional C++ shared library with `./build_lib.sh` or `make` in
 shared library with `make` in `src/chianti_tools/f90` before using
 `pop_solver="f90"` or `diag_solver="f90_fast"`.
 
+Recommended solver choices are:
+
+- for deterministic single diagnostics, `diag_solver="equib"` is usually sufficient;
+- for Monte Carlo uncertainty propagation, `diag_solver="cpp_fast"` is recommended;
+- the Fortran90 backend is retained as an independent compiled validation backend.
+
 ### 3.8 Temperature diagnostics
 
 Temperature diagnostics solve for `Te` at a fixed density by matching an observed
@@ -522,7 +528,7 @@ Use `examples/benchmark_diagnostic_monte_carlo.py` to compare the pure-Python MC
 python examples/benchmark_diagnostic_monte_carlo.py --nsample 1000 --repeat 3
 ```
 
-This script compares `error_method="mc", diag_solver="equib"`, `error_method="mc", diag_solver="cpp_fast"`, and `error_method="mc", diag_solver="f90_fast"` when the optional shared libraries are available.
+This script compares `error_method="mc", diag_solver="equib"`, `error_method="mc", diag_solver="cpp_fast"`, and `error_method="mc", diag_solver="f90_fast"` when the optional shared libraries are available.  The pure-Python `equib` path is the reference/debug path; for production Monte Carlo runs, `cpp_fast` is recommended because it keeps the sampled diagnostic solves inside the compiled backend.  The `f90_fast` path is useful as an independent compiled cross-check.
 
 ### 3.11 Cross Te–ne diagnostics
 

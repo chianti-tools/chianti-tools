@@ -54,6 +54,7 @@ python examples/benchmark_population_solvers.py
 `diagnostic_monte_carlo.py` demonstrates line-flux-level Monte Carlo uncertainty propagation for Te and Ne diagnostics.
 
 `benchmark_diagnostic_monte_carlo.py` compares `error_method="mc"` with `diag_solver="equib"`, `diag_solver="cpp_fast"`, and `diag_solver="f90_fast"` where the optional shared libraries are available.
+For deterministic single diagnostics, `diag_solver="equib"` is usually sufficient. For Monte Carlo uncertainty propagation, `diag_solver="cpp_fast"` is recommended. The Fortran90 backend is retained as an independent compiled validation backend.
 
 `builtin_diagnostics.py` demonstrates named diagnostics and common CEL line-list helpers such as `ct.list_diagnostics()`, `ct.get_diagnostic(...)`, `ct.list_lines(...)`, and `ct.get_line(...)`.
 
