@@ -1159,11 +1159,18 @@ def calc_density_diagnostic(
 def calc_cross_temden(
     *,
     temp_ion: str,
-    temp_ratio: float,
+    temp_ratio: float | None = None,
     temp_wave_ratio: str,
     dens_ion: str,
-    dens_ratio: float,
+    dens_ratio: float | None = None,
     dens_wave_ratio: str,
+    temp_line_fluxes: dict[str, Any] | None = None,
+    dens_line_fluxes: dict[str, Any] | None = None,
+    error_method: str | None = None,
+    nsample: int = 1000,
+    random_seed: int | None = None,
+    keep_samples: bool = True,
+    clip_positive_fluxes: bool = True,
     temperature_init: float = 10000.0,
     density_init: float = 1000.0,
     temp_level_num: int | None = None,
@@ -1180,7 +1187,7 @@ def calc_cross_temden(
     solver: str | None = None,
     pop_solver: str | None = None,
     return_info: bool = False,
-) -> tuple[float, float] | dict[str, Any]:
+) -> tuple[float, float] | tuple[DiagnosticResult, DiagnosticResult] | dict[str, Any]:
     """Iteratively solve a coupled temperature-density diagnostic pair.
 
     This compact PyNeb-inspired helper solves a temperature diagnostic and a
@@ -1192,9 +1199,19 @@ def calc_cross_temden(
 
     Wavelength ratios use the chianti-tools expression syntax, for example
     ``"5755/6548"``, ``"4363/(5007+4959)"``, and ``"6731/6716"``.
+
+    Deterministic calculations may provide ``temp_ratio`` and ``dens_ratio``
+    directly, or may provide ``temp_line_fluxes`` and ``dens_line_fluxes`` so
+    the ratios are formed internally.  For uncertainty propagation, set
+    ``error_method="mc"`` and provide line-flux dictionaries.  The Monte Carlo
+    path perturbs individual line fluxes first, then solves the coupled
+    diagnostics for each sampled ratio pair.  If no solver is explicitly set,
+    the MC path defaults to ``diag_solver="cpp_fast"`` and falls back to the
+    Python ``equib`` path if the optional compiled backend is unavailable.
     """
 
     diag_solver_name = _normalize_diag_solver(diag_solver=diag_solver, solver=solver)
+    diag_solver_name = _default_mc_diag_solver(diag_solver_name, diag_solver=diag_solver, solver=solver, error_method=error_method)
 
     if temp_level_num is None:
         temp_level_num = level_num
@@ -1205,6 +1222,87 @@ def calc_cross_temden(
     dens_elj, dens_omij, dens_aij = _load_atomic_data(dens_ion, level_num=dens_level_num, root=root)
     temp_upper, temp_lower = level_strings_from_wave_ratio(temp_wave_ratio, temp_aij, nlevels=temp_level_num)
     dens_upper, dens_lower = level_strings_from_wave_ratio(dens_wave_ratio, dens_aij, nlevels=dens_level_num)
+
+    if temp_ratio is None and temp_line_fluxes is not None:
+        temp_ratio = _line_flux_ratio_from_fluxes(temp_wave_ratio, temp_line_fluxes)
+    if dens_ratio is None and dens_line_fluxes is not None:
+        dens_ratio = _line_flux_ratio_from_fluxes(dens_wave_ratio, dens_line_fluxes)
+    if temp_ratio is None or dens_ratio is None:
+        raise ValueError("temp_ratio/dens_ratio or temp_line_fluxes/dens_line_fluxes are required.")
+
+    if _is_mc_error_method(error_method):
+        if temp_line_fluxes is None or dens_line_fluxes is None:
+            raise ValueError("temp_line_fluxes and dens_line_fluxes are required for error_method='mc'.")
+        rng = np.random.default_rng(random_seed)
+        nominal_temp_ratio, temp_ratio_samples = _draw_flux_samples(
+            temp_wave_ratio, temp_line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes
+        )
+        nominal_dens_ratio, dens_ratio_samples = _draw_flux_samples(
+            dens_wave_ratio, dens_line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes
+        )
+        temp_samples = np.empty(int(nsample), dtype=float)
+        dens_samples = np.empty(int(nsample), dtype=float)
+        failures = 0
+        for i, (tr, dr) in enumerate(zip(temp_ratio_samples, dens_ratio_samples)):
+            try:
+                T_i, ne_i = calc_cross_temden(
+                    temp_ion=temp_ion,
+                    temp_ratio=float(tr),
+                    temp_wave_ratio=temp_wave_ratio,
+                    dens_ion=dens_ion,
+                    dens_ratio=float(dr),
+                    dens_wave_ratio=dens_wave_ratio,
+                    temperature_init=temperature_init,
+                    density_init=density_init,
+                    temp_level_num=temp_level_num,
+                    dens_level_num=dens_level_num,
+                    root=root,
+                    temp_min=temp_min,
+                    temp_max=temp_max,
+                    dens_min=dens_min,
+                    dens_max=dens_max,
+                    max_iter=max_iter,
+                    tol=tol,
+                    diag_solver=diag_solver_name,
+                    pop_solver=pop_solver,
+                    return_info=False,
+                )
+                temp_samples[i] = float(T_i)
+                dens_samples[i] = float(ne_i)
+            except Exception:
+                failures += 1
+                temp_samples[i] = np.nan
+                dens_samples[i] = np.nan
+        temp_res = _summarize_samples(
+            temp_samples,
+            unit="K",
+            ratio=float(nominal_temp_ratio),
+            ratio_samples=temp_ratio_samples if keep_samples else None,
+            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": temp_wave_ratio, "mc_failures": failures},
+        )
+        dens_res = _summarize_samples(
+            dens_samples,
+            unit="cm^-3",
+            ratio=float(nominal_dens_ratio),
+            ratio_samples=dens_ratio_samples if keep_samples else None,
+            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": dens_wave_ratio, "mc_failures": failures, "temperature_coupled": True},
+        )
+        if not keep_samples:
+            temp_res.samples = None
+            dens_res.samples = None
+        if return_info:
+            return {
+                "temperature": temp_res,
+                "density": dens_res,
+                "diag_solver": diag_solver_name,
+                "pop_solver": pop_solver or "numpy",
+                "error_method": "mc",
+                "nsample": int(nsample),
+                "mc_failures": failures,
+                "temperature_match": wavelength_ratio_match_report(temp_wave_ratio, temp_aij, nlevels=temp_level_num),
+                "density_match": wavelength_ratio_match_report(dens_wave_ratio, dens_aij, nlevels=dens_level_num),
+            }
+        return temp_res, dens_res
 
     T = float(temperature_init)
     ne = float(density_init)

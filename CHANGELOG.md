@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.2.04 — 2025-09-01
+
+- Extended `calc_cross_temden(...)` to accept line-flux dictionaries through `temp_line_fluxes={...}` and `dens_line_fluxes={...}`.
+- Added Monte Carlo uncertainty propagation to coupled cross Te--ne diagnostics with `error_method="mc"`, `nsample=...`, and `random_seed=...`.
+- The cross-diagnostic MC path perturbs the individual temperature- and density-diagnostic line fluxes before forming ratios, then iterates the coupled Te--ne solution for each draw.
+- Supported `diag_solver="equib"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"` in deterministic and MC cross diagnostics by routing each scalar solve through the existing diagnostic backends.
+- Added `examples/benchmark_cross_temden_monte_carlo.py` to compare Python, C++, and Fortran90 coupled-MC cross diagnostics.
+- Updated Markdown/Sphinx/LaTeX documentation and the examples README for cross-diagnostic MC usage.
+
+
 ## v0.2.03 — 2025-08-31
 
 - Updated Monte Carlo diagnostic examples in the README, examples README, Markdown/Sphinx user guide, and LaTeX guide to use `nsample=1000` and `diag_solver="cpp_fast"`.

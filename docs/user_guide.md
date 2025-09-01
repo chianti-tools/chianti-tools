@@ -526,9 +526,10 @@ Use `examples/benchmark_diagnostic_monte_carlo.py` to compare the pure-Python MC
 
 ```bash
 python examples/benchmark_diagnostic_monte_carlo.py --nsample 1000 --repeat 3
+python examples/benchmark_cross_temden_monte_carlo.py --nsample 300 --repeat 1
 ```
 
-This script compares `error_method="mc", diag_solver="equib"`, `error_method="mc", diag_solver="cpp_fast"`, and `error_method="mc", diag_solver="f90_fast"` when the optional shared libraries are available.  The pure-Python `equib` path is the reference/debug path; for production Monte Carlo runs, `cpp_fast` is recommended because it keeps the sampled diagnostic solves inside the compiled backend.  The `f90_fast` path is useful as an independent compiled cross-check.
+The first script compares `error_method="mc", diag_solver="equib"`, `error_method="mc", diag_solver="cpp_fast"`, and `error_method="mc", diag_solver="f90_fast"` when the optional shared libraries are available.  The pure-Python `equib` path is the reference/debug path; for production Monte Carlo runs, `cpp_fast` is recommended because it keeps the sampled diagnostic solves inside the compiled backend.  The `f90_fast` path is useful as an independent compiled cross-check.
 
 ### 3.11 Cross Te–ne diagnostics
 
@@ -554,6 +555,31 @@ Te, ne = ct.calc_cross_temden(
 
 A typical result for this example is near `Te = 1.27e4 K` and
 `ne = 3.6e3 cm^-3` when using CHIANTI 11.0.2.
+
+The cross diagnostic also accepts line-flux dictionaries and Monte Carlo uncertainty propagation.  This samples the individual temperature- and density-diagnostic line fluxes, forms both ratios for each draw, and then iterates the coupled Te--ne solution for each sample.  As with single diagnostics, `diag_solver="cpp_fast"` is the default for `error_method="mc"`; `diag_solver="equib"` gives the pure-Python reference path and `diag_solver="f90_fast"` gives the independent Fortran90 compiled cross-check.
+
+```python
+Te_cross, ne_cross = ct.calc_cross_temden(
+    temp_ion="o_iii",
+    temp_wave_ratio="4363/(4959+5007)",
+    temp_line_fluxes={
+        "4363": (15.2, 0.8),
+        "4959": (430.0, 10.0),
+        "5007": (1280.0, 25.0),
+    },
+    dens_ion="s_ii",
+    dens_wave_ratio="6731/6716",
+    dens_line_fluxes={
+        "6731": (85.0, 5.0),
+        "6716": (64.0, 4.0),
+    },
+    error_method="mc",
+    nsample=1000,
+    diag_solver="cpp_fast",
+)
+```
+
+Use `diag_solver="cpp"` or `diag_solver="f90"` for deterministic cross diagnostics when you want the compiled population/density backend behavior without the full MC path.  For production Monte Carlo cross diagnostics, use `diag_solver="cpp_fast"`.
 
 ### 3.12 Emissivity and ratio grids
 
@@ -1427,6 +1453,7 @@ python examples/temperature_density_abundance_examples.py
 python examples/builtin_diagnostics.py
 python examples/diagnostic_monte_carlo.py
 python examples/benchmark_diagnostic_monte_carlo.py
+python examples/benchmark_cross_temden_monte_carlo.py
 ```
 
 ### 10.3 Recombination-line examples

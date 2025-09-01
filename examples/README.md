@@ -41,6 +41,7 @@ python examples/temperature_density_abundance_examples.py
 python examples/builtin_diagnostics.py
 python examples/diagnostic_monte_carlo.py
 python examples/benchmark_diagnostic_monte_carlo.py
+python examples/benchmark_cross_temden_monte_carlo.py
 python examples/benchmark_diagnostic_solvers.py
 python examples/benchmark_population_solvers.py
 ```
@@ -53,7 +54,7 @@ python examples/benchmark_population_solvers.py
 
 `diagnostic_monte_carlo.py` demonstrates line-flux-level Monte Carlo uncertainty propagation for Te and Ne diagnostics.
 
-`benchmark_diagnostic_monte_carlo.py` compares `error_method="mc"` with `diag_solver="equib"`, `diag_solver="cpp_fast"`, and `diag_solver="f90_fast"` where the optional shared libraries are available.
+`benchmark_diagnostic_monte_carlo.py` compares single Te/Ne Monte Carlo diagnostics with `diag_solver="equib"`, `diag_solver="cpp_fast"`, and `diag_solver="f90_fast"` where the optional shared libraries are available. `benchmark_cross_temden_monte_carlo.py` does the same for coupled cross Te--ne diagnostics.
 For deterministic single diagnostics, `diag_solver="equib"` is usually sufficient. For Monte Carlo uncertainty propagation, `diag_solver="cpp_fast"` is recommended and is the default MC solver when no diagnostic solver is specified. The Fortran90 backend is retained as an independent compiled validation backend.
 
 `builtin_diagnostics.py` demonstrates named diagnostics and common CEL line-list helpers such as `ct.list_diagnostics()`, `ct.get_diagnostic(...)`, `ct.list_lines(...)`, and `ct.get_line(...)`.

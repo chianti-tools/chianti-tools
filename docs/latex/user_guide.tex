@@ -769,6 +769,42 @@ A typical result for this example is near
 \texttt{Te = 1.27e4 K} and
 \texttt{ne = 3.6e3 cm\^-3} when using CHIANTI 11.0.2.
 
+The cross diagnostic also accepts line-flux dictionaries and Monte Carlo
+uncertainty propagation. This samples the individual temperature- and
+density-diagnostic line fluxes, forms both ratios for each draw, and then
+iterates the coupled Te--ne solution for each sample. As with single
+diagnostics, \texttt{diag\_solver="cpp\_fast"} is the default for
+\texttt{error\_method="mc"}; \texttt{diag\_solver="equib"} gives the
+pure-Python reference path and \texttt{diag\_solver="f90\_fast"} gives
+the independent Fortran90 compiled cross-check.
+
+\begin{lstlisting}[language=Python]
+Te_cross, ne_cross = ct.calc_cross_temden(
+    temp_ion="o_iii",
+    temp_wave_ratio="4363/(4959+5007)",
+    temp_line_fluxes={
+        "4363": (15.2, 0.8),
+        "4959": (430.0, 10.0),
+        "5007": (1280.0, 25.0),
+    },
+    dens_ion="s_ii",
+    dens_wave_ratio="6731/6716",
+    dens_line_fluxes={
+        "6731": (85.0, 5.0),
+        "6716": (64.0, 4.0),
+    },
+    error_method="mc",
+    nsample=1000,
+    diag_solver="cpp_fast",
+)
+\end{lstlisting}
+
+Use \texttt{diag\_solver="cpp"} or \texttt{diag\_solver="f90"} for
+deterministic cross diagnostics when you want the compiled
+population/density backend behavior without the full MC path. For
+production Monte Carlo cross diagnostics, use
+\texttt{diag\_solver="cpp\_fast"}.
+
 \subsection{Emissivity and ratio
 grids}\label{emissivity-and-ratio-grids}
 
