@@ -2150,4 +2150,9 @@ convenience. Examples should not normally call
 intentionally wants to override the saved data paths for that Python
 process.
 
+
+\subsection{Compiled cross Monte Carlo diagnostics}\label{compiled-cross-monte-carlo-diagnostics}
+
+In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when 	exttt{diag\_solver="cpp"}, 	exttt{diag\_solver="cpp\_fast"}, 	exttt{diag\_solver="f90"}, or 	exttt{diag\_solver="f90\_fast"} is selected. The C++ symbol is 	exttt{ct\_solve\_cross\_temden\_mc}; the Fortran90 symbol is 	exttt{ct\_f90\_solve\_cross\_temden\_mc}. The pure-Python 	exttt{diag\_solver="equib"} path remains the reference/debug implementation.
+
 \end{document}

@@ -251,3 +251,6 @@ CHIANTI_TOOLS_NO_PROMPT=1 PYTHONPATH=src pytest -q
 ```
 
 The package keeps external validation tools optional.  Differences against PyNeb, pyEQUIB, Cloudy, ChiantiPy, AtomDB/APEC, or XSTAR should be interpreted in the context of atomic-data versions, modeling assumptions, and output definitions.
+
+
+In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.

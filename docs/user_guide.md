@@ -1601,3 +1601,6 @@ The saved `datapath` file is used only to remember local CHIANTI and `rc_data` r
 ### Compiled Monte Carlo diagnostic entry points
 
 The public Python API uses `error_method="mc"`.  When `diag_solver="cpp_fast"` is selected, the optional C++ backend uses `ct_solve_temperature_mc` and `ct_solve_density_mc` internally.  When `diag_solver="f90_fast"` is selected, the optional Fortran90 backend uses `ct_f90_solve_temperature_mc` and `ct_f90_solve_density_mc` internally.
+
+
+In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.

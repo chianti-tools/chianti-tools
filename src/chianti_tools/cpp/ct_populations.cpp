@@ -731,4 +731,118 @@ int ct_solve_density_mc(
     return failures;
 }
 
+
+// Monte Carlo coupled cross temperature-density diagnostic solve.  Each sample
+// provides a temperature-sensitive ratio and a density-sensitive ratio.  The
+// coupled Te--ne iteration is performed entirely inside this C++ call.
+int ct_solve_cross_temden_mc(
+    int temp_nlevel,
+    int temp_n_trans,
+    int temp_n_temp,
+    const double* temp_radiative_rates,
+    const double* temp_level_g,
+    const double* temp_level_energy_cm,
+    const int* temp_level1,
+    const int* temp_level2,
+    const double* temp_temperatures,
+    const double* temp_strengths,
+    const double* temp_numerator_coeff,
+    const double* temp_denominator_coeff,
+    int dens_nlevel,
+    int dens_n_trans,
+    int dens_n_temp,
+    const double* dens_radiative_rates,
+    const double* dens_level_g,
+    const double* dens_level_energy_cm,
+    const int* dens_level1,
+    const int* dens_level2,
+    const double* dens_temperatures,
+    const double* dens_strengths,
+    const double* dens_numerator_coeff,
+    const double* dens_denominator_coeff,
+    const double* temp_target_ratios,
+    const double* dens_target_ratios,
+    int nsample,
+    double temp_min,
+    double temp_max,
+    double temp_guess,
+    double dens_min,
+    double dens_max,
+    double dens_guess,
+    int max_cross_iter,
+    double tol,
+    int n_sample,
+    int n_iter,
+    double* out_temperatures,
+    double* out_densities,
+    double* out_temp_ratios,
+    double* out_dens_ratios
+) {
+    if (temp_nlevel <= 0 || dens_nlevel <= 0 || temp_n_trans < 0 || dens_n_trans < 0 ||
+        temp_n_temp <= 0 || dens_n_temp <= 0 || nsample < 0 ||
+        temp_radiative_rates == nullptr || temp_level_g == nullptr || temp_level_energy_cm == nullptr ||
+        temp_level1 == nullptr || temp_level2 == nullptr || temp_temperatures == nullptr || temp_strengths == nullptr ||
+        temp_numerator_coeff == nullptr || temp_denominator_coeff == nullptr ||
+        dens_radiative_rates == nullptr || dens_level_g == nullptr || dens_level_energy_cm == nullptr ||
+        dens_level1 == nullptr || dens_level2 == nullptr || dens_temperatures == nullptr || dens_strengths == nullptr ||
+        dens_numerator_coeff == nullptr || dens_denominator_coeff == nullptr ||
+        temp_target_ratios == nullptr || dens_target_ratios == nullptr ||
+        out_temperatures == nullptr || out_densities == nullptr || out_temp_ratios == nullptr || out_dens_ratios == nullptr ||
+        !(temp_min > 0.0) || !(temp_max > temp_min) || !(dens_min > 0.0) || !(dens_max > dens_min)) {
+        return -1;
+    }
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const int maxit = std::max(1, max_cross_iter);
+    const double reltol = (tol > 0.0 && std::isfinite(tol)) ? tol : 1.0e-3;
+    int failures = 0;
+
+    for (int i = 0; i < nsample; ++i) {
+        const double tr = temp_target_ratios[i];
+        const double dr = dens_target_ratios[i];
+        double T = (temp_guess > 0.0 && std::isfinite(temp_guess)) ? temp_guess : 10000.0;
+        double ne = (dens_guess > 0.0 && std::isfinite(dens_guess)) ? dens_guess : 1000.0;
+        double solved_tr = nan;
+        double solved_dr = nan;
+        int status = 0;
+        if (!(tr > 0.0) || !(dr > 0.0) || !std::isfinite(tr) || !std::isfinite(dr)) {
+            status = 1;
+        }
+        for (int it = 0; status == 0 && it < maxit; ++it) {
+            double new_T = nan;
+            double new_ne = nan;
+            double out_tr = nan;
+            double out_dr = nan;
+            status = ct_solve_temperature_equib(
+                temp_nlevel, temp_n_trans, temp_n_temp, temp_radiative_rates, temp_level_g, temp_level_energy_cm,
+                temp_level1, temp_level2, temp_temperatures, temp_strengths, temp_numerator_coeff, temp_denominator_coeff,
+                tr, ne, temp_min, temp_max, T, n_sample, n_iter, &new_T, &out_tr);
+            if (status != 0 || !(new_T > 0.0) || !std::isfinite(new_T)) break;
+            status = ct_solve_density_equib_temperature_grid(
+                dens_nlevel, dens_n_trans, dens_n_temp, dens_radiative_rates, dens_level_g, dens_level_energy_cm,
+                dens_level1, dens_level2, dens_temperatures, dens_strengths, dens_numerator_coeff, dens_denominator_coeff,
+                dr, new_T, dens_min, dens_max, ne, n_sample, n_iter, &new_ne, &out_dr);
+            if (status != 0 || !(new_ne > 0.0) || !std::isfinite(new_ne)) break;
+            const double dT = std::fabs(new_T - T) / std::max(std::fabs(T), 1.0);
+            const double dne = std::fabs(new_ne - ne) / std::max(std::fabs(ne), 1.0);
+            T = new_T;
+            ne = new_ne;
+            solved_tr = out_tr;
+            solved_dr = out_dr;
+            if (std::max(dT, dne) <= reltol) break;
+        }
+        if (status != 0 || !(T > 0.0) || !(ne > 0.0) || !std::isfinite(T) || !std::isfinite(ne)) {
+            ++failures;
+            T = nan;
+            ne = nan;
+            solved_tr = nan;
+            solved_dr = nan;
+        }
+        out_temperatures[i] = T;
+        out_densities[i] = ne;
+        out_temp_ratios[i] = solved_tr;
+        out_dens_ratios[i] = solved_dr;
+    }
+    return failures;
+}
+
 } // extern "C"

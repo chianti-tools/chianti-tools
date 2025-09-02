@@ -139,6 +139,21 @@ def load_library():
         lib.ct_f90_solve_temperature_mc.restype = ctypes.c_int
         lib.ct_f90_solve_density_mc.argtypes = lib.ct_f90_solve_temperature_mc.argtypes
         lib.ct_f90_solve_density_mc.restype = ctypes.c_int
+        if hasattr(lib, "ct_f90_solve_cross_temden_mc"):
+            _temp_args = lib.ct_f90_solve_temperature_mc.argtypes
+            lib.ct_f90_solve_cross_temden_mc.argtypes = _temp_args[:12] + _temp_args[:12] + [
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                ctypes.c_int,
+                ctypes.c_double, ctypes.c_double, ctypes.c_double,
+                ctypes.c_double, ctypes.c_double, ctypes.c_double,
+                ctypes.c_int, ctypes.c_double, ctypes.c_int, ctypes.c_int,
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED", "WRITEABLE")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED", "WRITEABLE")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED", "WRITEABLE")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED", "WRITEABLE")),
+            ]
+            lib.ct_f90_solve_cross_temden_mc.restype = ctypes.c_int
     except Exception as exc:
         _LIB_ERROR = exc
         raise
@@ -358,3 +373,46 @@ def solve_density_mc(
     if failures < 0:
         raise RuntimeError(f"Fortran density MC solver failed with status {failures}")
     return out_values, out_ratios, failures
+
+
+def solve_cross_temden_mc(
+    temp_radiative_rates, temp_level_g, temp_level_energy_cm, temp_level1, temp_level2,
+    temp_temperatures, temp_strengths, temp_numerator_coeff, temp_denominator_coeff,
+    dens_radiative_rates, dens_level_g, dens_level_energy_cm, dens_level1, dens_level2,
+    dens_temperatures, dens_strengths, dens_numerator_coeff, dens_denominator_coeff,
+    temp_target_ratios, dens_target_ratios,
+    temp_min: float, temp_max: float, temp_guess: float | None,
+    density_min: float, density_max: float, density_guess: float | None,
+    max_cross_iter: int = 20, tol: float = 1.0e-3, n_sample: int = 4, n_iter: int = 9,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]:
+    """Solve coupled Te--ne Monte Carlo samples in one Fortran call."""
+
+    tA, tg, te, tl1, tl2, ttemps, tups, tnum, tden = _prepare_temperature_inputs(
+        temp_radiative_rates, temp_level_g, temp_level_energy_cm, temp_level1, temp_level2,
+        temp_temperatures, temp_strengths, temp_numerator_coeff, temp_denominator_coeff
+    )
+    dA, dg, de, dl1, dl2, dtemps, dups, dnum, dden = _prepare_temperature_inputs(
+        dens_radiative_rates, dens_level_g, dens_level_energy_cm, dens_level1, dens_level2,
+        dens_temperatures, dens_strengths, dens_numerator_coeff, dens_denominator_coeff
+    )
+    tr = np.ascontiguousarray(temp_target_ratios, dtype=np.float64)
+    dr = np.ascontiguousarray(dens_target_ratios, dtype=np.float64)
+    if tr.ndim != 1 or dr.ndim != 1 or tr.size != dr.size:
+        raise ValueError("temp_target_ratios and dens_target_ratios must be one-dimensional arrays of the same length")
+    out_t = np.empty(tr.size, dtype=np.float64)
+    out_d = np.empty(tr.size, dtype=np.float64)
+    out_tr = np.empty(tr.size, dtype=np.float64)
+    out_dr = np.empty(tr.size, dtype=np.float64)
+    lib = load_library()
+    if not hasattr(lib, "ct_f90_solve_cross_temden_mc"):
+        raise RuntimeError("Fortran library does not provide ct_f90_solve_cross_temden_mc; rebuild libctpop_f90.so")
+    failures = int(lib.ct_f90_solve_cross_temden_mc(
+        int(tA.shape[0]), int(tl1.size), int(ttemps.size), tA, tg, te, tl1, tl2, ttemps, tups, tnum, tden,
+        int(dA.shape[0]), int(dl1.size), int(dtemps.size), dA, dg, de, dl1, dl2, dtemps, dups, dnum, dden,
+        tr, dr, int(tr.size), float(temp_min), float(temp_max), float(10000.0 if temp_guess is None else temp_guess),
+        float(density_min), float(density_max), float(1000.0 if density_guess is None else density_guess),
+        int(max_cross_iter), float(tol), int(n_sample), int(n_iter), out_t, out_d, out_tr, out_dr
+    ))
+    if failures < 0:
+        raise RuntimeError(f"Fortran cross Te-ne MC solver failed with status {failures}")
+    return out_t, out_d, out_tr, out_dr, failures

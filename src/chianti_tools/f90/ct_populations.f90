@@ -612,4 +612,66 @@ contains
     solve_density_mc = failures
   end function solve_density_mc
 
+
+
+  integer(c_int) function solve_cross_temden_mc(temp_nlevel, temp_n_trans, temp_n_temp, temp_radiative_rates, temp_level_g, temp_level_energy_cm, &
+       temp_level1, temp_level2, temp_temperatures, temp_strengths, temp_numerator_coeff, temp_denominator_coeff, &
+       dens_nlevel, dens_n_trans, dens_n_temp, dens_radiative_rates, dens_level_g, dens_level_energy_cm, &
+       dens_level1, dens_level2, dens_temperatures, dens_strengths, dens_numerator_coeff, dens_denominator_coeff, &
+       temp_target_ratios, dens_target_ratios, nsample, temp_min, temp_max, temp_guess, dens_min, dens_max, dens_guess, &
+       max_cross_iter, tol, n_sample, n_iter, out_temperatures, out_densities, out_temp_ratios, out_dens_ratios) &
+       bind(C, name="ct_f90_solve_cross_temden_mc")
+    integer(c_int), value, intent(in) :: temp_nlevel, temp_n_trans, temp_n_temp, dens_nlevel, dens_n_trans, dens_n_temp
+    integer(c_int), value, intent(in) :: nsample, max_cross_iter, n_sample, n_iter
+    real(c_double), intent(in) :: temp_radiative_rates(*), temp_level_g(*), temp_level_energy_cm(*), temp_temperatures(*), temp_strengths(*)
+    real(c_double), intent(in) :: temp_numerator_coeff(*), temp_denominator_coeff(*)
+    real(c_double), intent(in) :: dens_radiative_rates(*), dens_level_g(*), dens_level_energy_cm(*), dens_temperatures(*), dens_strengths(*)
+    real(c_double), intent(in) :: dens_numerator_coeff(*), dens_denominator_coeff(*)
+    integer(c_int), intent(in) :: temp_level1(*), temp_level2(*), dens_level1(*), dens_level2(*)
+    real(c_double), intent(in) :: temp_target_ratios(*), dens_target_ratios(*)
+    real(c_double), value, intent(in) :: temp_min, temp_max, temp_guess, dens_min, dens_max, dens_guess, tol
+    real(c_double), intent(out) :: out_temperatures(*), out_densities(*), out_temp_ratios(*), out_dens_ratios(*)
+    integer :: i, it, status, failures, maxit
+    real(c_double) :: T, ne, newT, newNe, tratio, dratio, dT, dNe, reltol
+
+    if (temp_nlevel <= 0 .or. dens_nlevel <= 0 .or. temp_n_trans < 0 .or. dens_n_trans < 0 .or. temp_n_temp <= 0 .or. dens_n_temp <= 0 .or. &
+        nsample < 0 .or. .not.(temp_min > 0.0d0) .or. .not.(temp_max > temp_min) .or. .not.(dens_min > 0.0d0) .or. .not.(dens_max > dens_min)) then
+       solve_cross_temden_mc = -1; return
+    end if
+    failures = 0
+    maxit = max(1, max_cross_iter)
+    reltol = tol
+    if (.not.(reltol > 0.0d0) .or. .not.ieee_is_finite_local(reltol)) reltol = 1.0d-3
+    do i = 1, nsample
+       T = temp_guess
+       if (.not.(T > 0.0d0) .or. .not.ieee_is_finite_local(T)) T = 10000.0d0
+       ne = dens_guess
+       if (.not.(ne > 0.0d0) .or. .not.ieee_is_finite_local(ne)) ne = 1000.0d0
+       tratio = ieee_nan_local(); dratio = ieee_nan_local(); status = 0
+       if (.not.(temp_target_ratios(i) > 0.0d0) .or. .not.(dens_target_ratios(i) > 0.0d0) .or. &
+           .not.ieee_is_finite_local(temp_target_ratios(i)) .or. .not.ieee_is_finite_local(dens_target_ratios(i))) status = 1
+       do it = 1, maxit
+          if (status /= 0) exit
+          status = solve_temperature_equib(temp_nlevel, temp_n_trans, temp_n_temp, temp_radiative_rates, temp_level_g, temp_level_energy_cm, &
+               temp_level1, temp_level2, temp_temperatures, temp_strengths, temp_numerator_coeff, temp_denominator_coeff, &
+               temp_target_ratios(i), ne, temp_min, temp_max, T, n_sample, n_iter, newT, tratio)
+          if (status /= 0 .or. .not.(newT > 0.0d0) .or. .not.ieee_is_finite_local(newT)) exit
+          status = solve_density_one_grid(dens_nlevel, dens_n_trans, dens_n_temp, dens_radiative_rates, dens_level_g, dens_level_energy_cm, &
+               dens_level1, dens_level2, dens_temperatures, dens_strengths, dens_numerator_coeff, dens_denominator_coeff, &
+               dens_target_ratios(i), newT, dens_min, dens_max, ne, n_sample, n_iter, newNe, dratio)
+          if (status /= 0 .or. .not.(newNe > 0.0d0) .or. .not.ieee_is_finite_local(newNe)) exit
+          dT = abs(newT - T) / max(abs(T), 1.0d0)
+          dNe = abs(newNe - ne) / max(abs(ne), 1.0d0)
+          T = newT; ne = newNe
+          if (max(dT, dNe) <= reltol) exit
+       end do
+       if (status /= 0 .or. .not.(T > 0.0d0) .or. .not.(ne > 0.0d0) .or. .not.ieee_is_finite_local(T) .or. .not.ieee_is_finite_local(ne)) then
+          failures = failures + 1
+          T = ieee_nan_local(); ne = ieee_nan_local(); tratio = ieee_nan_local(); dratio = ieee_nan_local()
+       end if
+       out_temperatures(i) = T; out_densities(i) = ne; out_temp_ratios(i) = tratio; out_dens_ratios(i) = dratio
+    end do
+    solve_cross_temden_mc = failures
+  end function solve_cross_temden_mc
+
 end module ct_populations_f90_mod

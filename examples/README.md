@@ -132,3 +132,6 @@ python examples/xray_helpers.py
 `extinction_law_plot.py` plots several available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `chianti_tools.ext.redlaw_x(...)`, and writes `extinction_law_plot.png`.
 
 For extinction examples, the public law names are `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC`. `GAL`, `GAL2`, `CCM`, `JBK`, and `FM` follow the pyEQUIB-style interface, while `SMC` and `LMC` are smooth SMC/LMC-style curves for practical plotting. Duplicate `IRAF_*` aliases are intentionally not part of the public law list.
+
+
+In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.

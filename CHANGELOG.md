@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.05 — 2025-09-02
+
+- Added compiled cross Te--ne Monte Carlo backend entry points: `ct_solve_cross_temden_mc` in C++ and `ct_f90_solve_cross_temden_mc` in Fortran90.
+- Routed `calc_cross_temden(..., error_method="mc", diag_solver="cpp"/"cpp_fast")` through the C++ coupled cross-diagnostic MC loop when available.
+- Routed `calc_cross_temden(..., error_method="mc", diag_solver="f90"/"f90_fast")` through the Fortran90 coupled cross-diagnostic MC loop when available.
+- Kept the pure-Python `diag_solver="equib"` path as the reference/debug implementation.
+
+
 ## v0.2.04 — 2025-09-01
 
 - Extended `calc_cross_temden(...)` to accept line-flux dictionaries through `temp_line_fluxes={...}` and `dens_line_fluxes={...}`.

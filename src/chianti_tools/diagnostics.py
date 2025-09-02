@@ -681,6 +681,54 @@ def _solve_density_mc_compiled(
     return values, solved_ratios, failures
 
 
+
+def _solve_cross_temden_mc_compiled(
+    *,
+    backend: str,
+    temp_ratio_samples,
+    dens_ratio_samples,
+    temp_upper_levels: str | Sequence[int],
+    temp_lower_levels: str | Sequence[int],
+    temp_elj_data: dict[str, Any],
+    temp_omij_data: dict[str, Any],
+    temp_aij_data: dict[str, Any],
+    temp_nlevels: int | None,
+    dens_upper_levels: str | Sequence[int],
+    dens_lower_levels: str | Sequence[int],
+    dens_elj_data: dict[str, Any],
+    dens_omij_data: dict[str, Any],
+    dens_aij_data: dict[str, Any],
+    dens_nlevels: int | None,
+    temp_min: float,
+    temp_max: float,
+    temp_guess: float | None,
+    dens_min: float,
+    dens_max: float,
+    density_guess: float | None,
+    max_cross_iter: int,
+    tol: float,
+):
+    """Solve coupled Te--ne MC samples with a compiled backend."""
+
+    temp_arrays = _fast_temperature_arrays(
+        upper_levels=temp_upper_levels, lower_levels=temp_lower_levels,
+        elj_data=temp_elj_data, omij_data=temp_omij_data, aij_data=temp_aij_data, nlevels=temp_nlevels
+    )
+    dens_arrays = _fast_temperature_arrays(
+        upper_levels=dens_upper_levels, lower_levels=dens_lower_levels,
+        elj_data=dens_elj_data, omij_data=dens_omij_data, aij_data=dens_aij_data, nlevels=dens_nlevels
+    )
+    mod = __import__(f"chianti_tools.{backend}_backend", fromlist=["solve_cross_temden_mc"])
+    return mod.solve_cross_temden_mc(
+        *temp_arrays,
+        *dens_arrays,
+        np.asarray(temp_ratio_samples, dtype=float),
+        np.asarray(dens_ratio_samples, dtype=float),
+        float(temp_min), float(temp_max), 10000.0 if temp_guess is None else float(temp_guess),
+        float(dens_min), float(dens_max), 1000.0 if density_guess is None else float(density_guess),
+        max_cross_iter=int(max_cross_iter), tol=float(tol),
+    )
+
 def calc_temperature(
     ion_or_line_flux_ratio=None,
     line_flux_ratio: float | None = None,
@@ -1240,39 +1288,86 @@ def calc_cross_temden(
         nominal_dens_ratio, dens_ratio_samples = _draw_flux_samples(
             dens_wave_ratio, dens_line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes
         )
-        temp_samples = np.empty(int(nsample), dtype=float)
-        dens_samples = np.empty(int(nsample), dtype=float)
         failures = 0
-        for i, (tr, dr) in enumerate(zip(temp_ratio_samples, dens_ratio_samples)):
+        if diag_solver_name in {"cpp", "cpp_fast", "f90", "f90_fast"}:
+            backend = "cpp" if diag_solver_name in {"cpp", "cpp_fast"} else "f90"
             try:
-                T_i, ne_i = calc_cross_temden(
-                    temp_ion=temp_ion,
-                    temp_ratio=float(tr),
-                    temp_wave_ratio=temp_wave_ratio,
-                    dens_ion=dens_ion,
-                    dens_ratio=float(dr),
-                    dens_wave_ratio=dens_wave_ratio,
-                    temperature_init=temperature_init,
-                    density_init=density_init,
-                    temp_level_num=temp_level_num,
-                    dens_level_num=dens_level_num,
-                    root=root,
+                temp_samples, dens_samples, _temp_solved_ratios, _dens_solved_ratios, failures = _solve_cross_temden_mc_compiled(
+                    backend=backend,
+                    temp_ratio_samples=temp_ratio_samples,
+                    dens_ratio_samples=dens_ratio_samples,
+                    temp_upper_levels=temp_upper,
+                    temp_lower_levels=temp_lower,
+                    temp_elj_data=temp_elj,
+                    temp_omij_data=temp_omij,
+                    temp_aij_data=temp_aij,
+                    temp_nlevels=temp_level_num,
+                    dens_upper_levels=dens_upper,
+                    dens_lower_levels=dens_lower,
+                    dens_elj_data=dens_elj,
+                    dens_omij_data=dens_omij,
+                    dens_aij_data=dens_aij,
+                    dens_nlevels=dens_level_num,
                     temp_min=temp_min,
                     temp_max=temp_max,
+                    temp_guess=temperature_init,
                     dens_min=dens_min,
                     dens_max=dens_max,
-                    max_iter=max_iter,
+                    density_guess=density_init,
+                    max_cross_iter=max_iter,
                     tol=tol,
-                    diag_solver=diag_solver_name,
-                    pop_solver=pop_solver,
-                    return_info=False,
                 )
-                temp_samples[i] = float(T_i)
-                dens_samples[i] = float(ne_i)
             except Exception:
-                failures += 1
-                temp_samples[i] = np.nan
-                dens_samples[i] = np.nan
+                temp_samples = np.empty(int(nsample), dtype=float)
+                dens_samples = np.empty(int(nsample), dtype=float)
+                failures = 0
+                for i, (tr, dr) in enumerate(zip(temp_ratio_samples, dens_ratio_samples)):
+                    try:
+                        T_i, ne_i = calc_cross_temden(
+                            temp_ion=temp_ion, temp_ratio=float(tr), temp_wave_ratio=temp_wave_ratio,
+                            dens_ion=dens_ion, dens_ratio=float(dr), dens_wave_ratio=dens_wave_ratio,
+                            temperature_init=temperature_init, density_init=density_init,
+                            temp_level_num=temp_level_num, dens_level_num=dens_level_num, root=root,
+                            temp_min=temp_min, temp_max=temp_max, dens_min=dens_min, dens_max=dens_max,
+                            max_iter=max_iter, tol=tol, diag_solver="equib", pop_solver=pop_solver, return_info=False,
+                        )
+                        temp_samples[i] = float(T_i); dens_samples[i] = float(ne_i)
+                    except Exception:
+                        failures += 1; temp_samples[i] = np.nan; dens_samples[i] = np.nan
+        else:
+            temp_samples = np.empty(int(nsample), dtype=float)
+            dens_samples = np.empty(int(nsample), dtype=float)
+            failures = 0
+            for i, (tr, dr) in enumerate(zip(temp_ratio_samples, dens_ratio_samples)):
+                try:
+                    T_i, ne_i = calc_cross_temden(
+                        temp_ion=temp_ion,
+                        temp_ratio=float(tr),
+                        temp_wave_ratio=temp_wave_ratio,
+                        dens_ion=dens_ion,
+                        dens_ratio=float(dr),
+                        dens_wave_ratio=dens_wave_ratio,
+                        temperature_init=temperature_init,
+                        density_init=density_init,
+                        temp_level_num=temp_level_num,
+                        dens_level_num=dens_level_num,
+                        root=root,
+                        temp_min=temp_min,
+                        temp_max=temp_max,
+                        dens_min=dens_min,
+                        dens_max=dens_max,
+                        max_iter=max_iter,
+                        tol=tol,
+                        diag_solver=diag_solver_name,
+                        pop_solver=pop_solver,
+                        return_info=False,
+                    )
+                    temp_samples[i] = float(T_i)
+                    dens_samples[i] = float(ne_i)
+                except Exception:
+                    failures += 1
+                    temp_samples[i] = np.nan
+                    dens_samples[i] = np.nan
         temp_res = _summarize_samples(
             temp_samples,
             unit="K",
