@@ -1,6 +1,19 @@
 # CHANGELOG
 
-## v0.2.05 — 2025-09-02
+## v0.2.07 — 2025-09-03
+
+- Added explicit CDS/VizieR data-source links to `examples/pb6_mcmc_physical_conditions.py` so users know where to download `table4.dat` and `table6.dat`.
+- Added the same PB 6 benchmark data-source links to the README, examples README, Markdown/Sphinx user guide, and LaTeX guide.
+
+
+## v0.2.06 — 2025-09-03
+
+- Added `examples/pb6_mcmc_physical_conditions.py`, a real observational Monte Carlo benchmark for PB 6 using Danehkar (2021, ApJS, 257, 58) `table4.dat` and `table6.dat`.
+- The PB 6 example samples individual dereddened line intensities, forms diagnostic ratios internally, solves [N II]/[O III] temperatures and [S II]/[Ar IV]/[Cl III] densities, and compares medians/asymmetric errors against published values.
+- Updated README, examples README, Markdown/Sphinx user guide, and LaTeX guide to document the PB 6 MCMC benchmark workflow.
+
+
+## v0.2.05 — 2025-09-01
 
 - Added compiled cross Te--ne Monte Carlo backend entry points: `ct_solve_cross_temden_mc` in C++ and `ct_f90_solve_cross_temden_mc` in Fortran90.
 - Routed `calc_cross_temden(..., error_method="mc", diag_solver="cpp"/"cpp_fast")` through the C++ coupled cross-diagnostic MC loop when available.

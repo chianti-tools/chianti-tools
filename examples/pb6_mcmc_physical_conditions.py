@@ -10,6 +10,15 @@ Usage
 -----
 python examples/pb6_mcmc_physical_conditions.py table4.dat table6.dat --nsample 1000
 
+Data
+----
+This example uses the CDS/VizieR machine-readable tables associated with
+Danehkar (2021, ApJS, 257, 58).  The required files are not distributed with
+chianti-tools.  Download ``table4.dat`` and ``table6.dat`` from either:
+
+* https://doi.org/10.26093/cds/vizier.22570058
+* https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58
+
 Notes
 -----
 The example samples line intensities first and forms diagnostic ratios for each

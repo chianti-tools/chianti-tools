@@ -2153,6 +2153,9 @@ process.
 
 \subsection{Compiled cross Monte Carlo diagnostics}\label{compiled-cross-monte-carlo-diagnostics}
 
-In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when 	exttt{diag\_solver="cpp"}, 	exttt{diag\_solver="cpp\_fast"}, 	exttt{diag\_solver="f90"}, or 	exttt{diag\_solver="f90\_fast"} is selected. The C++ symbol is 	exttt{ct\_solve\_cross\_temden\_mc}; the Fortran90 symbol is 	exttt{ct\_f90\_solve\_cross\_temden\_mc}. The pure-Python 	exttt{diag\_solver="equib"} path remains the reference/debug implementation.
+In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when \texttt{diag\_solver="cpp"}, \texttt{diag\_solver="cpp\_fast"}, \texttt{diag\_solver="f90"}, or \texttt{diag\_solver="f90\_fast"} is selected. The C++ symbol is \texttt{ct\_solve\_cross\_temden\_mc}; the Fortran90 symbol is \texttt{ct\_f90\_solve\_cross\_temden\_mc}. The pure-Python \texttt{diag\_solver="equib"} path remains the reference/debug implementation.
 
 \end{document}
+
+
+The required \texttt{table4.dat} and \texttt{table6.dat} files for the PB 6 benchmark are not included in the package; download them from the CDS/VizieR data record at \texttt{https://doi.org/10.26093/cds/vizier.22570058} or \texttt{https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58}.
