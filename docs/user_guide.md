@@ -527,9 +527,12 @@ Use `examples/benchmark_diagnostic_monte_carlo.py` to compare the pure-Python MC
 ```bash
 python examples/benchmark_diagnostic_monte_carlo.py --nsample 1000 --repeat 3
 python examples/benchmark_cross_temden_monte_carlo.py --nsample 300 --repeat 1
+python examples/pb6_mcmc_physical_conditions.py /path/to/table4.dat /path/to/table6.dat --nsample 1000
 ```
 
 The first script compares `error_method="mc", diag_solver="equib"`, `error_method="mc", diag_solver="cpp_fast"`, and `error_method="mc", diag_solver="f90_fast"` when the optional shared libraries are available.  The pure-Python `equib` path is the reference/debug path; for production Monte Carlo runs, `cpp_fast` is recommended because it keeps the sampled diagnostic solves inside the compiled backend.  The `f90_fast` path is useful as an independent compiled cross-check.
+
+The PB 6 benchmark example connects the observation-table reader with the Monte Carlo diagnostic engine. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, constructs line-flux dictionaries from the dereddened intensities and their asymmetric percent errors, solves [N II] and [O III] temperatures plus [S II], [Ar IV], and [Cl III] densities, and compares the output with the published `table6.dat` values. Use `--nsample 1000` for quick tests and `--nsample 10000` for final validation.
 
 ### 3.11 Cross Te–ne diagnostics
 

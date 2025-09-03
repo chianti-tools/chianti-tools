@@ -216,6 +216,7 @@ python examples/diagnostic_grid_plot.py
 python examples/reddening_extinction.py
 python examples/pn_icf_abundance_workflow.py
 python examples/observational_line_table.py /path/to/table4.dat --name "PB 6"
+python examples/pb6_mcmc_physical_conditions.py /path/to/table4.dat /path/to/table6.dat --nsample 1000
 python examples/xray_helpers.py
 ```
 
@@ -254,3 +255,8 @@ The package keeps external validation tools optional.  Differences against PyNeb
 
 
 In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.
+
+
+### PB 6 MCMC benchmark
+
+`examples/pb6_mcmc_physical_conditions.py` benchmarks real observational Monte Carlo diagnostics against Danehkar (2021, ApJS, 257, 58) `table6.dat`. It samples individual `table4.dat` line intensities before forming diagnostic ratios, uses `diag_solver="cpp_fast"` by default, and compares [N II], [O III], [S II], [Ar IV], and [Cl III] Te/ne results with the published asymmetric intervals. Use `--nsample 1000` for quick tests and `--nsample 10000` for final validation.
