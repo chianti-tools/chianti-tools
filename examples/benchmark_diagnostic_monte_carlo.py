@@ -68,6 +68,8 @@ def main() -> int:
     parser.add_argument("--repeat", type=int, default=1, help="Number of repeated benchmark runs")
     parser.add_argument("--level-num", type=int, default=5, help="Number of levels to use")
     parser.add_argument("--seed", type=int, default=12345, help="Base random seed")
+    parser.add_argument("--sample-distribution", default="normal", choices=["normal", "uniform"], help="Line-flux MC distribution, default: normal")
+    parser.add_argument("--ci", type=float, default=68.0, help="Central confidence interval in percent, default: 68")
     parser.add_argument(
         "--keep-samples",
         action="store_true",
@@ -82,6 +84,8 @@ def main() -> int:
     print(f"nsample   : {args.nsample}")
     print(f"repeat    : {args.repeat}")
     print(f"level_num : {args.level_num}")
+    print(f"distribution: {args.sample_distribution}")
+    print(f"ci        : {args.ci:g}%")
     print()
     for b in backends:
         status = "available" if b.available else f"skipped ({b.reason})"
@@ -106,6 +110,8 @@ def main() -> int:
                     },
                     error_method="mc",
                     nsample=args.nsample,
+                    sample_distribution=args.sample_distribution,
+                    ci=args.ci,
                     random_seed=seed,
                     keep_samples=args.keep_samples,
                     diag_solver=b.solver,
@@ -130,6 +136,8 @@ def main() -> int:
                     },
                     error_method="mc",
                     nsample=args.nsample,
+                    sample_distribution=args.sample_distribution,
+                    ci=args.ci,
                     random_seed=seed,
                     keep_samples=args.keep_samples,
                     diag_solver=b.solver,

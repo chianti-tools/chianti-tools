@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v0.2.08 — 2025-09-04
+
+- Added Monte Carlo sampling controls to temperature, density, and cross Te--ne diagnostics:
+  - ``sample_distribution="normal"`` (default) for Gaussian line-flux errors.
+  - ``sample_distribution="uniform"`` for flat sampling across asymmetric error ranges.
+  - ``ci=68`` (default) for 16th--50th--84th percentile summaries.
+  - ``ci=90`` for 5th--50th--95th percentile summaries, useful for reproducing the Danehkar (2021) ApJS benchmark convention.
+- Updated the PB 6 MCMC benchmark example to support ``--sample-distribution`` and ``--ci`` options, with paper-matching defaults of uniform sampling and 90% confidence intervals.
+- Updated documentation to describe the default normal/68% MC convention and the uniform/90% option used by the ApJS benchmark.
+
+
 ## v0.2.07 — 2025-09-03
 
 - Added explicit CDS/VizieR data-source links to `examples/pb6_mcmc_physical_conditions.py` so users know where to download `table4.dat` and `table6.dat`.

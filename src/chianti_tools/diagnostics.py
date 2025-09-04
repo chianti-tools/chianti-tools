@@ -129,6 +129,34 @@ def _line_flux_ratio_from_fluxes(wave_ratio: str, line_fluxes: dict[str, Any]) -
     return float(num / den)
 
 
+def _normalize_sample_distribution(sample_distribution: str | None) -> str:
+    """Normalize Monte Carlo line-flux sampling distribution names."""
+
+    name = "normal" if sample_distribution is None else str(sample_distribution).strip().lower()
+    aliases = {
+        "gaussian": "normal",
+        "gauss": "normal",
+        "norm": "normal",
+        "uniform_range": "uniform",
+        "flat": "uniform",
+        "box": "uniform",
+    }
+    name = aliases.get(name, name)
+    if name not in {"normal", "uniform"}:
+        raise ValueError("sample_distribution must be 'normal' or 'uniform'.")
+    return name
+
+
+def _percentiles_from_ci(ci: float | None) -> tuple[float, float, float]:
+    """Return lower/median/upper percentiles for a central confidence interval."""
+
+    c = 68.0 if ci is None else float(ci)
+    if not (0.0 < c < 100.0):
+        raise ValueError("ci must be between 0 and 100.")
+    tail = 0.5 * (100.0 - c)
+    return tail, 50.0, 100.0 - tail
+
+
 def _draw_flux_samples(
     wave_ratio: str,
     line_fluxes: dict[str, Any],
@@ -136,9 +164,18 @@ def _draw_flux_samples(
     rng: np.random.Generator,
     *,
     clip_positive: bool = True,
+    sample_distribution: str = "normal",
 ) -> tuple[float, np.ndarray]:
-    """Draw line-flux-level samples and return nominal ratio plus ratio samples."""
+    """Draw line-flux-level samples and return nominal ratio plus ratio samples.
 
+    The default ``sample_distribution="normal"`` treats quoted errors as
+    Gaussian 1-sigma uncertainties.  ``sample_distribution="uniform"``
+    samples uniformly from ``value-err_minus`` to ``value+err_plus`` and is
+    useful for reproducing papers that propagate line-flux errors with flat
+    ranges.
+    """
+
+    distribution = _normalize_sample_distribution(sample_distribution)
     num_terms, den_terms = _split_ratio_terms(wave_ratio)
     all_terms = list(dict.fromkeys(num_terms + den_terms))
     samples: dict[str, np.ndarray] = {}
@@ -146,6 +183,8 @@ def _draw_flux_samples(
         value, err_m, err_p = _parse_flux_spec(_find_flux_spec(line_fluxes, term))
         if err_m == 0.0 and err_p == 0.0:
             arr = np.full(int(nsample), value, dtype=float)
+        elif distribution == "uniform":
+            arr = rng.uniform(value - err_m, value + err_p, int(nsample))
         elif abs(err_m - err_p) <= 1e-30:
             arr = rng.normal(value, err_p, int(nsample))
         else:
@@ -163,12 +202,13 @@ def _draw_flux_samples(
     return nominal, ratio_samples
 
 
-def _summarize_samples(samples, unit=None, ratio=None, ratio_samples=None, info=None) -> DiagnosticResult:
+def _summarize_samples(samples, unit=None, ratio=None, ratio_samples=None, info=None, ci: float | None = 68.0) -> DiagnosticResult:
     arr = np.asarray(samples, dtype=float)
     arr = arr[np.isfinite(arr)]
     if arr.size == 0:
         return DiagnosticResult(value=np.nan, err_minus=np.nan, err_plus=np.nan, unit=unit, samples=np.asarray(samples), ratio=ratio, ratio_samples=ratio_samples, info=info)
-    p16, p50, p84 = np.percentile(arr, [16.0, 50.0, 84.0])
+    p_lo, p_mid, p_hi = _percentiles_from_ci(ci)
+    p16, p50, p84 = np.percentile(arr, [p_lo, p_mid, p_hi])
     return DiagnosticResult(
         value=float(p50),
         err_minus=float(p50 - p16),
@@ -736,6 +776,8 @@ def calc_temperature(
     line_fluxes: dict[str, Any] | None = None,
     error_method: str | None = None,
     nsample: int = 1000,
+    sample_distribution: str = "normal",
+    ci: float = 68.0,
     random_seed: int | None = None,
     keep_samples: bool = True,
     clip_positive_fluxes: bool = True,
@@ -810,7 +852,7 @@ def calc_temperature(
             raise ValueError("line_fluxes are required for error_method='mc'.")
         rng = np.random.default_rng(random_seed)
         nominal_ratio, ratio_samples = _draw_flux_samples(
-            wave_ratio, line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes
+            wave_ratio, line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes, sample_distribution=sample_distribution
         )
         density_samples = _sample_auxiliary(density, int(nsample), rng)
         if diag_solver_name in {"cpp_fast", "f90", "f90_fast"}:
@@ -883,7 +925,8 @@ def calc_temperature(
             unit="K",
             ratio=float(nominal_ratio),
             ratio_samples=ratio_samples if keep_samples else None,
-            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": wave_ratio},
+            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": wave_ratio, "sample_distribution": _normalize_sample_distribution(sample_distribution), "ci": float(ci)},
+            ci=ci,
         )
         if not keep_samples:
             res.samples = None
@@ -950,6 +993,8 @@ def calc_density(
     line_fluxes: dict[str, Any] | None = None,
     error_method: str | None = None,
     nsample: int = 1000,
+    sample_distribution: str = "normal",
+    ci: float = 68.0,
     random_seed: int | None = None,
     keep_samples: bool = True,
     clip_positive_fluxes: bool = True,
@@ -1024,7 +1069,7 @@ def calc_density(
             raise ValueError("line_fluxes are required for error_method='mc'.")
         rng = np.random.default_rng(random_seed)
         nominal_ratio, ratio_samples = _draw_flux_samples(
-            wave_ratio, line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes
+            wave_ratio, line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes, sample_distribution=sample_distribution
         )
         temperature_samples = _sample_auxiliary(temperature, int(nsample), rng)
         if diag_solver_name in {"cpp_fast", "f90", "f90_fast"}:
@@ -1097,7 +1142,8 @@ def calc_density(
             unit="cm^-3",
             ratio=float(nominal_ratio),
             ratio_samples=ratio_samples if keep_samples else None,
-            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": wave_ratio},
+            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": wave_ratio, "sample_distribution": _normalize_sample_distribution(sample_distribution), "ci": float(ci)},
+            ci=ci,
         )
         if not keep_samples:
             res.samples = None
@@ -1216,6 +1262,8 @@ def calc_cross_temden(
     dens_line_fluxes: dict[str, Any] | None = None,
     error_method: str | None = None,
     nsample: int = 1000,
+    sample_distribution: str = "normal",
+    ci: float = 68.0,
     random_seed: int | None = None,
     keep_samples: bool = True,
     clip_positive_fluxes: bool = True,
@@ -1283,10 +1331,10 @@ def calc_cross_temden(
             raise ValueError("temp_line_fluxes and dens_line_fluxes are required for error_method='mc'.")
         rng = np.random.default_rng(random_seed)
         nominal_temp_ratio, temp_ratio_samples = _draw_flux_samples(
-            temp_wave_ratio, temp_line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes
+            temp_wave_ratio, temp_line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes, sample_distribution=sample_distribution
         )
         nominal_dens_ratio, dens_ratio_samples = _draw_flux_samples(
-            dens_wave_ratio, dens_line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes
+            dens_wave_ratio, dens_line_fluxes, int(nsample), rng, clip_positive=clip_positive_fluxes, sample_distribution=sample_distribution
         )
         failures = 0
         if diag_solver_name in {"cpp", "cpp_fast", "f90", "f90_fast"}:
@@ -1373,14 +1421,16 @@ def calc_cross_temden(
             unit="K",
             ratio=float(nominal_temp_ratio),
             ratio_samples=temp_ratio_samples if keep_samples else None,
-            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": temp_wave_ratio, "mc_failures": failures},
+            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": temp_wave_ratio, "mc_failures": failures, "sample_distribution": _normalize_sample_distribution(sample_distribution), "ci": float(ci)},
+            ci=ci,
         )
         dens_res = _summarize_samples(
             dens_samples,
             unit="cm^-3",
             ratio=float(nominal_dens_ratio),
             ratio_samples=dens_ratio_samples if keep_samples else None,
-            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": dens_wave_ratio, "mc_failures": failures, "temperature_coupled": True},
+            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": dens_wave_ratio, "mc_failures": failures, "temperature_coupled": True, "sample_distribution": _normalize_sample_distribution(sample_distribution), "ci": float(ci)},
+            ci=ci,
         )
         if not keep_samples:
             temp_res.samples = None
@@ -1393,6 +1443,8 @@ def calc_cross_temden(
                 "pop_solver": pop_solver or "numpy",
                 "error_method": "mc",
                 "nsample": int(nsample),
+                "sample_distribution": _normalize_sample_distribution(sample_distribution),
+                "ci": float(ci),
                 "mc_failures": failures,
                 "temperature_match": wavelength_ratio_match_report(temp_wave_ratio, temp_aij, nlevels=temp_level_num),
                 "density_match": wavelength_ratio_match_report(dens_wave_ratio, dens_aij, nlevels=dens_level_num),

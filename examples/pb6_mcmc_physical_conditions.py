@@ -9,6 +9,7 @@ asymmetric errors with the published diagnostic values in ``table6.dat``.
 Usage
 -----
 python examples/pb6_mcmc_physical_conditions.py table4.dat table6.dat --nsample 1000
+python examples/pb6_mcmc_physical_conditions.py table4.dat table6.dat --nsample 10000 --sample-distribution uniform --ci 90
 
 Data
 ----
@@ -162,6 +163,8 @@ def main() -> None:
     parser.add_argument("--png", default="PNG278.8+04.9", help="PNG identifier, default: PNG278.8+04.9")
     parser.add_argument("--nsample", type=int, default=1000, help="Number of Monte Carlo samples, default: 1000")
     parser.add_argument("--seed", type=int, default=12345, help="Random seed, default: 12345")
+    parser.add_argument("--sample-distribution", default="normal", choices=["normal", "uniform"], help="Line-flux MC distribution, default: normal")
+    parser.add_argument("--ci", type=float, default=68.0, help="Central confidence interval in percent, default: 68")
     parser.add_argument("--level-num", type=int, default=5, help="Number of low levels to use, default: 5")
     parser.add_argument("--diag-solver", default="cpp_fast", choices=["equib", "cpp", "cpp_fast", "f90", "f90_fast"], help="Diagnostic solver, default: cpp_fast")
     parser.add_argument("--keep-samples", action="store_true", help="Keep MC samples inside result objects")
@@ -180,6 +183,8 @@ def main() -> None:
     print(f"selected rows: {len(obj)}")
     print(f"nsample      : {args.nsample}")
     print(f"diag_solver  : {args.diag_solver}")
+    print(f"distribution : {args.sample_distribution}")
+    print(f"ci           : {args.ci:g}%")
     print(f"level_num    : {args.level_num}")
     print()
 
@@ -201,6 +206,8 @@ def main() -> None:
         line_fluxes=n2_fluxes,
         error_method="mc",
         nsample=args.nsample,
+        sample_distribution=args.sample_distribution,
+        ci=args.ci,
         random_seed=args.seed + 1,
         keep_samples=True,
         level_num=args.level_num,
@@ -213,6 +220,8 @@ def main() -> None:
         line_fluxes=o3_fluxes,
         error_method="mc",
         nsample=args.nsample,
+        sample_distribution=args.sample_distribution,
+        ci=args.ci,
         random_seed=args.seed + 2,
         keep_samples=True,
         level_num=args.level_num,
@@ -229,6 +238,8 @@ def main() -> None:
         line_fluxes=s2_fluxes,
         error_method="mc",
         nsample=args.nsample,
+        sample_distribution=args.sample_distribution,
+        ci=args.ci,
         random_seed=args.seed + 3,
         keep_samples=args.keep_samples,
         level_num=args.level_num,
@@ -241,6 +252,8 @@ def main() -> None:
         line_fluxes=ar4_fluxes,
         error_method="mc",
         nsample=args.nsample,
+        sample_distribution=args.sample_distribution,
+        ci=args.ci,
         random_seed=args.seed + 4,
         keep_samples=args.keep_samples,
         level_num=args.level_num,
@@ -253,6 +266,8 @@ def main() -> None:
         line_fluxes=cl3_fluxes,
         error_method="mc",
         nsample=args.nsample,
+        sample_distribution=args.sample_distribution,
+        ci=args.ci,
         random_seed=args.seed + 5,
         keep_samples=args.keep_samples,
         level_num=args.level_num,

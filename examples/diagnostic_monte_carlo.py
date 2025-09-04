@@ -5,7 +5,8 @@ This example demonstrates the MC API where calc_temperature() and
 calc_density() accept individual line fluxes with uncertainties, draw the line
 fluxes, form each diagnostic ratio internally, and return a DiagnosticResult.
 For production MC runs the default diagnostic solver is ``cpp_fast``; use
-``diag_solver="equib"`` explicitly for the pure-Python reference path.
+``diag_solver="equib"`` explicitly for the pure-Python reference path.  The
+general MC defaults are ``sample_distribution="normal"`` and ``ci=68``.
 """
 
 from __future__ import annotations
@@ -28,6 +29,8 @@ def main() -> None:
             },
             error_method="mc",
             nsample=nsample,
+            sample_distribution="normal",
+            ci=68,
             random_seed=123,
             diag_solver="cpp_fast",
             level_num=5,
@@ -48,6 +51,8 @@ def main() -> None:
             },
             error_method="mc",
             nsample=nsample,
+            sample_distribution="normal",
+            ci=68,
             random_seed=456,
             level_num=5,
         )

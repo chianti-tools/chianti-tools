@@ -520,7 +520,7 @@ ne_dist = ct.calc_density(
 )
 ```
 
-The returned `DiagnosticResult` stores the median value, 16th/84th-percentile uncertainties, the nominal ratio, and optionally the Monte Carlo samples.  If a `DiagnosticResult` is supplied as the fixed temperature or density of another diagnostic, its samples are propagated into the next calculation.  For Monte Carlo diagnostics, the default solver is `diag_solver="cpp_fast"`; this uses the compiled C++ backend when available and falls back to the Python path if needed.  Use `diag_solver="equib"` explicitly for the pure-Python reference path.
+The returned `DiagnosticResult` stores the median value, percentile uncertainties, the nominal ratio, and optionally the Monte Carlo samples.  By default, Monte Carlo diagnostics use `sample_distribution="normal"` and `ci=68`, corresponding to Gaussian line-flux errors and the central 68% interval (16th, 50th, and 84th percentiles).  Use `sample_distribution="uniform"` to sample uniformly between `value - err_minus` and `value + err_plus`, and use `ci=90` for the central 90% interval (5th, 50th, and 95th percentiles).  If a `DiagnosticResult` is supplied as the fixed temperature or density of another diagnostic, its samples are propagated into the next calculation.  For Monte Carlo diagnostics, the default solver is `diag_solver="cpp_fast"`; this uses the compiled C++ backend when available and falls back to the Python path if needed.  Use `diag_solver="equib"` explicitly for the pure-Python reference path.
 
 Use `examples/benchmark_diagnostic_monte_carlo.py` to compare the pure-Python MC path with the optional compiled MC paths:
 
@@ -530,9 +530,9 @@ python examples/benchmark_cross_temden_monte_carlo.py --nsample 300 --repeat 1
 python examples/pb6_mcmc_physical_conditions.py /path/to/table4.dat /path/to/table6.dat --nsample 1000
 ```
 
-The first script compares `error_method="mc", diag_solver="equib"`, `error_method="mc", diag_solver="cpp_fast"`, and `error_method="mc", diag_solver="f90_fast"` when the optional shared libraries are available.  The pure-Python `equib` path is the reference/debug path; for production Monte Carlo runs, `cpp_fast` is recommended because it keeps the sampled diagnostic solves inside the compiled backend.  The `f90_fast` path is useful as an independent compiled cross-check.
+The first script compares `error_method="mc", diag_solver="equib"`, `error_method="mc", diag_solver="cpp_fast"`, and `error_method="mc", diag_solver="f90_fast"` when the optional shared libraries are available.  The pure-Python `equib` path is the reference/debug path; for production Monte Carlo runs, `cpp_fast` is recommended because it keeps the sampled diagnostic solves inside the compiled backend.  The `f90_fast` path is useful as an independent compiled cross-check.  All MC benchmark scripts accept `--sample-distribution normal|uniform` and `--ci`, with package defaults of `normal` and `68`.
 
-The PB 6 benchmark example connects the observation-table reader with the Monte Carlo diagnostic engine. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, constructs line-flux dictionaries from the dereddened intensities and their asymmetric percent errors, solves [N II] and [O III] temperatures plus [S II], [Ar IV], and [Cl III] densities, and compares the output with the published `table6.dat` values. Use `--nsample 1000` for quick tests and `--nsample 10000` for final validation. The required `table4.dat` and `table6.dat` files are not included in the package; they can be downloaded from the CDS/VizieR data record at `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
+The PB 6 benchmark example connects the observation-table reader with the Monte Carlo diagnostic engine. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, constructs line-flux dictionaries from the dereddened intensities and their asymmetric percent errors, solves [N II] and [O III] temperatures plus [S II], [Ar IV], and [Cl III] densities, and compares the output with the published `table6.dat` values. Use `--nsample 1000` for quick tests and `--nsample 10000` for final validation. The package-wide MC defaults are normal sampling and `ci=68`; to mimic the paper convention, run the PB 6 example with `--sample-distribution uniform --ci 90`. The required `table4.dat` and `table6.dat` files are not included in the package; they can be downloaded from the CDS/VizieR data record at `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
 
 ### 3.11 Cross Te–ne diagnostics
 
@@ -559,7 +559,7 @@ Te, ne = ct.calc_cross_temden(
 A typical result for this example is near `Te = 1.27e4 K` and
 `ne = 3.6e3 cm^-3` when using CHIANTI 11.0.2.
 
-The cross diagnostic also accepts line-flux dictionaries and Monte Carlo uncertainty propagation.  This samples the individual temperature- and density-diagnostic line fluxes, forms both ratios for each draw, and then iterates the coupled Te--ne solution for each sample.  As with single diagnostics, `diag_solver="cpp_fast"` is the default for `error_method="mc"`; `diag_solver="equib"` gives the pure-Python reference path and `diag_solver="f90_fast"` gives the independent Fortran90 compiled cross-check.
+The cross diagnostic also accepts line-flux dictionaries and Monte Carlo uncertainty propagation.  This samples the individual temperature- and density-diagnostic line fluxes, forms both ratios for each draw, and then iterates the coupled Te--ne solution for each sample.  As with single diagnostics, `diag_solver="cpp_fast"` is the default for `error_method="mc"`; `diag_solver="equib"` gives the pure-Python reference path and `diag_solver="f90_fast"` gives the independent Fortran90 compiled cross-check.  The same `sample_distribution` and `ci` options control the line-flux sampling model and reported confidence interval.
 
 ```python
 Te_cross, ne_cross = ct.calc_cross_temden(
