@@ -69,6 +69,16 @@ ct.download_rc()
 rc.download_rc()
 ```
 
+The full Storey et al. (2017) O II recombination-line file `OIIlines_ABC` is large and optional. It is not downloaded by `download_rc()`. Download it explicitly when you need the SSB17 O II ORL workflow:
+
+```python
+ct.download_rc_oii()
+# or
+rc.download_rc_oii()
+```
+
+This downloads the file from the CDS/VizieR VI/150 catalogue into `rc_data/rc_o_iii_SSB17/OIIlines_ABC`. The source file is available at `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC`.
+
 Downloaded roots are saved in the package `datapath` file.  For scripts, CI, and batch jobs, disable interactive download prompts with:
 
 ```bash

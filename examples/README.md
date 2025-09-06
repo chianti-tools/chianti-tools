@@ -137,3 +137,14 @@ For extinction examples, the public law names are `GAL`, `GAL2`, `CCM`, `JBK`, `
 
 
 In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.
+
+## Optional O II recombination-line data
+
+The full Storey et al. (2017) O II recombination-line table `OIIlines_ABC` is large and is not included in the package or downloaded by `download_rc()`.  Download it explicitly before using future SSB17 O II ORL workflows:
+
+```python
+import chianti_tools as ct
+ct.download_rc_oii()
+```
+
+The file is downloaded from `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC` and placed in `rc_data/rc_o_iii_SSB17/OIIlines_ABC` by default.

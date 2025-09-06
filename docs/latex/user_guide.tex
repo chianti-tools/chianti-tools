@@ -205,6 +205,23 @@ ct.download_rc()
 rc.download_rc()
 \end{lstlisting}
 
+The large Storey et al. (2017) O II recombination-line file
+\texttt{OIIlines\_ABC} is optional and is not downloaded by the normal
+\texttt{download\_rc()} call. This keeps the standard recombination-data
+download lightweight. Download the O II file explicitly when you need
+the SSB17 O II ORL data:
+
+\begin{lstlisting}[language=Python]
+ct.download_rc_oii()
+# or
+rc.download_rc_oii()
+\end{lstlisting}
+
+By default, the file is written to
+\texttt{rc\_data/rc\_o\_iii\_SSB17/OIIlines\_ABC}. The source file is the
+CDS/VizieR VI/150 table at
+\texttt{https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines\_ABC}.
+
 \subsection{Datapath file and environment
 variables}\label{datapath-file-and-environment-variables}
 

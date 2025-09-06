@@ -31,6 +31,7 @@ _ANNOUNCED_RC_ROOTS: set[str] = set()
 
 RC_DATA_REPOSITORY = "https://github.com/atomneb/rc2atomneb"
 RC_DATA_ZIP_URL = "https://github.com/atomneb/rc2atomneb/archive/refs/heads/main.zip"
+OII_SSB17_URL = "https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC"
 
 
 def _package_root() -> Path:
@@ -340,6 +341,66 @@ def download_rc(
 
     shutil.rmtree(tmpdir, ignore_errors=True)
     set_rc_root(dest)
+    return dest
+
+
+
+def download_rc_oii(
+    *,
+    dest: str | Path | None = None,
+    rc_root: str | Path | None = None,
+    overwrite: bool = False,
+    url: str = OII_SSB17_URL,
+) -> Path:
+    """Download the optional SSB17 O II recombination-line data file.
+
+    This downloads the large Storey et al. (2017) O II recombination-line
+    table ``OIIlines_ABC`` from the CDS/VizieR catalogue VI/150 and places it
+    in the AtomNeb/rc2atomneb-style folder ``rc_o_iii_SSB17``.  The file is
+    intentionally **not** downloaded by :func:`download_rc`, because it is a
+    large optional dataset used only by the SSB17 O II ORL workflow.
+
+    Parameters
+    ----------
+    dest:
+        Full destination file path.  If omitted, the file is written to
+        ``<rc_root>/rc_o_iii_SSB17/OIIlines_ABC``.
+    rc_root:
+        AtomNeb ``rc_data`` root used when ``dest`` is omitted.  Defaults to
+        the configured rc root, or ``<package>/rc_data`` if no root is
+        configured yet.
+    overwrite:
+        Replace an existing destination file when ``True``.
+    url:
+        Download URL.  Defaults to the CDS/VizieR VI/150 ``OIIlines_ABC``
+        file.
+
+    Returns
+    -------
+    pathlib.Path
+        Path to the downloaded or already-existing ``OIIlines_ABC`` file.
+    """
+
+    if dest is None:
+        root = Path(rc_root).expanduser() if rc_root is not None else (get_rc_root() or bundled_rc_path())
+        dest = root / "rc_o_iii_SSB17" / "OIIlines_ABC"
+    else:
+        dest = Path(dest).expanduser()
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+
+    if dest.exists() and not overwrite:
+        print(f"chianti-tools: optional SSB17 O II data already exists at {dest}; not downloading again.")
+        return dest
+
+    tmp = dest.with_name(dest.name + ".download")
+    if tmp.exists():
+        tmp.unlink()
+
+    print("chianti-tools: downloading optional Storey et al. (2017) O II recombination-line data")
+    print(f"chianti-tools: source: {url}")
+    _download_with_progress(url, tmp, label="downloading OIIlines_ABC")
+    tmp.replace(dest)
     return dest
 
 

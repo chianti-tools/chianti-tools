@@ -10,6 +10,8 @@ from chianti_tools import rc
 def test_rc_download_function_is_available():
     assert hasattr(ct, "download_rc")
     assert hasattr(rc, "download_rc")
+    assert hasattr(ct, "download_rc_oii")
+    assert hasattr(rc, "download_rc_oii")
 
 
 def test_recombination_helpers_are_available():
