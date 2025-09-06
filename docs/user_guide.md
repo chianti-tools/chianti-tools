@@ -1617,3 +1617,36 @@ The public Python API uses `error_method="mc"`.  When `diag_solver="cpp_fast"` i
 
 
 In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.
+
+### O II and N II optical recombination-line sources
+
+``chianti-tools`` can use the larger AtomNeb/rc2atomneb recombination-line data families for O II and N II optical recombination-line work.  The O II Storey, Sochi & Bastin (2017) data are optional because the full CDS ``OIIlines_ABC`` file is large; download it explicitly with:
+
+```python
+import chianti_tools as ct
+ct.download_rc_oii()
+```
+
+Then select the source explicitly when computing ORL emissivities or abundances:
+
+```python
+from chianti_tools import rc
+
+abund_o2_orl = rc.calc_abund_o_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=4649.13,
+    line_flux=1.20,
+    o_ii_source="SSB17",
+)
+
+abund_n2_orl = rc.calc_abund_n_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=5679.56,
+    line_flux=0.35,
+    n_ii_source="FSL13",
+)
+```
+
+The SSB17 O II implementation reads ``rc_o_iii_SSB17/OIIlines_ABC`` directly and follows the temperature/density-grid interpolation used by the AtomNeb/proEQUIB workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.

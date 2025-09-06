@@ -1,0 +1,44 @@
+from pathlib import Path
+import numpy as np
+
+from chianti_tools import rc
+
+
+def _make_fsl13(root: Path):
+    folder = root / "rc_n_iii_FSL13"
+    folder.mkdir(parents=True)
+    for k, scale in zip((3, 4, 5, 6), (1.0, 1.2, 1.4, 1.6)):
+        vals = " ".join(f"{scale * (i + 1):.6e}" for i in range(7))
+        (folder / f"table{k}.dat").write_text(f"5679.56 {vals}\n", encoding="ascii")
+
+
+def _make_ssb17(root: Path):
+    folder = root / "rc_o_iii_SSB17"
+    folder.mkdir(parents=True)
+    rows = [
+        "Line 1 Wavelength [A] 4649.13 Case B",
+        "log10(T) 2.0 2.2",
+        "2.000 1.00e-25 1.10e-25",
+        "2.100 1.20e-25 1.30e-25",
+    ]
+    (folder / "OIIlines_ABC").write_text("\n".join(rows) + "\n", encoding="ascii")
+
+
+def test_read_n_ii_fsl13_and_emissivity(tmp_path):
+    _make_fsl13(tmp_path)
+    data = rc.read_n_ii_fsl13_data(tmp_path)
+    assert data["wavelength"].size == 1
+    assert data["Aeff"][0].shape == (4, 7)
+    emiss = rc.calc_emiss_n_ii_rl(1000.0, 100.0, 5679.56, n_ii_rc_data=data, source="FSL13")
+    assert np.isfinite(emiss)
+    assert emiss > 0
+
+
+def test_read_o_ii_ssb17_and_emissivity(tmp_path):
+    _make_ssb17(tmp_path)
+    data = rc.read_o_ii_ssb17_data(tmp_path, case="B")
+    assert data["wavelength"].size == 1
+    assert data["Aeff"][0].shape == (2, 2)
+    emiss = rc.calc_emiss_o_ii_rl(100.0, 100.0, 4649.13, o_ii_rc_data=data, source="SSB17")
+    assert np.isfinite(emiss)
+    assert emiss > 0

@@ -38,7 +38,7 @@ from .diagnostics import DiagnosticResult, calc_temperature, calc_density, calc_
 from .rc import download_rc, download_rc_oii, bundled_rc_path, get_rc_root, set_rc_root, prompt_download_rc_if_missing, read_h_i_aeff, read_he_i_aeff, read_he_i_wavelengths, he_i_wavelength_to_linenum
 from .rc import get_h_i_wavelengths, available_h_i_wavelengths, get_h_i_energies, available_h_i_energies, h_i_wavelength_to_transition, calc_emiss_h_i_rl, calc_emiss_h_beta, calc_emiss_h_alpha
 from .rc import get_he_i_wavelengths, available_he_i_wavelengths, get_he_i_energies, available_he_i_energies, get_he_ii_wavelengths, available_he_ii_wavelengths, get_he_ii_energies, available_he_ii_energies, he_ii_wavelength_to_transition, read_he_ii_line_data
-from .rc import read_c_ii_rc_data, read_c_iii_rc_data, read_n_ii_rc_data, read_n_iii_rc_data, read_o_ii_rc_data, read_ne_ii_rc_data
+from .rc import read_c_ii_rc_data, read_c_iii_rc_data, read_n_ii_rc_data, read_n_ii_fsl13_data, read_n_iii_rc_data, read_o_ii_rc_data, read_o_ii_ssb17_data, read_ne_ii_rc_data
 from .rc import calc_emiss_he_i_rl, calc_abund_he_i_rl, calc_emiss_he_i_ppb91_rl, calc_emiss_he_ii_rl, calc_abund_he_ii_rl
 from .rc import calc_emiss_c_ii_rl, calc_abund_c_ii_rl, calc_emiss_c_iii_rl, calc_abund_c_iii_rl
 from .rc import calc_emiss_n_ii_rl, calc_abund_n_ii_rl, calc_emiss_n_iii_rl, calc_abund_n_iii_rl
@@ -68,7 +68,7 @@ from .icf import (
 from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_jbk, redlaw_fm, redlaw_smc, redlaw_lmc, list_ext_laws, deredden_flux, deredden_relflux
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table
 
-__version__ = "0.2.09"
+__version__ = "0.2.10"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
@@ -199,8 +199,10 @@ __all__ = [
     "read_c_ii_rc_data",
     "read_c_iii_rc_data",
     "read_n_ii_rc_data",
+    "read_n_ii_fsl13_data",
     "read_n_iii_rc_data",
     "read_o_ii_rc_data",
+    "read_o_ii_ssb17_data",
     "read_ne_ii_rc_data",
     "ext",
     "calc_emiss_rl",

@@ -270,3 +270,36 @@ In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend lo
 ### PB 6 MCMC benchmark
 
 `examples/pb6_mcmc_physical_conditions.py` benchmarks real observational Monte Carlo diagnostics against Danehkar (2021, ApJS, 257, 58) `table6.dat`. It samples individual `table4.dat` line intensities before forming diagnostic ratios, uses `diag_solver="cpp_fast"` by default, and compares [N II], [O III], [S II], [Ar IV], and [Cl III] Te/ne results with the published asymmetric intervals. The package-wide MC defaults are `sample_distribution="normal"` and `ci=68`; use `--sample-distribution uniform --ci 90` to mimic the paper convention. Use `--nsample 1000` for quick tests and `--nsample 10000` for final validation. The required `table4.dat` and `table6.dat` files are not included in the package; they can be downloaded from the CDS/VizieR data record at `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
+
+### O II and N II optical recombination-line sources
+
+``chianti-tools`` can use the larger AtomNeb/rc2atomneb recombination-line data families for O II and N II optical recombination-line work.  The O II Storey, Sochi & Bastin (2017) data are optional because the full CDS ``OIIlines_ABC`` file is large; download it explicitly with:
+
+```python
+import chianti_tools as ct
+ct.download_rc_oii()
+```
+
+Then select the source explicitly when computing ORL emissivities or abundances:
+
+```python
+from chianti_tools import rc
+
+abund_o2_orl = rc.calc_abund_o_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=4649.13,
+    line_flux=1.20,
+    o_ii_source="SSB17",
+)
+
+abund_n2_orl = rc.calc_abund_n_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=5679.56,
+    line_flux=0.35,
+    n_ii_source="FSL13",
+)
+```
+
+The SSB17 O II implementation reads ``rc_o_iii_SSB17/OIIlines_ABC`` directly and follows the temperature/density-grid interpolation used by the AtomNeb/proEQUIB workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.

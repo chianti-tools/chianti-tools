@@ -148,3 +148,36 @@ ct.download_rc_oii()
 ```
 
 The file is downloaded from `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC` and placed in `rc_data/rc_o_iii_SSB17/OIIlines_ABC` by default.
+
+### O II and N II optical recombination-line sources
+
+``chianti-tools`` can use the larger AtomNeb/rc2atomneb recombination-line data families for O II and N II optical recombination-line work.  The O II Storey, Sochi & Bastin (2017) data are optional because the full CDS ``OIIlines_ABC`` file is large; download it explicitly with:
+
+```python
+import chianti_tools as ct
+ct.download_rc_oii()
+```
+
+Then select the source explicitly when computing ORL emissivities or abundances:
+
+```python
+from chianti_tools import rc
+
+abund_o2_orl = rc.calc_abund_o_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=4649.13,
+    line_flux=1.20,
+    o_ii_source="SSB17",
+)
+
+abund_n2_orl = rc.calc_abund_n_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=5679.56,
+    line_flux=0.35,
+    n_ii_source="FSL13",
+)
+```
+
+The SSB17 O II implementation reads ``rc_o_iii_SSB17/OIIlines_ABC`` directly and follows the temperature/density-grid interpolation used by the AtomNeb/proEQUIB workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.

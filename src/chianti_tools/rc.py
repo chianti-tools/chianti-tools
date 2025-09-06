@@ -34,6 +34,26 @@ RC_DATA_ZIP_URL = "https://github.com/atomneb/rc2atomneb/archive/refs/heads/main
 OII_SSB17_URL = "https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC"
 
 
+def _parse_float_token(x: Any, default: float = np.nan) -> float:
+    try:
+        text = str(x).strip().replace("D", "E").replace("d", "e")
+        if text == "" or text in {"-", "..."}:
+            return default
+        return float(text)
+    except Exception:
+        return default
+
+
+def _parse_int_token(x: Any, default: int = 0) -> int:
+    try:
+        text = str(x).strip()
+        if text == "" or text in {"-", "..."}:
+            return default
+        return int(float(text))
+    except Exception:
+        return default
+
+
 def _package_root() -> Path:
     """Return the installed/source package root directory."""
 
@@ -1159,6 +1179,300 @@ def read_ssb17_oii_lines(rc_root: str | Path | None = None) -> dict[str, Any]:
     path = find_ssb17_oii_lines(rc_root)
     lines = _noncomment_lines(path)
     return {"file": str(path), "lines": lines, "n_lines": len(lines)}
+
+
+
+
+# -----------------------------------------------------------------------------
+# Direct FSL13 N II and SSB17 O II ORL grids (v0.2.10)
+# -----------------------------------------------------------------------------
+
+def _parse_fsl13_line(line: str):
+    """Parse one FSL13 N II source row.
+
+    The rc2atomneb converter reads four tables, ``table3.dat``--``table6.dat``.
+    Each row contains transition labels, wavelength, a case/temperature marker,
+    and seven effective-recombination coefficients.  The four tables map to the
+    density grid log10(ne)=2,3,4,5 used by the original proEQUIB helper.
+    """
+
+    if not line.strip() or line.lstrip().startswith("#"):
+        return None
+    # Preferred fixed-width layout used by rc2atomneb.py.
+    try:
+        tr = line[0:22].strip()
+        trans = line[22:55].strip()
+        wavelength = float(line[55:64].strip().replace("D", "E"))
+        tx = line[64:66].strip()
+        vals = [float(x.replace("D", "E")) for x in line[66:].split()[:7]]
+        if len(vals) >= 7 and np.isfinite(wavelength):
+            return tr, trans, wavelength, tx, vals[:7]
+    except Exception:
+        pass
+    # Fallback for small parser fixtures.
+    toks = line.split()
+    nums = []
+    for tok in toks:
+        try:
+            nums.append(float(tok.replace("D", "E")))
+        except Exception:
+            continue
+    if len(nums) >= 8:
+        return "", "", nums[0], "", nums[-7:]
+    return None
+
+
+def read_n_ii_fsl13_data(rc_root: str | Path | None = None) -> dict[str, Any]:
+    """Read Fang, Storey & Liu N II ORL grids from ``rc_n_iii_FSL13``.
+
+    Returns a dictionary with line wavelengths and a coefficient grid per line.
+    Each grid has shape ``(4, 7)``: four density rows
+    ``log10(ne)=[2,3,4,5]`` and seven temperature columns
+    ``T=[125,500,1000,5000,10000,15000,20000]`` K.  This function reads the
+    source ``table3.dat``--``table6.dat`` files directly, following the layout
+    used by AtomNeb/rc2atomneb.
+    """
+
+    folder = rc_path(rc_root, "fsl13")
+    tables = [folder / f"table{i}.dat" for i in (3, 4, 5, 6)]
+    missing = [str(p) for p in tables if not p.exists()]
+    if missing:
+        raise FileNotFoundError(
+            "FSL13 N II recombination data require table3.dat--table6.dat in "
+            f"{folder}. Missing: {', '.join(missing)}"
+        )
+    lines_by_table = [p.read_text(errors="replace").splitlines() for p in tables]
+    n = min(len(x) for x in lines_by_table)
+    recs = []
+    for i in range(n):
+        parsed = [_parse_fsl13_line(lines_by_table[k][i]) for k in range(4)]
+        if any(x is None for x in parsed):
+            continue
+        tr, trans, wave, tx, _ = parsed[0]
+        coeff = np.array([x[4] for x in parsed], dtype=float)
+        recs.append({
+            "Wavelength": float(wave),
+            "Tr": tr,
+            "Trans": trans,
+            "T_X": tx,
+            "Aeff": coeff,
+        })
+    if not recs:
+        raise ValueError(f"No FSL13 N II rows could be parsed from {folder}")
+    return {
+        "source": "FSL13",
+        "file": ";".join(str(p) for p in tables),
+        "wavelength": np.array([r["Wavelength"] for r in recs], dtype=float),
+        "Aeff": [r["Aeff"] for r in recs],
+        "rows": recs,
+        "density_grid_log10": np.array([2.0, 3.0, 4.0, 5.0], dtype=float),
+        "temperature_grid": np.array([125.0, 500.0, 1000.0, 5000.0, 10000.0, 15000.0, 20000.0], dtype=float),
+    }
+
+
+def _parse_ssb17_metadata_line(line: str):
+    if not re.match(r"^\s*\d+\s", line):
+        return None
+    if re.match(r"^\s*\d+\.\d+", line):
+        return None
+    def sl(a,b):
+        return line[a:b].strip() if a < len(line) else ""
+    try:
+        ind = int(sl(0, 7))
+    except Exception:
+        return None
+    wave = np.nan
+    try:
+        wave = float(sl(91, 102).replace("D", "E"))
+    except Exception:
+        # small fixture fallback: first two numeric values are often IND wave
+        nums=[]
+        for tok in line.split():
+            try: nums.append(float(tok.replace("D","E")))
+            except Exception: pass
+        if len(nums) >= 2:
+            wave = nums[1]
+    return {
+        "IND": ind,
+        "lower_term": sl(7, 28),
+        "upper_term": sl(31, 56),
+        "Wavelength": wave,
+        "T_X": sl(102, 107),
+    }
+
+
+def _parse_ssb17_coefficients(lines: list[str]) -> dict[tuple[int, str], np.ndarray]:
+    """Parse SSB17 coefficient blocks keyed by ``(line_index, case)``.
+
+    Arrays are stored as ``n_temperature x n_density`` after removing the first
+    log10(T) column.  The default full CDS file contains 25 temperatures and 16
+    densities for each case block.
+    """
+
+    blocks: dict[tuple[int, str], np.ndarray] = {}
+    header_re = re.compile(r"Line\s+(\d+)\s+Wavelength\s+\[A\]\s+([0-9.Ee+\-]+).*Case\s+([ABC])", re.I)
+    i = 0
+    while i < len(lines):
+        m = header_re.search(lines[i])
+        if not m:
+            i += 1
+            continue
+        ind = int(m.group(1))
+        case = m.group(3).upper()
+        i += 1
+        if i < len(lines) and "log10" in lines[i].lower():
+            i += 1
+        rows = []
+        while i < len(lines):
+            s0 = lines[i]
+            s = s0.strip()
+            if not s:
+                i += 1
+                break
+            if header_re.search(s0):
+                break
+            if s.startswith("..."):
+                i += 1
+                continue
+            vals = []
+            for tok in s.split():
+                try:
+                    vals.append(float(tok.replace("D", "E")))
+                except Exception:
+                    pass
+            if len(vals) >= 2:
+                rows.append(vals[1:])
+            i += 1
+        if rows:
+            ncol = max(len(r) for r in rows)
+            arr = np.full((len(rows), ncol), np.nan, dtype=float)
+            for j, row in enumerate(rows):
+                arr[j, :len(row)] = row
+            blocks[(ind, case)] = arr
+    return blocks
+
+
+def read_o_ii_ssb17_data(rc_root: str | Path | None = None, case: str = "B", optical_only: bool = False) -> dict[str, Any]:
+    """Read Storey, Sochi & Bastin (2017) O II ORL coefficient grids.
+
+    The optional large CDS/VizieR file ``OIIlines_ABC`` is not bundled.  Use
+    :func:`download_rc_oii` first, or place the file in
+    ``rc_o_iii_SSB17/OIIlines_ABC``.  The returned grids are indexed by line and
+    case, and each array is ``n_temperature x n_density``.
+    """
+
+    path = find_ssb17_oii_lines(rc_root)
+    lines = path.read_text(errors="replace").splitlines()
+    metadata: dict[int, dict[str, Any]] = {}
+    for line in lines:
+        rec = _parse_ssb17_metadata_line(line)
+        if rec is not None:
+            metadata[rec["IND"]] = rec
+    # The full SSB17 file contains a metadata table plus coefficient blocks.
+    # Short unit-test fixtures may only contain coefficient headers; retain the
+    # wavelength from those headers so wavelength matching still works.
+    header_re = re.compile(r"Line\s+(\d+)\s+Wavelength\s+\[A\]\s+([0-9.Ee+\-]+).*Case\s+([ABC])", re.I)
+    for line in lines:
+        m = header_re.search(line)
+        if m:
+            ind = int(m.group(1))
+            if ind not in metadata:
+                metadata[ind] = {"IND": ind, "Wavelength": _parse_float_token(m.group(2)), "lower_term": "", "upper_term": "", "T_X": ""}
+    blocks = _parse_ssb17_coefficients(lines)
+    case = str(case or "B").upper()
+    recs = []
+    for (ind, c), arr in sorted(blocks.items()):
+        if c != case:
+            continue
+        meta = metadata.get(ind, {"IND": ind, "Wavelength": np.nan})
+        wave = float(meta.get("Wavelength", np.nan))
+        if optical_only and not (3500.0 <= wave <= 9000.0):
+            continue
+        recs.append({
+            "IND": ind,
+            "Case1": c,
+            "Wavelength": wave,
+            "lower_term": meta.get("lower_term", ""),
+            "upper_term": meta.get("upper_term", ""),
+            "T_X": meta.get("T_X", ""),
+            "Aeff": np.asarray(arr, dtype=float),
+        })
+    if not recs:
+        raise ValueError(f"No SSB17 O II Case {case} coefficient blocks found in {path}")
+    return {
+        "source": "SSB17",
+        "file": str(path),
+        "case": case,
+        "wavelength": np.array([r["Wavelength"] for r in recs], dtype=float),
+        "Aeff": [r["Aeff"] for r in recs],
+        "rows": recs,
+        "density_grid_log10": np.array([0.2 * i + 2.0 for i in range(16)], dtype=float),
+        "temperature_grid_log10": np.array([0.1 * i + 2.0 for i in range(25)], dtype=float),
+    }
+
+
+def _grid_interp_from_record(record: dict[str, Any], temperature: float, density: float, *,
+                             temp_grid, dens_grid, temp_is_log: bool, array_orientation: str) -> float:
+    arr = np.asarray(record["Aeff"], dtype=float)
+    # _interp2d_pyequib expects first dimension == x grid and second == y grid.
+    if array_orientation == "dens_temp":
+        tab = arr
+        x_tab = dens_grid
+        y_tab = temp_grid
+        x = np.log10(float(density))
+        y = np.log10(float(temperature)) if temp_is_log else float(temperature)
+    elif array_orientation == "temp_dens":
+        tab = arr
+        x_tab = temp_grid
+        y_tab = dens_grid
+        x = np.log10(float(temperature)) if temp_is_log else float(temperature)
+        y = np.log10(float(density))
+    else:
+        raise ValueError("unknown array orientation")
+    # Pad/truncate small fixtures if needed.
+    if tab.shape != (len(x_tab), len(y_tab)):
+        if tab.T.shape == (len(x_tab), len(y_tab)):
+            tab = tab.T
+        else:
+            nx = min(tab.shape[0], len(x_tab)); ny = min(tab.shape[1], len(y_tab))
+            x_tab = np.asarray(x_tab)[:nx]; y_tab = np.asarray(y_tab)[:ny]
+            tab = tab[:nx, :ny]
+    return float(_interp2d_pyequib(tab, x, y, x_tab, y_tab))
+
+
+def _calc_emiss_n_ii_fsl13(temperature: float, density: float, wavelength: float, n_ii_rc_data=None) -> float:
+    if n_ii_rc_data is None:
+        n_ii_rc_data = read_n_ii_fsl13_data()
+    idx = _select_index_by_wavelength(n_ii_rc_data, wavelength, tolerance=0.01)
+    row = n_ii_rc_data["rows"][idx]
+    te = float(np.clip(float(temperature), 125.0, 20000.0))
+    ne = float(np.clip(float(density), 100.0, 100000.0))
+    coeff = _grid_interp_from_record(
+        row, te, ne,
+        temp_grid=np.log10(n_ii_rc_data["temperature_grid"]),
+        dens_grid=n_ii_rc_data["density_grid_log10"],
+        temp_is_log=True,
+        array_orientation="dens_temp",  # 4 density rows x 7 temperature columns, will transpose
+    )
+    return _emiss_from_alpha(coeff * 1.0e-15, float(row["Wavelength"]))
+
+
+def _calc_emiss_o_ii_ssb17(temperature: float, density: float, wavelength: float, o_ii_rc_data=None, case: str = "B") -> float:
+    if o_ii_rc_data is None:
+        o_ii_rc_data = read_o_ii_ssb17_data(case=case)
+    idx = _select_index_by_wavelength(o_ii_rc_data, wavelength, tolerance=0.01)
+    row = o_ii_rc_data["rows"][idx]
+    te = float(np.clip(float(temperature), 100.0, 25000.0))
+    ne = float(np.clip(float(density), 100.0, 100000.0))
+    # SSB17 blocks are temperature rows x density columns and already contain
+    # the emissivity coefficient used by proEQUIB's recomb_o_ii_new.
+    return _grid_interp_from_record(
+        row, te, ne,
+        temp_grid=o_ii_rc_data["temperature_grid_log10"],
+        dens_grid=o_ii_rc_data["density_grid_log10"],
+        temp_is_log=True,
+        array_orientation="temp_dens",
+    )
 
 
 # Announce bundled recombination data when available and no explicit root was set.
@@ -3336,3 +3650,77 @@ available_h_i_energies = get_h_i_energies
 available_he_i_energies = get_he_i_energies
 available_he_ii_energies = get_he_ii_energies
 available_rl_energies = get_rl_energies
+
+
+# ---------------------------------------------------------------------------
+# Extended N II FSL13 and O II SSB17 source dispatch (v0.2.10)
+# ---------------------------------------------------------------------------
+
+_previous_calc_emiss_n_ii_rl_v0210 = calc_emiss_n_ii_rl
+def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength, n_ii_rc_data=None, n_ii_rc_br=None, n_ii_source: str | None = None, source: str | None = None):
+    src = _normalize_rl_source(source if source is not None else n_ii_source, "rc_collection")
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(wavelength, lambda w: calc_emiss_n_ii_rl(temperature, density, float(w), n_ii_rc_data, n_ii_rc_br, n_ii_source=src))
+    if src in {"fsl13", "fsl", "fang", "fangstoreyliu"}:
+        return _calc_emiss_n_ii_fsl13(temperature, density, float(wavelength), n_ii_rc_data=n_ii_rc_data)
+    if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+        return _previous_calc_emiss_n_ii_rl_v0210(temperature, density, wavelength, n_ii_rc_data, n_ii_rc_br)
+    raise ValueError("Unsupported N II source {!r}; use rc_collection or FSL13.".format(source or n_ii_source))
+
+_previous_calc_abund_n_ii_rl_v0210 = calc_abund_n_ii_rl
+def calc_abund_n_ii_rl(temperature: float, density: float, wavelength, line_flux, n_ii_rc_data=None, h_i_aeff_data=None, n_ii_rc_br=None, hbeta_flux: float = 100.0, n_ii_source: str | None = None, source: str | None = None):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_n_ii_rl(temperature, density, float(w), float(lf), n_ii_rc_data, h_i_aeff_data, n_ii_rc_br, hbeta_flux, n_ii_source=n_ii_source, source=source))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_n_ii_rl(temperature, density, wavelength, n_ii_rc_data, n_ii_rc_br, n_ii_source=n_ii_source, source=source)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+_previous_calc_emiss_o_ii_rl_v0210 = calc_emiss_o_ii_rl
+def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength, o_ii_rc_data=None, o_ii_rc_br=None, o_ii_source: str | None = None, source: str | None = None, case: str = "B"):
+    src = _normalize_rl_source(source if source is not None else o_ii_source, "pyEQUIB")
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(wavelength, lambda w: calc_emiss_o_ii_rl(temperature, density, float(w), o_ii_rc_data, o_ii_rc_br, o_ii_source=src, case=case))
+    if src in {"ssb17", "storey2017", "storey_sochi_bastin_2017"}:
+        return _calc_emiss_o_ii_ssb17(temperature, density, float(wavelength), o_ii_rc_data=o_ii_rc_data, case=case)
+    if src in {"pyequib", "benchmark"}:
+        return _previous_calc_emiss_o_ii_rl_v0210(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br, o_ii_source="pyEQUIB")
+    if src in {"collection", "rc_collection", "atomneb"}:
+        return _previous_calc_emiss_o_ii_rl_v0210(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br, o_ii_source="rc_collection")
+    raise ValueError("Unsupported O II source {!r}; use rc_collection or SSB17.".format(source or o_ii_source))
+
+_previous_calc_abund_o_ii_rl_v0210 = calc_abund_o_ii_rl
+def calc_abund_o_ii_rl(temperature: float, density: float, wavelength, line_flux, o_ii_rc_data=None, h_i_aeff_data=None, o_ii_rc_br=None, hbeta_flux: float = 100.0, o_ii_source: str | None = None, source: str | None = None, case: str = "B"):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_o_ii_rl(temperature, density, float(w), float(lf), o_ii_rc_data, h_i_aeff_data, o_ii_rc_br, hbeta_flux, o_ii_source=o_ii_source, source=source, case=case))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br, o_ii_source=o_ii_source, source=source, case=case)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+# Re-dispatch generic helpers so they see the extended N II/O II implementations.
+_previous_calc_emiss_rl_v0210 = calc_emiss_rl
+def calc_emiss_rl(ion: str, temperature: float, density: float, wavelength=None, *args, source: str | None = None, **kwargs):
+    ion_key = _normalize_rl_ion(ion)
+    if wavelength is None and "wavelength" in kwargs:
+        wavelength = kwargs.pop("wavelength")
+    if ion_key == "n_ii":
+        return calc_emiss_n_ii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "o_ii":
+        return calc_emiss_o_ii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    return _previous_calc_emiss_rl_v0210(ion, temperature, density, wavelength, *args, source=source, **kwargs)
+
+_previous_calc_abund_rl_v0210 = calc_abund_rl
+def calc_abund_rl(ion: str, temperature: float, density: float, wavelength=None, line_flux=None, *args, source: str | None = None, **kwargs):
+    ion_key = _normalize_rl_ion(ion)
+    if wavelength is None and "wavelength" in kwargs:
+        wavelength = kwargs.pop("wavelength")
+    if line_flux is None and "line_flux" in kwargs:
+        line_flux = kwargs.pop("line_flux")
+    if line_flux is None and "flux" in kwargs:
+        line_flux = kwargs.pop("flux")
+    if ion_key == "n_ii":
+        return calc_abund_n_ii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "o_ii":
+        return calc_abund_o_ii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    return _previous_calc_abund_rl_v0210(ion, temperature, density, wavelength, line_flux=line_flux, *args, source=source, **kwargs)

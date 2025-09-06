@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v0.2.10 — 2025-09-06
+
+- Added direct reader support for FSL13 N II ORL grids in ``rc_n_iii_FSL13/table3.dat``--``table6.dat``.
+- Added direct reader support for SSB17 O II ORL grids from the optional ``rc_o_iii_SSB17/OIIlines_ABC`` file.
+- Expanded ``calc_emiss_n_ii_rl`` / ``calc_abund_n_ii_rl`` with ``n_ii_source="FSL13"``.
+- Expanded ``calc_emiss_o_ii_rl`` / ``calc_abund_o_ii_rl`` with ``o_ii_source="SSB17"``.
+- Added parser tests using compact FSL13/SSB17 fixtures; the full O II SSB17 production data remain optional and are downloaded with ``download_rc_oii()``.
+
+## v0.2.09 — 2025-09-05
+
+- Added `chianti_tools.rc.download_rc_oii(...)` and top-level `chianti_tools.download_rc_oii(...)` for the optional Storey et al. (2017) O II recombination-line file `OIIlines_ABC`.
+- The O II SSB17 file is downloaded separately from the standard `download_rc()` workflow because it is large and only needed for O II ORL workflows.
+- Documented the CDS/VizieR VI/150 source URL and the default destination `rc_data/rc_o_iii_SSB17/OIIlines_ABC`.
+
+
 ## v0.2.08 — 2025-09-04
 
 - Added Monte Carlo sampling controls to temperature, density, and cross Te--ne diagnostics:

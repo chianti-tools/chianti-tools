@@ -2175,4 +2175,38 @@ In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend lo
 
 For the PB 6 MCMC benchmark, the required \texttt{table4.dat} and \texttt{table6.dat} files are not included in the package. Download them from the CDS/VizieR data record at \texttt{https://doi.org/10.26093/cds/vizier.22570058} or \texttt{https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58}. The package-wide defaults are normal sampling and \texttt{ci=68}; to mimic the Danehkar (2021) convention, run the example with \texttt{--sample-distribution uniform --ci 90}.
 
+
+\subsection{O II and N II optical recombination-line sources}\label{o-ii-and-n-ii-optical-recombination-line-sources}
+
+\texttt{chianti-tools} can use the larger AtomNeb/rc2atomneb recombination-line data families for O II and N II optical recombination-line work. The O II Storey, Sochi \& Bastin (2017) data are optional because the full CDS \texttt{OIIlines\_ABC} file is large; download it explicitly with:
+
+\begin{lstlisting}[language=Python]
+import chianti_tools as ct
+ct.download_rc_oii()
+\end{lstlisting}
+
+Then select the source explicitly when computing ORL emissivities or abundances:
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import rc
+
+abund_o2_orl = rc.calc_abund_o_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=4649.13,
+    line_flux=1.20,
+    o_ii_source="SSB17",
+)
+
+abund_n2_orl = rc.calc_abund_n_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=5679.56,
+    line_flux=0.35,
+    n_ii_source="FSL13",
+)
+\end{lstlisting}
+
+The SSB17 O II implementation reads \texttt{rc\_o\_iii\_SSB17/OIIlines\_ABC} directly and follows the temperature/density-grid interpolation used by the AtomNeb/proEQUIB workflow. The FSL13 N II implementation reads \texttt{rc\_n\_iii\_FSL13/table3.dat}--\texttt{table6.dat} directly.
+
 \end{document}
