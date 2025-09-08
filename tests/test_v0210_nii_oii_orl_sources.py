@@ -42,3 +42,30 @@ def test_read_o_ii_ssb17_and_emissivity(tmp_path):
     emiss = rc.calc_emiss_o_ii_rl(100.0, 100.0, 4649.13, o_ii_rc_data=data, source="SSB17")
     assert np.isfinite(emiss)
     assert emiss > 0
+
+
+def test_atomneb_compatible_aeff_readers_filter_wavelength_range(tmp_path):
+    _make_fsl13(tmp_path)
+    _make_ssb17(tmp_path)
+    nii = rc.read_aeff_n_ii_fsl13(
+        atom=None,
+        ion=None,
+        wavelength_range=[5600.0, 5700.0],
+        wavelength=True,
+        rc_root=tmp_path,
+    )
+    assert np.allclose(nii["wavelength"], [5679.56])
+    assert nii["aeff"][0].shape == (4, 7)
+    assert "tr" in nii and "trans" in nii
+
+    oii = rc.read_aeff_o_ii_ssb17(
+        atom=None,
+        ion=None,
+        case1="B",
+        wavelength_range=[4640.0, 4650.0],
+        wavelength=True,
+        rc_root=tmp_path,
+    )
+    assert np.allclose(oii["wavelength"], [4649.13])
+    assert oii["aeff"][0].shape == (2, 2)
+    assert "lower_term" in oii and "upper_term" in oii

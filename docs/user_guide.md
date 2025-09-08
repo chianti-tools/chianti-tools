@@ -873,6 +873,50 @@ print(result["value"])
 print(result["matches"])
 ```
 
+CEL abundances also support line-flux-level Monte Carlo propagation.  In MC mode,
+``line_flux`` and ``hbeta_flux`` may be supplied as ``(value, err)`` or
+``(value, err_minus, err_plus)``.  If the temperature or density is a
+``DiagnosticResult``, its samples are propagated into the abundance calculation.
+The default MC convention is ``sample_distribution="normal"`` and ``ci=68``;
+use ``sample_distribution="uniform"`` and ``ci=90`` when reproducing workflows
+that use a flat line-flux error range and 90 percent confidence intervals.
+
+```python
+abund_o3 = ct.calc_abundance(
+    "o_iii",
+    temperature=Te_o3_dist,
+    density=Ne_s2_dist,
+    wave=5007.0,
+    line_flux=(1200.0, 30.0),
+    hbeta_flux=(100.0, 2.0),
+    error_method="mc",
+    nsample=10000,
+    sample_distribution="uniform",
+    ci=90,
+    level_num=5,
+)
+```
+
+For observational tables, use ``chianti_tools.obs.calc_cel_ionic_abundance_from_table``
+to select the line and convert lower/upper percent intensity errors into an MC
+line-flux specification.
+
+```python
+from chianti_tools import obs
+
+abund_o3 = obs.calc_cel_ionic_abundance_from_table(
+    pb6,
+    ion="o_iii",
+    wavelength=5007.0,
+    temperature=Te_o3_dist,
+    density=Ne_s2_dist,
+    error_method="mc",
+    nsample=10000,
+    sample_distribution="uniform",
+    ci=90,
+)
+```
+
 ### 5.2 RL ionic abundances
 
 RL ionic abundances invert the recombination emissivity calculation: an observed recombination-line intensity is compared with the H beta normalization to estimate the ionic abundance for the recombining ion. The generic dispatcher is convenient when a script loops over several recombination ions.
@@ -1650,3 +1694,20 @@ abund_n2_orl = rc.calc_abund_n_ii_rl(
 ```
 
 The SSB17 O II implementation reads ``rc_o_iii_SSB17/OIIlines_ABC`` directly and follows the temperature/density-grid interpolation used by the AtomNeb/proEQUIB workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
+
+### AtomNeb-compatible N II/O II ORL readers
+
+For direct comparisons with AtomNeb-py, `chianti-tools` provides AtomNeb-style reader wrappers for the FSL13 N II and SSB17 O II recombination datasets:
+
+```python
+from chianti_tools import rc
+
+oii = rc.read_aeff_o_ii_ssb17(
+    None, "o", "iii", "B", [5320.0, 5330.0], wavelength=True
+)
+nii = rc.read_aeff_n_ii_fsl13(
+    None, "n", "iii", [4400.0, 7100.0], wavelength=True
+)
+```
+
+These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, and `trans`, while the lower-level `read_o_ii_ssb17_data()` and `read_n_ii_fsl13_data()` functions return the full internal `chianti-tools` records.

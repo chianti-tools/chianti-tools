@@ -1134,6 +1134,44 @@ print(result["value"])
 print(result["matches"])
 \end{lstlisting}
 
+
+CEL abundances also support line-flux-level Monte Carlo propagation. In
+MC mode, \texttt{line\_flux} and \texttt{hbeta\_flux} may be supplied as
+\texttt{(value, err)} or \texttt{(value, err\_minus, err\_plus)}. If the
+temperature or density is a \texttt{DiagnosticResult}, its samples are
+propagated into the abundance calculation. The default MC convention is
+\texttt{sample\_distribution="normal"} and \texttt{ci=68}; use
+\texttt{sample\_distribution="uniform"} and \texttt{ci=90} for workflows
+that use flat line-flux error ranges and 90 percent confidence intervals.
+
+\begin{lstlisting}[language=Python]
+abund_o3 = ct.calc_abundance(
+    "o_iii",
+    temperature=Te_o3_dist,
+    density=Ne_s2_dist,
+    wave=5007.0,
+    line_flux=(1200.0, 30.0),
+    hbeta_flux=(100.0, 2.0),
+    error_method="mc",
+    nsample=10000,
+    sample_distribution="uniform",
+    ci=90,
+    level_num=5,
+)
+
+abund_o3_table = obs.calc_cel_ionic_abundance_from_table(
+    pb6,
+    ion="o_iii",
+    wavelength=5007.0,
+    temperature=Te_o3_dist,
+    density=Ne_s2_dist,
+    error_method="mc",
+    nsample=10000,
+    sample_distribution="uniform",
+    ci=90,
+)
+\end{lstlisting}
+
 \subsection{RL ionic abundances}\label{rl-ionic-abundances}
 
 RL ionic abundances invert the recombination emissivity calculation: an
@@ -2208,5 +2246,30 @@ abund_n2_orl = rc.calc_abund_n_ii_rl(
 \end{lstlisting}
 
 The SSB17 O II implementation reads \texttt{rc\_o\_iii\_SSB17/OIIlines\_ABC} directly and follows the temperature/density-grid interpolation used by the AtomNeb/proEQUIB workflow. The FSL13 N II implementation reads \texttt{rc\_n\_iii\_FSL13/table3.dat}--\texttt{table6.dat} directly.
+
+
+\subsection{AtomNeb-compatible N II/O II ORL readers}\label{atomneb-compatible-nii-oii-orl-readers}
+
+For direct comparisons with AtomNeb-py, \texttt{chianti-tools} provides
+AtomNeb-style reader wrappers for the FSL13 N II and SSB17 O II recombination
+datasets.
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import rc
+
+oii = rc.read_aeff_o_ii_ssb17(
+    None, "o", "iii", "B", [5320.0, 5330.0], wavelength=True
+)
+nii = rc.read_aeff_n_ii_fsl13(
+    None, "n", "iii", [4400.0, 7100.0], wavelength=True
+)
+\end{lstlisting}
+
+These wrappers return dictionaries with AtomNeb-like keys such as
+\texttt{wavelength}, \texttt{aeff}, \texttt{lower\_term},
+\texttt{upper\_term}, \texttt{tr}, and \texttt{trans}, while the lower-level
+\texttt{read\_o\_ii\_ssb17\_data()} and
+\texttt{read\_n\_ii\_fsl13\_data()} functions return the full internal
+\texttt{chianti-tools} records.
 
 \end{document}

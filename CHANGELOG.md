@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.2.12 — 2025-09-07
+
+- Added AtomNeb-compatible reader wrappers `rc.read_aeff_o_ii_ssb17(...)` and `rc.read_aeff_n_ii_fsl13(...)` for direct comparisons with AtomNeb-py.
+- Added wavelength-range filtering and AtomNeb-like output keys (`wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, `trans`) for SSB17/FSL13 benchmark workflows.
+- Updated documentation and tests for the new reader wrappers.
+
+
+## v0.2.11 — 2025-09-07
+
+- Added Monte Carlo uncertainty propagation to ``ct.calc_abundance(...)`` for CEL ionic abundances.
+- ``line_flux`` and ``hbeta_flux`` may now be supplied as scalar values, ``(value, err)`` pairs, or ``(value, err_minus, err_plus)`` triples.
+- ``temperature`` and ``density`` may be ``DiagnosticResult`` objects, allowing Te/ne samples from diagnostic MC calculations to propagate into ionic-abundance samples.
+- Added ``obs.calc_cel_ionic_abundance_from_table(...)`` to select a CEL line from a normalized observational line table and propagate lower/upper percent intensity errors into ``ct.calc_abundance(..., error_method="mc")``.
+- Added ``examples/cel_abundance_monte_carlo.py`` and documentation for CEL abundance MC options.
+
+
 ## v0.2.10 — 2025-09-06
 
 - Added direct reader support for FSL13 N II ORL grids in ``rc_n_iii_FSL13/table3.dat``--``table6.dat``.
@@ -7,6 +23,7 @@
 - Expanded ``calc_emiss_n_ii_rl`` / ``calc_abund_n_ii_rl`` with ``n_ii_source="FSL13"``.
 - Expanded ``calc_emiss_o_ii_rl`` / ``calc_abund_o_ii_rl`` with ``o_ii_source="SSB17"``.
 - Added parser tests using compact FSL13/SSB17 fixtures; the full O II SSB17 production data remain optional and are downloaded with ``download_rc_oii()``.
+
 
 ## v0.2.09 — 2025-09-05
 

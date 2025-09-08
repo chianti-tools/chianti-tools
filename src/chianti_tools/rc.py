@@ -1475,6 +1475,208 @@ def _calc_emiss_o_ii_ssb17(temperature: float, density: float, wavelength: float
     )
 
 
+
+
+# -----------------------------------------------------------------------------
+# AtomNeb-compatible FSL13/SSB17 effective-coefficient readers (v0.2.12)
+# -----------------------------------------------------------------------------
+
+def _filter_records_by_wavelength(records: list[dict[str, Any]], wavelength_range=None) -> list[dict[str, Any]]:
+    """Return records inside an optional [min,max] wavelength range."""
+
+    if wavelength_range is None:
+        return list(records)
+    if len(wavelength_range) != 2:
+        raise ValueError("wavelength_range must be a two-element [min,max] sequence")
+    lo, hi = float(wavelength_range[0]), float(wavelength_range[1])
+    if lo > hi:
+        lo, hi = hi, lo
+    return [r for r in records if np.isfinite(float(r.get("Wavelength", np.nan))) and lo <= float(r.get("Wavelength")) <= hi]
+
+
+def _atomneb_like_output_from_records(records: list[dict[str, Any]], *, include_wavelength: bool, kind: str) -> dict[str, Any]:
+    """Build an AtomNeb-py-style dictionary from internal SSB17/FSL13 records."""
+
+    if not records:
+        out = {"aeff": np.zeros((0,), dtype=float)}
+        if include_wavelength:
+            out["wavelength"] = np.array([], dtype=float)
+        return out
+    # Keep aeff as a stack so ``data['aeff'][0]`` returns the first line grid,
+    # matching AtomNeb-py's public readers.
+    out: dict[str, Any] = {
+        "aeff": np.asarray([np.asarray(r.get("Aeff"), dtype=float) for r in records], dtype=float),
+    }
+    if include_wavelength:
+        out["wavelength"] = np.asarray([float(r.get("Wavelength", np.nan)) for r in records], dtype=float)
+    if kind == "o_ii_ssb17":
+        out["lower_term"] = np.asarray([str(r.get("lower_term", "")) for r in records], dtype=object)
+        out["upper_term"] = np.asarray([str(r.get("upper_term", "")) for r in records], dtype=object)
+        out["case"] = np.asarray([str(r.get("Case1", "")) for r in records], dtype=object)
+        out["ind"] = np.asarray([int(r.get("IND", 0)) for r in records], dtype=int)
+    elif kind == "n_ii_fsl13":
+        out["tr"] = np.asarray([str(r.get("Tr", "")) for r in records], dtype=object)
+        out["trans"] = np.asarray([str(r.get("Trans", "")) for r in records], dtype=object)
+        out["ind"] = np.arange(1, len(records) + 1, dtype=int)
+    return out
+
+
+def read_aeff_o_ii_ssb17(
+    atom_rc_file: str | Path | None = None,
+    atom: str | None = None,
+    ion: str | None = None,
+    case1: str | None = "B",
+    wavelength_range=None,
+    *,
+    wavelength: bool = False,
+    rc_root: str | Path | None = None,
+    optical_only: bool = False,
+):
+    """Read O II SSB17 effective recombination coefficients with AtomNeb-style output.
+
+    This convenience wrapper mirrors the commonly used AtomNeb-py call shape::
+
+        read_aeff_o_ii_ssb17(file, "o", "iii", "B", [5320, 5330], wavelength=True)
+
+    ``atom`` and ``ion`` are accepted for compatibility and are not used to
+    select files.  If ``atom_rc_file`` is supplied, it may be either an
+    AtomNeb FITS product (when Astropy is installed) or the original CDS
+    ``OIIlines_ABC`` source file.  If it is omitted, the reader uses the
+    configured ``rc_data/rc_o_iii_SSB17/OIIlines_ABC`` source file.
+    """
+
+    case = str(case1 or "B").upper()
+    # FITS products are optional here.  The package primarily reads the source
+    # OIIlines_ABC file, but this compatibility branch is helpful for direct
+    # AtomNeb-py comparisons.
+    if atom_rc_file is not None and str(atom_rc_file).lower().endswith((".fits", ".fit", ".fts")):
+        try:
+            from astropy.io import fits  # type: ignore
+            hdul = fits.open(atom_rc_file)
+            try:
+                # AtomNeb FITS layout: List table at HDU 1, data arrays in the
+                # extensions referenced by the List rows.
+                list_hdu = hdul["List"] if "List" in hdul else hdul[1]
+                rows = []
+                for row in list_hdu.data:
+                    row_case = str(row["Case1"]).strip() if "Case1" in row.array.names else case
+                    if row_case.upper() != case:
+                        continue
+                    wave = float(row["Wavelength"])
+                    if wavelength_range is not None:
+                        lo, hi = map(float, wavelength_range)
+                        if lo > hi: lo, hi = hi, lo
+                        if not (lo <= wave <= hi):
+                            continue
+                    extname = str(row["Aeff_Data"]).strip()
+                    aeff = np.asarray(hdul[extname].data, dtype=float)
+                    rows.append({
+                        "IND": int(row["IND"]) if "IND" in row.array.names else len(rows)+1,
+                        "Case1": row_case,
+                        "Wavelength": wave,
+                        "lower_term": str(row["lower_term"]).strip() if "lower_term" in row.array.names else "",
+                        "upper_term": str(row["upper_term"]).strip() if "upper_term" in row.array.names else "",
+                        "Aeff": aeff,
+                    })
+                return _atomneb_like_output_from_records(rows, include_wavelength=wavelength, kind="o_ii_ssb17")
+            finally:
+                hdul.close()
+        except Exception as exc:
+            raise RuntimeError(f"Could not read AtomNeb-style O II SSB17 FITS file {atom_rc_file!s}: {exc}") from exc
+    if atom_rc_file is not None:
+        # Treat a non-FITS path as the original OIIlines_ABC text source by
+        # temporarily parsing that path directly.
+        path = Path(atom_rc_file)
+        if not path.exists():
+            raise FileNotFoundError(str(path))
+        lines = path.read_text(errors="replace").splitlines()
+        metadata: dict[int, dict[str, Any]] = {}
+        for line in lines:
+            rec = _parse_ssb17_metadata_line(line)
+            if rec is not None:
+                metadata[rec["IND"]] = rec
+        blocks = _parse_ssb17_coefficients(lines)
+        records = []
+        for (ind, c), arr in sorted(blocks.items()):
+            if c != case:
+                continue
+            meta = metadata.get(ind, {"IND": ind, "Wavelength": np.nan})
+            records.append({
+                "IND": ind,
+                "Case1": c,
+                "Wavelength": float(meta.get("Wavelength", np.nan)),
+                "lower_term": meta.get("lower_term", ""),
+                "upper_term": meta.get("upper_term", ""),
+                "Aeff": np.asarray(arr, dtype=float),
+            })
+    else:
+        data = read_o_ii_ssb17_data(rc_root=rc_root, case=case, optical_only=optical_only)
+        records = data["rows"]
+    records = _filter_records_by_wavelength(records, wavelength_range)
+    return _atomneb_like_output_from_records(records, include_wavelength=wavelength, kind="o_ii_ssb17")
+
+
+def read_aeff_n_ii_fsl13(
+    atom_rc_file: str | Path | None = None,
+    atom: str | None = None,
+    ion: str | None = None,
+    wavelength_range=None,
+    *,
+    wavelength: bool = False,
+    rc_root: str | Path | None = None,
+):
+    """Read N II FSL13 effective recombination coefficients with AtomNeb-style output.
+
+    This convenience wrapper mirrors the commonly used AtomNeb-py call shape::
+
+        read_aeff_n_ii_fsl13(file, "n", "iii", [4400, 7100], wavelength=True)
+
+    ``atom`` and ``ion`` are accepted for compatibility and are not used to
+    select files.  If ``atom_rc_file`` is an AtomNeb FITS product, Astropy is
+    used to read it.  If omitted, the configured source ``rc_n_iii_FSL13``
+    tables are parsed directly.
+    """
+
+    if atom_rc_file is not None and str(atom_rc_file).lower().endswith((".fits", ".fit", ".fts")):
+        try:
+            from astropy.io import fits  # type: ignore
+            hdul = fits.open(atom_rc_file)
+            try:
+                list_hdu = hdul["List"] if "List" in hdul else hdul[1]
+                rows = []
+                for row in list_hdu.data:
+                    wave = float(row["Wavelength"])
+                    if wavelength_range is not None:
+                        lo, hi = map(float, wavelength_range)
+                        if lo > hi: lo, hi = hi, lo
+                        if not (lo <= wave <= hi):
+                            continue
+                    extname = str(row["Aeff_Data"]).strip()
+                    aeff = np.asarray(hdul[extname].data, dtype=float)
+                    rows.append({
+                        "Wavelength": wave,
+                        "Tr": str(row["Tr"]).strip() if "Tr" in row.array.names else "",
+                        "Trans": str(row["Trans"]).strip() if "Trans" in row.array.names else "",
+                        "Aeff": aeff,
+                    })
+                return _atomneb_like_output_from_records(rows, include_wavelength=wavelength, kind="n_ii_fsl13")
+            finally:
+                hdul.close()
+        except Exception as exc:
+            raise RuntimeError(f"Could not read AtomNeb-style N II FSL13 FITS file {atom_rc_file!s}: {exc}") from exc
+    # Direct source-table path support is intentionally conservative because
+    # FSL13 is stored across table3.dat--table6.dat.  Use rc_root to specify a
+    # source tree, or omit atom_rc_file for the configured data root.
+    if atom_rc_file is not None and not str(atom_rc_file).lower().endswith((".fits", ".fit", ".fts")):
+        path = Path(atom_rc_file)
+        rc_root_guess = path.parent.parent if path.name.startswith("table") else path
+        data = read_n_ii_fsl13_data(rc_root=rc_root_guess)
+    else:
+        data = read_n_ii_fsl13_data(rc_root=rc_root)
+    records = _filter_records_by_wavelength(data["rows"], wavelength_range)
+    return _atomneb_like_output_from_records(records, include_wavelength=wavelength, kind="n_ii_fsl13")
+
+
 # Announce bundled recombination data when available and no explicit root was set.
 try:
     _bundled_rc = bundled_rc_path()

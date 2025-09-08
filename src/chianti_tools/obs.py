@@ -26,6 +26,7 @@ __all__ = [
     "classify_line",
     "get_line_intensity",
     "calc_line_ratio_from_table",
+    "calc_cel_ionic_abundance_from_table",
 ]
 
 _ROMAN = {
@@ -468,3 +469,132 @@ def calc_line_ratio_from_table(
     numerator = _sum_waves(table, ion, num, value_col, tolerance)
     denominator = _sum_waves(table, ion, den, value_col, tolerance)
     return numerator / denominator
+
+
+def _find_line_row(
+    table: Iterable[dict],
+    *,
+    label: str | None = None,
+    ion: str | None = None,
+    wavelength: float | None = None,
+    value_col: str = "intensity_dered",
+    tolerance: float = 2.0,
+    allow_blends: bool = False,
+):
+    """Return the best matching line row and value for an observed line."""
+
+    target_ion = _normalize_ion_query(ion)
+    target_wave = wavelength
+    target_label = None
+    if label is not None:
+        parsed = parse_line_label(label)
+        target_label = parsed["label"]
+        target_ion = parsed["ion"]
+        target_wave = parsed["wavelength"]
+
+    candidates = []
+    for row in table:
+        if not allow_blends and row.get("is_blend"):
+            continue
+        if target_label is not None and row.get("line_label") == target_label:
+            val = _row_value(row, value_col)
+            if val is not None:
+                candidates.append((0.0, row, val))
+            continue
+        if target_ion is not None and row.get("ion") != target_ion:
+            continue
+        if target_wave is None:
+            continue
+        wave = row.get("wavelength_lab")
+        if wave is None:
+            continue
+        delta = abs(float(wave) - float(target_wave))
+        if delta <= tolerance:
+            val = _row_value(row, value_col)
+            if val is not None:
+                candidates.append((delta, row, val))
+    if not candidates:
+        raise KeyError(f"No line found for label={label!r}, ion={ion!r}, wavelength={wavelength!r}.")
+    candidates.sort(key=lambda item: item[0])
+    return candidates[0][1], candidates[0][2]
+
+
+def _line_flux_spec_from_row(row: dict, value_col: str, err_low_col: str | None, err_high_col: str | None):
+    value = _row_value(row, value_col)
+    if value is None:
+        raise ValueError("Selected line has no finite intensity/flux value.")
+    err_low_pct = 0.0 if err_low_col is None or row.get(err_low_col) is None else float(row.get(err_low_col))
+    err_high_pct = err_low_pct if err_high_col is None or row.get(err_high_col) is None else float(row.get(err_high_col))
+    return (float(value), abs(float(value)) * abs(err_low_pct) / 100.0, abs(float(value)) * abs(err_high_pct) / 100.0)
+
+
+def calc_cel_ionic_abundance_from_table(
+    table: Iterable[dict],
+    *,
+    ion: str,
+    wavelength: float,
+    temperature,
+    density,
+    value_col: str = "intensity_dered",
+    err_low_col: str | None = "intensity_err_low_percent",
+    err_high_col: str | None = "intensity_err_high_percent",
+    hbeta_flux=100.0,
+    h_i_aeff_data=None,
+    wave: float | str | Sequence[float] | None = None,
+    level_num: int | None = 5,
+    tolerance: float = 2.0,
+    allow_blends: bool = False,
+    error_method: str | None = None,
+    nsample: int = 1000,
+    sample_distribution: str = "normal",
+    ci: float = 68.0,
+    random_seed: int | None = None,
+    keep_samples: bool = True,
+    root: str | None = None,
+    rc_root: str | None = None,
+):
+    """Calculate a CEL ionic abundance from one line in an observed table.
+
+    The line intensity is selected by ``ion`` and ``wavelength`` and passed to
+    :func:`chianti_tools.calc_abundance`.  If ``error_method="mc"`` is used,
+    the table's lower/upper percent intensity-error columns are converted to an
+    absolute line-flux uncertainty before Monte Carlo propagation.
+    """
+
+    from .diagnostics import calc_abundance
+
+    row, _value = _find_line_row(
+        table,
+        ion=ion,
+        wavelength=float(wavelength),
+        value_col=value_col,
+        tolerance=tolerance,
+        allow_blends=allow_blends,
+    )
+    line_flux = _line_flux_spec_from_row(row, value_col, err_low_col, err_high_col)
+    use_wave = wavelength if wave is None else wave
+    result = calc_abundance(
+        ion,
+        temperature=temperature,
+        density=density,
+        line_flux=line_flux,
+        hbeta_flux=hbeta_flux,
+        h_i_aeff_data=h_i_aeff_data,
+        wave=use_wave,
+        level_num=level_num,
+        root=root,
+        rc_root=rc_root,
+        error_method=error_method,
+        nsample=nsample,
+        sample_distribution=sample_distribution,
+        ci=ci,
+        random_seed=random_seed,
+        keep_samples=keep_samples,
+    )
+    try:
+        info = {} if getattr(result, "info", None) is None else dict(result.info)
+        info.update({"row": row, "line_flux_spec": line_flux, "value_col": value_col})
+        result.info = info
+    except Exception:
+        pass
+    return result

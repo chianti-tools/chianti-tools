@@ -181,3 +181,29 @@ abund_n2_orl = rc.calc_abund_n_ii_rl(
 ```
 
 The SSB17 O II implementation reads ``rc_o_iii_SSB17/OIIlines_ABC`` directly and follows the temperature/density-grid interpolation used by the AtomNeb/proEQUIB workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
+
+
+### CEL abundance Monte Carlo
+
+```bash
+python examples/cel_abundance_monte_carlo.py
+```
+
+This example propagates line-intensity, H-beta, temperature, and density uncertainties into a CEL ionic abundance using `ct.calc_abundance(..., error_method="mc")`.
+
+### AtomNeb-compatible N II/O II ORL readers
+
+For direct comparisons with AtomNeb-py, `chianti-tools` provides AtomNeb-style reader wrappers for the FSL13 N II and SSB17 O II recombination datasets:
+
+```python
+from chianti_tools import rc
+
+oii = rc.read_aeff_o_ii_ssb17(
+    None, "o", "iii", "B", [5320.0, 5330.0], wavelength=True
+)
+nii = rc.read_aeff_n_ii_fsl13(
+    None, "n", "iii", [4400.0, 7100.0], wavelength=True
+)
+```
+
+These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, and `trans`, while the lower-level `read_o_ii_ssb17_data()` and `read_n_ii_fsl13_data()` functions return the full internal `chianti-tools` records.

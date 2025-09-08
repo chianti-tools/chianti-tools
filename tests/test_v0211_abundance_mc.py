@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+import numpy as np
+
+import chianti_tools as ct
+from chianti_tools import obs
+from test_readers import make_scups_tree
+
+
+def _hbeta_grid():
+    hgrid = np.zeros((1, 302), dtype=float)
+    hgrid[0, 0] = 3.0
+    hgrid[0, 1] = 10000.0
+    hgrid[0, 297] = 1.0e-25
+    return {"aeff": hgrid, "density": hgrid[:, 0], "temperature": hgrid[:, 1], "atomneb_compatible": True}
+
+
+def test_calc_abundance_mc_accepts_flux_and_diagnostic_results(tmp_path):
+    root = make_scups_tree(tmp_path)
+    temp = ct.DiagnosticResult(value=10000.0, err_minus=100.0, err_plus=100.0, samples=np.full(20, 10000.0), unit="K")
+    dens = ct.DiagnosticResult(value=1000.0, err_minus=100.0, err_plus=100.0, samples=np.full(20, 1000.0), unit="cm^-3")
+    out = ct.calc_abundance(
+        "o_iii",
+        temperature=temp,
+        density=dens,
+        line_flux=(100.0, 5.0),
+        hbeta_flux=(100.0, 2.0),
+        wave="883564",
+        h_i_aeff_data=_hbeta_grid(),
+        level_num=3,
+        root=root,
+        error_method="mc",
+        nsample=20,
+        random_seed=1,
+        keep_samples=True,
+    )
+    assert isinstance(out, ct.DiagnosticResult)
+    assert out.samples is not None
+    assert len(out.samples) == 20
+    assert out.info["sample_distribution"] == "normal"
+
+
+def test_obs_calc_cel_ionic_abundance_from_table(tmp_path):
+    root = make_scups_tree(tmp_path)
+    table = obs.LineTable([
+        {
+            "ion": "o_iii",
+            "ion_label": "[O III]",
+            "wavelength_lab": 883564.0,
+            "intensity_dered": 100.0,
+            "intensity_err_low_percent": 5.0,
+            "intensity_err_high_percent": 6.0,
+            "is_blend": False,
+            "line_label": "O3_883564A",
+        }
+    ])
+    out = obs.calc_cel_ionic_abundance_from_table(
+        table,
+        ion="o_iii",
+        wavelength=883564.0,
+        temperature=10000.0,
+        density=1000.0,
+        hbeta_flux=100.0,
+        h_i_aeff_data=_hbeta_grid(),
+        level_num=3,
+        root=root,
+        error_method="mc",
+        nsample=10,
+        random_seed=2,
+        keep_samples=False,
+    )
+    assert isinstance(out, ct.DiagnosticResult)
+    assert out.samples is None
+    assert out.info["line_flux_spec"][0] == 100.0

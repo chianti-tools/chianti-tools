@@ -202,6 +202,37 @@ def _draw_flux_samples(
     return nominal, ratio_samples
 
 
+def _draw_scalar_samples(
+    spec,
+    nsample: int,
+    rng: np.random.Generator,
+    *,
+    clip_positive: bool = True,
+    sample_distribution: str = "normal",
+) -> tuple[float, np.ndarray]:
+    """Draw samples for one scalar measured quantity.
+
+    ``spec`` may be a value, ``(value, err)``, ``(value, err_minus, err_plus)``,
+    or a dictionary accepted by :func:`_parse_flux_spec`.
+    """
+
+    distribution = _normalize_sample_distribution(sample_distribution)
+    value, err_m, err_p = _parse_flux_spec(spec)
+    if err_m == 0.0 and err_p == 0.0:
+        arr = np.full(int(nsample), value, dtype=float)
+    elif distribution == "uniform":
+        arr = rng.uniform(value - err_m, value + err_p, int(nsample))
+    elif abs(err_m - err_p) <= 1e-30:
+        arr = rng.normal(value, err_p, int(nsample))
+    else:
+        z = rng.normal(0.0, 1.0, int(nsample))
+        arr = value + np.where(z < 0.0, z * err_m, z * err_p)
+    if clip_positive:
+        tiny = max(abs(value), 1.0) * 1e-30
+        arr = np.clip(arr, tiny, np.inf)
+    return float(value), arr
+
+
 def _summarize_samples(samples, unit=None, ratio=None, ratio_samples=None, info=None, ci: float | None = 68.0) -> DiagnosticResult:
     arr = np.asarray(samples, dtype=float)
     arr = arr[np.isfinite(arr)]
@@ -1601,27 +1632,41 @@ def hbeta_emissivity_from_sh95(
 
 def calc_abundance(
     ion_or_temperature=None,
-    temperature: float | None = None,
-    density: float | None = None,
-    line_flux: float | None = None,
+    temperature: float | DiagnosticResult | None = None,
+    density: float | DiagnosticResult | None = None,
+    line_flux: Any | None = None,
     atomic_levels: str | Sequence[int] | None = None,
     wave: str | float | Sequence[float] | None = None,
     elj_data: dict[str, Any] | None = None,
     omij_data: dict[str, Any] | None = None,
     aij_data: dict[str, Any] | None = None,
     h_i_aeff_data: Any = None,
-    hbeta_flux: float = 100.0,
+    hbeta_flux: Any = 100.0,
     hbeta_column: int | None = None,
     nlevels: int | None = None,
     level_num: int | None = None,
     root: str | None = None,
     rc_root: str | None = None,
+    error_method: str | None = None,
+    nsample: int = 1000,
+    sample_distribution: str = "normal",
+    ci: float = 68.0,
+    random_seed: int | None = None,
+    keep_samples: bool = True,
+    clip_positive_fluxes: bool = True,
     return_info: bool = False,
-) -> float | dict[str, Any]:
+) -> float | DiagnosticResult | dict[str, Any]:
     """Estimate ionic abundance relative to H+ from a CEL/H-beta ratio.
 
     Ion-name style:
-    ``calc_abundance('o_iii', temperature=..., density=..., line_flux=..., atomic_levels='3,4/', level_num=5)``.
+    ``calc_abundance('o_iii', temperature=..., density=..., line_flux=..., wave=5007, level_num=5)``.
+
+    Monte Carlo mode supports the same uncertainty conventions used by the
+    diagnostic solvers.  ``line_flux`` and ``hbeta_flux`` may be scalar values,
+    ``(value, err)`` pairs, ``(value, err_minus, err_plus)`` triples, or
+    dictionaries with ``value``/``err`` fields.  If ``temperature`` or
+    ``density`` is a :class:`DiagnosticResult`, its samples are propagated when
+    available.
     """
 
     if nlevels is None:
@@ -1654,12 +1699,71 @@ def calc_abundance(
         from . import rc
         h_i_aeff_data = rc.read_h_i_aeff(rc_root=rc_root, case="b")
 
-    j_line = calc_emissivity(temperature=temperature, density=density, atomic_levels=atomic_levels,
+    if _is_mc_error_method(error_method):
+        rng = np.random.default_rng(random_seed)
+        nominal_line_flux, line_samples = _draw_scalar_samples(
+            line_flux, int(nsample), rng, clip_positive=clip_positive_fluxes, sample_distribution=sample_distribution
+        )
+        nominal_hbeta_flux, hbeta_samples = _draw_scalar_samples(
+            hbeta_flux, int(nsample), rng, clip_positive=clip_positive_fluxes, sample_distribution=sample_distribution
+        )
+        temperature_samples = _sample_auxiliary(temperature, int(nsample), rng)
+        density_samples = _sample_auxiliary(density, int(nsample), rng)
+        values = np.empty(int(nsample), dtype=float)
+        for i, (lf_i, hb_i, t_i, ne_i) in enumerate(zip(line_samples, hbeta_samples, temperature_samples, density_samples)):
+            try:
+                values[i] = calc_abundance(
+                    ion_or_temperature,
+                    temperature=float(t_i),
+                    density=float(ne_i),
+                    line_flux=float(lf_i),
+                    atomic_levels=atomic_levels,
+                    wave=wave,
+                    elj_data=elj_data,
+                    omij_data=omij_data,
+                    aij_data=aij_data,
+                    h_i_aeff_data=h_i_aeff_data,
+                    hbeta_flux=float(hb_i),
+                    hbeta_column=hbeta_column,
+                    nlevels=nlevels,
+                    root=root,
+                    rc_root=rc_root,
+                    error_method=None,
+                    return_info=False,
+                )
+            except Exception:
+                values[i] = np.nan
+        nominal_ratio = float(nominal_line_flux) / float(nominal_hbeta_flux)
+        res = _summarize_samples(
+            values,
+            unit=None,
+            ratio=nominal_ratio,
+            ratio_samples=(line_samples / hbeta_samples) if keep_samples else None,
+            info={
+                "error_method": "mc",
+                "nsample": int(nsample),
+                "sample_distribution": _normalize_sample_distribution(sample_distribution),
+                "ci": float(ci),
+                "atomic_levels": atomic_levels,
+                "matches": match_info or [],
+            },
+            ci=ci,
+        )
+        if not keep_samples:
+            res.samples = None
+        return res
+
+    temperature_value = _extract_nominal(temperature)
+    density_value = _extract_nominal(density)
+    line_flux_value = _parse_flux_spec(line_flux)[0]
+    hbeta_flux_value = _parse_flux_spec(hbeta_flux)[0]
+
+    j_line = calc_emissivity(temperature=temperature_value, density=density_value, atomic_levels=atomic_levels,
                              elj_data=elj_data, omij_data=omij_data, aij_data=aij_data, nlevels=nlevels)
-    j_hb = hbeta_emissivity_from_sh95(h_i_aeff_data, temperature, density, hbeta_column=hbeta_column)
+    j_hb = hbeta_emissivity_from_sh95(h_i_aeff_data, temperature_value, density_value, hbeta_column=hbeta_column)
     if not np.isfinite(j_hb) or j_hb <= 0:
         raise ValueError("A valid H-beta emissivity coefficient is required for abundance calculation.")
-    ratio = float(line_flux) / float(hbeta_flux)
+    ratio = float(line_flux_value) / float(hbeta_flux_value)
     value = float(ratio * j_hb / j_line) if j_line > 0 else np.nan
     if return_info:
         return {"value": value, "atomic_levels": atomic_levels, "matches": match_info or [], "j_line": j_line, "j_hbeta": j_hb}
