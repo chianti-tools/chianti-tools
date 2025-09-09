@@ -77,7 +77,7 @@ ct.download_rc_oii()
 rc.download_rc_oii()
 ```
 
-This downloads the file from the CDS/VizieR VI/150 catalogue into `rc_data/rc_o_iii_SSB17/OIIlines_ABC`. The source file is available at `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC`.
+This downloads the file from the CDS/VizieR VI/150 catalogue into `rc_data/rc_o_iii_SSB17/OIIlines_ABC`. The source file is available at `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC`. The reader prefers the full `OIIlines_ABC` file over any short `OIIlines_ABC.txt` parser-test fixture.
 
 Downloaded roots are saved in the package `datapath` file.  For scripts, CI, and batch jobs, disable interactive download prompts with:
 

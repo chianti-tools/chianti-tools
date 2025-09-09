@@ -75,7 +75,7 @@ ct.download_rc_oii()
 rc.download_rc_oii()
 ```
 
-By default, the file is written to `rc_data/rc_o_iii_SSB17/OIIlines_ABC`.  The source file is the CDS/VizieR VI/150 table at `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC`.
+By default, the file is written to `rc_data/rc_o_iii_SSB17/OIIlines_ABC`.  The source file is the CDS/VizieR VI/150 table at `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC`.  The reader prefers the full `OIIlines_ABC` file over any short `OIIlines_ABC.txt` parser-test fixture; if the full file is missing in an interactive session, it can prompt to download it with `download_rc_oii()`.
 
 ### 1.4 Datapath file and environment variables
 

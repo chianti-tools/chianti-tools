@@ -1157,19 +1157,43 @@ def read_fsl13_file(rc_root: str | Path | None, name: str) -> dict[str, Any]:
     return {"file": str(path), "data": read_numeric_table(path)}
 
 
-def find_ssb17_oii_lines(rc_root: str | Path | None = None) -> Path:
-    """Find ``OIIlines_ABC`` or ``OIIlines_ABC.txt`` for SSB17."""
+def find_ssb17_oii_lines(rc_root: str | Path | None = None, *, prompt_download: bool = True) -> Path:
+    """Find the SSB17 O II ``OIIlines_ABC`` data file.
+
+    The full CDS/VizieR file ``OIIlines_ABC`` is preferred over the short
+    ``OIIlines_ABC.txt`` parser-test fixture.  If the full file is absent but
+    the session is interactive, the user is prompted to download it with
+    :func:`download_rc_oii`.  In non-interactive contexts, the short fixture is
+    used only as a fallback so unit tests and parser smoke tests do not hang.
+    """
 
     folder = rc_path(rc_root, "ssb17")
-    for name in ["OIIlines_ABC.txt", "OIIlines_ABC"]:
-        path = folder / name
-        if path.exists():
-            return path
+    full = folder / "OIIlines_ABC"
+    if full.exists():
+        return full
+
+    fixture = folder / "OIIlines_ABC.txt"
+    if prompt_download and sys.stdin is not None and sys.stdin.isatty():
+        print("chianti-tools: full Storey et al. (2017) O II file OIIlines_ABC was not found.")
+        if fixture.exists():
+            print(f"chianti-tools: found short parser-test fixture instead: {fixture}")
+        print("chianti-tools: download the full 127 MB CDS/VizieR OIIlines_ABC file now? [y/N] ", end="")
+        try:
+            ans = input().strip().lower()
+        except EOFError:
+            ans = ""
+        if ans in {"y", "yes"}:
+            return download_rc_oii(dest=full)
+
+    if fixture.exists():
+        return fixture
+
     raise FileNotFoundError(
         "SSB17 O II data not found. Download OIIlines_ABC from "
         "https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC "
         "or https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/150 and place it in "
-        f"{folder}/OIIlines_ABC or {folder}/OIIlines_ABC.txt"
+        f"{folder}/OIIlines_ABC. A short parser-test fixture may be named "
+        f"{folder}/OIIlines_ABC.txt, but it is not sufficient for production SSB17 work."
     )
 
 
@@ -1481,6 +1505,23 @@ def _calc_emiss_o_ii_ssb17(temperature: float, density: float, wavelength: float
 # AtomNeb-compatible FSL13/SSB17 effective-coefficient readers (v0.2.12)
 # -----------------------------------------------------------------------------
 
+class AtomNebLikeDict(dict):
+    """Small dict subclass whose length is the number of selected lines.
+
+    AtomNeb-py's public readers return table-like objects for which
+    ``len(data)`` is the number of selected lines.  These compatibility readers
+    still expose a normal dictionary interface, but mirror that length behavior
+    for benchmark scripts that compare directly with AtomNeb-py.
+    """
+
+    def __len__(self) -> int:  # pragma: no cover - trivial
+        if "wavelength" in self:
+            return int(np.asarray(self["wavelength"]).size)
+        if "aeff" in self:
+            return int(np.asarray(self["aeff"]).shape[0])
+        return dict.__len__(self)
+
+
 def _filter_records_by_wavelength(records: list[dict[str, Any]], wavelength_range=None) -> list[dict[str, Any]]:
     """Return records inside an optional [min,max] wavelength range."""
 
@@ -1498,15 +1539,15 @@ def _atomneb_like_output_from_records(records: list[dict[str, Any]], *, include_
     """Build an AtomNeb-py-style dictionary from internal SSB17/FSL13 records."""
 
     if not records:
-        out = {"aeff": np.zeros((0,), dtype=float)}
+        out = AtomNebLikeDict({"aeff": np.zeros((0,), dtype=float)})
         if include_wavelength:
             out["wavelength"] = np.array([], dtype=float)
         return out
     # Keep aeff as a stack so ``data['aeff'][0]`` returns the first line grid,
     # matching AtomNeb-py's public readers.
-    out: dict[str, Any] = {
+    out: dict[str, Any] = AtomNebLikeDict({
         "aeff": np.asarray([np.asarray(r.get("Aeff"), dtype=float) for r in records], dtype=float),
-    }
+    })
     if include_wavelength:
         out["wavelength"] = np.asarray([float(r.get("Wavelength", np.nan)) for r in records], dtype=float)
     if kind == "o_ii_ssb17":
