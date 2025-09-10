@@ -538,11 +538,20 @@ Use `examples/benchmark_diagnostic_monte_carlo.py` to compare the pure-Python MC
 python examples/benchmark_diagnostic_monte_carlo.py --nsample 1000 --repeat 3
 python examples/benchmark_cross_temden_monte_carlo.py --nsample 300 --repeat 1
 python examples/pb6_mcmc_physical_conditions.py /path/to/table4.dat /path/to/table6.dat --nsample 1000
+python examples/pb6_mcmc_cel_ionic_abundances.py /path/to/table4.dat /path/to/table11.dat /path/to/table6.dat --nsample 1000
 ```
 
 The first script compares `error_method="mc", diag_solver="equib"`, `error_method="mc", diag_solver="cpp_fast"`, and `error_method="mc", diag_solver="f90_fast"` when the optional shared libraries are available.  The pure-Python `equib` path is the reference/debug path; for production Monte Carlo runs, `cpp_fast` is recommended because it keeps the sampled diagnostic solves inside the compiled backend.  The `f90_fast` path is useful as an independent compiled cross-check.  All MC benchmark scripts accept `--sample-distribution normal|uniform` and `--ci`, with package defaults of `normal` and `68`.
 
-The PB 6 benchmark example connects the observation-table reader with the Monte Carlo diagnostic engine. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, constructs line-flux dictionaries from the dereddened intensities and their asymmetric percent errors, solves [N II] and [O III] temperatures plus [S II], [Ar IV], and [Cl III] densities, and compares the output with the published `table6.dat` values. Use `--nsample 1000` for quick tests and `--nsample 10000` for final validation. The package-wide MC defaults are normal sampling and `ci=68`; to mimic the paper convention, run the PB 6 example with `--sample-distribution uniform --ci 90`. The required `table4.dat` and `table6.dat` files are not included in the package; they can be downloaded from the CDS/VizieR data record at `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
+The PB 6 physical-condition benchmark example connects the observation-table reader with the Monte Carlo diagnostic engine. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, constructs line-flux dictionaries from the dereddened intensities and their asymmetric percent errors, solves [N II] and [O III] temperatures plus [S II], [Ar IV], and [Cl III] densities, and compares the output with the published `table6.dat` values. Use `--nsample 1000` for quick tests and `--nsample 10000` for final validation. The package-wide MC defaults are normal sampling and `ci=68`; to mimic the paper convention, run the PB 6 example with `--sample-distribution uniform --ci 90`.
+
+`examples/pb6_mcmc_cel_ionic_abundances.py` continues the same PB 6 workflow into CEL ionic abundances. It recomputes the Te/ne MC samples from `table4.dat`, passes those `DiagnosticResult` samples into `obs.calc_cel_ionic_abundance_from_table(...)`, and compares selected line-by-line ionic abundances with published `table11.dat` values. A paper-like run is:
+
+```bash
+python examples/pb6_mcmc_cel_ionic_abundances.py table4.dat table11.dat table6.dat --nsample 10000 --sample-distribution uniform --ci 90
+```
+
+The required `table4.dat`, `table6.dat`, and `table11.dat` files are not included in the package; they can be downloaded from the CDS/VizieR data record at `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
 
 ### 3.11 Cross Te–ne diagnostics
 
@@ -1714,14 +1723,14 @@ These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, 
 
 ### AtomNeb/proEQUIB O II/N II ORL abundance benchmark
 
-For abundance-level validation, `examples/benchmark_atomneb_orl_abundances.py` compares the chianti-tools O II SSB17 and N II FSL13 ORL abundance helpers against AtomNeb-py FITS data evaluated with a small proEQUIB-compatible Python helper.  The default benchmark uses O II 4649.13 Å with `I(λ)=1.20` and N II 5679.56 Å with `I(λ)=0.35`, both on the usual `Hβ=100` intensity scale, at `T_e=10000 K` and `n_e=5000 cm^-3`.
+For abundance-level validation, `examples/benchmark_atomneb_oii_nii_orl_abundances.py` compares the chianti-tools O II SSB17 and N II FSL13 ORL abundance helpers against AtomNeb-py FITS data evaluated with the embedded proEQUIB-compatible Python helper.  The default benchmark uses O II 4649.13 Å with `I(λ)=1.20` and N II 5679.56 Å with `I(λ)=0.35`, both on the usual `Hβ=100` intensity scale, at `T_e=10000 K` and `n_e=5000 cm^-3`.
 
 Run it with the AtomNeb-py directory that contains `atomic-data-rc`, or set one of the supported environment variables:
 
 ```bash
-python examples/benchmark_atomneb_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
+python examples/benchmark_atomneb_oii_nii_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
 # or
-ATOMNEB_BASE_DIR=/path/to/AtomNeb-py/atomneb python examples/benchmark_atomneb_orl_abundances.py
+ATOMNEB_BASE_DIR=/path/to/AtomNeb-py/atomneb python examples/benchmark_atomneb_oii_nii_orl_abundances.py
 ```
 
 The reference side reads `rc_o_iii_SSB17_orl_case_b.fits` and `rc_n_iii_FSL13.fits` with AtomNeb-py, then evaluates the attached proEQUIB-style `recomb_o_ii_new` and `recomb_n_ii_new` equations.  The chianti-tools side calls:

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.16 — 2025-09-11
+
+- Added `examples/pb6_mcmc_cel_ionic_abundances.py`, a PB 6 CEL ionic-abundance Monte Carlo benchmark against Danehkar (2021, ApJS, 257, 58) `table11.dat`.
+- The new benchmark reuses the `table4.dat` line-list reader and physical-condition MC workflow, propagates Te/ne samples into `obs.calc_cel_ionic_abundance_from_table(...)`, and compares selected CEL abundance rows with the published table11 values.
+- Documented the new PB 6 CEL abundance benchmark in the examples README, Markdown user guide, Sphinx user guide, and LaTeX user guide.
+
+
 ## v0.2.15 — 2025-09-10
 
 - Added `examples/proequib_orl_helpers.py`, a lightweight Python translation of the proEQUIB IDL O II and N II ORL abundance routines for benchmark use.

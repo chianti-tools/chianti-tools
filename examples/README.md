@@ -44,6 +44,8 @@ python examples/benchmark_diagnostic_monte_carlo.py
 python examples/benchmark_cross_temden_monte_carlo.py
 python examples/benchmark_diagnostic_solvers.py
 python examples/benchmark_population_solvers.py
+python examples/cel_abundance_monte_carlo.py
+python examples/pb6_mcmc_cel_ionic_abundances.py /path/to/table4.dat /path/to/table11.dat /path/to/table6.dat
 ```
 
 `temperature_density_abundance_examples.py` is the main compact workflow.  It shows wavelength-ratio diagnostics, CEL emissivity and abundance calculations, transition matching, emissivity grids, ratio grids, and cross Te--ne diagnostics.
@@ -58,6 +60,10 @@ python examples/benchmark_population_solvers.py
 For deterministic single diagnostics, `diag_solver="equib"` is usually sufficient. For Monte Carlo uncertainty propagation, `diag_solver="cpp_fast"` is recommended and is the default MC solver when no diagnostic solver is specified. The general MC defaults are `sample_distribution="normal"` and `ci=68`; use `sample_distribution="uniform"` and `ci=90` when you need flat line-flux sampling and 90% intervals. The Fortran90 backend is retained as an independent compiled validation backend.
 
 `pb6_mcmc_physical_conditions.py` is a real-data benchmark for PB 6 from Danehkar (2021, ApJS, 257, 58). It reads `table4.dat`, perturbs individual dereddened line intensities, solves [N II], [O III], [S II], [Ar IV], and [Cl III] diagnostics with Monte Carlo uncertainty propagation, and compares the median and asymmetric errors with the published `table6.dat` values. Use `--nsample 1000` for quick tests and `--nsample 10000` for final validation. The package-wide defaults are normal sampling and 68% intervals; use `--sample-distribution uniform --ci 90` to mimic the paper convention. The required `table4.dat` and `table6.dat` files are not included in the package; they can be downloaded from the CDS/VizieR data record at `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
+`cel_abundance_monte_carlo.py` demonstrates the public CEL abundance MC API with synthetic Te/ne uncertainty distributions.
+
+`pb6_mcmc_cel_ionic_abundances.py` extends the PB 6 real-data workflow to ionic abundances. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, reconstructs the PB 6 CEL physical-condition MC samples, propagates those samples into selected CEL ionic abundances with `obs.calc_cel_ionic_abundance_from_table(...)`, and compares the results with published `table11.dat` CEL ionic abundances. Use `--sample-distribution uniform --ci 90` for the closest paper-style uncertainty convention. The required `table4.dat`, `table6.dat`, and `table11.dat` files are not included in the package and should be downloaded from the CDS/VizieR data record.
+
 
 `builtin_diagnostics.py` demonstrates named diagnostics and common CEL line-list helpers such as `ct.list_diagnostics()`, `ct.get_diagnostic(...)`, `ct.list_lines(...)`, and `ct.get_line(...)`.
 
@@ -118,7 +124,7 @@ python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomn
 python examples/benchmark_atomneb_oii_nii.py --base-dir /path/to/AtomNeb-py/atomneb
 
 # AtomNeb-py/proEQUIB O II/N II ORL abundance calculations.
-python examples/benchmark_atomneb_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
+python examples/benchmark_atomneb_oii_nii_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
 
 # AtomDB/APEC.
 export ATOMDB=/path/to/atomdb
@@ -209,10 +215,10 @@ ATOMNEB_BASE_DIR=/path/to/AtomNeb-py/atomneb python examples/benchmark_atomneb_o
 
 The default benchmark checks the O II SSB17 Case-B optical reader over 5320--5330 Å and the N II FSL13 reader over 4400--7100 Å, comparing selected-line counts and wavelength ordering against AtomNeb-py FITS products.
 
-For abundance-level validation, run `examples/benchmark_atomneb_orl_abundances.py`.  It reads the AtomNeb-py O II SSB17 and N II FSL13 FITS files, evaluates the proEQUIB-compatible `recomb_o_ii_new` and `recomb_n_ii_new` helper equations, and compares those reference abundances with `rc.calc_abund_o_ii_rl(..., o_ii_source="SSB17")` and `rc.calc_abund_n_ii_rl(..., n_ii_source="FSL13")`:
+For abundance-level validation, run `examples/benchmark_atomneb_oii_nii_orl_abundances.py`.  It reads the AtomNeb-py O II SSB17 and N II FSL13 FITS files, evaluates the embedded proEQUIB-compatible `recomb_o_ii_new` and `recomb_n_ii_new` helper equations, and compares those reference abundances with `rc.calc_abund_o_ii_rl(..., o_ii_source="SSB17")` and `rc.calc_abund_n_ii_rl(..., n_ii_source="FSL13")`:
 
 ```bash
-python examples/benchmark_atomneb_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
+python examples/benchmark_atomneb_oii_nii_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
 ```
 
 The default abundance test uses O II 4649.13 Å with `I(λ)=1.20` and N II 5679.56 Å with `I(λ)=0.35`, both relative to `Hβ=100`, at `T_e=10000 K` and `n_e=5000 cm^-3`.
