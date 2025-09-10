@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.2.14 — 2025-09-09
+
+- Added compact Storey et al. (2017) O II SSB17 Case-B optical cache support via ``OIIlines_ABC_ORL_b``.
+- ``download_rc_oii()`` now builds ``OIIlines_ABC_ORL_b`` after downloading the full ``OIIlines_ABC`` file.
+- Added ``rc.build_o_ii_ssb17_orl_b_cache(...)`` and top-level ``ct.build_o_ii_ssb17_orl_b_cache(...)`` to rebuild the compact cache from the full CDS/VizieR source.
+- The default ``o_ii_source="SSB17"`` uses the compact Case-B optical cache when available; use ``o_ii_source="SSB17_full"`` to force the full table.
+- Updated AtomNeb-compatible SSB17 readers, tests, and documentation for ``SSB17``, ``SSB17_ORL_b``, and ``SSB17_full``.
+
+
+## v0.2.13 — 2025-09-08
+
+- Fixed AtomNeb-compatible O II/N II reader behavior for direct AtomNeb-py benchmarking.
+- Prefer the full SSB17 ``OIIlines_ABC`` file over the short ``OIIlines_ABC.txt`` parser-test fixture.
+- Prompt interactively to download the full optional Storey et al. (2017) O II data when only the short fixture is available.
+- Made AtomNeb-compatible reader outputs report ``len(data)`` as the number of selected lines, matching AtomNeb-py table-like reader behavior.
+
+
 ## v0.2.12 — 2025-09-07
 
 - Added AtomNeb-compatible reader wrappers `rc.read_aeff_o_ii_ssb17(...)` and `rc.read_aeff_n_ii_fsl13(...)` for direct comparisons with AtomNeb-py.

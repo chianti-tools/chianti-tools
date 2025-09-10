@@ -80,11 +80,31 @@ def test_atomneb_compatible_output_len_is_number_of_lines(tmp_path):
     assert len(oii) == 1
 
 
-def test_ssb17_prefers_full_oiilines_abc_over_txt_fixture(tmp_path):
+def test_ssb17_builds_orl_b_cache_from_full_oiilines_abc_over_txt_fixture(tmp_path):
     folder = tmp_path / "rc_o_iii_SSB17"
     folder.mkdir(parents=True)
     (folder / "OIIlines_ABC.txt").write_text("Line 1 Wavelength [A] 9999.00 Case B\nlog10(T) 2.0 2.2\n2.000 1e-25 1e-25\n", encoding="ascii")
     (folder / "OIIlines_ABC").write_text("Line 2 Wavelength [A] 4649.13 Case B\nlog10(T) 2.0 2.2\n2.000 2e-25 2e-25\n", encoding="ascii")
-    assert rc.find_ssb17_oii_lines(tmp_path).name == "OIIlines_ABC"
+    assert rc.find_ssb17_oii_lines(tmp_path).name == "OIIlines_ABC_ORL_b"
     data = rc.read_aeff_o_ii_ssb17(None, "o", "iii", "B", [4640.0, 4650.0], wavelength=True, rc_root=tmp_path)
+    assert np.allclose(data["wavelength"], [4649.13])
+
+
+def test_ssb17_full_source_can_be_forced(tmp_path):
+    folder = tmp_path / "rc_o_iii_SSB17"
+    folder.mkdir(parents=True)
+    (folder / "OIIlines_ABC").write_text("Line 2 Wavelength [A] 4649.13 Case B\nlog10(T) 2.0 2.2\n2.000 2e-25 2e-25\n", encoding="ascii")
+    assert rc.find_ssb17_oii_lines(tmp_path, source="SSB17_full").name == "OIIlines_ABC"
+    data = rc.read_o_ii_ssb17_data(tmp_path, case="B", o_ii_source="SSB17_full")
+    assert data["source"] == "SSB17_full"
+    assert np.allclose(data["wavelength"], [4649.13])
+
+
+def test_build_o_ii_ssb17_orl_b_cache(tmp_path):
+    _make_ssb17(tmp_path)
+    out = rc.build_o_ii_ssb17_orl_b_cache(rc_root=tmp_path)
+    assert out.name == "OIIlines_ABC_ORL_b"
+    assert out.exists()
+    data = rc.read_o_ii_ssb17_data(tmp_path, case="B")
+    assert data["source"] == "SSB17_ORL_b"
     assert np.allclose(data["wavelength"], [4649.13])

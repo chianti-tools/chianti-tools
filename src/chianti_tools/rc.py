@@ -371,6 +371,7 @@ def download_rc_oii(
     rc_root: str | Path | None = None,
     overwrite: bool = False,
     url: str = OII_SSB17_URL,
+    build_orl_b: bool = True,
 ) -> Path:
     """Download the optional SSB17 O II recombination-line data file.
 
@@ -394,6 +395,9 @@ def download_rc_oii(
     url:
         Download URL.  Defaults to the CDS/VizieR VI/150 ``OIIlines_ABC``
         file.
+    build_orl_b:
+        When ``True`` (default), also build the compact Case-B optical cache
+        ``OIIlines_ABC_ORL_b`` used by the default SSB17 reader.
 
     Returns
     -------
@@ -411,6 +415,11 @@ def download_rc_oii(
 
     if dest.exists() and not overwrite:
         print(f"chianti-tools: optional SSB17 O II data already exists at {dest}; not downloading again.")
+        if build_orl_b:
+            try:
+                build_o_ii_ssb17_orl_b_cache(source=dest, overwrite=False)
+            except Exception as exc:
+                print(f"chianti-tools: warning: could not build OIIlines_ABC_ORL_b cache: {exc}")
         return dest
 
     tmp = dest.with_name(dest.name + ".download")
@@ -421,6 +430,11 @@ def download_rc_oii(
     print(f"chianti-tools: source: {url}")
     _download_with_progress(url, tmp, label="downloading OIIlines_ABC")
     tmp.replace(dest)
+    if build_orl_b:
+        try:
+            build_o_ii_ssb17_orl_b_cache(source=dest, overwrite=True)
+        except Exception as exc:
+            print(f"chianti-tools: warning: could not build OIIlines_ABC_ORL_b cache: {exc}")
     return dest
 
 
@@ -1157,43 +1171,263 @@ def read_fsl13_file(rc_root: str | Path | None, name: str) -> dict[str, Any]:
     return {"file": str(path), "data": read_numeric_table(path)}
 
 
-def find_ssb17_oii_lines(rc_root: str | Path | None = None, *, prompt_download: bool = True) -> Path:
-    """Find the SSB17 O II ``OIIlines_ABC`` data file.
 
-    The full CDS/VizieR file ``OIIlines_ABC`` is preferred over the short
-    ``OIIlines_ABC.txt`` parser-test fixture.  If the full file is absent but
-    the session is interactive, the user is prompted to download it with
-    :func:`download_rc_oii`.  In non-interactive contexts, the short fixture is
-    used only as a fallback so unit tests and parser smoke tests do not hang.
+
+def _ssb17_orl_b_cache_path(rc_root: str | Path | None = None) -> Path:
+    return rc_path(rc_root, "ssb17") / "OIIlines_ABC_ORL_b"
+
+
+def _is_npz_cache(path: str | Path) -> bool:
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(4).startswith(b"PK\x03\x04")
+    except Exception:
+        return False
+
+
+def _parse_o_ii_ssb17_text_source(path: str | Path, case: str = "B", optical_only: bool = False) -> dict[str, Any]:
+    """Parse an SSB17 ``OIIlines_ABC`` text source into internal records."""
+
+    path = Path(path)
+    lines = path.read_text(errors="replace").splitlines()
+    metadata: dict[int, dict[str, Any]] = {}
+    for line in lines:
+        rec = _parse_ssb17_metadata_line(line)
+        if rec is not None:
+            metadata[rec["IND"]] = rec
+    # The full SSB17 file contains a metadata table plus coefficient blocks.
+    # Short unit-test fixtures may only contain coefficient headers; retain the
+    # wavelength from those headers so wavelength matching still works.
+    header_re = re.compile(r"Line\s+(\d+)\s+Wavelength\s+\[A\]\s+([0-9.Ee+\-]+).*Case\s+([ABC])", re.I)
+    for line in lines:
+        m = header_re.search(line)
+        if m:
+            ind = int(m.group(1))
+            if ind not in metadata:
+                metadata[ind] = {"IND": ind, "Wavelength": _parse_float_token(m.group(2)), "lower_term": "", "upper_term": "", "T_X": ""}
+    blocks = _parse_ssb17_coefficients(lines)
+    case = str(case or "B").upper()
+    recs = []
+    for (ind, c), arr in sorted(blocks.items()):
+        if c != case:
+            continue
+        meta = metadata.get(ind, {"IND": ind, "Wavelength": np.nan})
+        wave = float(meta.get("Wavelength", np.nan))
+        if optical_only and not (3500.0 <= wave <= 9000.0):
+            continue
+        recs.append({
+            "IND": ind,
+            "Case1": c,
+            "Wavelength": wave,
+            "lower_term": meta.get("lower_term", ""),
+            "upper_term": meta.get("upper_term", ""),
+            "T_X": meta.get("T_X", ""),
+            "Aeff": np.asarray(arr, dtype=float),
+        })
+    if not recs:
+        raise ValueError(f"No SSB17 O II Case {case} coefficient blocks found in {path}")
+    return {
+        "source": "SSB17_full",
+        "file": str(path),
+        "case": case,
+        "wavelength": np.array([r["Wavelength"] for r in recs], dtype=float),
+        "Aeff": [r["Aeff"] for r in recs],
+        "rows": recs,
+        "density_grid_log10": np.array([0.2 * i + 2.0 for i in range(16)], dtype=float),
+        "temperature_grid_log10": np.array([0.1 * i + 2.0 for i in range(25)], dtype=float),
+    }
+
+
+def _write_o_ii_ssb17_orl_b_cache(data: dict[str, Any], dest: str | Path) -> Path:
+    """Write compact Case-B optical SSB17 cache to ``OIIlines_ABC_ORL_b``."""
+
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    rows = list(data["rows"])
+    if not rows:
+        raise ValueError("No SSB17 Case-B optical rows available for cache")
+    aeff = np.stack([np.asarray(r["Aeff"], dtype=float) for r in rows], axis=0)
+    # Use a file handle so NumPy does not append .npz to the AtomNeb-style name.
+    with open(dest, "wb") as fh:
+        np.savez(
+            fh,
+            format=np.array(["chianti-tools OIIlines_ABC_ORL_b v1"], dtype="U64"),
+            ind=np.array([int(r.get("IND", i + 1)) for i, r in enumerate(rows)], dtype=int),
+            wavelength=np.array([float(r.get("Wavelength", np.nan)) for r in rows], dtype=float),
+            case1=np.array([str(r.get("Case1", "B")) for r in rows], dtype="U8"),
+            lower_term=np.array([str(r.get("lower_term", "")) for r in rows], dtype="U128"),
+            upper_term=np.array([str(r.get("upper_term", "")) for r in rows], dtype="U128"),
+            t_x=np.array([str(r.get("T_X", "")) for r in rows], dtype="U32"),
+            aeff=aeff,
+            density_grid_log10=np.asarray(data.get("density_grid_log10"), dtype=float),
+            temperature_grid_log10=np.asarray(data.get("temperature_grid_log10"), dtype=float),
+        )
+    return dest
+
+
+def _read_o_ii_ssb17_orl_b_cache(path: str | Path) -> dict[str, Any]:
+    """Read compact Case-B optical SSB17 cache from ``OIIlines_ABC_ORL_b``."""
+
+    path = Path(path)
+    with np.load(path, allow_pickle=False) as z:
+        ind = np.asarray(z["ind"], dtype=int)
+        wave = np.asarray(z["wavelength"], dtype=float)
+        case1 = np.asarray(z["case1"]).astype(str)
+        lower = np.asarray(z["lower_term"]).astype(str)
+        upper = np.asarray(z["upper_term"]).astype(str)
+        tx = np.asarray(z["t_x"]).astype(str) if "t_x" in z else np.array([""] * len(wave), dtype=str)
+        aeff = np.asarray(z["aeff"], dtype=float)
+        dens_grid = np.asarray(z["density_grid_log10"], dtype=float)
+        temp_grid = np.asarray(z["temperature_grid_log10"], dtype=float)
+    rows = []
+    for i in range(len(wave)):
+        rows.append({
+            "IND": int(ind[i]),
+            "Case1": str(case1[i]),
+            "Wavelength": float(wave[i]),
+            "lower_term": str(lower[i]),
+            "upper_term": str(upper[i]),
+            "T_X": str(tx[i]),
+            "Aeff": np.asarray(aeff[i], dtype=float),
+        })
+    return {
+        "source": "SSB17_ORL_b",
+        "file": str(path),
+        "case": "B",
+        "wavelength": wave,
+        "Aeff": [r["Aeff"] for r in rows],
+        "rows": rows,
+        "density_grid_log10": dens_grid,
+        "temperature_grid_log10": temp_grid,
+    }
+
+
+def build_o_ii_ssb17_orl_b_cache(
+    *,
+    rc_root: str | Path | None = None,
+    source: str | Path | None = None,
+    dest: str | Path | None = None,
+    overwrite: bool = False,
+    wavelength_min: float = 3500.0,
+    wavelength_max: float = 9000.0,
+) -> Path:
+    """Build the compact SSB17 Case-B optical O II cache.
+
+    The full CDS/VizieR ``OIIlines_ABC`` file is about 127 MB and is slow to
+    parse.  This helper extracts only Case B optical lines, following the same
+    filter used by rc2atomneb for ``rc_o_iii_SSB17_orl_case_b.fits``: Case B
+    and wavelengths between 3500 and 9000 Angstrom.  The resulting compact
+    cache is written to ``rc_o_iii_SSB17/OIIlines_ABC_ORL_b`` and is used by
+    default for ``o_ii_source=\"SSB17\"``.
     """
 
     folder = rc_path(rc_root, "ssb17")
+    if dest is None:
+        dest = folder / "OIIlines_ABC_ORL_b"
+    else:
+        dest = Path(dest).expanduser()
+    if dest.exists() and not overwrite:
+        return dest
+    if source is None:
+        source = folder / "OIIlines_ABC"
+        if not Path(source).exists():
+            source = folder / "OIIlines_ABC.txt"
+    source = Path(source).expanduser()
+    if not source.exists():
+        raise FileNotFoundError(f"Cannot build OIIlines_ABC_ORL_b cache; source file not found: {source}")
+    data = _parse_o_ii_ssb17_text_source(source, case="B", optical_only=False)
+    rows = []
+    for row in data["rows"]:
+        wave = float(row.get("Wavelength", np.nan))
+        if wavelength_min <= wave <= wavelength_max:
+            rows.append(row)
+    if not rows:
+        raise ValueError(f"No Case-B optical SSB17 rows found in {source}")
+    data = dict(data)
+    data["source"] = "SSB17_ORL_b"
+    data["rows"] = rows
+    data["wavelength"] = np.array([r["Wavelength"] for r in rows], dtype=float)
+    data["Aeff"] = [r["Aeff"] for r in rows]
+    out = _write_o_ii_ssb17_orl_b_cache(data, dest)
+    print(f"chianti-tools: built compact SSB17 O II Case-B optical cache at {out}")
+    return out
+
+def find_ssb17_oii_lines(
+    rc_root: str | Path | None = None,
+    *,
+    prompt_download: bool = True,
+    source: str = "SSB17",
+    build_orl_b: bool = True,
+) -> Path:
+    """Find the SSB17 O II data file or compact cache.
+
+    ``source="SSB17"`` and ``source="SSB17_ORL_b"`` prefer the compact
+    Case-B optical cache ``OIIlines_ABC_ORL_b``.  ``source="SSB17_full"``
+    uses the full CDS/VizieR ``OIIlines_ABC`` table.  If the compact cache is
+    missing but the full file exists, it is built automatically by default.
+    """
+
+    folder = rc_path(rc_root, "ssb17")
+    src = str(source or "SSB17").lower().replace("-", "_")
+    compact = folder / "OIIlines_ABC_ORL_b"
     full = folder / "OIIlines_ABC"
-    if full.exists():
-        return full
-
     fixture = folder / "OIIlines_ABC.txt"
-    if prompt_download and sys.stdin is not None and sys.stdin.isatty():
-        print("chianti-tools: full Storey et al. (2017) O II file OIIlines_ABC was not found.")
-        if fixture.exists():
-            print(f"chianti-tools: found short parser-test fixture instead: {fixture}")
-        print("chianti-tools: download the full 127 MB CDS/VizieR OIIlines_ABC file now? [y/N] ", end="")
-        try:
-            ans = input().strip().lower()
-        except EOFError:
-            ans = ""
-        if ans in {"y", "yes"}:
-            return download_rc_oii(dest=full)
 
-    if fixture.exists():
-        return fixture
+    if src in {"ssb17", "ssb17_orl_b", "orl_b", "case_b", "case_b_optical"}:
+        if compact.exists():
+            return compact
+        if build_orl_b and full.exists():
+            return build_o_ii_ssb17_orl_b_cache(rc_root=rc_root, source=full, dest=compact, overwrite=False)
+        if prompt_download and sys.stdin is not None and sys.stdin.isatty():
+            print("chianti-tools: compact Storey et al. (2017) O II Case-B optical cache OIIlines_ABC_ORL_b was not found.")
+            if full.exists():
+                print(f"chianti-tools: found full OIIlines_ABC file: {full}")
+                print("chianti-tools: build the compact Case-B optical cache now? [Y/n] ", end="")
+                try:
+                    ans = input().strip().lower()
+                except EOFError:
+                    ans = ""
+                if ans in {"", "y", "yes"}:
+                    return build_o_ii_ssb17_orl_b_cache(rc_root=rc_root, source=full, dest=compact, overwrite=False)
+            else:
+                if fixture.exists():
+                    print(f"chianti-tools: found short parser-test fixture instead: {fixture}")
+                print("chianti-tools: download the full 127 MB CDS/VizieR OIIlines_ABC file and build OIIlines_ABC_ORL_b now? [y/N] ", end="")
+                try:
+                    ans = input().strip().lower()
+                except EOFError:
+                    ans = ""
+                if ans in {"y", "yes"}:
+                    download_rc_oii(dest=full, build_orl_b=True)
+                    if compact.exists():
+                        return compact
+        # Non-interactive parser-test fallback.
+        if fixture.exists():
+            return fixture
+
+    if src in {"ssb17_full", "full", "oiilines_abc"}:
+        if full.exists():
+            return full
+        if prompt_download and sys.stdin is not None and sys.stdin.isatty():
+            print("chianti-tools: full Storey et al. (2017) O II file OIIlines_ABC was not found.")
+            print("chianti-tools: download the full 127 MB CDS/VizieR OIIlines_ABC file now? [y/N] ", end="")
+            try:
+                ans = input().strip().lower()
+            except EOFError:
+                ans = ""
+            if ans in {"y", "yes"}:
+                return download_rc_oii(dest=full, build_orl_b=False)
+        if fixture.exists():
+            return fixture
 
     raise FileNotFoundError(
         "SSB17 O II data not found. Download OIIlines_ABC from "
         "https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC "
         "or https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/150 and place it in "
-        f"{folder}/OIIlines_ABC. A short parser-test fixture may be named "
-        f"{folder}/OIIlines_ABC.txt, but it is not sufficient for production SSB17 work."
+        f"{folder}/OIIlines_ABC. The default fast source uses "
+        f"{folder}/OIIlines_ABC_ORL_b, which can be built from the full file. "
+        f"A short parser-test fixture may be named {folder}/OIIlines_ABC.txt, "
+        "but it is not sufficient for production SSB17 work."
     )
 
 
@@ -1376,63 +1610,44 @@ def _parse_ssb17_coefficients(lines: list[str]) -> dict[tuple[int, str], np.ndar
     return blocks
 
 
-def read_o_ii_ssb17_data(rc_root: str | Path | None = None, case: str = "B", optical_only: bool = False) -> dict[str, Any]:
+def read_o_ii_ssb17_data(
+    rc_root: str | Path | None = None,
+    case: str = "B",
+    optical_only: bool = False,
+    o_ii_source: str | None = None,
+    source: str | None = None,
+) -> dict[str, Any]:
     """Read Storey, Sochi & Bastin (2017) O II ORL coefficient grids.
 
-    The optional large CDS/VizieR file ``OIIlines_ABC`` is not bundled.  Use
-    :func:`download_rc_oii` first, or place the file in
-    ``rc_o_iii_SSB17/OIIlines_ABC``.  The returned grids are indexed by line and
-    case, and each array is ``n_temperature x n_density``.
+    By default, ``o_ii_source="SSB17"`` uses the compact Case-B optical cache
+    ``OIIlines_ABC_ORL_b`` when available.  This cache is generated from the
+    full CDS/VizieR ``OIIlines_ABC`` file by :func:`build_o_ii_ssb17_orl_b_cache`
+    and follows the same Case-B optical selection used by rc2atomneb for
+    ``rc_o_iii_SSB17_orl_case_b.fits``.  Use ``o_ii_source="SSB17_full"`` to
+    force parsing the full ``OIIlines_ABC`` table.
     """
 
-    path = find_ssb17_oii_lines(rc_root)
-    lines = path.read_text(errors="replace").splitlines()
-    metadata: dict[int, dict[str, Any]] = {}
-    for line in lines:
-        rec = _parse_ssb17_metadata_line(line)
-        if rec is not None:
-            metadata[rec["IND"]] = rec
-    # The full SSB17 file contains a metadata table plus coefficient blocks.
-    # Short unit-test fixtures may only contain coefficient headers; retain the
-    # wavelength from those headers so wavelength matching still works.
-    header_re = re.compile(r"Line\s+(\d+)\s+Wavelength\s+\[A\]\s+([0-9.Ee+\-]+).*Case\s+([ABC])", re.I)
-    for line in lines:
-        m = header_re.search(line)
-        if m:
-            ind = int(m.group(1))
-            if ind not in metadata:
-                metadata[ind] = {"IND": ind, "Wavelength": _parse_float_token(m.group(2)), "lower_term": "", "upper_term": "", "T_X": ""}
-    blocks = _parse_ssb17_coefficients(lines)
+    src = str(o_ii_source or source or "SSB17").lower().replace("-", "_")
     case = str(case or "B").upper()
-    recs = []
-    for (ind, c), arr in sorted(blocks.items()):
-        if c != case:
-            continue
-        meta = metadata.get(ind, {"IND": ind, "Wavelength": np.nan})
-        wave = float(meta.get("Wavelength", np.nan))
-        if optical_only and not (3500.0 <= wave <= 9000.0):
-            continue
-        recs.append({
-            "IND": ind,
-            "Case1": c,
-            "Wavelength": wave,
-            "lower_term": meta.get("lower_term", ""),
-            "upper_term": meta.get("upper_term", ""),
-            "T_X": meta.get("T_X", ""),
-            "Aeff": np.asarray(arr, dtype=float),
-        })
-    if not recs:
-        raise ValueError(f"No SSB17 O II Case {case} coefficient blocks found in {path}")
-    return {
-        "source": "SSB17",
-        "file": str(path),
-        "case": case,
-        "wavelength": np.array([r["Wavelength"] for r in recs], dtype=float),
-        "Aeff": [r["Aeff"] for r in recs],
-        "rows": recs,
-        "density_grid_log10": np.array([0.2 * i + 2.0 for i in range(16)], dtype=float),
-        "temperature_grid_log10": np.array([0.1 * i + 2.0 for i in range(25)], dtype=float),
-    }
+    path = find_ssb17_oii_lines(rc_root, source=src)
+
+    if _is_npz_cache(path):
+        data = _read_o_ii_ssb17_orl_b_cache(path)
+        if case != "B":
+            raise ValueError("The compact OIIlines_ABC_ORL_b cache contains only Case B. Use o_ii_source='SSB17_full' for other cases.")
+        if optical_only:
+            # The cache is already optical-only, but keep this branch explicit.
+            rows = [r for r in data["rows"] if 3500.0 <= float(r.get("Wavelength", np.nan)) <= 9000.0]
+            data = dict(data)
+            data["rows"] = rows
+            data["wavelength"] = np.array([r["Wavelength"] for r in rows], dtype=float)
+            data["Aeff"] = [r["Aeff"] for r in rows]
+        return data
+
+    # Text source: either the full OIIlines_ABC table or the parser fixture.
+    data = _parse_o_ii_ssb17_text_source(path, case=case, optical_only=optical_only)
+    data["source"] = "SSB17_full" if Path(path).name == "OIIlines_ABC" else "SSB17_fixture"
+    return data
 
 
 def _grid_interp_from_record(record: dict[str, Any], temperature: float, density: float, *,
@@ -3924,13 +4139,17 @@ def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength, o_ii_rc_d
     src = _normalize_rl_source(source if source is not None else o_ii_source, "pyEQUIB")
     if _ctools_is_vector_input(wavelength):
         return _ctools_vectorize_single(wavelength, lambda w: calc_emiss_o_ii_rl(temperature, density, float(w), o_ii_rc_data, o_ii_rc_br, o_ii_source=src, case=case))
-    if src in {"ssb17", "storey2017", "storey_sochi_bastin_2017"}:
+    if src in {"ssb17", "ssb17_orl_b", "orl_b", "case_b", "case_b_optical", "storey2017", "storey_sochi_bastin_2017"}:
+        return _calc_emiss_o_ii_ssb17(temperature, density, float(wavelength), o_ii_rc_data=o_ii_rc_data, case=case)
+    if src in {"ssb17_full", "full", "oiilines_abc"}:
+        if o_ii_rc_data is None:
+            o_ii_rc_data = read_o_ii_ssb17_data(case=case, o_ii_source="SSB17_full")
         return _calc_emiss_o_ii_ssb17(temperature, density, float(wavelength), o_ii_rc_data=o_ii_rc_data, case=case)
     if src in {"pyequib", "benchmark"}:
         return _previous_calc_emiss_o_ii_rl_v0210(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br, o_ii_source="pyEQUIB")
     if src in {"collection", "rc_collection", "atomneb"}:
         return _previous_calc_emiss_o_ii_rl_v0210(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br, o_ii_source="rc_collection")
-    raise ValueError("Unsupported O II source {!r}; use rc_collection or SSB17.".format(source or o_ii_source))
+    raise ValueError("Unsupported O II source {!r}; use rc_collection, SSB17, SSB17_ORL_b, or SSB17_full.".format(source or o_ii_source))
 
 _previous_calc_abund_o_ii_rl_v0210 = calc_abund_o_ii_rl
 def calc_abund_o_ii_rl(temperature: float, density: float, wavelength, line_flux, o_ii_rc_data=None, h_i_aeff_data=None, o_ii_rc_br=None, hbeta_flux: float = 100.0, o_ii_source: str | None = None, source: str | None = None, case: str = "B"):

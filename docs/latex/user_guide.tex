@@ -2272,4 +2272,12 @@ These wrappers return dictionaries with AtomNeb-like keys such as
 \texttt{read\_n\_ii\_fsl13\_data()} functions return the full internal
 \texttt{chianti-tools} records.
 
+\paragraph{SSB17 fast O II cache.}
+The optional Storey et al. (2017) O II workflow can use the compact
+	exttt{OIIlines\_ABC\_ORL\_b} cache.  The default 	exttt{SSB17}
+source uses this fast Case-B optical cache when available.  Use
+	exttt{o\_ii\_source="SSB17\_full"} to force the full
+	exttt{OIIlines\_ABC} table.  The cache can be rebuilt with
+	exttt{build\_o\_ii\_ssb17\_orl\_b\_cache()}.
+
 \end{document}

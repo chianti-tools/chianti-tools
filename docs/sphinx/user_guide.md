@@ -1693,7 +1693,7 @@ abund_n2_orl = rc.calc_abund_n_ii_rl(
 )
 ```
 
-The SSB17 O II implementation reads ``rc_o_iii_SSB17/OIIlines_ABC`` directly and follows the temperature/density-grid interpolation used by the AtomNeb/proEQUIB workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
+By default, the SSB17 O II implementation reads the compact ``rc_o_iii_SSB17/OIIlines_ABC_ORL_b`` Case-B optical cache for speed.  This cache is built from the full ``OIIlines_ABC`` table by ``download_rc_oii()`` or ``build_o_ii_ssb17_orl_b_cache()``.  Use ``o_ii_source="SSB17_full"`` to force the full table.  The interpolation follows the AtomNeb/proEQUIB temperature/density-grid workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
 
 ### AtomNeb-compatible N II/O II ORL readers
 

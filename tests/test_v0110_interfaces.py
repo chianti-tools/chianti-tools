@@ -12,6 +12,8 @@ def test_rc_download_function_is_available():
     assert hasattr(rc, "download_rc")
     assert hasattr(ct, "download_rc_oii")
     assert hasattr(rc, "download_rc_oii")
+    assert hasattr(ct, "build_o_ii_ssb17_orl_b_cache")
+    assert hasattr(rc, "build_o_ii_ssb17_orl_b_cache")
 
 
 def test_recombination_helpers_are_available():

@@ -77,7 +77,7 @@ ct.download_rc_oii()
 rc.download_rc_oii()
 ```
 
-This downloads the file from the CDS/VizieR VI/150 catalogue into `rc_data/rc_o_iii_SSB17/OIIlines_ABC`. The source file is available at `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC`. The reader prefers the full `OIIlines_ABC` file over any short `OIIlines_ABC.txt` parser-test fixture.
+This downloads the file from the CDS/VizieR VI/150 catalogue into `rc_data/rc_o_iii_SSB17/OIIlines_ABC`. The source file is available at `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC`. The downloader also builds a compact `OIIlines_ABC_ORL_b` cache containing Case-B optical lines.  The default `SSB17` source uses this fast cache when available; use `o_ii_source="SSB17_full"` to force the full `OIIlines_ABC` table.  The short `OIIlines_ABC.txt` file is only a parser-test fixture.
 
 Downloaded roots are saved in the package `datapath` file.  For scripts, CI, and batch jobs, disable interactive download prompts with:
 
@@ -302,7 +302,7 @@ abund_n2_orl = rc.calc_abund_n_ii_rl(
 )
 ```
 
-The SSB17 O II implementation reads ``rc_o_iii_SSB17/OIIlines_ABC`` directly and follows the temperature/density-grid interpolation used by the AtomNeb/proEQUIB workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
+By default, the SSB17 O II implementation reads the compact ``rc_o_iii_SSB17/OIIlines_ABC_ORL_b`` Case-B optical cache for speed.  This cache is built from the full ``OIIlines_ABC`` table by ``download_rc_oii()`` or ``build_o_ii_ssb17_orl_b_cache()``.  Use ``o_ii_source="SSB17_full"`` to force the full table.  The interpolation follows the AtomNeb/proEQUIB temperature/density-grid workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
 
 
 ### CEL abundance Monte Carlo
