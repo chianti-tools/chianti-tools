@@ -203,6 +203,8 @@ python examples/cel_abundance_monte_carlo.py
 
 This example propagates line-intensity, H-beta, temperature, and density uncertainties into a CEL ionic abundance using `ct.calc_abundance(..., error_method="mc")`.
 
+The scalar CEL abundance path also accepts `pop_solver="cpp"` or `pop_solver="f90"` for testing the first-stage compiled abundance backends before the future compiled MC-loop implementation.
+
 ### AtomNeb-compatible N II/O II ORL readers
 
 For direct comparisons with AtomNeb-py, `chianti-tools` provides `examples/benchmark_atomneb_oii_nii.py`.  Run it with the AtomNeb-py directory that contains `atomic-data-rc`, or set `ATOMNEB_BASE_DIR`, `ATOMNEB_PY_BASE_DIR`, or `PYEQUIB_ATOMNEB_BASE_DIR`:

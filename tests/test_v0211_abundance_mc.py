@@ -72,3 +72,66 @@ def test_obs_calc_cel_ionic_abundance_from_table(tmp_path):
     assert isinstance(out, ct.DiagnosticResult)
     assert out.samples is None
     assert out.info["line_flux_spec"][0] == 100.0
+
+
+
+def test_calc_abundance_scalar_cpp_f90_backends_match_numpy(tmp_path):
+    root = make_scups_tree(tmp_path)
+    numpy_info = ct.calc_abundance(
+        "o_iii",
+        temperature=10000.0,
+        density=1000.0,
+        line_flux=100.0,
+        hbeta_flux=100.0,
+        wave="883564",
+        h_i_aeff_data=_hbeta_grid(),
+        level_num=3,
+        root=root,
+        return_info=True,
+    )
+    for pop_solver in ("cpp", "f90"):
+        compiled_info = ct.calc_abundance(
+            "o_iii",
+            temperature=10000.0,
+            density=1000.0,
+            line_flux=100.0,
+            hbeta_flux=100.0,
+            wave="883564",
+            h_i_aeff_data=_hbeta_grid(),
+            level_num=3,
+            root=root,
+            pop_solver=pop_solver,
+            return_info=True,
+        )
+        assert compiled_info["pop_solver"] == pop_solver
+        assert np.allclose(compiled_info["j_line"], numpy_info["j_line"], rtol=1.0e-12, atol=0.0)
+        assert np.allclose(compiled_info["value"], numpy_info["value"], rtol=1.0e-12, atol=0.0)
+
+
+def test_obs_calc_cel_ionic_abundance_accepts_pop_solver(tmp_path):
+    root = make_scups_tree(tmp_path)
+    table = obs.LineTable([
+        {
+            "ion": "o_iii",
+            "ion_label": "[O III]",
+            "wavelength_lab": 883564.0,
+            "intensity_dered": 100.0,
+            "intensity_err_low_percent": 5.0,
+            "intensity_err_high_percent": 6.0,
+            "is_blend": False,
+            "line_label": "O3_883564A",
+        }
+    ])
+    out = obs.calc_cel_ionic_abundance_from_table(
+        table,
+        ion="o_iii",
+        wavelength=883564.0,
+        temperature=10000.0,
+        density=1000.0,
+        hbeta_flux=100.0,
+        h_i_aeff_data=_hbeta_grid(),
+        level_num=3,
+        root=root,
+        pop_solver="cpp",
+    )
+    assert np.isfinite(out)

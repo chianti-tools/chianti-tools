@@ -384,6 +384,97 @@ contains
     deallocate(rates,pop)
   end function eval_temperature_ratio
 
+
+
+  real(c_double) function eval_temperature_emissivity(n, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+       temperatures, strengths, line_coeff, temperature, density, status) result(j_line)
+    integer(c_int), intent(in) :: n, n_trans, n_temp
+    real(c_double), intent(in) :: radiative_rates(*), level_g(*), level_energy_cm(*), temperatures(*), strengths(*), line_coeff(*)
+    integer(c_int), intent(in) :: level1(*), level2(*)
+    real(c_double), intent(in) :: temperature, density
+    integer(c_int), intent(out) :: status
+    real(c_double), allocatable :: rates(:), pop(:)
+    real(c_double) :: sqrtT, ups, gl, gu, de_cm, de_over_k, boltz, q_lu, q_ul, line_power
+    integer :: tr, lower, upper, li, ui, i, nn
+    if (.not.(temperature > 0.0d0) .or. .not.(density > 0.0d0)) then
+       status = 1; j_line = ieee_nan_local(); return
+    end if
+    nn = n * n
+    allocate(rates(nn), pop(n))
+    do i = 1, nn
+       rates(i) = radiative_rates(i)
+    end do
+    sqrtT = sqrt(max(temperature, tiny))
+    do tr = 1, n_trans
+       lower = level1(tr); upper = level2(tr)
+       if (lower == upper) cycle
+       if (lower > upper) then
+          i = lower; lower = upper; upper = i
+       end if
+       if (lower < 1 .or. upper < 1 .or. lower > n .or. upper > n) cycle
+       ups = interp_strength_logt(temperatures, strengths, n_temp, tr, temperature)
+       if (.not.(ups > 0.0d0) .or. .not.ieee_is_finite_local(ups)) cycle
+       li = lower; ui = upper
+       gl = max(level_g(li), tiny); gu = max(level_g(ui), tiny)
+       de_cm = max(level_energy_cm(ui) - level_energy_cm(li), 0.0d0)
+       de_over_k = cm_to_k * de_cm
+       if (de_over_k > 0.0d0) then
+          boltz = exp(-de_over_k / temperature)
+       else
+          boltz = 1.0d0
+       end if
+       q_lu = coll_coeff * ups / (gl * sqrtT) * boltz
+       q_ul = coll_coeff * ups / (gu * sqrtT)
+       rates(idx(li,ui,n)) = rates(idx(li,ui,n)) + density * q_lu
+       rates(idx(ui,li,n)) = rates(idx(ui,li,n)) + density * q_ul
+    end do
+    status = solve_pop_from_flat(n, rates, pop)
+    if (status /= 0) then
+       j_line = ieee_nan_local(); deallocate(rates,pop); return
+    end if
+    line_power = 0.0d0
+    do i = 1, n
+       line_power = line_power + pop(i) * line_coeff(i)
+    end do
+    if (.not.(line_power > 0.0d0) .or. .not.ieee_is_finite_local(line_power)) then
+       status = 4; j_line = ieee_nan_local()
+    else
+       status = 0; j_line = line_power / density
+    end if
+    deallocate(rates,pop)
+  end function eval_temperature_emissivity
+
+  integer(c_int) function solve_abundance(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+       temperatures, strengths, line_coeff, temperature, density, line_hbeta_ratio, hbeta_emissivity, &
+       out_abundance, out_line_emissivity) bind(C, name="ct_f90_solve_abundance")
+    integer(c_int), value, intent(in) :: nlevel, n_trans, n_temp
+    real(c_double), intent(in) :: radiative_rates(*), level_g(*), level_energy_cm(*), temperatures(*), strengths(*), line_coeff(*)
+    integer(c_int), intent(in) :: level1(*), level2(*)
+    real(c_double), value, intent(in) :: temperature, density, line_hbeta_ratio, hbeta_emissivity
+    real(c_double), intent(out) :: out_abundance, out_line_emissivity
+    integer(c_int) :: status
+    real(c_double) :: j_line
+    if (nlevel <= 0 .or. n_trans < 0 .or. n_temp <= 0 .or. .not.(temperature > 0.0d0) .or. &
+        .not.(density > 0.0d0) .or. .not.(hbeta_emissivity > 0.0d0) .or. &
+        .not.ieee_is_finite_local(line_hbeta_ratio) .or. .not.ieee_is_finite_local(hbeta_emissivity)) then
+       solve_abundance = 1
+       return
+    end if
+    j_line = eval_temperature_emissivity(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+         temperatures, strengths, line_coeff, temperature, density, status)
+    if (status /= 0 .or. .not.(j_line > 0.0d0) .or. .not.ieee_is_finite_local(j_line)) then
+       solve_abundance = 2
+       return
+    end if
+    out_line_emissivity = j_line
+    out_abundance = line_hbeta_ratio * hbeta_emissivity / j_line
+    if (.not.ieee_is_finite_local(out_abundance)) then
+       solve_abundance = 3
+       return
+    end if
+    solve_abundance = 0
+  end function solve_abundance
+
   integer(c_int) function solve_temperature_equib(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
        temperatures, strengths, numerator_coeff, denominator_coeff, target_ratio, density, temp_min, temp_max, temp_guess, n_sample, n_iter, &
        out_temperature, out_ratio) bind(C, name="ct_f90_solve_temperature_equib")

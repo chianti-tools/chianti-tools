@@ -1,6 +1,16 @@
 # CHANGELOG
 
-## v0.2.16 — 2025-09-11
+## v0.2.17 — 2025-09-11
+
+- Added first-stage compiled CEL abundance scalar backends.
+- Added C++ symbol `ct_solve_abundance` and Fortran symbol `ct_f90_solve_abundance`.
+- `ct.calc_abundance(..., pop_solver="cpp")` and `pop_solver="f90"` now use the compiled scalar abundance path for CEL line emissivity and abundance evaluation.
+- `obs.calc_cel_ionic_abundance_from_table(...)` now accepts `pop_solver` and forwards it to `ct.calc_abundance`.
+- Added tests confirming C++/Fortran scalar abundance results match the NumPy path for a synthetic CEL ion.
+- MC abundance calculations can now call the compiled scalar abundance path inside the Python MC loop via `pop_solver`, but dedicated compiled MC-loop symbols (`ct_solve_abundance_mc`, `ct_f90_solve_abundance_mc`) remain the next planned speedup stage.
+
+
+## v0.2.16 — 2025-09-10
 
 - Added `examples/pb6_mcmc_cel_ionic_abundances.py`, a PB 6 CEL ionic-abundance Monte Carlo benchmark against Danehkar (2021, ApJS, 257, 58) `table11.dat`.
 - The new benchmark reuses the `table4.dat` line-list reader and physical-condition MC workflow, propagates Te/ne samples into `obs.calc_cel_ionic_abundance_from_table(...)`, and compares selected CEL abundance rows with the published table11 values.

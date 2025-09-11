@@ -550,6 +550,7 @@ def calc_cel_ionic_abundance_from_table(
     ci: float = 68.0,
     random_seed: int | None = None,
     keep_samples: bool = True,
+    pop_solver: str | None = None,
     root: str | None = None,
     rc_root: str | None = None,
 ):
@@ -590,6 +591,7 @@ def calc_cel_ionic_abundance_from_table(
         ci=ci,
         random_seed=random_seed,
         keep_samples=keep_samples,
+        pop_solver=pop_solver,
     )
     try:
         info = {} if getattr(result, "info", None) is None else dict(result.info)

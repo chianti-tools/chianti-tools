@@ -112,6 +112,28 @@ def load_library():
             ctypes.POINTER(ctypes.c_double),
         ]
         lib.ct_f90_solve_temperature_equib.restype = ctypes.c_int
+
+        if hasattr(lib, "ct_f90_solve_abundance"):
+            lib.ct_f90_solve_abundance.argtypes = [
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=2, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.int32, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.int32, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=2, flags=("C_CONTIGUOUS", "ALIGNED")),
+                np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.POINTER(ctypes.c_double),
+                ctypes.POINTER(ctypes.c_double),
+            ]
+            lib.ct_f90_solve_abundance.restype = ctypes.c_int
         lib.ct_f90_solve_temperature_mc.argtypes = [
             ctypes.c_int,
             ctypes.c_int,
@@ -174,6 +196,69 @@ def solve_populations_from_rates(rate_matrix) -> np.ndarray:
     if status != 0:
         raise RuntimeError(f"Fortran population solver failed with status {status}")
     return pop
+
+
+
+def solve_abundance(
+    radiative_rates,
+    level_g,
+    level_energy_cm,
+    level1,
+    level2,
+    temperatures,
+    strengths,
+    line_coeff,
+    temperature: float,
+    density: float,
+    line_hbeta_ratio: float,
+    hbeta_emissivity: float,
+) -> tuple[float, float]:
+    """Solve one CEL abundance with the full Fortran scalar abundance backend."""
+
+    A = np.ascontiguousarray(radiative_rates, dtype=np.float64)
+    g = np.ascontiguousarray(level_g, dtype=np.float64)
+    e = np.ascontiguousarray(level_energy_cm, dtype=np.float64)
+    l1 = np.ascontiguousarray(level1, dtype=np.int32)
+    l2 = np.ascontiguousarray(level2, dtype=np.int32)
+    temps = np.ascontiguousarray(temperatures, dtype=np.float64)
+    ups = np.ascontiguousarray(strengths, dtype=np.float64)
+    coeff = np.ascontiguousarray(line_coeff, dtype=np.float64)
+    if A.ndim != 2 or A.shape[0] != A.shape[1]:
+        raise ValueError("radiative_rates must be a square 2D array")
+    n = int(A.shape[0])
+    if g.shape != (n,) or e.shape != (n,) or coeff.shape != (n,):
+        raise ValueError("level and coefficient arrays must have length nlevel")
+    if l1.shape != l2.shape:
+        raise ValueError("level1 and level2 must have the same shape")
+    if ups.ndim != 2 or ups.shape[0] != l1.size or ups.shape[1] != temps.size:
+        raise ValueError("strengths must have shape (n_transitions, n_temperatures)")
+    out_abundance = ctypes.c_double(0.0)
+    out_line_emissivity = ctypes.c_double(0.0)
+    lib = load_library()
+    if not hasattr(lib, "ct_f90_solve_abundance"):
+        raise RuntimeError("Fortran library does not provide ct_f90_solve_abundance; rebuild libctpop_f90.so")
+    status = int(lib.ct_f90_solve_abundance(
+        n,
+        int(l1.size),
+        int(temps.size),
+        A,
+        g,
+        e,
+        l1,
+        l2,
+        temps,
+        ups,
+        coeff,
+        float(temperature),
+        float(density),
+        float(line_hbeta_ratio),
+        float(hbeta_emissivity),
+        ctypes.byref(out_abundance),
+        ctypes.byref(out_line_emissivity),
+    ))
+    if status != 0:
+        raise RuntimeError(f"Fortran abundance solver failed with status {status}")
+    return float(out_abundance.value), float(out_line_emissivity.value)
 
 
 def solve_density_equib(

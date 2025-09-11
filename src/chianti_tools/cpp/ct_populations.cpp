@@ -390,6 +390,113 @@ static double ct_eval_temperature_ratio(
     return num / den;
 }
 
+
+static double ct_eval_temperature_emissivity(
+    int n,
+    int n_trans,
+    int n_temp,
+    const double* radiative_rates,
+    const double* level_g,
+    const double* level_energy_cm,
+    const int* level1,
+    const int* level2,
+    const double* temperatures,
+    const double* strengths,
+    const double* line_coeff,
+    double temperature,
+    double density,
+    int* status_out
+) {
+    if (status_out != nullptr) *status_out = 0;
+    if (!(temperature > 0.0) || !(density > 0.0)) {
+        if (status_out != nullptr) *status_out = 1;
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    const double COLL_COEFF_CPP = 8.629e-6;
+    const double CM_TO_K_CPP = 1.438776877;
+    std::vector<double> rates(static_cast<std::size_t>(n) * static_cast<std::size_t>(n), 0.0);
+    std::vector<double> pop(static_cast<std::size_t>(n), 0.0);
+    for (int i = 0; i < n * n; ++i) {
+        rates[static_cast<std::size_t>(i)] = radiative_rates[static_cast<std::size_t>(i)];
+    }
+    const double sqrtT = std::sqrt(std::max(temperature, 1.0e-300));
+    for (int tr = 0; tr < n_trans; ++tr) {
+        int lower = level1[tr];
+        int upper = level2[tr];
+        if (lower == upper) continue;
+        if (lower > upper) std::swap(lower, upper);
+        if (lower < 1 || upper < 1 || lower > n || upper > n) continue;
+        const double ups = ct_interp_strength_logt(temperatures, strengths, n_temp, tr, temperature);
+        if (!(ups > 0.0) || !std::isfinite(ups)) continue;
+        const int li = lower - 1;
+        const int ui = upper - 1;
+        const double gl = std::max(level_g[li], 1.0e-300);
+        const double gu = std::max(level_g[ui], 1.0e-300);
+        const double de_cm = std::max(level_energy_cm[ui] - level_energy_cm[li], 0.0);
+        const double de_over_k = CM_TO_K_CPP * de_cm;
+        const double boltz = (de_over_k > 0.0) ? std::exp(-de_over_k / temperature) : 1.0;
+        const double q_lu = COLL_COEFF_CPP * ups / (gl * sqrtT) * boltz;
+        const double q_ul = COLL_COEFF_CPP * ups / (gu * sqrtT);
+        rates[static_cast<std::size_t>(li) * n + ui] += density * q_lu;
+        rates[static_cast<std::size_t>(ui) * n + li] += density * q_ul;
+    }
+    const int status = ct_solve_populations_from_rates(n, rates.data(), pop.data());
+    if (status_out != nullptr) *status_out = status;
+    if (status != 0) return std::numeric_limits<double>::quiet_NaN();
+    double line_power = 0.0;
+    for (int i = 0; i < n; ++i) {
+        line_power += pop[static_cast<std::size_t>(i)] * line_coeff[static_cast<std::size_t>(i)];
+    }
+    if (!(line_power > 0.0) || !std::isfinite(line_power)) {
+        if (status_out != nullptr) *status_out = 4;
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    return line_power / density;
+}
+
+int ct_solve_abundance(
+    int nlevel,
+    int n_trans,
+    int n_temp,
+    const double* radiative_rates,
+    const double* level_g,
+    const double* level_energy_cm,
+    const int* level1,
+    const int* level2,
+    const double* temperatures,
+    const double* strengths,
+    const double* line_coeff,
+    double temperature,
+    double density,
+    double line_hbeta_ratio,
+    double hbeta_emissivity,
+    double* out_abundance,
+    double* out_line_emissivity
+) {
+    if (nlevel <= 0 || n_trans < 0 || n_temp <= 0 || radiative_rates == nullptr ||
+        level_g == nullptr || level_energy_cm == nullptr || level1 == nullptr || level2 == nullptr ||
+        temperatures == nullptr || strengths == nullptr || line_coeff == nullptr ||
+        out_abundance == nullptr || out_line_emissivity == nullptr ||
+        !(temperature > 0.0) || !(density > 0.0) || !(hbeta_emissivity > 0.0) ||
+        !std::isfinite(line_hbeta_ratio) || !std::isfinite(hbeta_emissivity)) {
+        return 1;
+    }
+    int status = 0;
+    const double j_line = ct_eval_temperature_emissivity(
+        nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm,
+        level1, level2, temperatures, strengths, line_coeff, temperature, density, &status
+    );
+    if (status != 0 || !(j_line > 0.0) || !std::isfinite(j_line)) {
+        return 2;
+    }
+    *out_line_emissivity = j_line;
+    *out_abundance = line_hbeta_ratio * hbeta_emissivity / j_line;
+    if (!std::isfinite(*out_abundance)) {
+        return 3;
+    }
+    return 0;
+}
+
 int ct_solve_temperature_equib(
     int nlevel,
     int n_trans,

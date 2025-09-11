@@ -753,6 +753,50 @@ def _solve_density_mc_compiled(
 
 
 
+def _solve_abundance_compiled(
+    *,
+    backend: str,
+    temperature: float,
+    density: float,
+    atomic_levels: str | Sequence[int],
+    line_hbeta_ratio: float,
+    hbeta_emissivity: float,
+    elj_data: dict[str, Any],
+    omij_data: dict[str, Any],
+    aij_data: dict[str, Any],
+    nlevels: int | None,
+):
+    """Solve one CEL abundance with a compiled scalar abundance backend."""
+
+    n = int(nlevels or np.asarray(aij_data["aij"]).shape[0])
+    radiative = _radiative_rate_matrix(aij_data, nlevels=n)
+    line_coeff = _line_weight_vector(atomic_levels, elj_data, aij_data, nlevels=n)
+    level_g = np.asarray(elj_data["g"], dtype=float)[:n]
+    level_energy = np.asarray(elj_data["ej"], dtype=float)[:n]
+    level1 = np.asarray(omij_data.get("level1", []), dtype=np.int32)
+    level2 = np.asarray(omij_data.get("level2", []), dtype=np.int32)
+    temperatures = np.asarray(omij_data.get("temperature", []), dtype=float)
+    strengths = np.asarray(omij_data.get("strength", []), dtype=float)
+    if level1.size == 0 or level2.size == 0 or temperatures.size == 0 or strengths.size == 0:
+        raise RuntimeError("compiled abundance solver requires tabulated collision strengths")
+    mask = (level1 >= 1) & (level1 <= n) & (level2 >= 1) & (level2 <= n)
+    mod = __import__(f"chianti_tools.{backend}_backend", fromlist=["solve_abundance"])
+    return mod.solve_abundance(
+        radiative,
+        level_g,
+        level_energy,
+        np.ascontiguousarray(level1[mask], dtype=np.int32),
+        np.ascontiguousarray(level2[mask], dtype=np.int32),
+        temperatures,
+        np.ascontiguousarray(strengths[mask, :], dtype=float),
+        line_coeff,
+        float(temperature),
+        float(density),
+        float(line_hbeta_ratio),
+        float(hbeta_emissivity),
+    )
+
+
 def _solve_cross_temden_mc_compiled(
     *,
     backend: str,
@@ -1654,6 +1698,7 @@ def calc_abundance(
     random_seed: int | None = None,
     keep_samples: bool = True,
     clip_positive_fluxes: bool = True,
+    pop_solver: str | None = None,
     return_info: bool = False,
 ) -> float | DiagnosticResult | dict[str, Any]:
     """Estimate ionic abundance relative to H+ from a CEL/H-beta ratio.
@@ -1729,6 +1774,7 @@ def calc_abundance(
                     root=root,
                     rc_root=rc_root,
                     error_method=None,
+                    pop_solver=pop_solver,
                     return_info=False,
                 )
             except Exception:
@@ -1758,15 +1804,44 @@ def calc_abundance(
     line_flux_value = _parse_flux_spec(line_flux)[0]
     hbeta_flux_value = _parse_flux_spec(hbeta_flux)[0]
 
-    j_line = calc_emissivity(temperature=temperature_value, density=density_value, atomic_levels=atomic_levels,
-                             elj_data=elj_data, omij_data=omij_data, aij_data=aij_data, nlevels=nlevels)
     j_hb = hbeta_emissivity_from_sh95(h_i_aeff_data, temperature_value, density_value, hbeta_column=hbeta_column)
     if not np.isfinite(j_hb) or j_hb <= 0:
         raise ValueError("A valid H-beta emissivity coefficient is required for abundance calculation.")
     ratio = float(line_flux_value) / float(hbeta_flux_value)
-    value = float(ratio * j_hb / j_line) if j_line > 0 else np.nan
+    backend = None if pop_solver is None else str(pop_solver).lower()
+    if backend in {"cpp", "c++", "cpp_fast"}:
+        value, j_line = _solve_abundance_compiled(
+            backend="cpp",
+            temperature=temperature_value,
+            density=density_value,
+            atomic_levels=atomic_levels,
+            line_hbeta_ratio=ratio,
+            hbeta_emissivity=j_hb,
+            elj_data=elj_data,
+            omij_data=omij_data,
+            aij_data=aij_data,
+            nlevels=nlevels,
+        )
+    elif backend in {"f90", "fortran", "fortran90", "f90_fast"}:
+        value, j_line = _solve_abundance_compiled(
+            backend="f90",
+            temperature=temperature_value,
+            density=density_value,
+            atomic_levels=atomic_levels,
+            line_hbeta_ratio=ratio,
+            hbeta_emissivity=j_hb,
+            elj_data=elj_data,
+            omij_data=omij_data,
+            aij_data=aij_data,
+            nlevels=nlevels,
+        )
+    else:
+        j_line = calc_emissivity(temperature=temperature_value, density=density_value, atomic_levels=atomic_levels,
+                                 elj_data=elj_data, omij_data=omij_data, aij_data=aij_data, nlevels=nlevels,
+                                 pop_solver=pop_solver)
+        value = float(ratio * j_hb / j_line) if j_line > 0 else np.nan
     if return_info:
-        return {"value": value, "atomic_levels": atomic_levels, "matches": match_info or [], "j_line": j_line, "j_hbeta": j_hb}
+        return {"value": value, "atomic_levels": atomic_levels, "matches": match_info or [], "j_line": j_line, "j_hbeta": j_hb, "pop_solver": pop_solver or "numpy"}
     return value
 
 

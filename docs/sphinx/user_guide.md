@@ -906,6 +906,14 @@ abund_o3 = ct.calc_abundance(
 )
 ```
 
+
+The first compiled CEL abundance scalar backends are also available.  Use
+``pop_solver="cpp"`` or ``pop_solver="f90"`` in ``ct.calc_abundance`` or
+``obs.calc_cel_ionic_abundance_from_table`` to evaluate one CEL abundance with
+the C++ or Fortran population/abundance backend.  The current MC abundance path
+can call these scalar compiled backends inside its Python MC loop; dedicated
+compiled MC-loop symbols are planned as the next speedup step.
+
 For observational tables, use ``chianti_tools.obs.calc_cel_ionic_abundance_from_table``
 to select the line and convert lower/upper percent intensity errors into an MC
 line-flux specification.
