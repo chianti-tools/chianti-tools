@@ -2245,7 +2245,7 @@ abund_n2_orl = rc.calc_abund_n_ii_rl(
 )
 \end{lstlisting}
 
-The SSB17 O II implementation reads \texttt{rc\_o\_iii\_SSB17/OIIlines\_ABC} directly and follows the temperature/density-grid interpolation used by the AtomNeb/proEQUIB workflow. The FSL13 N II implementation reads \texttt{rc\_n\_iii\_FSL13/table3.dat}--\texttt{table6.dat} directly.
+By default, the SSB17 O II implementation reads the compact \texttt{rc\_o\_iii\_SSB17/OIIlines\_ABC\_ORL\_b} Case-B optical cache for speed. This cache is built from the full \texttt{OIIlines\_ABC} table by \texttt{download\_rc\_oii()} or \texttt{build\_o\_ii\_ssb17\_orl\_b\_cache()}. Use \texttt{o\_ii\_source="SSB17\_full"} to force the full table. The interpolation follows the AtomNeb/proEQUIB temperature/density-grid workflow. The FSL13 N II implementation reads \texttt{rc\_n\_iii\_FSL13/table3.dat}--\texttt{table6.dat} directly.
 
 
 \subsection{AtomNeb-compatible N II/O II ORL readers}\label{atomneb-compatible-nii-oii-orl-readers}
@@ -2272,12 +2272,43 @@ These wrappers return dictionaries with AtomNeb-like keys such as
 \texttt{read\_n\_ii\_fsl13\_data()} functions return the full internal
 \texttt{chianti-tools} records.
 
+
+\subsection{AtomNeb/proEQUIB O II/N II ORL abundance benchmark}\label{atomneb-proequib-oii-nii-orl-abundance-benchmark}
+
+For abundance-level validation, \texttt{examples/benchmark\_atomneb\_orl\_abundances.py}
+compares the \texttt{chianti-tools} O II SSB17 and N II FSL13 ORL abundance
+helpers against AtomNeb-py FITS data evaluated with a small proEQUIB-compatible
+Python helper. The default benchmark uses O II 4649.13 \AA{} with
+\texttt{I(lambda)=1.20} and N II 5679.56 \AA{} with \texttt{I(lambda)=0.35},
+both on the usual \texttt{Hbeta=100} intensity scale, at \texttt{Te=10000 K}
+and \texttt{ne=5000 cm$^{-3}$}.
+
+\begin{lstlisting}[language=bash]
+python examples/benchmark_atomneb_orl_abundances.py \
+    --base-dir /path/to/AtomNeb-py/atomneb
+# or
+ATOMNEB_BASE_DIR=/path/to/AtomNeb-py/atomneb \
+    python examples/benchmark_atomneb_orl_abundances.py
+\end{lstlisting}
+
+The reference side reads \texttt{rc\_o\_iii\_SSB17\_orl\_case\_b.fits} and
+\texttt{rc\_n\_iii\_FSL13.fits} with AtomNeb-py, then evaluates the
+proEQUIB-style \texttt{recomb\_o\_ii\_new} and \texttt{recomb\_n\_ii\_new}
+equations. The \texttt{chianti-tools} side calls
+\texttt{rc.calc\_abund\_o\_ii\_rl(..., o\_ii\_source="SSB17")} and
+\texttt{rc.calc\_abund\_n\_ii\_rl(..., n\_ii\_source="FSL13")}. Use
+\texttt{--rtol}, \texttt{--atol}, or \texttt{--no-check} to control the
+comparison check. This benchmark complements
+\texttt{benchmark\_atomneb\_oii\_nii.py}, which validates reader wavelength and
+selected-line-count compatibility.
+
 \paragraph{SSB17 fast O II cache.}
 The optional Storey et al. (2017) O II workflow can use the compact
-	exttt{OIIlines\_ABC\_ORL\_b} cache.  The default 	exttt{SSB17}
-source uses this fast Case-B optical cache when available.  Use
-	exttt{o\_ii\_source="SSB17\_full"} to force the full
-	exttt{OIIlines\_ABC} table.  The cache can be rebuilt with
-	exttt{build\_o\_ii\_ssb17\_orl\_b\_cache()}.
+\texttt{OIIlines\_ABC\_ORL\_b} cache. The default \texttt{SSB17}
+source uses this fast Case-B optical cache when available. Use
+\texttt{o\_ii\_source="SSB17\_full"} to force the full
+\texttt{OIIlines\_ABC} table. The cache can be rebuilt with
+\texttt{build\_o\_ii\_ssb17\_orl\_b\_cache()}.
+
 
 \end{document}

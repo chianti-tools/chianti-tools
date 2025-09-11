@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.15 — 2025-09-10
+
+- Added `examples/proequib_orl_helpers.py`, a lightweight Python translation of the proEQUIB IDL O II and N II ORL abundance routines for benchmark use.
+- Added `examples/benchmark_atomneb_orl_abundances.py` to compare `rc.calc_abund_o_ii_rl(..., o_ii_source="SSB17")` and `rc.calc_abund_n_ii_rl(..., n_ii_source="FSL13")` against AtomNeb-py FITS data evaluated through the proEQUIB-compatible helper.
+- The new benchmark accepts `--base-dir` or `ATOMNEB_BASE_DIR`/`ATOMNEB_PY_BASE_DIR`/`PYEQUIB_ATOMNEB_BASE_DIR`, avoids personal machine paths, and reports absolute/relative abundance differences for O II 4649.13 A and N II 5679.56 A by default.
+- Updated the examples README, Markdown user guides, Sphinx user guide, and LaTeX user guide to document the new AtomNeb/proEQUIB abundance benchmark.
+
+
 ## v0.2.14 — 2025-09-09
 
 - Added compact Storey et al. (2017) O II SSB17 Case-B optical cache support via ``OIIlines_ABC_ORL_b``.

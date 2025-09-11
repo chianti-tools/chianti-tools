@@ -114,6 +114,12 @@ python examples/benchmark_pyneb.py
 # pyEQUIB/AtomNeb.
 python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
 
+# AtomNeb-py O II/N II recombination-line readers.
+python examples/benchmark_atomneb_oii_nii.py --base-dir /path/to/AtomNeb-py/atomneb
+
+# AtomNeb-py/proEQUIB O II/N II ORL abundance calculations.
+python examples/benchmark_atomneb_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
+
 # AtomDB/APEC.
 export ATOMDB=/path/to/atomdb
 python examples/benchmark_atomdb.py
@@ -193,7 +199,25 @@ This example propagates line-intensity, H-beta, temperature, and density uncerta
 
 ### AtomNeb-compatible N II/O II ORL readers
 
-For direct comparisons with AtomNeb-py, `chianti-tools` provides AtomNeb-style reader wrappers for the FSL13 N II and SSB17 O II recombination datasets:
+For direct comparisons with AtomNeb-py, `chianti-tools` provides `examples/benchmark_atomneb_oii_nii.py`.  Run it with the AtomNeb-py directory that contains `atomic-data-rc`, or set `ATOMNEB_BASE_DIR`, `ATOMNEB_PY_BASE_DIR`, or `PYEQUIB_ATOMNEB_BASE_DIR`:
+
+```bash
+python examples/benchmark_atomneb_oii_nii.py --base-dir /path/to/AtomNeb-py/atomneb
+# or
+ATOMNEB_BASE_DIR=/path/to/AtomNeb-py/atomneb python examples/benchmark_atomneb_oii_nii.py
+```
+
+The default benchmark checks the O II SSB17 Case-B optical reader over 5320--5330 Å and the N II FSL13 reader over 4400--7100 Å, comparing selected-line counts and wavelength ordering against AtomNeb-py FITS products.
+
+For abundance-level validation, run `examples/benchmark_atomneb_orl_abundances.py`.  It reads the AtomNeb-py O II SSB17 and N II FSL13 FITS files, evaluates the proEQUIB-compatible `recomb_o_ii_new` and `recomb_n_ii_new` helper equations, and compares those reference abundances with `rc.calc_abund_o_ii_rl(..., o_ii_source="SSB17")` and `rc.calc_abund_n_ii_rl(..., n_ii_source="FSL13")`:
+
+```bash
+python examples/benchmark_atomneb_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
+```
+
+The default abundance test uses O II 4649.13 Å with `I(λ)=1.20` and N II 5679.56 Å with `I(λ)=0.35`, both relative to `Hβ=100`, at `T_e=10000 K` and `n_e=5000 cm^-3`.
+
+`chianti-tools` also provides AtomNeb-style reader wrappers for the FSL13 N II and SSB17 O II recombination datasets:
 
 ```python
 from chianti_tools import rc

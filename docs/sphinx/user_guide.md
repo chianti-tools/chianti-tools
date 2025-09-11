@@ -1711,3 +1711,39 @@ nii = rc.read_aeff_n_ii_fsl13(
 ```
 
 These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, and `trans`, while the lower-level `read_o_ii_ssb17_data()` and `read_n_ii_fsl13_data()` functions return the full internal `chianti-tools` records.
+
+### AtomNeb/proEQUIB O II/N II ORL abundance benchmark
+
+For abundance-level validation, `examples/benchmark_atomneb_orl_abundances.py` compares the chianti-tools O II SSB17 and N II FSL13 ORL abundance helpers against AtomNeb-py FITS data evaluated with a small proEQUIB-compatible Python helper.  The default benchmark uses O II 4649.13 Å with `I(λ)=1.20` and N II 5679.56 Å with `I(λ)=0.35`, both on the usual `Hβ=100` intensity scale, at `T_e=10000 K` and `n_e=5000 cm^-3`.
+
+Run it with the AtomNeb-py directory that contains `atomic-data-rc`, or set one of the supported environment variables:
+
+```bash
+python examples/benchmark_atomneb_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
+# or
+ATOMNEB_BASE_DIR=/path/to/AtomNeb-py/atomneb python examples/benchmark_atomneb_orl_abundances.py
+```
+
+The reference side reads `rc_o_iii_SSB17_orl_case_b.fits` and `rc_n_iii_FSL13.fits` with AtomNeb-py, then evaluates the attached proEQUIB-style `recomb_o_ii_new` and `recomb_n_ii_new` equations.  The chianti-tools side calls:
+
+```python
+from chianti_tools import rc
+
+abund_o2_orl = rc.calc_abund_o_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=4649.13,
+    line_flux=1.20,
+    o_ii_source="SSB17",
+)
+
+abund_n2_orl = rc.calc_abund_n_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=5679.56,
+    line_flux=0.35,
+    n_ii_source="FSL13",
+)
+```
+
+Use `--rtol`, `--atol`, or `--no-check` to control the comparison check.  This benchmark complements `benchmark_atomneb_oii_nii.py`: the older example validates reader wavelength/count compatibility, while the abundance benchmark validates the full emissivity-to-abundance calculation.
