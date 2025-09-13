@@ -1,5 +1,5 @@
 FC = gfortran
-FFLAGS ?= -O3 -fPIC
+FFLAGS ?= -O3 -fPIC -ffree-line-length-none
 LIB = libctpop_f90.so
 SRC = ct_populations.f90
 

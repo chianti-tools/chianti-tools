@@ -4,6 +4,8 @@ This optional backend builds `libctpop_f90.so`, a small Fortran90 shared library
 for testing EQUIB-style statistical-equilibrium population and diagnostic loops
 through `ctypes`.
 
+The default build flags include `-ffree-line-length-none` so long interface declarations compile reliably with gfortran.
+
 Build with either:
 
 ```bash

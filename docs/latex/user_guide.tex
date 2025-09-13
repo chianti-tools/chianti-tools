@@ -2322,4 +2322,9 @@ source uses this fast Case-B optical cache when available. Use
 \texttt{build\_o\_ii\_ssb17\_orl\_b\_cache()}.
 
 
+
+\subsection{Scalar CEL abundance-solver benchmark}
+
+The example \texttt{examples/benchmark\_abundance\_solvers.py} compares scalar CEL ionic abundances computed with the reference NumPy path and the optional compiled abundance backends using \texttt{pop\_solver="cpp"} and \texttt{pop\_solver="f90"}. Build the optional libraries first with \texttt{make} in \texttt{src/chianti\_tools/cpp} and \texttt{src/chianti\_tools/f90}. The Fortran backend now uses \texttt{-ffree-line-length-none} by default to avoid line-length failures in long interface declarations. Dedicated compiled abundance Monte Carlo loops remain a later speedup stage.
+
 \end{document}

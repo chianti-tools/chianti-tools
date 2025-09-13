@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.18 — 2025-09-12
+
+- Added `-ffree-line-length-none` to the default Fortran backend build flags in `src/chianti_tools/f90/Makefile` and `build_lib.sh`, so long generated/interface lines compile reliably with gfortran.
+- Added `examples/benchmark_abundance_solvers.py` to compare scalar CEL abundance calculations from `pop_solver="numpy"`, `pop_solver="cpp"`, and `pop_solver="f90"`.
+- Documented the scalar abundance-solver benchmark in the examples README and user guides. Dedicated compiled abundance-Monte-Carlo loops remain the next planned step.
+
+
 ## v0.2.17 — 2025-09-11
 
 - Added first-stage compiled CEL abundance scalar backends.
