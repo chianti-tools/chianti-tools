@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.19 — 2025-09-13
+
+- Updated `examples/benchmark_abundance_solvers.py` to print solver results in a table.
+- The benchmark now reports abundance, line emissivity (`j_line`), and Hβ emissivity (`j_Hbeta`) for NumPy, C++, and Fortran side by side.
+- Kept the scalar CEL abundance backend comparisons and speedup diagnostics unchanged.
+
+
 ## v0.2.18 — 2025-09-12
 
 - Added `-ffree-line-length-none` to the default Fortran backend build flags in `src/chianti_tools/f90/Makefile` and `build_lib.sh`, so long generated/interface lines compile reliably with gfortran.

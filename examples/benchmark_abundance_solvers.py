@@ -28,14 +28,12 @@ import chianti_tools as ct
 from chianti_tools import cpp_backend, f90_backend
 
 
-def time_call(label: str, func, repeat: int = 5) -> tuple[Any, float]:
+def time_call(func, repeat: int = 5) -> tuple[Any, float]:
     t0 = time.perf_counter()
     last = None
     for _ in range(repeat):
         last = func()
     dt = time.perf_counter() - t0
-    value = last["value"] if isinstance(last, dict) else last
-    print(f"{label:<18} time={dt / repeat:9.5f} s  abundance={float(value):.10e}")
     return last, dt / repeat
 
 
@@ -47,6 +45,28 @@ def _j_line(result: Any) -> float:
     if not isinstance(result, dict):
         return float("nan")
     return float(result.get("j_line", np.nan))
+
+
+def _j_hbeta(result: Any) -> float:
+    if not isinstance(result, dict):
+        return float("nan")
+    return float(result.get("j_hbeta", np.nan))
+
+
+def print_solver_table(rows: list[tuple[str, Any, float]]) -> None:
+    print("Solver results")
+    print("--------------")
+    print(f"{'solver':<10} {'time/call (s)':>14} {'abundance':>20} {'j_line':>20} {'j_Hbeta':>20}")
+    print("-" * 90)
+    for label, result, elapsed in rows:
+        print(
+            f"{label:<10} "
+            f"{elapsed:14.5f} "
+            f"{_value(result):20.10e} "
+            f"{_j_line(result):20.10e} "
+            f"{_j_hbeta(result):20.10e}"
+        )
+    print()
 
 
 def main() -> int:
@@ -90,8 +110,10 @@ def main() -> int:
             return_info=True,
         )
 
+    rows: list[tuple[str, Any, float]] = []
     try:
-        np_result, np_time = time_call("numpy", lambda: run("numpy"), repeat=args.repeat)
+        np_result, np_time = time_call(lambda: run("numpy"), repeat=args.repeat)
+        rows.append(("numpy", np_result, np_time))
     except Exception as exc:
         print(f"Could not run NumPy abundance backend: {exc}")
         print("This example needs CHIANTI data for the selected ion. Configure a data root or run ct.download_chianti(...).")
@@ -104,7 +126,8 @@ def main() -> int:
         print("Build it with: cd src/chianti_tools/cpp && make")
     else:
         try:
-            cpp_result, cpp_time = time_call("cpp", lambda: run("cpp"), repeat=args.repeat)
+            cpp_result, cpp_time = time_call(lambda: run("cpp"), repeat=args.repeat)
+            rows.append(("cpp", cpp_result, cpp_time))
         except Exception as exc:
             print(f"Could not run C++ abundance backend: {exc}")
 
@@ -115,17 +138,19 @@ def main() -> int:
         print("Build it with: cd src/chianti_tools/f90 && make")
     else:
         try:
-            f90_result, f90_time = time_call("f90", lambda: run("f90"), repeat=args.repeat)
+            f90_result, f90_time = time_call(lambda: run("f90"), repeat=args.repeat)
+            rows.append(("f90", f90_result, f90_time))
         except Exception as exc:
             print(f"Could not run Fortran abundance backend: {exc}")
 
     print()
+    print_solver_table(rows)
     print("Reference details")
     print("-----------------")
     print(f"matched levels : {np_result.get('atomic_levels') if isinstance(np_result, dict) else 'n/a'}")
-    print(f"j_line numpy   : {_j_line(np_result):.10e}")
-    if isinstance(np_result, dict):
-        print(f"j_Hbeta        : {float(np_result.get('j_hbeta', np.nan)):.10e}")
+    print(f"numpy abundance: {_value(np_result):.10e}")
+    print(f"numpy j_line   : {_j_line(np_result):.10e}")
+    print(f"numpy j_Hbeta  : {_j_hbeta(np_result):.10e}")
     print()
 
     failed = False
