@@ -206,7 +206,7 @@ python examples/cel_abundance_monte_carlo.py
 
 This example propagates line-intensity, H-beta, temperature, and density uncertainties into a CEL ionic abundance using `ct.calc_abundance(..., error_method="mc")`.
 
-The scalar CEL abundance path also accepts `pop_solver="cpp"` or `pop_solver="f90"` for testing the first-stage compiled abundance backends before the future compiled MC-loop implementation.
+The scalar CEL abundance path also accepts `pop_solver="cpp"` or `pop_solver="f90"` for testing the first-stage compiled abundance backends. For abundance MC, keep backend selection under `pop_solver` rather than `diag_solver`: `pop_solver="cpp_fast"` and `pop_solver="f90_fast"` are reserved for the dedicated compiled MC-loop backends, matching the diagnostic solver naming style.
 
 ### AtomNeb-compatible N II/O II ORL readers
 

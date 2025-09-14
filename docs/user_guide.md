@@ -903,16 +903,25 @@ abund_o3 = ct.calc_abundance(
     sample_distribution="uniform",
     ci=90,
     level_num=5,
+    pop_solver="cpp_fast",
 )
 ```
 
 
-The first compiled CEL abundance scalar backends are also available.  Use
-``pop_solver="cpp"`` or ``pop_solver="f90"`` in ``ct.calc_abundance`` or
-``obs.calc_cel_ionic_abundance_from_table`` to evaluate one CEL abundance with
-the C++ or Fortran population/abundance backend.  The current MC abundance path
-can call these scalar compiled backends inside its Python MC loop; dedicated
-compiled MC-loop symbols are planned as the next speedup step.
+For abundances, backend selection belongs to `pop_solver`, not `diag_solver`.  `diag_solver` is reserved for diagnostic inversions such as `calc_temperature`, `calc_density`, and `calc_cross_temden`.  The abundance solver names are:
+
+```text
+pop_solver="numpy"     Python/NumPy scalar abundance/emissivity path
+pop_solver="cpp"       C++ scalar abundance backend
+pop_solver="f90"       Fortran scalar abundance backend
+pop_solver="cpp_fast"  C++ abundance MC loop, once added and validated
+pop_solver="f90_fast"  Fortran abundance MC loop, once added and validated
+pop_solver="auto"      choose the best available backend
+```
+
+Once the compiled abundance MC-loop benchmark passes, MC abundance calculations should default to `pop_solver="cpp_fast"` when it is available, falling back to `f90_fast`, scalar compiled backends, or NumPy as needed.
+
+The first compiled CEL abundance scalar backends are available now through `pop_solver="cpp"` and `pop_solver="f90"`. The `cpp_fast` and `f90_fast` names are reserved for the dedicated compiled abundance MC-loop symbols, matching the existing style used by the diagnostic MC solvers.
 
 For observational tables, use ``chianti_tools.obs.calc_cel_ionic_abundance_from_table``
 to select the line and convert lower/upper percent intensity errors into an MC

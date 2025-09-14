@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.20 — 2025-09-14
+
+- Documented the final CEL abundance solver naming convention: `pop_solver` controls abundance/emissivity backends, while `diag_solver` remains reserved for diagnostic inversion routines.
+- Added the recommended MC abundance API example with `pop_solver="cpp_fast"` as the future production setting once compiled abundance MC loops pass validation.
+- Documented scalar abundance backends (`numpy`, `cpp`, `f90`), planned compiled MC-loop backends (`cpp_fast`, `f90_fast`), and `auto` backend selection behavior.
+
+
 ## v0.2.19 — 2025-09-13
 
 - Updated `examples/benchmark_abundance_solvers.py` to print solver results in a table.

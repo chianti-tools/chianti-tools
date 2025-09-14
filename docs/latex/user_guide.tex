@@ -1157,6 +1157,7 @@ abund_o3 = ct.calc_abundance(
     sample_distribution="uniform",
     ci=90,
     level_num=5,
+    pop_solver="cpp_fast",
 )
 
 abund_o3_table = obs.calc_cel_ionic_abundance_from_table(
@@ -1172,14 +1173,28 @@ abund_o3_table = obs.calc_cel_ionic_abundance_from_table(
 )
 \end{lstlisting}
 
-The first compiled CEL abundance scalar backends are also available. Use
-	exttt{pop	extunderscore solver="cpp"} or 	exttt{pop	extunderscore solver="f90"}
-in 	exttt{ct.calc	extunderscore abundance} or
-	exttt{obs.calc	extunderscore cel	extunderscore ionic	extunderscore abundance	extunderscore from	extunderscore table}
-to evaluate one CEL abundance with the C++ or Fortran population/abundance
-backend. The current MC abundance path can call these scalar compiled backends
-inside its Python MC loop; dedicated compiled MC-loop symbols are planned as the
-next speedup step.
+For abundances, backend selection belongs to \texttt{pop\textunderscore solver}, not
+\texttt{diag\textunderscore solver}.  \texttt{diag\textunderscore solver} is reserved for diagnostic
+inversions such as \texttt{calc\textunderscore temperature}, \texttt{calc\textunderscore density}, and
+\texttt{calc\textunderscore cross\textunderscore temden}.  The abundance solver names are:
+
+\begin{verbatim}
+pop_solver="numpy"     Python/NumPy scalar abundance/emissivity path
+pop_solver="cpp"       C++ scalar abundance backend
+pop_solver="f90"       Fortran scalar abundance backend
+pop_solver="cpp_fast"  C++ abundance MC loop, once added and validated
+pop_solver="f90_fast"  Fortran abundance MC loop, once added and validated
+pop_solver="auto"      choose the best available backend
+\end{verbatim}
+
+Once the compiled abundance MC-loop benchmark passes, MC abundance calculations
+should default to \texttt{pop\textunderscore solver="cpp\textunderscore fast"} when it is available, falling
+back to \texttt{f90\textunderscore fast}, scalar compiled backends, or NumPy as needed.  The
+first compiled CEL abundance scalar backends are available now through
+\texttt{pop\textunderscore solver="cpp"} and \texttt{pop\textunderscore solver="f90"}.  The
+\texttt{cpp\textunderscore fast} and \texttt{f90\textunderscore fast} names are reserved for the dedicated
+compiled abundance MC-loop symbols, matching the existing style used by the
+diagnostic MC solvers.
 
 \subsection{RL ionic abundances}\label{rl-ionic-abundances}
 
