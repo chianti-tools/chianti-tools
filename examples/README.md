@@ -57,6 +57,12 @@ python examples/pb6_mcmc_cel_ionic_abundances.py /path/to/table4.dat /path/to/ta
 
 `benchmark_abundance_solvers.py` compares the scalar CEL abundance path for `pop_solver="numpy"`, `pop_solver="cpp"`, and `pop_solver="f90"`. It is intended to validate the first-stage compiled abundance backends before dedicated compiled abundance-Monte-Carlo loops are added.
 
+```bash
+python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
+```
+
+`benchmark_abundance_monte_carlo_solvers.py` extends the scalar abundance benchmark to `error_method="mc"` and compares `pop_solver="numpy"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"`.  It is intended to time the current scalar-backend-in-a-Python-loop behavior and to provide the validation harness for future compiled abundance-Monte-Carlo loop symbols (`ct_solve_abundance_mc` and `ct_f90_solve_abundance_mc`).
+
 `diagnostic_monte_carlo.py` demonstrates line-flux-level Monte Carlo uncertainty propagation for Te and Ne diagnostics.
 
 `benchmark_diagnostic_monte_carlo.py` compares single Te/Ne Monte Carlo diagnostics with `diag_solver="equib"`, `diag_solver="cpp_fast"`, and `diag_solver="f90_fast"` where the optional shared libraries are available. `benchmark_cross_temden_monte_carlo.py` does the same for coupled cross Te--ne diagnostics.

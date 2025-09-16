@@ -1777,3 +1777,11 @@ Use `--rtol`, `--atol`, or `--no-check` to control the comparison check.  This b
 ### Scalar CEL abundance-solver benchmark
 
 `examples/benchmark_abundance_solvers.py` compares the reference NumPy scalar CEL abundance path with the optional C++ and Fortran scalar abundance backends using `pop_solver="cpp"` and `pop_solver="f90"`. Build the optional libraries first with `make` in `src/chianti_tools/cpp` and `src/chianti_tools/f90`. The Fortran backend now builds with `-ffree-line-length-none` by default.
+
+A second timing example exercises the same abundance calculation in Monte Carlo mode:
+
+```bash
+python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
+```
+
+This example calls `ct.calc_abundance(..., error_method="mc")` with `pop_solver="numpy"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"`.  The abundance API does not use `diag_solver`; `diag_solver` is reserved for diagnostic inversions such as `calc_temperature`, `calc_density`, and `calc_cross_temden`.  For abundance work, `pop_solver="cpp"` and `pop_solver="f90"` select the scalar compiled abundance backends.  The `cpp_fast` and `f90_fast` names are reserved for dedicated compiled abundance-Monte-Carlo loop backends once `ct_solve_abundance_mc` and `ct_f90_solve_abundance_mc` are added and validated.

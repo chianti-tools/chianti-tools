@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.2.21 — 2025-09-15
+
+- Added `examples/benchmark_abundance_monte_carlo_solvers.py` to benchmark CEL abundance Monte Carlo propagation with `pop_solver="numpy"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"`.
+- Documented that abundance Monte Carlo uses `pop_solver`, not `diag_solver`; `cpp_fast`/`f90_fast` are reserved for dedicated compiled abundance-MC loop backends once the corresponding symbols are added and validated.
+
+
 ## v0.2.20 — 2025-09-14
 
 - Documented the final CEL abundance solver naming convention: `pop_solver` controls abundance/emissivity backends, while `diag_solver` remains reserved for diagnostic inversion routines.

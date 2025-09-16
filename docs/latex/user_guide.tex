@@ -2343,3 +2343,12 @@ source uses this fast Case-B optical cache when available. Use
 The example \texttt{examples/benchmark\_abundance\_solvers.py} compares scalar CEL ionic abundances computed with the reference NumPy path and the optional compiled abundance backends using \texttt{pop\_solver="cpp"} and \texttt{pop\_solver="f90"}. Build the optional libraries first with \texttt{make} in \texttt{src/chianti\_tools/cpp} and \texttt{src/chianti\_tools/f90}. The Fortran backend now uses \texttt{-ffree-line-length-none} by default to avoid line-length failures in long interface declarations. Dedicated compiled abundance Monte Carlo loops remain a later speedup stage.
 
 \end{document}
+
+
+A second timing example exercises the same abundance calculation in Monte Carlo mode:
+
+egin{verbatim}
+python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
+\end{verbatim}
+
+This example calls 	exttt{ct.calc\_abundance(..., error\_method="mc")} with 	exttt{pop\_solver="numpy"}, 	exttt{"cpp"}, 	exttt{"f90"}, 	exttt{"cpp\_fast"}, and 	exttt{"f90\_fast"}. The abundance API does not use 	exttt{diag\_solver}; 	exttt{diag\_solver} is reserved for diagnostic inversions such as 	exttt{calc\_temperature}, 	exttt{calc\_density}, and 	exttt{calc\_cross\_temden}. For abundance work, 	exttt{pop\_solver="cpp"} and 	exttt{pop\_solver="f90"} select the scalar compiled abundance backends. The 	exttt{cpp\_fast} and 	exttt{f90\_fast} names are reserved for dedicated compiled abundance-Monte-Carlo loop backends once 	exttt{ct\_solve\_abundance\_mc} and 	exttt{ct\_f90\_solve\_abundance\_mc} are added and validated.
