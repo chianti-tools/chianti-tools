@@ -252,18 +252,56 @@ def _summarize_samples(samples, unit=None, ratio=None, ratio_samples=None, info=
     )
 
 
-def _sample_auxiliary(value, nsample: int, rng: np.random.Generator):
+def _sample_auxiliary(
+    value,
+    nsample: int,
+    rng: np.random.Generator,
+    *,
+    clip_positive: bool = True,
+    sample_distribution: str = "normal",
+):
+    """Draw samples for an auxiliary MC quantity such as Te or ne.
+
+    ``value`` may be a scalar, a :class:`DiagnosticResult`, or the same
+    uncertainty specifications accepted by scalar flux samplers: ``(value,
+    err)``, ``(value, err_minus, err_plus)``, or a mapping with ``value`` and
+    error fields.  DiagnosticResult samples are resampled with replacement so
+    abundance MC can propagate previously computed Te/ne distributions.
+    """
+
     if isinstance(value, DiagnosticResult):
         if value.samples is not None and len(value.samples) > 0:
             arr = np.asarray(value.samples, dtype=float)
             idx = rng.integers(0, len(arr), int(nsample))
-            return arr[idx]
+            out = arr[idx]
+            if clip_positive:
+                tiny = max(abs(float(value.value)), 1.0) * 1e-30
+                out = np.clip(out, tiny, np.inf)
+            return out
         sigma = 0.0
         if value.err_minus is not None and value.err_plus is not None:
             sigma = 0.5 * (abs(float(value.err_minus)) + abs(float(value.err_plus)))
         if sigma > 0.0:
-            return rng.normal(float(value.value), sigma, int(nsample))
+            _, out = _draw_scalar_samples(
+                (float(value.value), sigma),
+                int(nsample),
+                rng,
+                clip_positive=clip_positive,
+                sample_distribution=sample_distribution,
+            )
+            return out
         return np.full(int(nsample), float(value.value), dtype=float)
+
+    if isinstance(value, dict) or isinstance(value, (tuple, list, np.ndarray)):
+        _, out = _draw_scalar_samples(
+            value,
+            int(nsample),
+            rng,
+            clip_positive=clip_positive,
+            sample_distribution=sample_distribution,
+        )
+        return out
+
     return np.full(int(nsample), float(value), dtype=float)
 
 
@@ -1799,8 +1837,20 @@ def calc_abundance(
         nominal_hbeta_flux, hbeta_samples = _draw_scalar_samples(
             hbeta_flux, int(nsample), rng, clip_positive=clip_positive_fluxes, sample_distribution=sample_distribution
         )
-        temperature_samples = _sample_auxiliary(temperature, int(nsample), rng)
-        density_samples = _sample_auxiliary(density, int(nsample), rng)
+        temperature_samples = _sample_auxiliary(
+            temperature,
+            int(nsample),
+            rng,
+            clip_positive=True,
+            sample_distribution=sample_distribution,
+        )
+        density_samples = _sample_auxiliary(
+            density,
+            int(nsample),
+            rng,
+            clip_positive=True,
+            sample_distribution=sample_distribution,
+        )
         backend_name = None if pop_solver is None else str(pop_solver).lower()
         use_fast_backend = backend_name in {"cpp_fast", "f90_fast"}
         if backend_name == "auto":

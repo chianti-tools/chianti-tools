@@ -162,3 +162,31 @@ def test_calc_abundance_mc_cpp_fast_f90_fast_match_numpy(tmp_path):
         assert out.samples is not None
         assert np.allclose(out.samples, ref.samples, rtol=1.0e-12, atol=0.0, equal_nan=True)
         assert np.allclose(out.value, ref.value, rtol=1.0e-12, atol=0.0)
+
+
+def test_calc_abundance_mc_accepts_temperature_density_uncertainty_tuples(tmp_path):
+    root = make_scups_tree(tmp_path)
+    kwargs = dict(
+        ion_or_temperature="o_iii",
+        temperature=(10000.0, 100.0),
+        density=(1000.0, 50.0),
+        line_flux=(100.0, 5.0),
+        hbeta_flux=(100.0, 2.0),
+        wave="883564",
+        h_i_aeff_data=_hbeta_grid(),
+        level_num=3,
+        root=root,
+        error_method="mc",
+        nsample=25,
+        random_seed=17,
+        keep_samples=True,
+    )
+    ref = ct.calc_abundance(**kwargs, pop_solver="numpy")
+    assert isinstance(ref, ct.DiagnosticResult)
+    assert ref.samples is not None
+    assert len(ref.samples) == 25
+    for solver in ("cpp", "f90", "cpp_fast", "f90_fast"):
+        out = ct.calc_abundance(**kwargs, pop_solver=solver)
+        assert isinstance(out, ct.DiagnosticResult)
+        assert out.samples is not None
+        assert np.allclose(out.samples, ref.samples, rtol=1.0e-12, atol=0.0, equal_nan=True)
