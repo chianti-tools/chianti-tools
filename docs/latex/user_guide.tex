@@ -1182,19 +1182,16 @@ inversions such as \texttt{calc\textunderscore temperature}, \texttt{calc\textun
 pop_solver="numpy"     Python/NumPy scalar abundance/emissivity path
 pop_solver="cpp"       C++ scalar abundance backend
 pop_solver="f90"       Fortran scalar abundance backend
-pop_solver="cpp_fast"  C++ abundance MC loop, once added and validated
-pop_solver="f90_fast"  Fortran abundance MC loop, once added and validated
+pop_solver="cpp_fast"  C++ abundance MC loop backend
+pop_solver="f90_fast"  Fortran abundance MC loop backend
 pop_solver="auto"      choose the best available backend
 \end{verbatim}
 
-Once the compiled abundance MC-loop benchmark passes, MC abundance calculations
-should default to \texttt{pop\textunderscore solver="cpp\textunderscore fast"} when it is available, falling
-back to \texttt{f90\textunderscore fast}, scalar compiled backends, or NumPy as needed.  The
-first compiled CEL abundance scalar backends are available now through
-\texttt{pop\textunderscore solver="cpp"} and \texttt{pop\textunderscore solver="f90"}.  The
-\texttt{cpp\textunderscore fast} and \texttt{f90\textunderscore fast} names are reserved for the dedicated
-compiled abundance MC-loop symbols, matching the existing style used by the
-diagnostic MC solvers.
+For MC abundance production, \texttt{pop\textunderscore solver="cpp\textunderscore fast"} uses the
+C++ compiled abundance MC-loop backend when available.  The fallback order for
+\texttt{auto} is C++ fast, Fortran fast, scalar compiled backends, and then NumPy.
+The scalar compiled CEL abundance backends remain available through
+\texttt{pop\textunderscore solver="cpp"} and \texttt{pop\textunderscore solver="f90"}.
 
 \subsection{RL ionic abundances}\label{rl-ionic-abundances}
 
@@ -2351,4 +2348,4 @@ A second timing example exercises the same abundance calculation in Monte Carlo 
 python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
 \end{verbatim}
 
-This example calls 	exttt{ct.calc\_abundance(..., error\_method="mc")} with 	exttt{pop\_solver="numpy"}, 	exttt{"cpp"}, 	exttt{"f90"}, 	exttt{"cpp\_fast"}, and 	exttt{"f90\_fast"}. The abundance API does not use 	exttt{diag\_solver}; 	exttt{diag\_solver} is reserved for diagnostic inversions such as 	exttt{calc\_temperature}, 	exttt{calc\_density}, and 	exttt{calc\_cross\_temden}. For abundance work, 	exttt{pop\_solver="cpp"} and 	exttt{pop\_solver="f90"} select the scalar compiled abundance backends. The 	exttt{cpp\_fast} and 	exttt{f90\_fast} names are reserved for dedicated compiled abundance-Monte-Carlo loop backends once 	exttt{ct\_solve\_abundance\_mc} and 	exttt{ct\_f90\_solve\_abundance\_mc} are added and validated.
+This example calls 	exttt{ct.calc\_abundance(..., error\_method="mc")} with 	exttt{pop\_solver="numpy"}, 	exttt{"cpp"}, 	exttt{"f90"}, 	exttt{"cpp\_fast"}, and 	exttt{"f90\_fast"}. The abundance API does not use 	exttt{diag\_solver}; 	exttt{diag\_solver} is reserved for diagnostic inversions such as 	exttt{calc\_temperature}, 	exttt{calc\_density}, and 	exttt{calc\_cross\_temden}. For abundance work, 	exttt{pop\_solver="cpp"} and 	exttt{pop\_solver="f90"} select the scalar compiled abundance backends. 	exttt{pop\_solver="cpp\_fast"} and 	exttt{pop\_solver="f90\_fast"} select the dedicated compiled abundance-Monte-Carlo loop backends 	exttt{ct\_solve\_abundance\_mc} and 	exttt{ct\_f90\_solve\_abundance\_mc}.

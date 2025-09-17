@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.22 — 2025-09-16
+
+- Added dedicated compiled CEL abundance Monte Carlo loop symbols `ct_solve_abundance_mc` and `ct_f90_solve_abundance_mc`.
+- Wired `pop_solver="cpp_fast"` and `pop_solver="f90_fast"` in `ct.calc_abundance(..., error_method="mc")` to the compiled MC-loop backends.
+- Updated the abundance Monte Carlo benchmark and docs so `cpp_fast`/`f90_fast` are documented as active compiled MC backends rather than reserved names.
+
+
 ## v0.2.21 — 2025-09-15
 
 - Added `examples/benchmark_abundance_monte_carlo_solvers.py` to benchmark CEL abundance Monte Carlo propagation with `pop_solver="numpy"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"`.

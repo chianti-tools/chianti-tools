@@ -135,3 +135,30 @@ def test_obs_calc_cel_ionic_abundance_accepts_pop_solver(tmp_path):
         pop_solver="cpp",
     )
     assert np.isfinite(out)
+
+
+def test_calc_abundance_mc_cpp_fast_f90_fast_match_numpy(tmp_path):
+    root = make_scups_tree(tmp_path)
+    kwargs = dict(
+        ion_or_temperature="o_iii",
+        temperature=ct.DiagnosticResult(value=10000.0, err_minus=100.0, err_plus=100.0, samples=None, unit="K"),
+        density=ct.DiagnosticResult(value=1000.0, err_minus=50.0, err_plus=50.0, samples=None, unit="cm^-3"),
+        line_flux=(100.0, 5.0),
+        hbeta_flux=(100.0, 2.0),
+        wave="883564",
+        h_i_aeff_data=_hbeta_grid(),
+        level_num=3,
+        root=root,
+        error_method="mc",
+        nsample=25,
+        random_seed=11,
+        keep_samples=True,
+    )
+    ref = ct.calc_abundance(**kwargs, pop_solver="numpy")
+    for solver in ("cpp_fast", "f90_fast"):
+        out = ct.calc_abundance(**kwargs, pop_solver=solver)
+        assert isinstance(out, ct.DiagnosticResult)
+        assert out.info["pop_solver"] == solver
+        assert out.samples is not None
+        assert np.allclose(out.samples, ref.samples, rtol=1.0e-12, atol=0.0, equal_nan=True)
+        assert np.allclose(out.value, ref.value, rtol=1.0e-12, atol=0.0)

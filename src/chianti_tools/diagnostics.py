@@ -797,6 +797,53 @@ def _solve_abundance_compiled(
     )
 
 
+
+def _solve_abundance_mc_compiled(
+    *,
+    backend: str,
+    temperature_samples,
+    density_samples,
+    line_flux_samples,
+    hbeta_flux_samples,
+    hbeta_emissivity_samples,
+    atomic_levels: str | Sequence[int],
+    elj_data: dict[str, Any],
+    omij_data: dict[str, Any],
+    aij_data: dict[str, Any],
+    nlevels: int | None,
+):
+    """Solve CEL abundance MC samples with a compiled loop backend."""
+
+    n = int(nlevels or np.asarray(aij_data["aij"]).shape[0])
+    radiative = _radiative_rate_matrix(aij_data, nlevels=n)
+    line_coeff = _line_weight_vector(atomic_levels, elj_data, aij_data, nlevels=n)
+    level_g = np.asarray(elj_data["g"], dtype=float)[:n]
+    level_energy = np.asarray(elj_data["ej"], dtype=float)[:n]
+    level1 = np.asarray(omij_data.get("level1", []), dtype=np.int32)
+    level2 = np.asarray(omij_data.get("level2", []), dtype=np.int32)
+    temperatures = np.asarray(omij_data.get("temperature", []), dtype=float)
+    strengths = np.asarray(omij_data.get("strength", []), dtype=float)
+    if level1.size == 0 or level2.size == 0 or temperatures.size == 0 or strengths.size == 0:
+        raise RuntimeError("compiled abundance MC solver requires tabulated collision strengths")
+    mask = (level1 >= 1) & (level1 <= n) & (level2 >= 1) & (level2 <= n)
+    mod = __import__(f"chianti_tools.{backend}_backend", fromlist=["solve_abundance_mc"])
+    return mod.solve_abundance_mc(
+        radiative,
+        level_g,
+        level_energy,
+        np.ascontiguousarray(level1[mask], dtype=np.int32),
+        np.ascontiguousarray(level2[mask], dtype=np.int32),
+        temperatures,
+        np.ascontiguousarray(strengths[mask, :], dtype=float),
+        line_coeff,
+        np.asarray(temperature_samples, dtype=float),
+        np.asarray(density_samples, dtype=float),
+        np.asarray(line_flux_samples, dtype=float),
+        np.asarray(hbeta_flux_samples, dtype=float),
+        np.asarray(hbeta_emissivity_samples, dtype=float),
+    )
+
+
 def _solve_cross_temden_mc_compiled(
     *,
     backend: str,
@@ -1754,31 +1801,66 @@ def calc_abundance(
         )
         temperature_samples = _sample_auxiliary(temperature, int(nsample), rng)
         density_samples = _sample_auxiliary(density, int(nsample), rng)
-        values = np.empty(int(nsample), dtype=float)
-        for i, (lf_i, hb_i, t_i, ne_i) in enumerate(zip(line_samples, hbeta_samples, temperature_samples, density_samples)):
+        backend_name = None if pop_solver is None else str(pop_solver).lower()
+        use_fast_backend = backend_name in {"cpp_fast", "f90_fast"}
+        if backend_name == "auto":
+            use_fast_backend = True
+            backend_name = "cpp_fast"
+        if use_fast_backend:
+            fast_backend = "cpp" if backend_name == "cpp_fast" else "f90"
+            hbeta_emissivity_samples = np.asarray([
+                hbeta_emissivity_from_sh95(h_i_aeff_data, float(t_i), float(ne_i), hbeta_column=hbeta_column)
+                for t_i, ne_i in zip(temperature_samples, density_samples)
+            ], dtype=float)
             try:
-                values[i] = calc_abundance(
-                    ion_or_temperature,
-                    temperature=float(t_i),
-                    density=float(ne_i),
-                    line_flux=float(lf_i),
+                values, j_line_samples, failures = _solve_abundance_mc_compiled(
+                    backend=fast_backend,
+                    temperature_samples=temperature_samples,
+                    density_samples=density_samples,
+                    line_flux_samples=line_samples,
+                    hbeta_flux_samples=hbeta_samples,
+                    hbeta_emissivity_samples=hbeta_emissivity_samples,
                     atomic_levels=atomic_levels,
-                    wave=wave,
                     elj_data=elj_data,
                     omij_data=omij_data,
                     aij_data=aij_data,
-                    h_i_aeff_data=h_i_aeff_data,
-                    hbeta_flux=float(hb_i),
-                    hbeta_column=hbeta_column,
                     nlevels=nlevels,
-                    root=root,
-                    rc_root=rc_root,
-                    error_method=None,
-                    pop_solver=pop_solver,
-                    return_info=False,
                 )
             except Exception:
-                values[i] = np.nan
+                if backend_name == "auto":
+                    values = None
+                else:
+                    raise
+            else:
+                values = np.asarray(values, dtype=float)
+        else:
+            values = None
+        if values is None:
+            values = np.empty(int(nsample), dtype=float)
+            for i, (lf_i, hb_i, t_i, ne_i) in enumerate(zip(line_samples, hbeta_samples, temperature_samples, density_samples)):
+                try:
+                    values[i] = calc_abundance(
+                        ion_or_temperature,
+                        temperature=float(t_i),
+                        density=float(ne_i),
+                        line_flux=float(lf_i),
+                        atomic_levels=atomic_levels,
+                        wave=wave,
+                        elj_data=elj_data,
+                        omij_data=omij_data,
+                        aij_data=aij_data,
+                        h_i_aeff_data=h_i_aeff_data,
+                        hbeta_flux=float(hb_i),
+                        hbeta_column=hbeta_column,
+                        nlevels=nlevels,
+                        root=root,
+                        rc_root=rc_root,
+                        error_method=None,
+                        pop_solver=pop_solver,
+                        return_info=False,
+                    )
+                except Exception:
+                    values[i] = np.nan
         nominal_ratio = float(nominal_line_flux) / float(nominal_hbeta_flux)
         res = _summarize_samples(
             values,
@@ -1792,6 +1874,7 @@ def calc_abundance(
                 "ci": float(ci),
                 "atomic_levels": atomic_levels,
                 "matches": match_info or [],
+                "pop_solver": pop_solver or "numpy",
             },
             ci=ci,
         )

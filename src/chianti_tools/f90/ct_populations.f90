@@ -475,6 +475,59 @@ contains
     solve_abundance = 0
   end function solve_abundance
 
+
+
+  integer(c_int) function solve_abundance_mc(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+       temperatures, strengths, line_coeff, temperature_samples, density_samples, line_flux_samples, hbeta_flux_samples, &
+       hbeta_emissivity_samples, nsample, out_abundance_samples, out_line_emissivity_samples, out_failures) &
+       bind(C, name="ct_f90_solve_abundance_mc")
+    integer(c_int), value, intent(in) :: nlevel, n_trans, n_temp, nsample
+    real(c_double), intent(in) :: radiative_rates(*), level_g(*), level_energy_cm(*), temperatures(*), strengths(*), line_coeff(*)
+    integer(c_int), intent(in) :: level1(*), level2(*)
+    real(c_double), intent(in) :: temperature_samples(*), density_samples(*), line_flux_samples(*), hbeta_flux_samples(*), hbeta_emissivity_samples(*)
+    real(c_double), intent(out) :: out_abundance_samples(*), out_line_emissivity_samples(*)
+    integer(c_int), intent(out) :: out_failures
+    integer(c_int) :: i, failures, status
+    real(c_double) :: t, ne, lf, hb, jhb, j_line, abundance
+
+    out_failures = 0_c_int
+    if (nlevel <= 0 .or. n_trans < 0 .or. n_temp <= 0 .or. nsample < 0) then
+       solve_abundance_mc = 1
+       return
+    end if
+    failures = 0_c_int
+    do i = 1, nsample
+       t = temperature_samples(i)
+       ne = density_samples(i)
+       lf = line_flux_samples(i)
+       hb = hbeta_flux_samples(i)
+       jhb = hbeta_emissivity_samples(i)
+       out_abundance_samples(i) = ieee_nan_local()
+       out_line_emissivity_samples(i) = ieee_nan_local()
+       if (.not.(t > 0.0d0) .or. .not.(ne > 0.0d0) .or. .not.(hb > 0.0d0) .or. .not.(jhb > 0.0d0) .or. &
+           .not.ieee_is_finite_local(t) .or. .not.ieee_is_finite_local(ne) .or. .not.ieee_is_finite_local(lf) .or. &
+           .not.ieee_is_finite_local(hb) .or. .not.ieee_is_finite_local(jhb)) then
+          failures = failures + 1_c_int
+          cycle
+       end if
+       j_line = eval_temperature_emissivity(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
+            temperatures, strengths, line_coeff, t, ne, status)
+       if (status /= 0 .or. .not.(j_line > 0.0d0) .or. .not.ieee_is_finite_local(j_line)) then
+          failures = failures + 1_c_int
+          cycle
+       end if
+       abundance = (lf / hb) * jhb / j_line
+       if (.not.ieee_is_finite_local(abundance)) then
+          failures = failures + 1_c_int
+          cycle
+       end if
+       out_line_emissivity_samples(i) = j_line
+       out_abundance_samples(i) = abundance
+    end do
+    out_failures = failures
+    solve_abundance_mc = 0
+  end function solve_abundance_mc
+
   integer(c_int) function solve_temperature_equib(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
        temperatures, strengths, numerator_coeff, denominator_coeff, target_ratio, density, temp_min, temp_max, temp_guess, n_sample, n_iter, &
        out_temperature, out_ratio) bind(C, name="ct_f90_solve_temperature_equib")

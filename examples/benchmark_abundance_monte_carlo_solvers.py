@@ -11,11 +11,10 @@ Then run this example from the source tree:
     PYTHONPATH=src python examples/benchmark_abundance_monte_carlo_solvers.py
 
 This benchmark compares ``ct.calc_abundance(..., error_method="mc")`` with
-several ``pop_solver`` choices.  In versions before dedicated compiled
-abundance-Monte-Carlo loop symbols are added, ``cpp_fast`` and ``f90_fast`` are
-expected to behave like the scalar compiled backends called inside the Python MC
-loop.  Once ``ct_solve_abundance_mc`` and ``ct_f90_solve_abundance_mc`` exist,
-this same example can be used to measure the true loop speedup.
+several ``pop_solver`` choices.  ``cpp`` and ``f90`` call scalar compiled
+abundance backends inside the Python MC loop.  ``cpp_fast`` and ``f90_fast``
+call the dedicated compiled MC-loop symbols ``ct_solve_abundance_mc`` and
+``ct_f90_solve_abundance_mc``.
 """
 
 from __future__ import annotations
@@ -218,8 +217,8 @@ def main() -> int:
     print("-----")
     print("* Abundance calculations use pop_solver, not diag_solver.")
     print("* pop_solver='cpp' and 'f90' are scalar compiled abundance backends.")
-    print("* pop_solver='cpp_fast' and 'f90_fast' are reserved for compiled MC-loop backends;")
-    print("  before those loop symbols are added, they are expected to match the scalar compiled paths.")
+    print("* pop_solver='cpp_fast' and 'f90_fast' use dedicated compiled MC-loop backends.")
+    print("* pop_solver='cpp' and 'f90' call scalar compiled abundance backends inside the Python MC loop.")
     print("* Use --keep-samples to compare sample arrays as well as summary values.")
     return 1 if failed else 0
 

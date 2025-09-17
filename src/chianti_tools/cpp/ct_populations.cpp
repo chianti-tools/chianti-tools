@@ -497,6 +497,75 @@ int ct_solve_abundance(
     return 0;
 }
 
+
+
+int ct_solve_abundance_mc(
+    int nlevel,
+    int n_trans,
+    int n_temp,
+    const double* radiative_rates,
+    const double* level_g,
+    const double* level_energy_cm,
+    const int* level1,
+    const int* level2,
+    const double* temperatures,
+    const double* strengths,
+    const double* line_coeff,
+    const double* temperature_samples,
+    const double* density_samples,
+    const double* line_flux_samples,
+    const double* hbeta_flux_samples,
+    const double* hbeta_emissivity_samples,
+    int nsample,
+    double* out_abundance_samples,
+    double* out_line_emissivity_samples,
+    int* out_failures
+) {
+    if (out_failures != nullptr) *out_failures = 0;
+    if (nlevel <= 0 || n_trans < 0 || n_temp <= 0 || nsample < 0 ||
+        radiative_rates == nullptr || level_g == nullptr || level_energy_cm == nullptr ||
+        level1 == nullptr || level2 == nullptr || temperatures == nullptr || strengths == nullptr ||
+        line_coeff == nullptr || temperature_samples == nullptr || density_samples == nullptr ||
+        line_flux_samples == nullptr || hbeta_flux_samples == nullptr || hbeta_emissivity_samples == nullptr ||
+        out_abundance_samples == nullptr || out_line_emissivity_samples == nullptr) {
+        return 1;
+    }
+    int failures = 0;
+    for (int i = 0; i < nsample; ++i) {
+        const double t = temperature_samples[i];
+        const double ne = density_samples[i];
+        const double lf = line_flux_samples[i];
+        const double hb = hbeta_flux_samples[i];
+        const double jhb = hbeta_emissivity_samples[i];
+        out_abundance_samples[i] = std::numeric_limits<double>::quiet_NaN();
+        out_line_emissivity_samples[i] = std::numeric_limits<double>::quiet_NaN();
+        if (!(t > 0.0) || !(ne > 0.0) || !(hb > 0.0) || !(jhb > 0.0) ||
+            !std::isfinite(t) || !std::isfinite(ne) || !std::isfinite(lf) ||
+            !std::isfinite(hb) || !std::isfinite(jhb)) {
+            ++failures;
+            continue;
+        }
+        int status = 0;
+        const double j_line = ct_eval_temperature_emissivity(
+            nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm,
+            level1, level2, temperatures, strengths, line_coeff, t, ne, &status
+        );
+        if (status != 0 || !(j_line > 0.0) || !std::isfinite(j_line)) {
+            ++failures;
+            continue;
+        }
+        const double abundance = (lf / hb) * jhb / j_line;
+        if (!std::isfinite(abundance)) {
+            ++failures;
+            continue;
+        }
+        out_line_emissivity_samples[i] = j_line;
+        out_abundance_samples[i] = abundance;
+    }
+    if (out_failures != nullptr) *out_failures = failures;
+    return 0;
+}
+
 int ct_solve_temperature_equib(
     int nlevel,
     int n_trans,

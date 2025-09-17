@@ -914,14 +914,14 @@ For abundances, backend selection belongs to `pop_solver`, not `diag_solver`.  `
 pop_solver="numpy"     Python/NumPy scalar abundance/emissivity path
 pop_solver="cpp"       C++ scalar abundance backend
 pop_solver="f90"       Fortran scalar abundance backend
-pop_solver="cpp_fast"  C++ abundance MC loop, once added and validated
-pop_solver="f90_fast"  Fortran abundance MC loop, once added and validated
+pop_solver="cpp_fast"  C++ abundance MC loop backend
+pop_solver="f90_fast"  Fortran abundance MC loop backend
 pop_solver="auto"      choose the best available backend
 ```
 
 Once the compiled abundance MC-loop benchmark passes, MC abundance calculations should default to `pop_solver="cpp_fast"` when it is available, falling back to `f90_fast`, scalar compiled backends, or NumPy as needed.
 
-The first compiled CEL abundance scalar backends are available now through `pop_solver="cpp"` and `pop_solver="f90"`. The `cpp_fast` and `f90_fast` names are reserved for the dedicated compiled abundance MC-loop symbols, matching the existing style used by the diagnostic MC solvers.
+The compiled CEL abundance scalar backends are available through `pop_solver="cpp"` and `pop_solver="f90"`. Dedicated compiled abundance MC-loop backends are available through `pop_solver="cpp_fast"` and `pop_solver="f90_fast"`, matching the existing style used by the diagnostic MC solvers.
 
 For observational tables, use ``chianti_tools.obs.calc_cel_ionic_abundance_from_table``
 to select the line and convert lower/upper percent intensity errors into an MC
@@ -1784,4 +1784,4 @@ A second timing example exercises the same abundance calculation in Monte Carlo 
 python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
 ```
 
-This example calls `ct.calc_abundance(..., error_method="mc")` with `pop_solver="numpy"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"`.  The abundance API does not use `diag_solver`; `diag_solver` is reserved for diagnostic inversions such as `calc_temperature`, `calc_density`, and `calc_cross_temden`.  For abundance work, `pop_solver="cpp"` and `pop_solver="f90"` select the scalar compiled abundance backends.  The `cpp_fast` and `f90_fast` names are reserved for dedicated compiled abundance-Monte-Carlo loop backends once `ct_solve_abundance_mc` and `ct_f90_solve_abundance_mc` are added and validated.
+This example calls `ct.calc_abundance(..., error_method="mc")` with `pop_solver="numpy"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"`.  The abundance API does not use `diag_solver`; `diag_solver` is reserved for diagnostic inversions such as `calc_temperature`, `calc_density`, and `calc_cross_temden`.  For abundance work, `pop_solver="cpp"` and `pop_solver="f90"` select the scalar compiled abundance backends, while `pop_solver="cpp_fast"` and `pop_solver="f90_fast"` select the dedicated compiled abundance-Monte-Carlo loop backends `ct_solve_abundance_mc` and `ct_f90_solve_abundance_mc`.
