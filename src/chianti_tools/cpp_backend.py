@@ -162,6 +162,36 @@ def load_library():
                     ctypes.POINTER(ctypes.c_int),
                 ]
                 lib.ct_solve_abundance_mc.restype = ctypes.c_int
+
+            if hasattr(lib, "ct_solve_abundance_mc_summary"):
+                lib.ct_solve_abundance_mc_summary.argtypes = [
+                    ctypes.c_int,
+                    ctypes.c_int,
+                    ctypes.c_int,
+                    np.ctypeslib.ndpointer(dtype=np.float64, ndim=2, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.int32, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.int32, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.float64, ndim=2, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags=("C_CONTIGUOUS", "ALIGNED")),
+                    ctypes.c_int,
+                    ctypes.c_double,
+                    ctypes.c_double,
+                    ctypes.c_double,
+                    ctypes.POINTER(ctypes.c_double),
+                    ctypes.POINTER(ctypes.c_double),
+                    ctypes.POINTER(ctypes.c_double),
+                    ctypes.POINTER(ctypes.c_int),
+                    ctypes.POINTER(ctypes.c_int),
+                ]
+                lib.ct_solve_abundance_mc_summary.restype = ctypes.c_int
             if hasattr(lib, "ct_solve_temperature_mc"):
                 lib.ct_solve_temperature_mc.argtypes = [
                     ctypes.c_int,
@@ -445,6 +475,92 @@ def solve_abundance_mc(
         raise RuntimeError(f"C++ abundance MC solver failed with status {status}")
     return out_abundance, out_jline, int(failures.value)
 
+
+def _prepare_abundance_arrays(
+    radiative_rates,
+    level_g,
+    level_energy_cm,
+    level1,
+    level2,
+    temperatures,
+    strengths,
+    line_coeff,
+    temperature_samples,
+    density_samples,
+    line_flux_samples,
+    hbeta_flux_samples,
+    hbeta_emissivity_samples,
+):
+    A = np.ascontiguousarray(radiative_rates, dtype=np.float64)
+    g = np.ascontiguousarray(level_g, dtype=np.float64)
+    e = np.ascontiguousarray(level_energy_cm, dtype=np.float64)
+    l1 = np.ascontiguousarray(level1, dtype=np.int32)
+    l2 = np.ascontiguousarray(level2, dtype=np.int32)
+    temps = np.ascontiguousarray(temperatures, dtype=np.float64)
+    ups = np.ascontiguousarray(strengths, dtype=np.float64)
+    coeff = np.ascontiguousarray(line_coeff, dtype=np.float64)
+    ts = np.ascontiguousarray(temperature_samples, dtype=np.float64)
+    ns = np.ascontiguousarray(density_samples, dtype=np.float64)
+    lfs = np.ascontiguousarray(line_flux_samples, dtype=np.float64)
+    hbs = np.ascontiguousarray(hbeta_flux_samples, dtype=np.float64)
+    jhbs = np.ascontiguousarray(hbeta_emissivity_samples, dtype=np.float64)
+    if A.ndim != 2 or A.shape[0] != A.shape[1]:
+        raise ValueError("radiative_rates must be a square 2D array")
+    n = int(A.shape[0])
+    if g.shape != (n,) or e.shape != (n,) or coeff.shape != (n,):
+        raise ValueError("level and coefficient arrays must have length nlevel")
+    if l1.shape != l2.shape:
+        raise ValueError("level1 and level2 must have the same shape")
+    if ups.ndim != 2 or ups.shape[0] != l1.size or ups.shape[1] != temps.size:
+        raise ValueError("strengths must have shape (n_transitions, n_temperatures)")
+    sample_shape = ts.shape
+    if ns.shape != sample_shape or lfs.shape != sample_shape or hbs.shape != sample_shape or jhbs.shape != sample_shape:
+        raise ValueError("sample arrays must have the same shape")
+    return A, g, e, l1, l2, temps, ups, coeff, ts, ns, lfs, hbs, jhbs, n
+
+
+def solve_abundance_mc_summary(
+    radiative_rates,
+    level_g,
+    level_energy_cm,
+    level1,
+    level2,
+    temperatures,
+    strengths,
+    line_coeff,
+    temperature_samples,
+    density_samples,
+    line_flux_samples,
+    hbeta_flux_samples,
+    hbeta_emissivity_samples,
+    percentiles=(16.0, 50.0, 84.0),
+) -> tuple[float, float, float, int, int]:
+    """Solve CEL abundance MC samples and return summary only.
+
+    Returns ``(value, err_minus, err_plus, n_valid, failures)`` without
+    materializing abundance samples in Python.
+    """
+    A, g, e, l1, l2, temps, ups, coeff, ts, ns, lfs, hbs, jhbs, n = _prepare_abundance_arrays(
+        radiative_rates, level_g, level_energy_cm, level1, level2, temperatures,
+        strengths, line_coeff, temperature_samples, density_samples, line_flux_samples,
+        hbeta_flux_samples, hbeta_emissivity_samples)
+    lib = load_library()
+    if not hasattr(lib, "ct_solve_abundance_mc_summary"):
+        raise RuntimeError("C++ library does not provide ct_solve_abundance_mc_summary; rebuild libctpop.so")
+    p_lo, p_mid, p_hi = [float(x) for x in percentiles]
+    value = ctypes.c_double(np.nan)
+    err_minus = ctypes.c_double(np.nan)
+    err_plus = ctypes.c_double(np.nan)
+    valid = ctypes.c_int(0)
+    failures = ctypes.c_int(0)
+    status = int(lib.ct_solve_abundance_mc_summary(
+        n, int(l1.size), int(temps.size), A, g, e, l1, l2, temps, ups, coeff,
+        ts, ns, lfs, hbs, jhbs, int(ts.size), p_lo, p_mid, p_hi,
+        ctypes.byref(value), ctypes.byref(err_minus), ctypes.byref(err_plus),
+        ctypes.byref(valid), ctypes.byref(failures)))
+    if status != 0:
+        raise RuntimeError(f"C++ abundance MC summary solver failed with status {status}")
+    return float(value.value), float(err_minus.value), float(err_plus.value), int(valid.value), int(failures.value)
 
 def solve_temperature_equib(
     radiative_rates,

@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## v0.2.24 — 2025-09-18
+
+- Optimized the compiled CEL abundance Monte Carlo path.
+- C++ `ct_solve_abundance_mc` now reuses work arrays inside the sample loop instead of allocating rate/population/linear-solver arrays per sample.
+- Added C++ summary-only symbol `ct_solve_abundance_mc_summary` for `keep_samples=False`, returning median and confidence-interval errors without materializing abundance samples in Python.
+- Wired `pop_solver="cpp_fast"` abundance MC to the summary-only compiled path when samples are not requested.
+- Added a compatible `solve_abundance_mc_summary` wrapper for the Fortran backend; it keeps the compiled MC loop and summarizes in Python pending a future fully Fortran percentile path.
+
+
+## v0.2.23 — 2025-09-17
+
+- Fixed the abundance Monte Carlo benchmark and MC sampler so `temperature` and
+  `density` may be supplied as `(value, error)` or asymmetric uncertainty
+  specifications, in addition to scalars and `DiagnosticResult` objects.
+- The abundance MC benchmark now works with the default Te/ne uncertainty
+  settings and can time `pop_solver="numpy"`, `"cpp"`, `"f90"`,
+  `"cpp_fast"`, and `"f90_fast"`.
+
+
 ## v0.2.22 — 2025-09-16
 
 - Added dedicated compiled CEL abundance Monte Carlo loop symbols `ct_solve_abundance_mc` and `ct_f90_solve_abundance_mc`.

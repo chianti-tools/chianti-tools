@@ -117,6 +117,84 @@ int ct_solve_populations_from_rates(int nlevel, const double* rates, double* pop
 }
 
 
+static int ct_solve_populations_from_rates_work(
+    int nlevel,
+    const double* rates,
+    double* populations,
+    double* a,
+    double* b,
+    double* x
+) {
+    if (nlevel <= 0 || rates == nullptr || populations == nullptr || a == nullptr || b == nullptr || x == nullptr) {
+        return 1;
+    }
+    const int n = nlevel;
+    for (int i = 0; i < n * n; ++i) a[static_cast<std::size_t>(i)] = 0.0;
+    for (int i = 0; i < n; ++i) {
+        b[static_cast<std::size_t>(i)] = 0.0;
+        x[static_cast<std::size_t>(i)] = 0.0;
+    }
+    for (int i = 0; i < n; ++i) {
+        double out_sum = 0.0;
+        for (int j = 0; j < n; ++j) {
+            out_sum += rates[static_cast<std::size_t>(i) * n + j];
+        }
+        a[static_cast<std::size_t>(i) * n + i] = -out_sum;
+        for (int j = 0; j < n; ++j) {
+            if (j != i) {
+                a[static_cast<std::size_t>(i) * n + j] = rates[static_cast<std::size_t>(j) * n + i];
+            }
+        }
+    }
+    for (int j = 0; j < n; ++j) a[static_cast<std::size_t>(n - 1) * n + j] = 1.0;
+    b[static_cast<std::size_t>(n - 1)] = 1.0;
+
+    for (int k = 0; k < n; ++k) {
+        int pivot = k;
+        double max_abs = std::fabs(a[static_cast<std::size_t>(k) * n + k]);
+        for (int i = k + 1; i < n; ++i) {
+            double val = std::fabs(a[static_cast<std::size_t>(i) * n + k]);
+            if (val > max_abs) { max_abs = val; pivot = i; }
+        }
+        if (!std::isfinite(max_abs) || max_abs < 1.0e-300) return 2;
+        if (pivot != k) {
+            for (int j = k; j < n; ++j) {
+                std::swap(a[static_cast<std::size_t>(k) * n + j], a[static_cast<std::size_t>(pivot) * n + j]);
+            }
+            std::swap(b[static_cast<std::size_t>(k)], b[static_cast<std::size_t>(pivot)]);
+        }
+        const double diag = a[static_cast<std::size_t>(k) * n + k];
+        for (int i = k + 1; i < n; ++i) {
+            const double factor = a[static_cast<std::size_t>(i) * n + k] / diag;
+            if (factor == 0.0) continue;
+            a[static_cast<std::size_t>(i) * n + k] = 0.0;
+            for (int j = k + 1; j < n; ++j) {
+                a[static_cast<std::size_t>(i) * n + j] -= factor * a[static_cast<std::size_t>(k) * n + j];
+            }
+            b[static_cast<std::size_t>(i)] -= factor * b[static_cast<std::size_t>(k)];
+        }
+    }
+    for (int i = n - 1; i >= 0; --i) {
+        double rhs = b[static_cast<std::size_t>(i)];
+        for (int j = i + 1; j < n; ++j) rhs -= a[static_cast<std::size_t>(i) * n + j] * x[static_cast<std::size_t>(j)];
+        const double diag = a[static_cast<std::size_t>(i) * n + i];
+        if (!std::isfinite(diag) || std::fabs(diag) < 1.0e-300) return 2;
+        x[static_cast<std::size_t>(i)] = rhs / diag;
+    }
+    double sum = 0.0;
+    for (int i = 0; i < n; ++i) {
+        double val = std::isfinite(x[static_cast<std::size_t>(i)]) ? x[static_cast<std::size_t>(i)] : 0.0;
+        if (val < 0.0 && val > -1.0e-14) val = 0.0;
+        if (val < 0.0) val = 0.0;
+        populations[static_cast<std::size_t>(i)] = val;
+        sum += val;
+    }
+    if (!(sum > 0.0) || !std::isfinite(sum)) return 3;
+    for (int i = 0; i < n; ++i) populations[static_cast<std::size_t>(i)] /= sum;
+    return 0;
+}
+
+
 static double ct_eval_density_ratio(
     int n,
     const double* radiative_rates,
@@ -454,6 +532,70 @@ static double ct_eval_temperature_emissivity(
     return line_power / density;
 }
 
+
+static double ct_eval_temperature_emissivity_work(
+    int n,
+    int n_trans,
+    int n_temp,
+    const double* radiative_rates,
+    const double* level_g,
+    const double* level_energy_cm,
+    const int* level1,
+    const int* level2,
+    const double* temperatures,
+    const double* strengths,
+    const double* line_coeff,
+    double temperature,
+    double density,
+    double* rates,
+    double* pop,
+    double* ge_a,
+    double* ge_b,
+    double* ge_x,
+    int* status_out
+) {
+    if (status_out != nullptr) *status_out = 0;
+    if (!(temperature > 0.0) || !(density > 0.0)) {
+        if (status_out != nullptr) *status_out = 1;
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    const double COLL_COEFF_CPP = 8.629e-6;
+    const double CM_TO_K_CPP = 1.438776877;
+    const int nn = n * n;
+    for (int i = 0; i < nn; ++i) rates[static_cast<std::size_t>(i)] = radiative_rates[static_cast<std::size_t>(i)];
+    const double sqrtT = std::sqrt(std::max(temperature, 1.0e-300));
+    for (int tr = 0; tr < n_trans; ++tr) {
+        int lower = level1[tr];
+        int upper = level2[tr];
+        if (lower == upper) continue;
+        if (lower > upper) std::swap(lower, upper);
+        if (lower < 1 || upper < 1 || lower > n || upper > n) continue;
+        const double ups = ct_interp_strength_logt(temperatures, strengths, n_temp, tr, temperature);
+        if (!(ups > 0.0) || !std::isfinite(ups)) continue;
+        const int li = lower - 1;
+        const int ui = upper - 1;
+        const double gl = std::max(level_g[li], 1.0e-300);
+        const double gu = std::max(level_g[ui], 1.0e-300);
+        const double de_cm = std::max(level_energy_cm[ui] - level_energy_cm[li], 0.0);
+        const double de_over_k = CM_TO_K_CPP * de_cm;
+        const double boltz = (de_over_k > 0.0) ? std::exp(-de_over_k / temperature) : 1.0;
+        const double q_lu = COLL_COEFF_CPP * ups / (gl * sqrtT) * boltz;
+        const double q_ul = COLL_COEFF_CPP * ups / (gu * sqrtT);
+        rates[static_cast<std::size_t>(li) * n + ui] += density * q_lu;
+        rates[static_cast<std::size_t>(ui) * n + li] += density * q_ul;
+    }
+    const int status = ct_solve_populations_from_rates_work(n, rates, pop, ge_a, ge_b, ge_x);
+    if (status_out != nullptr) *status_out = status;
+    if (status != 0) return std::numeric_limits<double>::quiet_NaN();
+    double line_power = 0.0;
+    for (int i = 0; i < n; ++i) line_power += pop[static_cast<std::size_t>(i)] * line_coeff[static_cast<std::size_t>(i)];
+    if (!(line_power > 0.0) || !std::isfinite(line_power)) {
+        if (status_out != nullptr) *status_out = 4;
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    return line_power / density;
+}
+
 int ct_solve_abundance(
     int nlevel,
     int n_trans,
@@ -531,6 +673,12 @@ int ct_solve_abundance_mc(
         return 1;
     }
     int failures = 0;
+    const int n = nlevel;
+    std::vector<double> rates(static_cast<std::size_t>(n) * static_cast<std::size_t>(n), 0.0);
+    std::vector<double> pop(static_cast<std::size_t>(n), 0.0);
+    std::vector<double> ge_a(static_cast<std::size_t>(n) * static_cast<std::size_t>(n), 0.0);
+    std::vector<double> ge_b(static_cast<std::size_t>(n), 0.0);
+    std::vector<double> ge_x(static_cast<std::size_t>(n), 0.0);
     for (int i = 0; i < nsample; ++i) {
         const double t = temperature_samples[i];
         const double ne = density_samples[i];
@@ -546,9 +694,10 @@ int ct_solve_abundance_mc(
             continue;
         }
         int status = 0;
-        const double j_line = ct_eval_temperature_emissivity(
+        const double j_line = ct_eval_temperature_emissivity_work(
             nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm,
-            level1, level2, temperatures, strengths, line_coeff, t, ne, &status
+            level1, level2, temperatures, strengths, line_coeff, t, ne,
+            rates.data(), pop.data(), ge_a.data(), ge_b.data(), ge_x.data(), &status
         );
         if (status != 0 || !(j_line > 0.0) || !std::isfinite(j_line)) {
             ++failures;
@@ -563,6 +712,106 @@ int ct_solve_abundance_mc(
         out_abundance_samples[i] = abundance;
     }
     if (out_failures != nullptr) *out_failures = failures;
+    return 0;
+}
+
+
+static double ct_percentile_sorted(const std::vector<double>& v, double pct) {
+    if (v.empty()) return std::numeric_limits<double>::quiet_NaN();
+    if (pct <= 0.0) return v.front();
+    if (pct >= 100.0) return v.back();
+    const double pos = (pct / 100.0) * static_cast<double>(v.size() - 1);
+    const std::size_t lo = static_cast<std::size_t>(std::floor(pos));
+    const std::size_t hi = static_cast<std::size_t>(std::ceil(pos));
+    if (lo == hi) return v[lo];
+    const double frac = pos - static_cast<double>(lo);
+    return (1.0 - frac) * v[lo] + frac * v[hi];
+}
+
+int ct_solve_abundance_mc_summary(
+    int nlevel,
+    int n_trans,
+    int n_temp,
+    const double* radiative_rates,
+    const double* level_g,
+    const double* level_energy_cm,
+    const int* level1,
+    const int* level2,
+    const double* temperatures,
+    const double* strengths,
+    const double* line_coeff,
+    const double* temperature_samples,
+    const double* density_samples,
+    const double* line_flux_samples,
+    const double* hbeta_flux_samples,
+    const double* hbeta_emissivity_samples,
+    int nsample,
+    double p_lo,
+    double p_mid,
+    double p_hi,
+    double* out_value,
+    double* out_err_minus,
+    double* out_err_plus,
+    int* out_valid,
+    int* out_failures
+) {
+    if (out_failures != nullptr) *out_failures = 0;
+    if (out_valid != nullptr) *out_valid = 0;
+    if (nlevel <= 0 || n_trans < 0 || n_temp <= 0 || nsample < 0 ||
+        radiative_rates == nullptr || level_g == nullptr || level_energy_cm == nullptr ||
+        level1 == nullptr || level2 == nullptr || temperatures == nullptr || strengths == nullptr ||
+        line_coeff == nullptr || temperature_samples == nullptr || density_samples == nullptr ||
+        line_flux_samples == nullptr || hbeta_flux_samples == nullptr || hbeta_emissivity_samples == nullptr ||
+        out_value == nullptr || out_err_minus == nullptr || out_err_plus == nullptr) {
+        return 1;
+    }
+    const int n = nlevel;
+    std::vector<double> rates(static_cast<std::size_t>(n) * static_cast<std::size_t>(n), 0.0);
+    std::vector<double> pop(static_cast<std::size_t>(n), 0.0);
+    std::vector<double> ge_a(static_cast<std::size_t>(n) * static_cast<std::size_t>(n), 0.0);
+    std::vector<double> ge_b(static_cast<std::size_t>(n), 0.0);
+    std::vector<double> ge_x(static_cast<std::size_t>(n), 0.0);
+    std::vector<double> values;
+    values.reserve(static_cast<std::size_t>(nsample));
+    int failures = 0;
+    for (int i = 0; i < nsample; ++i) {
+        const double t = temperature_samples[i];
+        const double ne = density_samples[i];
+        const double lf = line_flux_samples[i];
+        const double hb = hbeta_flux_samples[i];
+        const double jhb = hbeta_emissivity_samples[i];
+        if (!(t > 0.0) || !(ne > 0.0) || !(hb > 0.0) || !(jhb > 0.0) ||
+            !std::isfinite(t) || !std::isfinite(ne) || !std::isfinite(lf) ||
+            !std::isfinite(hb) || !std::isfinite(jhb)) {
+            ++failures;
+            continue;
+        }
+        int status = 0;
+        const double j_line = ct_eval_temperature_emissivity_work(
+            nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm,
+            level1, level2, temperatures, strengths, line_coeff, t, ne,
+            rates.data(), pop.data(), ge_a.data(), ge_b.data(), ge_x.data(), &status
+        );
+        if (status != 0 || !(j_line > 0.0) || !std::isfinite(j_line)) { ++failures; continue; }
+        const double abundance = (lf / hb) * jhb / j_line;
+        if (!std::isfinite(abundance)) { ++failures; continue; }
+        values.push_back(abundance);
+    }
+    if (out_failures != nullptr) *out_failures = failures;
+    if (out_valid != nullptr) *out_valid = static_cast<int>(values.size());
+    if (values.empty()) {
+        *out_value = std::numeric_limits<double>::quiet_NaN();
+        *out_err_minus = std::numeric_limits<double>::quiet_NaN();
+        *out_err_plus = std::numeric_limits<double>::quiet_NaN();
+        return 0;
+    }
+    std::sort(values.begin(), values.end());
+    const double vlo = ct_percentile_sorted(values, p_lo);
+    const double vmid = ct_percentile_sorted(values, p_mid);
+    const double vhi = ct_percentile_sorted(values, p_hi);
+    *out_value = vmid;
+    *out_err_minus = vmid - vlo;
+    *out_err_plus = vhi - vmid;
     return 0;
 }
 

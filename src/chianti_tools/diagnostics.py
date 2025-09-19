@@ -849,6 +849,8 @@ def _solve_abundance_mc_compiled(
     omij_data: dict[str, Any],
     aij_data: dict[str, Any],
     nlevels: int | None,
+    summary_only: bool = False,
+    ci: float | None = 68.0,
 ):
     """Solve CEL abundance MC samples with a compiled loop backend."""
 
@@ -864,6 +866,25 @@ def _solve_abundance_mc_compiled(
     if level1.size == 0 or level2.size == 0 or temperatures.size == 0 or strengths.size == 0:
         raise RuntimeError("compiled abundance MC solver requires tabulated collision strengths")
     mask = (level1 >= 1) & (level1 <= n) & (level2 >= 1) & (level2 <= n)
+    if summary_only:
+        mod = __import__(f"chianti_tools.{backend}_backend", fromlist=["solve_abundance_mc_summary"])
+        pcts = _percentiles_from_ci(ci)
+        return mod.solve_abundance_mc_summary(
+            radiative,
+            level_g,
+            level_energy,
+            np.ascontiguousarray(level1[mask], dtype=np.int32),
+            np.ascontiguousarray(level2[mask], dtype=np.int32),
+            temperatures,
+            np.ascontiguousarray(strengths[mask, :], dtype=float),
+            line_coeff,
+            np.asarray(temperature_samples, dtype=float),
+            np.asarray(density_samples, dtype=float),
+            np.asarray(line_flux_samples, dtype=float),
+            np.asarray(hbeta_flux_samples, dtype=float),
+            np.asarray(hbeta_emissivity_samples, dtype=float),
+            percentiles=pcts,
+        )
     mod = __import__(f"chianti_tools.{backend}_backend", fromlist=["solve_abundance_mc"])
     return mod.solve_abundance_mc(
         radiative,
@@ -1851,7 +1872,8 @@ def calc_abundance(
             clip_positive=True,
             sample_distribution=sample_distribution,
         )
-        backend_name = None if pop_solver is None else str(pop_solver).lower()
+        requested_backend_name = None if pop_solver is None else str(pop_solver).lower()
+        backend_name = requested_backend_name
         use_fast_backend = backend_name in {"cpp_fast", "f90_fast"}
         if backend_name == "auto":
             use_fast_backend = True
@@ -1863,21 +1885,62 @@ def calc_abundance(
                 for t_i, ne_i in zip(temperature_samples, density_samples)
             ], dtype=float)
             try:
-                values, j_line_samples, failures = _solve_abundance_mc_compiled(
-                    backend=fast_backend,
-                    temperature_samples=temperature_samples,
-                    density_samples=density_samples,
-                    line_flux_samples=line_samples,
-                    hbeta_flux_samples=hbeta_samples,
-                    hbeta_emissivity_samples=hbeta_emissivity_samples,
-                    atomic_levels=atomic_levels,
-                    elj_data=elj_data,
-                    omij_data=omij_data,
-                    aij_data=aij_data,
-                    nlevels=nlevels,
-                )
+                if keep_samples:
+                    values, j_line_samples, failures = _solve_abundance_mc_compiled(
+                        backend=fast_backend,
+                        temperature_samples=temperature_samples,
+                        density_samples=density_samples,
+                        line_flux_samples=line_samples,
+                        hbeta_flux_samples=hbeta_samples,
+                        hbeta_emissivity_samples=hbeta_emissivity_samples,
+                        atomic_levels=atomic_levels,
+                        elj_data=elj_data,
+                        omij_data=omij_data,
+                        aij_data=aij_data,
+                        nlevels=nlevels,
+                        summary_only=False,
+                        ci=ci,
+                    )
+                else:
+                    value, err_minus, err_plus, n_valid, failures = _solve_abundance_mc_compiled(
+                        backend=fast_backend,
+                        temperature_samples=temperature_samples,
+                        density_samples=density_samples,
+                        line_flux_samples=line_samples,
+                        hbeta_flux_samples=hbeta_samples,
+                        hbeta_emissivity_samples=hbeta_emissivity_samples,
+                        atomic_levels=atomic_levels,
+                        elj_data=elj_data,
+                        omij_data=omij_data,
+                        aij_data=aij_data,
+                        nlevels=nlevels,
+                        summary_only=True,
+                        ci=ci,
+                    )
+                    nominal_ratio = float(nominal_line_flux) / float(nominal_hbeta_flux)
+                    return DiagnosticResult(
+                        value=float(value),
+                        err_minus=float(err_minus),
+                        err_plus=float(err_plus),
+                        unit=None,
+                        samples=None,
+                        ratio=nominal_ratio,
+                        ratio_samples=None,
+                        info={
+                            "error_method": "mc",
+                            "nsample": int(nsample),
+                            "n_valid": int(n_valid),
+                            "failures": int(failures),
+                            "sample_distribution": _normalize_sample_distribution(sample_distribution),
+                            "ci": float(ci),
+                            "atomic_levels": atomic_levels,
+                            "matches": match_info or [],
+                            "pop_solver": pop_solver or "numpy",
+                            "summary_only": True,
+                        },
+                    )
             except Exception:
-                if backend_name == "auto":
+                if requested_backend_name == "auto":
                     values = None
                 else:
                     raise

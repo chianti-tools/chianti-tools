@@ -109,7 +109,7 @@ j5007 = ct.calc_emissivity(
     density=5000.0,
     wave="5007",
     level_num=5,
-    pop_solver="cpp_fast",  # once compiled abundance MC loops are validated
+    pop_solver="cpp_fast",  # compiled abundance MC loop; summary-only when keep_samples=False
 )
 ```
 

@@ -399,6 +399,51 @@ def solve_density_equib(
     return float(out_density.value), float(out_ratio.value)
 
 
+def solve_abundance_mc_summary(
+    radiative_rates,
+    level_g,
+    level_energy_cm,
+    level1,
+    level2,
+    temperatures,
+    strengths,
+    line_coeff,
+    temperature_samples,
+    density_samples,
+    line_flux_samples,
+    hbeta_flux_samples,
+    hbeta_emissivity_samples,
+    percentiles=(16.0, 50.0, 84.0),
+) -> tuple[float, float, float, int, int]:
+    """Return summary statistics for Fortran abundance MC samples.
+
+    The Fortran path uses the compiled MC loop to compute samples, then computes
+    percentiles in Python.  This mirrors the public summary API while keeping the
+    optimized no-per-sample-Python-call behavior.
+    """
+    samples, _jline, failures = solve_abundance_mc(
+        radiative_rates,
+        level_g,
+        level_energy_cm,
+        level1,
+        level2,
+        temperatures,
+        strengths,
+        line_coeff,
+        temperature_samples,
+        density_samples,
+        line_flux_samples,
+        hbeta_flux_samples,
+        hbeta_emissivity_samples,
+    )
+    arr = np.asarray(samples, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    if arr.size == 0:
+        return float("nan"), float("nan"), float("nan"), 0, int(failures)
+    p_lo, p_mid, p_hi = [float(x) for x in percentiles]
+    vlo, vmid, vhi = np.percentile(arr, [p_lo, p_mid, p_hi])
+    return float(vmid), float(vmid - vlo), float(vhi - vmid), int(arr.size), int(failures)
+
 def solve_temperature_equib(
     radiative_rates,
     level_g,
