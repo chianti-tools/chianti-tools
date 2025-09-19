@@ -469,6 +469,173 @@ static double ct_eval_temperature_ratio(
 }
 
 
+
+
+struct CtCollisionMeta {
+    int tr;
+    int li;
+    int ui;
+    int first;
+    int last;
+    double inv_gl;
+    double inv_gu;
+    double de_over_k;
+};
+
+struct CtLineCoeffMeta {
+    int level;
+    double coeff;
+};
+
+static std::vector<double> ct_precompute_log_temperatures(const double* temperatures, int n_temp) {
+    std::vector<double> logt(static_cast<std::size_t>(std::max(0, n_temp)), std::numeric_limits<double>::quiet_NaN());
+    for (int i = 0; i < n_temp; ++i) {
+        const double t = temperatures[i];
+        if (t > 0.0 && std::isfinite(t)) {
+            logt[static_cast<std::size_t>(i)] = std::log10(t);
+        }
+    }
+    return logt;
+}
+
+static std::vector<CtCollisionMeta> ct_precompute_collision_meta(
+    int n,
+    int n_trans,
+    int n_temp,
+    const double* level_g,
+    const double* level_energy_cm,
+    const int* level1,
+    const int* level2,
+    const double* temperatures,
+    const double* strengths
+) {
+    const double CM_TO_K_CPP = 1.438776877;
+    std::vector<CtCollisionMeta> meta;
+    meta.reserve(static_cast<std::size_t>(std::max(0, n_trans)));
+    for (int tr = 0; tr < n_trans; ++tr) {
+        int lower = level1[tr];
+        int upper = level2[tr];
+        if (lower == upper) continue;
+        if (lower > upper) std::swap(lower, upper);
+        if (lower < 1 || upper < 1 || lower > n || upper > n) continue;
+        int first = -1;
+        int last = -1;
+        for (int it = 0; it < n_temp; ++it) {
+            const double t = temperatures[it];
+            const double y = strengths[static_cast<std::size_t>(tr) * n_temp + it];
+            if (t > 0.0 && std::isfinite(t) && std::isfinite(y)) {
+                if (first < 0) first = it;
+                last = it;
+            }
+        }
+        if (first < 0) continue;
+        const int li = lower - 1;
+        const int ui = upper - 1;
+        const double gl = std::max(level_g[li], 1.0e-300);
+        const double gu = std::max(level_g[ui], 1.0e-300);
+        const double de_cm = std::max(level_energy_cm[ui] - level_energy_cm[li], 0.0);
+        meta.push_back({tr, li, ui, first, last, 1.0 / gl, 1.0 / gu, CM_TO_K_CPP * de_cm});
+    }
+    return meta;
+}
+
+static std::vector<CtLineCoeffMeta> ct_precompute_line_coeff_meta(int n, const double* line_coeff) {
+    std::vector<CtLineCoeffMeta> meta;
+    meta.reserve(static_cast<std::size_t>(std::max(0, n)));
+    for (int i = 0; i < n; ++i) {
+        const double c = line_coeff[i];
+        if (c != 0.0 && std::isfinite(c)) {
+            meta.push_back({i, c});
+        }
+    }
+    return meta;
+}
+
+static double ct_interp_strength_logt_meta(
+    const double* strengths,
+    const double* log_temperatures,
+    int n_temp,
+    const CtCollisionMeta& m,
+    double logT
+) {
+    if (strengths == nullptr || log_temperatures == nullptr || n_temp <= 0) return 0.0;
+    const int tr = m.tr;
+    const int first = m.first;
+    const int last = m.last;
+    if (first < 0 || last < first) return 0.0;
+    if (first == last) return strengths[static_cast<std::size_t>(tr) * n_temp + first];
+    const double xfirst = log_temperatures[first];
+    const double xlast = log_temperatures[last];
+    if (!std::isfinite(xfirst) || !std::isfinite(xlast)) return 0.0;
+    if (logT <= xfirst) return strengths[static_cast<std::size_t>(tr) * n_temp + first];
+    if (logT >= xlast) return strengths[static_cast<std::size_t>(tr) * n_temp + last];
+
+    int prev = first;
+    for (int i = first + 1; i <= last; ++i) {
+        const double x1 = log_temperatures[i];
+        const double y = strengths[static_cast<std::size_t>(tr) * n_temp + i];
+        if (!(std::isfinite(x1) && std::isfinite(y))) continue;
+        const double x0 = log_temperatures[prev];
+        const double y0 = strengths[static_cast<std::size_t>(tr) * n_temp + prev];
+        if (logT <= x1) {
+            if (x1 == x0) return y0;
+            const double frac = (logT - x0) / (x1 - x0);
+            return y0 + frac * (y - y0);
+        }
+        prev = i;
+    }
+    return strengths[static_cast<std::size_t>(tr) * n_temp + last];
+}
+
+static double ct_eval_temperature_emissivity_work_meta(
+    int n,
+    int n_temp,
+    const double* radiative_rates,
+    const double* strengths,
+    const std::vector<CtCollisionMeta>& collision_meta,
+    const std::vector<CtLineCoeffMeta>& line_meta,
+    const std::vector<double>& log_temperatures,
+    double temperature,
+    double density,
+    double* rates,
+    double* pop,
+    double* ge_a,
+    double* ge_b,
+    double* ge_x,
+    int* status_out
+) {
+    if (status_out != nullptr) *status_out = 0;
+    if (!(temperature > 0.0) || !(density > 0.0)) {
+        if (status_out != nullptr) *status_out = 1;
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    const double COLL_COEFF_CPP = 8.629e-6;
+    const int nn = n * n;
+    for (int i = 0; i < nn; ++i) rates[static_cast<std::size_t>(i)] = radiative_rates[static_cast<std::size_t>(i)];
+    const double safeT = std::max(temperature, 1.0e-300);
+    const double sqrtT = std::sqrt(safeT);
+    const double inv_sqrtT = 1.0 / sqrtT;
+    const double logT = std::log10(safeT);
+    for (const auto& m : collision_meta) {
+        const double ups = ct_interp_strength_logt_meta(strengths, log_temperatures.data(), n_temp, m, logT);
+        if (!(ups > 0.0) || !std::isfinite(ups)) continue;
+        const double boltz = (m.de_over_k > 0.0) ? std::exp(-m.de_over_k / temperature) : 1.0;
+        const double common = density * COLL_COEFF_CPP * ups * inv_sqrtT;
+        rates[static_cast<std::size_t>(m.li) * n + m.ui] += common * m.inv_gl * boltz;
+        rates[static_cast<std::size_t>(m.ui) * n + m.li] += common * m.inv_gu;
+    }
+    const int status = ct_solve_populations_from_rates_work(n, rates, pop, ge_a, ge_b, ge_x);
+    if (status_out != nullptr) *status_out = status;
+    if (status != 0) return std::numeric_limits<double>::quiet_NaN();
+    double line_power = 0.0;
+    for (const auto& m : line_meta) line_power += pop[static_cast<std::size_t>(m.level)] * m.coeff;
+    if (!(line_power > 0.0) || !std::isfinite(line_power)) {
+        if (status_out != nullptr) *status_out = 4;
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    return line_power / density;
+}
+
 static double ct_eval_temperature_emissivity(
     int n,
     int n_trans,
@@ -679,6 +846,10 @@ int ct_solve_abundance_mc(
     std::vector<double> ge_a(static_cast<std::size_t>(n) * static_cast<std::size_t>(n), 0.0);
     std::vector<double> ge_b(static_cast<std::size_t>(n), 0.0);
     std::vector<double> ge_x(static_cast<std::size_t>(n), 0.0);
+    const std::vector<double> log_temperatures = ct_precompute_log_temperatures(temperatures, n_temp);
+    const std::vector<CtCollisionMeta> collision_meta = ct_precompute_collision_meta(
+        nlevel, n_trans, n_temp, level_g, level_energy_cm, level1, level2, temperatures, strengths);
+    const std::vector<CtLineCoeffMeta> line_meta = ct_precompute_line_coeff_meta(nlevel, line_coeff);
     for (int i = 0; i < nsample; ++i) {
         const double t = temperature_samples[i];
         const double ne = density_samples[i];
@@ -694,10 +865,9 @@ int ct_solve_abundance_mc(
             continue;
         }
         int status = 0;
-        const double j_line = ct_eval_temperature_emissivity_work(
-            nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm,
-            level1, level2, temperatures, strengths, line_coeff, t, ne,
-            rates.data(), pop.data(), ge_a.data(), ge_b.data(), ge_x.data(), &status
+        const double j_line = ct_eval_temperature_emissivity_work_meta(
+            nlevel, n_temp, radiative_rates, strengths, collision_meta, line_meta, log_temperatures,
+            t, ne, rates.data(), pop.data(), ge_a.data(), ge_b.data(), ge_x.data(), &status
         );
         if (status != 0 || !(j_line > 0.0) || !std::isfinite(j_line)) {
             ++failures;
@@ -771,6 +941,10 @@ int ct_solve_abundance_mc_summary(
     std::vector<double> ge_a(static_cast<std::size_t>(n) * static_cast<std::size_t>(n), 0.0);
     std::vector<double> ge_b(static_cast<std::size_t>(n), 0.0);
     std::vector<double> ge_x(static_cast<std::size_t>(n), 0.0);
+    const std::vector<double> log_temperatures = ct_precompute_log_temperatures(temperatures, n_temp);
+    const std::vector<CtCollisionMeta> collision_meta = ct_precompute_collision_meta(
+        nlevel, n_trans, n_temp, level_g, level_energy_cm, level1, level2, temperatures, strengths);
+    const std::vector<CtLineCoeffMeta> line_meta = ct_precompute_line_coeff_meta(nlevel, line_coeff);
     std::vector<double> values;
     values.reserve(static_cast<std::size_t>(nsample));
     int failures = 0;
@@ -787,10 +961,9 @@ int ct_solve_abundance_mc_summary(
             continue;
         }
         int status = 0;
-        const double j_line = ct_eval_temperature_emissivity_work(
-            nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm,
-            level1, level2, temperatures, strengths, line_coeff, t, ne,
-            rates.data(), pop.data(), ge_a.data(), ge_b.data(), ge_x.data(), &status
+        const double j_line = ct_eval_temperature_emissivity_work_meta(
+            nlevel, n_temp, radiative_rates, strengths, collision_meta, line_meta, log_temperatures,
+            t, ne, rates.data(), pop.data(), ge_a.data(), ge_b.data(), ge_x.data(), &status
         );
         if (status != 0 || !(j_line > 0.0) || !std::isfinite(j_line)) { ++failures; continue; }
         const double abundance = (lf / hb) * jhb / j_line;

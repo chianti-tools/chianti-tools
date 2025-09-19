@@ -248,3 +248,8 @@ nii = rc.read_aeff_n_ii_fsl13(
 ```
 
 These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, and `trans`, while the lower-level `read_o_ii_ssb17_data()` and `read_n_ii_fsl13_data()` functions return the full internal `chianti-tools` records.
+
+
+### Abundance Monte Carlo solver benchmark update
+
+`examples/benchmark_abundance_monte_carlo_solvers.py` keeps samples by default so `numpy`, `cpp`, `f90`, `cpp_fast`, and `f90_fast` can be compared by both summary values and sample arrays. Use `--summary-only` to test the optimized production path where samples are not returned. In v0.2.25, the compiled fast abundance MC loops precompute collision-transition metadata and line-emissivity coefficients outside the sample loop.

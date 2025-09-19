@@ -133,9 +133,9 @@ def main() -> int:
         help="pop_solver values to benchmark; default: numpy cpp f90 cpp_fast f90_fast",
     )
     parser.add_argument(
-        "--keep-samples",
+        "--summary-only",
         action="store_true",
-        help="Keep abundance samples and compare sample arrays; default discards samples for timing",
+        help="Do not keep abundance samples; tests the production summary-only path where available",
     )
     parser.add_argument("--rtol", type=float, default=1.0e-10, help="Relative tolerance for backend comparisons")
     parser.add_argument("--atol", type=float, default=1.0e-18, help="Absolute tolerance for backend comparisons")
@@ -156,7 +156,7 @@ def main() -> int:
     print(f"repeat             : {args.repeat}")
     print(f"distribution       : {args.sample_distribution}")
     print(f"ci                 : {args.ci:g}%")
-    print(f"keep_samples       : {args.keep_samples}")
+    print(f"keep_samples       : {not args.summary_only}")
     print(f"cpp found          : {cpp_backend.find_library_path()}")
     print(f"f90 found          : {f90_backend.find_library_path()}")
     print()
@@ -188,7 +188,7 @@ def main() -> int:
                     sample_distribution=args.sample_distribution,
                     ci=args.ci,
                     random_seed=seed,
-                    keep_samples=args.keep_samples,
+                    keep_samples=(not args.summary_only),
                     level_num=args.level_num,
                     pop_solver=b.solver,
                 ))
@@ -219,7 +219,7 @@ def main() -> int:
     print("* pop_solver='cpp' and 'f90' are scalar compiled abundance backends.")
     print("* pop_solver='cpp_fast' and 'f90_fast' use dedicated compiled MC-loop backends.")
     print("* pop_solver='cpp' and 'f90' call scalar compiled abundance backends inside the Python MC loop.")
-    print("* Use --keep-samples to compare sample arrays as well as summary values.")
+    print("* By default, samples are kept for validation and sample-array comparisons. Use --summary-only to test production no-sample-return timing.")
     return 1 if failed else 0
 
 

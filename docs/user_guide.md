@@ -1785,3 +1785,8 @@ python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
 ```
 
 This example calls `ct.calc_abundance(..., error_method="mc")` with `pop_solver="numpy"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"`.  The abundance API does not use `diag_solver`; `diag_solver` is reserved for diagnostic inversions such as `calc_temperature`, `calc_density`, and `calc_cross_temden`.  For abundance work, `pop_solver="cpp"` and `pop_solver="f90"` select the scalar compiled abundance backends, while `pop_solver="cpp_fast"` and `pop_solver="f90_fast"` select dedicated compiled abundance-Monte-Carlo loop backends.  The C++ fast path also provides `ct_solve_abundance_mc_summary`, a summary-only backend used when `keep_samples=False`.
+
+
+### Abundance Monte Carlo solver benchmark update
+
+`examples/benchmark_abundance_monte_carlo_solvers.py` keeps samples by default so `numpy`, `cpp`, `f90`, `cpp_fast`, and `f90_fast` can be compared by both summary values and sample arrays. Use `--summary-only` to test the optimized production path where samples are not returned. In v0.2.25, the compiled fast abundance MC loops precompute collision-transition metadata and line-emissivity coefficients outside the sample loop.

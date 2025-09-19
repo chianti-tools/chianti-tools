@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.2.25 — 2025-09-19
+
+- Optimized compiled CEL abundance Monte Carlo loops for `pop_solver="cpp_fast"` and `pop_solver="f90_fast"`.
+- Precomputed collision-transition metadata outside the abundance MC loop: zero/one-based lower/upper indices, inverse statistical weights, energy gaps in K, and valid collision-strength temperature ranges.
+- Precomputed log-temperature grid values and nonzero line-emissivity coefficients outside the MC loop to avoid repeated setup work.
+- Reused dense population-solver work arrays inside the compiled loops.
+- Updated `examples/benchmark_abundance_monte_carlo_solvers.py` so samples are kept by default for validation; use `--summary-only` to test the production no-sample-return path.
+- Kept the API distinction that abundance MC uses `pop_solver`, while `diag_solver` is reserved for diagnostic inversions.
+
+
 ## v0.2.24 — 2025-09-18
 
 - Optimized the compiled CEL abundance Monte Carlo path.

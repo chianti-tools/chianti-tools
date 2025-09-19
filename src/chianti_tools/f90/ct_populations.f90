@@ -143,6 +143,95 @@ contains
     deallocate(a,b,x)
   end function solve_pop_from_flat
 
+
+  integer(c_int) function solve_pop_from_flat_work(nlevel, rates, populations, a, b, x) result(status_code)
+    integer(c_int), intent(in) :: nlevel
+    real(c_double), intent(in) :: rates(*)
+    real(c_double), intent(out) :: populations(*)
+    real(c_double), intent(inout) :: a(nlevel,nlevel), b(nlevel), x(nlevel)
+    integer :: n, i, j, k, pivot, status
+    real(c_double) :: out_sum, max_abs, val, diag, factor, rhs, tmp
+
+    if (nlevel <= 0) then
+       status_code = 1
+       return
+    end if
+    n = nlevel
+    a = 0.0d0
+    b = 0.0d0
+    x = 0.0d0
+
+    do i = 1, n
+       out_sum = 0.0d0
+       do j = 1, n
+          out_sum = out_sum + rates(idx(i,j,n))
+       end do
+       a(i,i) = -out_sum
+       do j = 1, n
+          if (j /= i) a(i,j) = rates(idx(j,i,n))
+       end do
+    end do
+    do j = 1, n
+       a(n,j) = 1.0d0
+    end do
+    b(n) = 1.0d0
+
+    do k = 1, n
+       pivot = k
+       max_abs = abs(a(k,k))
+       do i = k + 1, n
+          val = abs(a(i,k))
+          if (val > max_abs) then
+             max_abs = val
+             pivot = i
+          end if
+       end do
+       if (.not. ieee_is_finite_local(max_abs) .or. max_abs < tiny) then
+          status_code = 2
+          return
+       end if
+       if (pivot /= k) then
+          do j = k, n
+             tmp = a(k,j); a(k,j) = a(pivot,j); a(pivot,j) = tmp
+          end do
+          tmp = b(k); b(k) = b(pivot); b(pivot) = tmp
+       end if
+       diag = a(k,k)
+       do i = k + 1, n
+          factor = a(i,k) / diag
+          if (factor == 0.0d0) cycle
+          a(i,k) = 0.0d0
+          do j = k + 1, n
+             a(i,j) = a(i,j) - factor * a(k,j)
+          end do
+          b(i) = b(i) - factor * b(k)
+       end do
+    end do
+
+    do i = n, 1, -1
+       rhs = b(i)
+       do j = i + 1, n
+          rhs = rhs - a(i,j) * x(j)
+       end do
+       diag = a(i,i)
+       if (.not. ieee_is_finite_local(diag) .or. abs(diag) < tiny) then
+          status_code = 2
+          return
+       end if
+       x(i) = rhs / diag
+    end do
+
+    call clean_population(n, x, status)
+    if (status /= 0) then
+       status_code = status
+       return
+    end if
+    do i = 1, n
+       populations(i) = x(i)
+    end do
+    status_code = 0
+  end function solve_pop_from_flat_work
+
   real(c_double) function eval_density_ratio(n, radiative_rates, coll_rates_per_density, num_coeff, den_coeff, density, status) result(ratio)
     integer(c_int), intent(in) :: n
     real(c_double), intent(in) :: radiative_rates(*), coll_rates_per_density(*), num_coeff(*), den_coeff(*)
@@ -325,6 +414,49 @@ contains
     ups = strengths(offset+last)
   end function interp_strength_logt
 
+
+  real(c_double) function interp_strength_logt_meta(strengths, log_temperatures, n_temp, transition_index, first, last, logt) result(ups)
+    real(c_double), intent(in) :: strengths(*), log_temperatures(*)
+    integer(c_int), intent(in) :: n_temp, transition_index, first, last
+    real(c_double), intent(in) :: logt
+    integer :: i, prev, offset
+    real(c_double) :: x0, x1, y0, y1, frac
+    if (n_temp <= 0 .or. first < 1 .or. last < first) then
+       ups = 0.0d0; return
+    end if
+    offset = (transition_index - 1) * n_temp
+    if (first == last) then
+       ups = strengths(offset+first); return
+    end if
+    x0 = log_temperatures(first); x1 = log_temperatures(last)
+    if (.not.(ieee_is_finite_local(x0) .and. ieee_is_finite_local(x1))) then
+       ups = 0.0d0; return
+    end if
+    if (logt <= x0) then
+       ups = strengths(offset+first); return
+    end if
+    if (logt >= x1) then
+       ups = strengths(offset+last); return
+    end if
+    prev = first
+    do i = first + 1, last
+       if (.not.(ieee_is_finite_local(log_temperatures(i)) .and. ieee_is_finite_local(strengths(offset+i)))) cycle
+       x0 = log_temperatures(prev); x1 = log_temperatures(i)
+       if (logt <= x1) then
+          y0 = strengths(offset+prev); y1 = strengths(offset+i)
+          if (x1 == x0) then
+             ups = y0
+          else
+             frac = (logt - x0) / (x1 - x0)
+             ups = y0 + frac * (y1 - y0)
+          end if
+          return
+       end if
+       prev = i
+    end do
+    ups = strengths(offset+last)
+  end function interp_strength_logt_meta
+
   real(c_double) function eval_temperature_ratio(n, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
        temperatures, strengths, numerator_coeff, denominator_coeff, temperature, density, status) result(ratio)
     integer(c_int), intent(in) :: n, n_trans, n_temp
@@ -487,44 +619,111 @@ contains
     real(c_double), intent(in) :: temperature_samples(*), density_samples(*), line_flux_samples(*), hbeta_flux_samples(*), hbeta_emissivity_samples(*)
     real(c_double), intent(out) :: out_abundance_samples(*), out_line_emissivity_samples(*)
     integer(c_int), intent(out) :: out_failures
-    integer(c_int) :: i, failures, status
-    real(c_double) :: t, ne, lf, hb, jhb, j_line, abundance
+    integer(c_int) :: i, j, tr, failures, status, lower, upper, li, ui, first, last, nmeta, nline, nn
+    real(c_double) :: t, ne, lf, hb, jhb, j_line, abundance, sqrtT, inv_sqrtT, logt, ups, boltz, common, line_power
+    real(c_double), allocatable :: rates(:), pop(:), a(:,:), b(:), x(:), log_temperatures(:)
+    integer(c_int), allocatable :: meta_tr(:), meta_li(:), meta_ui(:), meta_first(:), meta_last(:), line_idx(:)
+    real(c_double), allocatable :: meta_inv_gl(:), meta_inv_gu(:), meta_de_over_k(:), line_val(:)
 
     out_failures = 0_c_int
     if (nlevel <= 0 .or. n_trans < 0 .or. n_temp <= 0 .or. nsample < 0) then
        solve_abundance_mc = 1
        return
     end if
+    nn = nlevel * nlevel
+    allocate(rates(nn), pop(nlevel), a(nlevel,nlevel), b(nlevel), x(nlevel), log_temperatures(n_temp))
+    allocate(meta_tr(max(1,n_trans)), meta_li(max(1,n_trans)), meta_ui(max(1,n_trans)), meta_first(max(1,n_trans)), meta_last(max(1,n_trans)))
+    allocate(meta_inv_gl(max(1,n_trans)), meta_inv_gu(max(1,n_trans)), meta_de_over_k(max(1,n_trans)))
+    allocate(line_idx(max(1,nlevel)), line_val(max(1,nlevel)))
+
+    do i = 1, n_temp
+       if (temperatures(i) > 0.0d0 .and. ieee_is_finite_local(temperatures(i))) then
+          log_temperatures(i) = log10(temperatures(i))
+       else
+          log_temperatures(i) = ieee_nan_local()
+       end if
+    end do
+
+    nmeta = 0_c_int
+    do tr = 1, n_trans
+       lower = level1(tr); upper = level2(tr)
+       if (lower == upper) cycle
+       if (lower > upper) then
+          i = lower; lower = upper; upper = i
+       end if
+       if (lower < 1 .or. upper < 1 .or. lower > nlevel .or. upper > nlevel) cycle
+       first = -1; last = -1
+       do i = 1, n_temp
+          if (temperatures(i) > 0.0d0 .and. ieee_is_finite_local(temperatures(i)) .and. ieee_is_finite_local(strengths((tr-1)*n_temp+i))) then
+             if (first < 0) first = i
+             last = i
+          end if
+       end do
+       if (first < 0) cycle
+       nmeta = nmeta + 1_c_int
+       li = lower; ui = upper
+       meta_tr(nmeta) = tr; meta_li(nmeta) = li; meta_ui(nmeta) = ui
+       meta_first(nmeta) = first; meta_last(nmeta) = last
+       meta_inv_gl(nmeta) = 1.0d0 / max(level_g(li), tiny)
+       meta_inv_gu(nmeta) = 1.0d0 / max(level_g(ui), tiny)
+       meta_de_over_k(nmeta) = cm_to_k * max(level_energy_cm(ui) - level_energy_cm(li), 0.0d0)
+    end do
+
+    nline = 0_c_int
+    do i = 1, nlevel
+       if (line_coeff(i) /= 0.0d0 .and. ieee_is_finite_local(line_coeff(i))) then
+          nline = nline + 1_c_int
+          line_idx(nline) = i
+          line_val(nline) = line_coeff(i)
+       end if
+    end do
+
     failures = 0_c_int
     do i = 1, nsample
-       t = temperature_samples(i)
-       ne = density_samples(i)
-       lf = line_flux_samples(i)
-       hb = hbeta_flux_samples(i)
-       jhb = hbeta_emissivity_samples(i)
-       out_abundance_samples(i) = ieee_nan_local()
-       out_line_emissivity_samples(i) = ieee_nan_local()
+       t = temperature_samples(i); ne = density_samples(i); lf = line_flux_samples(i); hb = hbeta_flux_samples(i); jhb = hbeta_emissivity_samples(i)
+       out_abundance_samples(i) = ieee_nan_local(); out_line_emissivity_samples(i) = ieee_nan_local()
        if (.not.(t > 0.0d0) .or. .not.(ne > 0.0d0) .or. .not.(hb > 0.0d0) .or. .not.(jhb > 0.0d0) .or. &
            .not.ieee_is_finite_local(t) .or. .not.ieee_is_finite_local(ne) .or. .not.ieee_is_finite_local(lf) .or. &
            .not.ieee_is_finite_local(hb) .or. .not.ieee_is_finite_local(jhb)) then
-          failures = failures + 1_c_int
-          cycle
+          failures = failures + 1_c_int; cycle
        end if
-       j_line = eval_temperature_emissivity(nlevel, n_trans, n_temp, radiative_rates, level_g, level_energy_cm, level1, level2, &
-            temperatures, strengths, line_coeff, t, ne, status)
-       if (status /= 0 .or. .not.(j_line > 0.0d0) .or. .not.ieee_is_finite_local(j_line)) then
-          failures = failures + 1_c_int
-          cycle
+       do j = 1, nn
+          rates(j) = radiative_rates(j)
+       end do
+       sqrtT = sqrt(max(t, tiny)); inv_sqrtT = 1.0d0 / sqrtT; logt = log10(max(t, tiny))
+       do j = 1, nmeta
+          ups = interp_strength_logt_meta(strengths, log_temperatures, n_temp, meta_tr(j), meta_first(j), meta_last(j), logt)
+          if (.not.(ups > 0.0d0) .or. .not.ieee_is_finite_local(ups)) cycle
+          if (meta_de_over_k(j) > 0.0d0) then
+             boltz = exp(-meta_de_over_k(j) / t)
+          else
+             boltz = 1.0d0
+          end if
+          common = ne * coll_coeff * ups * inv_sqrtT
+          rates(idx(meta_li(j),meta_ui(j),nlevel)) = rates(idx(meta_li(j),meta_ui(j),nlevel)) + common * meta_inv_gl(j) * boltz
+          rates(idx(meta_ui(j),meta_li(j),nlevel)) = rates(idx(meta_ui(j),meta_li(j),nlevel)) + common * meta_inv_gu(j)
+       end do
+       status = solve_pop_from_flat_work(nlevel, rates, pop, a, b, x)
+       if (status /= 0) then
+          failures = failures + 1_c_int; cycle
        end if
+       line_power = 0.0d0
+       do j = 1, nline
+          line_power = line_power + pop(line_idx(j)) * line_val(j)
+       end do
+       if (.not.(line_power > 0.0d0) .or. .not.ieee_is_finite_local(line_power)) then
+          failures = failures + 1_c_int; cycle
+       end if
+       j_line = line_power / ne
        abundance = (lf / hb) * jhb / j_line
        if (.not.ieee_is_finite_local(abundance)) then
-          failures = failures + 1_c_int
-          cycle
+          failures = failures + 1_c_int; cycle
        end if
        out_line_emissivity_samples(i) = j_line
        out_abundance_samples(i) = abundance
     end do
     out_failures = failures
+    deallocate(rates,pop,a,b,x,log_temperatures,meta_tr,meta_li,meta_ui,meta_first,meta_last,meta_inv_gl,meta_inv_gu,meta_de_over_k,line_idx,line_val)
     solve_abundance_mc = 0
   end function solve_abundance_mc
 
