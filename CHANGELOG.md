@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.26 — 2025-09-20
+
+- Removed the now-unused C++ helper `ct_eval_temperature_emissivity_work` that was left behind after the v0.2.25 abundance-MC precomputation refactor.
+- This fixes the `-Wunused-function` warning when building `src/chianti_tools/cpp/ct_populations.cpp` with `-Wall -Wextra`.
+- Clarified benchmark notes that `--summary-only` mainly tests the no-sample-return API path; for the current 5-level CEL abundance kernel, timings are expected to be close to the default keep-samples mode because the per-sample population solve dominates.
+
+
 ## v0.2.25 — 2025-09-19
 
 - Optimized compiled CEL abundance Monte Carlo loops for `pop_solver="cpp_fast"` and `pop_solver="f90_fast"`.

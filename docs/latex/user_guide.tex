@@ -2341,7 +2341,7 @@ The example \texttt{examples/benchmark\_abundance\_solvers.py} compares scalar C
 
 
 \subsection{v0.2.25 abundance Monte Carlo optimization}
-The abundance Monte Carlo benchmark keeps samples by default so that the NumPy, C++, Fortran, C++ fast, and Fortran fast paths can be compared using both summary values and sample arrays.  Use 	exttt{--summary-only} with 	exttt{examples/benchmark\_abundance\_monte\_carlo\_solvers.py} to test the production path where abundance samples are not returned.  In v0.2.25, the compiled fast abundance Monte Carlo loops precompute collision-transition metadata, logarithmic temperature-grid information, and line-emissivity coefficients outside the sample loop, then reuse dense population-solver work arrays inside the loop.
+The abundance Monte Carlo benchmark keeps samples by default so that the NumPy, C++, Fortran, C++ fast, and Fortran fast paths can be compared using both summary values and sample arrays.  Use 	exttt{--summary-only} with 	exttt{examples/benchmark\_abundance\_monte\_carlo\_solvers.py} to test the production path where abundance samples are not returned.  In v0.2.25/v0.2.26, the compiled fast abundance Monte Carlo loops precompute collision-transition metadata, logarithmic temperature-grid information, and line-emissivity coefficients outside the sample loop, then reuse dense population-solver work arrays inside the loop.  The 	exttt{--summary-only} mode tests the no-sample-return path; timings can remain similar to the default keep-samples mode because the per-sample level-population solve dominates.
 
 \end{document}
 
