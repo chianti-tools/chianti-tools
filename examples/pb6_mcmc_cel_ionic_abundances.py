@@ -11,7 +11,7 @@ Usage
 -----
 python examples/pb6_mcmc_cel_ionic_abundances.py table4.dat table11.dat --nsample 1000
 python examples/pb6_mcmc_cel_ionic_abundances.py table4.dat table11.dat table6.dat \
-    --nsample 10000 --sample-distribution uniform --ci 90
+    --nsample 10000 --sample-distribution uniform --ci 90 --pop-solver cpp_fast
 
 Data
 ----
@@ -252,7 +252,8 @@ def main() -> int:
     parser.add_argument("--sample-distribution", default="normal", choices=["normal", "uniform"], help="Line-flux MC distribution, default: normal")
     parser.add_argument("--ci", type=float, default=68.0, help="Central confidence interval in percent, default: 68")
     parser.add_argument("--level-num", type=int, default=5, help="Number of low levels to use, default: 5")
-    parser.add_argument("--diag-solver", default="cpp_fast", choices=["equib", "cpp", "cpp_fast", "f90", "f90_fast"], help="Diagnostic solver, default: cpp_fast")
+    parser.add_argument("--diag-solver", default="cpp_fast", choices=["equib", "cpp", "cpp_fast", "f90", "f90_fast"], help="Diagnostic solver for Te/ne, default: cpp_fast")
+    parser.add_argument("--pop-solver", default="cpp_fast", choices=["numpy", "cpp", "f90", "cpp_fast", "f90_fast", "auto"], help="Population/abundance solver for CEL abundance MC, default: cpp_fast")
     parser.add_argument("--initial-density", type=float, default=1800.0, help="Initial density for Te diagnostics, default: 1800 cm^-3")
     parser.add_argument("--keep-samples", action="store_true", help="Keep abundance MC samples in result objects")
     parser.add_argument("--tolerance", type=float, default=2.0, help="Wavelength matching tolerance in Angstrom, default: 2")
@@ -273,6 +274,7 @@ def main() -> int:
     print(f"selected rows: {len(obj)}")
     print(f"nsample      : {args.nsample}")
     print(f"diag_solver  : {args.diag_solver}")
+    print(f"pop_solver   : {args.pop_solver}")
     print(f"distribution : {args.sample_distribution}")
     print(f"ci           : {args.ci:g}%")
     print(f"level_num    : {args.level_num}")
@@ -314,6 +316,7 @@ def main() -> int:
                 keep_samples=args.keep_samples,
                 level_num=args.level_num,
                 tolerance=args.tolerance,
+                pop_solver=args.pop_solver,
             )
             rows.append((spec, result, pub, None))
         except Exception as exc:
@@ -342,6 +345,8 @@ def main() -> int:
     print("  --sample-distribution uniform --ci 90 for the closest paper-style comparison.")
     print("* Exact equality is not expected because atomic data, corrections, blends and iteration")
     print("  details may differ from the published analysis.")
+    print("* --diag-solver controls Te/ne diagnostics; --pop-solver controls CEL abundance MC.")
+    print("* Use --pop-solver cpp_fast for the compiled abundance MC loop when available.")
     print("* Use --nsample 10000 for final validation; --nsample 1000 is suitable for quick tests.")
     print(f"* Elapsed time: {time.perf_counter() - t_start:.3f} s")
     return 0

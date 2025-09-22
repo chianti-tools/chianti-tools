@@ -538,7 +538,7 @@ Use `examples/benchmark_diagnostic_monte_carlo.py` to compare the pure-Python MC
 python examples/benchmark_diagnostic_monte_carlo.py --nsample 1000 --repeat 3
 python examples/benchmark_cross_temden_monte_carlo.py --nsample 300 --repeat 1
 python examples/pb6_mcmc_physical_conditions.py /path/to/table4.dat /path/to/table6.dat --nsample 1000
-python examples/pb6_mcmc_cel_ionic_abundances.py /path/to/table4.dat /path/to/table11.dat /path/to/table6.dat --nsample 1000
+python examples/pb6_mcmc_cel_ionic_abundances.py /path/to/table4.dat /path/to/table11.dat /path/to/table6.dat --pop-solver cpp_fast --nsample 1000
 ```
 
 The first script compares `error_method="mc", diag_solver="equib"`, `error_method="mc", diag_solver="cpp_fast"`, and `error_method="mc", diag_solver="f90_fast"` when the optional shared libraries are available.  The pure-Python `equib` path is the reference/debug path; for production Monte Carlo runs, `cpp_fast` is recommended because it keeps the sampled diagnostic solves inside the compiled backend.  The `f90_fast` path is useful as an independent compiled cross-check.  All MC benchmark scripts accept `--sample-distribution normal|uniform` and `--ci`, with package defaults of `normal` and `68`.
@@ -548,7 +548,7 @@ The PB 6 physical-condition benchmark example connects the observation-table rea
 `examples/pb6_mcmc_cel_ionic_abundances.py` continues the same PB 6 workflow into CEL ionic abundances. It recomputes the Te/ne MC samples from `table4.dat`, passes those `DiagnosticResult` samples into `obs.calc_cel_ionic_abundance_from_table(...)`, and compares selected line-by-line ionic abundances with published `table11.dat` values. A paper-like run is:
 
 ```bash
-python examples/pb6_mcmc_cel_ionic_abundances.py table4.dat table11.dat table6.dat --nsample 10000 --sample-distribution uniform --ci 90
+python examples/pb6_mcmc_cel_ionic_abundances.py table4.dat table11.dat table6.dat --nsample 10000 --sample-distribution uniform --ci 90 --pop-solver cpp_fast
 ```
 
 The required `table4.dat`, `table6.dat`, and `table11.dat` files are not included in the package; they can be downloaded from the CDS/VizieR data record at `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.

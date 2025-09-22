@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.27 — 2025-09-21
+
+- Added `--pop-solver` to `examples/pb6_mcmc_cel_ionic_abundances.py` and pass it through to `obs.calc_cel_ionic_abundance_from_table(...)`.
+- The PB 6 CEL ionic-abundance benchmark now distinguishes `--diag-solver` for Te/ne diagnostics from `--pop-solver` for abundance/emissivity Monte Carlo.
+- Default PB 6 abundance MC backend is now `--pop-solver cpp_fast` when the compiled C++ library is available, matching the production abundance-MC recommendation.
+
+
 ## v0.2.26 — 2025-09-20
 
 - Removed the now-unused C++ helper `ct_eval_temperature_emissivity_work` that was left behind after the v0.2.25 abundance-MC precomputation refactor.
