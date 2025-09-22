@@ -27,6 +27,7 @@ __all__ = [
     "get_line_intensity",
     "calc_line_ratio_from_table",
     "calc_cel_ionic_abundance_from_table",
+    "calc_cel_ionic_abundances_from_table",
 ]
 
 _ROMAN = {
@@ -553,6 +554,9 @@ def calc_cel_ionic_abundance_from_table(
     pop_solver: str | None = None,
     root: str | None = None,
     rc_root: str | None = None,
+    elj_data=None,
+    omij_data=None,
+    aij_data=None,
 ):
     """Calculate a CEL ionic abundance from one line in an observed table.
 
@@ -582,6 +586,9 @@ def calc_cel_ionic_abundance_from_table(
         hbeta_flux=hbeta_flux,
         h_i_aeff_data=h_i_aeff_data,
         wave=use_wave,
+        elj_data=elj_data,
+        omij_data=omij_data,
+        aij_data=aij_data,
         level_num=level_num,
         root=root,
         rc_root=rc_root,
@@ -600,3 +607,118 @@ def calc_cel_ionic_abundance_from_table(
     except Exception:
         pass
     return result
+
+
+
+def calc_cel_ionic_abundances_from_table(
+    table: Iterable[dict],
+    line_specs: Iterable[dict],
+    *,
+    conditions: dict | None = None,
+    value_col: str = "intensity_dered",
+    err_low_col: str | None = "intensity_err_low_percent",
+    err_high_col: str | None = "intensity_err_high_percent",
+    hbeta_flux=100.0,
+    h_i_aeff_data=None,
+    level_num: int | None = 5,
+    tolerance: float = 2.0,
+    allow_blends: bool = False,
+    error_method: str | None = None,
+    nsample: int = 1000,
+    sample_distribution: str = "normal",
+    ci: float = 68.0,
+    random_seed: int | None = None,
+    keep_samples: bool = True,
+    pop_solver: str | None = None,
+    root: str | None = None,
+    rc_root: str | None = None,
+):
+    """Calculate several CEL ionic abundances from one observed table.
+
+    This batch helper is a workflow-level cache around
+    :func:`calc_cel_ionic_abundance_from_table`.  It reuses the H I H-beta
+    recombination grid and CHIANTI atomic arrays for repeated lines of the same
+    ion, which is useful for PB 6-style abundance benchmarks containing line
+    pairs such as [O III] 4959/5007, [S II] 6716/6731, [Cl III] 5518/5538, and
+    [Ar IV] 4711/4740.
+
+    ``line_specs`` is an iterable of dictionaries.  Required keys are ``ion``
+    and ``wavelength``.  Optional keys include ``temperature``, ``density``,
+    ``te_key``, ``ne_key``, ``wave``, ``level_num``, ``tolerance``,
+    ``allow_blends``, and ``random_seed``.  If ``conditions`` is supplied,
+    ``te_key`` and ``ne_key`` are looked up there.
+
+    Returns a list of dictionaries with keys ``spec``, ``result``, ``row``, and
+    ``exception``.  This shape lets callers preserve failed rows without
+    stopping a full benchmark table.
+    """
+
+    from . import rc
+    from .diagnostics import _load_atomic_data
+
+    specs = [dict(spec) for spec in line_specs]
+    if h_i_aeff_data is None:
+        h_i_aeff_data = rc.read_h_i_aeff(rc_root=rc_root, case="b")
+
+    atomic_cache = {}
+    out = []
+    for idx, spec in enumerate(specs):
+        try:
+            ion = spec["ion"]
+            wavelength = float(spec["wavelength"])
+            spec_level_num = spec.get("level_num", level_num)
+            cache_key = (str(ion).lower(), int(spec_level_num or 0), root)
+            if cache_key not in atomic_cache:
+                atomic_cache[cache_key] = _load_atomic_data(ion, level_num=spec_level_num, root=root)
+            elj_data, omij_data, aij_data = atomic_cache[cache_key]
+
+            row, _value = _find_line_row(
+                table,
+                ion=ion,
+                wavelength=wavelength,
+                value_col=value_col,
+                tolerance=float(spec.get("tolerance", tolerance)),
+                allow_blends=bool(spec.get("allow_blends", allow_blends)),
+            )
+            temperature = spec.get("temperature")
+            density = spec.get("density")
+            if conditions is not None:
+                if temperature is None and spec.get("te_key") is not None:
+                    temperature = conditions[spec["te_key"]]
+                if density is None and spec.get("ne_key") is not None:
+                    density = conditions[spec["ne_key"]]
+            if temperature is None or density is None:
+                raise ValueError("Each line spec needs temperature/density or te_key/ne_key with conditions.")
+
+            result = calc_cel_ionic_abundance_from_table(
+                table,
+                ion=ion,
+                wavelength=wavelength,
+                temperature=temperature,
+                density=density,
+                value_col=value_col,
+                err_low_col=err_low_col,
+                err_high_col=err_high_col,
+                hbeta_flux=spec.get("hbeta_flux", hbeta_flux),
+                h_i_aeff_data=h_i_aeff_data,
+                wave=spec.get("wave", wavelength),
+                level_num=spec_level_num,
+                tolerance=float(spec.get("tolerance", tolerance)),
+                allow_blends=bool(spec.get("allow_blends", allow_blends)),
+                error_method=error_method,
+                nsample=nsample,
+                sample_distribution=sample_distribution,
+                ci=ci,
+                random_seed=spec.get("random_seed", None if random_seed is None else int(random_seed) + idx),
+                keep_samples=keep_samples,
+                pop_solver=pop_solver,
+                root=root,
+                rc_root=rc_root,
+                elj_data=elj_data,
+                omij_data=omij_data,
+                aij_data=aij_data,
+            )
+            out.append({"spec": spec, "result": result, "row": row, "exception": None})
+        except Exception as exc:
+            out.append({"spec": spec, "result": None, "row": None, "exception": exc})
+    return out

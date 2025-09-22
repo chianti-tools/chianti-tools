@@ -545,7 +545,7 @@ The first script compares `error_method="mc", diag_solver="equib"`, `error_metho
 
 The PB 6 physical-condition benchmark example connects the observation-table reader with the Monte Carlo diagnostic engine. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, constructs line-flux dictionaries from the dereddened intensities and their asymmetric percent errors, solves [N II] and [O III] temperatures plus [S II], [Ar IV], and [Cl III] densities, and compares the output with the published `table6.dat` values. Use `--nsample 1000` for quick tests and `--nsample 10000` for final validation. The package-wide MC defaults are normal sampling and `ci=68`; to mimic the paper convention, run the PB 6 example with `--sample-distribution uniform --ci 90`.
 
-`examples/pb6_mcmc_cel_ionic_abundances.py` continues the same PB 6 workflow into CEL ionic abundances. It recomputes the Te/ne MC samples from `table4.dat`, passes those `DiagnosticResult` samples into `obs.calc_cel_ionic_abundance_from_table(...)`, and compares selected line-by-line ionic abundances with published `table11.dat` values. A paper-like run is:
+`examples/pb6_mcmc_cel_ionic_abundances.py` continues the same PB 6 workflow into CEL ionic abundances. It recomputes the Te/ne MC samples from `table4.dat`, passes those `DiagnosticResult` samples into the cached batch helper `obs.calc_cel_ionic_abundances_from_table(...)`, and compares selected line-by-line ionic abundances with published `table11.dat` values. A paper-like run is:
 
 ```bash
 python examples/pb6_mcmc_cel_ionic_abundances.py table4.dat table11.dat table6.dat --nsample 10000 --sample-distribution uniform --ci 90 --pop-solver cpp_fast
@@ -947,7 +947,25 @@ abund_o3 = obs.calc_cel_ionic_abundance_from_table(
 
 RL ionic abundances invert the recombination emissivity calculation: an observed recombination-line intensity is compared with the H beta normalization to estimate the ionic abundance for the recombining ion. The generic dispatcher is convenient when a script loops over several recombination ions.
 
+```
+For several CEL lines from the same table, use the cached batch helper so repeated ions reuse H beta and CHIANTI atomic-data setup:
+
 ```python
+batch = obs.calc_cel_ionic_abundances_from_table(
+    pb6,
+    [
+        {"ion": "o_iii", "wavelength": 4958.91, "te_key": "te_o3", "ne_key": "ne_cl3"},
+        {"ion": "o_iii", "wavelength": 5006.84, "te_key": "te_o3", "ne_key": "ne_cl3"},
+    ],
+    conditions={"te_o3": Te_o3_dist, "ne_cl3": Ne_cl3_dist},
+    error_method="mc",
+    nsample=10000,
+    sample_distribution="uniform",
+    ci=90,
+    pop_solver="cpp_fast",
+)
+```
+python
 o2_orl = rc.calc_abund_rl("o_ii", 10000.0, 5000.0, 4613.68, line_flux=0.009)
 ```
 

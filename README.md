@@ -308,7 +308,7 @@ By default, the SSB17 O II implementation reads the compact ``rc_o_iii_SSB17/OII
 
 ### CEL abundance Monte Carlo
 
-`ct.calc_abundance(...)` supports `error_method="mc"` with `line_flux=(value, err)`, `hbeta_flux=(value, err)`, `sample_distribution="normal"` or `"uniform"`, and `ci=68` or `90`.  Temperature and density inputs may be `DiagnosticResult` objects so their samples are propagated into the abundance calculation.  Observed line tables can use `chianti_tools.obs.calc_cel_ionic_abundance_from_table(...)` to select a CEL line and propagate table intensity errors.
+`ct.calc_abundance(...)` supports `error_method="mc"` with `line_flux=(value, err)`, `hbeta_flux=(value, err)`, `sample_distribution="normal"` or `"uniform"`, and `ci=68` or `90`.  Temperature and density inputs may be `DiagnosticResult` objects so their samples are propagated into the abundance calculation.  Observed line tables can use `chianti_tools.obs.calc_cel_ionic_abundance_from_table(...)` to select a CEL line and propagate table intensity errors.  For multi-line workflows, `chianti_tools.obs.calc_cel_ionic_abundances_from_table(...)` reuses H beta and per-ion CHIANTI atomic data across repeated lines such as [O III] 4959/5007 and [S II] 6716/6731.
 
 ### AtomNeb-compatible N II/O II ORL readers
 

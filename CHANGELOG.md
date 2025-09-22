@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.28 — 2025-09-22
+
+- Added `obs.calc_cel_ionic_abundances_from_table(...)`, a cached batch helper for PB 6-style CEL abundance workflows.
+- The batch helper reuses H I H-beta recombination data and CHIANTI atomic arrays for repeated lines from the same ion while preserving the existing single-line `obs.calc_cel_ionic_abundance_from_table(...)` API.
+- Updated `examples/pb6_mcmc_cel_ionic_abundances.py` to use the cached batch workflow; `--diag-solver` still controls Te/ne diagnostics and `--pop-solver` controls the CEL abundance/emissivity MC backend.
+- Documented the cached workflow in the README, examples README, Markdown guide, Sphinx guide, and LaTeX guide.
+
+
 ## v0.2.27 — 2025-09-21
 
 - Added `--pop-solver` to `examples/pb6_mcmc_cel_ionic_abundances.py` and pass it through to `obs.calc_cel_ionic_abundance_from_table(...)`.

@@ -297,30 +297,37 @@ def main() -> int:
         print(f"{label:<11}: {res.value:9.0f} -{res.err_minus:6.0f} +{res.err_plus:6.0f}   {pub_text}")
     print()
 
+    batch_specs = [
+        {
+            "ion": spec.ion,
+            "wavelength": spec.wavelength,
+            "te_key": spec.te_key,
+            "ne_key": spec.ne_key,
+            "level_num": args.level_num,
+            "tolerance": args.tolerance,
+            "random_seed": args.seed + 100 + idx,
+        }
+        for idx, spec in enumerate(PB6_DEFAULT_ABUNDANCE_SPECS)
+    ]
+    batch_results = obs.calc_cel_ionic_abundances_from_table(
+        obj,
+        batch_specs,
+        conditions=conditions,
+        hbeta_flux=100.0,
+        error_method="mc",
+        nsample=args.nsample,
+        sample_distribution=args.sample_distribution,
+        ci=args.ci,
+        random_seed=args.seed + 100,
+        keep_samples=args.keep_samples,
+        level_num=args.level_num,
+        tolerance=args.tolerance,
+        pop_solver=args.pop_solver,
+    )
     rows = []
-    for idx, spec in enumerate(PB6_DEFAULT_ABUNDANCE_SPECS):
+    for spec, item in zip(PB6_DEFAULT_ABUNDANCE_SPECS, batch_results):
         pub = table11.get((spec.published_ion, spec.line_label, round(spec.wavelength, 2)))
-        try:
-            result = obs.calc_cel_ionic_abundance_from_table(
-                obj,
-                ion=spec.ion,
-                wavelength=spec.wavelength,
-                temperature=conditions[spec.te_key],
-                density=conditions[spec.ne_key],
-                hbeta_flux=100.0,
-                error_method="mc",
-                nsample=args.nsample,
-                sample_distribution=args.sample_distribution,
-                ci=args.ci,
-                random_seed=args.seed + 100 + idx,
-                keep_samples=args.keep_samples,
-                level_num=args.level_num,
-                tolerance=args.tolerance,
-                pop_solver=args.pop_solver,
-            )
-            rows.append((spec, result, pub, None))
-        except Exception as exc:
-            rows.append((spec, None, pub, exc))
+        rows.append((spec, item.get("result"), pub, item.get("exception")))
 
     print("Comparison with published table11 CEL ionic abundances")
     print("------------------------------------------------------")
@@ -341,6 +348,7 @@ def main() -> int:
     print("Notes")
     print("-----")
     print("* Te/ne samples are generated from table4 and propagated into each abundance MC run.")
+    print("* Repeated CEL ions are evaluated through a cached batch table workflow that reuses H beta data and CHIANTI atomic arrays.")
     print("* table4 and table11 uncertainties are 90% lower/upper intervals in the paper; use")
     print("  --sample-distribution uniform --ci 90 for the closest paper-style comparison.")
     print("* Exact equality is not expected because atomic data, corrections, blends and iteration")
