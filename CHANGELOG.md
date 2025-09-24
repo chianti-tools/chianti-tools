@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.30 — 2025-09-24
+
+- Added `examples/orl_abundance_monte_carlo.py`, a synthetic recombination-line ionic-abundance Monte Carlo example analogous to `examples/cel_abundance_monte_carlo.py`.
+- The example samples Te, ne, H-beta, and ORL line-intensity uncertainties, then propagates them through `rc.calc_abund_rl(...)` for He+, He++, C++, C3+, N2+, N3+, and O++.
+- Documented the ORL MC example in the examples README, Markdown guide, Sphinx guide, and LaTeX guide.
+- Kept O II SSB17 and N II FSL13 as the default modern optical ORL sources while allowing alternative source selection from `rc.available_rl_sources(...)`.
+
+
 ## v0.2.29 — 2025-09-23
 
 - Extended the generic recombination-line abundance dispatchers to support ionic-charge labels such as `He+`, `He++`, `C++`, `C3+`, `N2+`, `N3+`, and `O++`.

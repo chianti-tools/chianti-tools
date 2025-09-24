@@ -1740,6 +1740,18 @@ abund_n2_orl = rc.calc_abund_n_ii_rl(
 By default, the SSB17 O II implementation reads the compact ``rc_o_iii_SSB17/OIIlines_ABC_ORL_b`` Case-B optical cache for speed.  This cache is built from the full ``OIIlines_ABC`` table by ``download_rc_oii()`` or ``build_o_ii_ssb17_orl_b_cache()``.  Use ``o_ii_source="SSB17_full"`` to force the full table.  The interpolation follows the AtomNeb/proEQUIB temperature/density-grid workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
 
 
+### ORL abundance Monte Carlo
+
+```bash
+python examples/orl_abundance_monte_carlo.py
+```
+
+This synthetic example is the recombination-line counterpart of `cel_abundance_monte_carlo.py`. It samples Te, ne, Hβ, and recombination-line intensity uncertainties, then propagates them through the generic `rc.calc_abund_rl(...)` dispatcher for He+, He++, C++, C3+, N2+, N3+, and O++.  The example is intended as a compact API demonstration before the larger PB 6 ORL abundance benchmark.  O++ uses O II recombination lines and defaults to SSB17; N2+ uses N II recombination lines and defaults to FSL13. Alternative O II/N II sources can be selected with `--o-ii-source` and `--n-ii-source`.
+
+```bash
+python examples/orl_abundance_monte_carlo.py --sample-distribution uniform --ci 90 --list-sources
+```
+
 ### General ORL ionic-abundance dispatch and source selection
 
 The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels.  For heavy-element ORLs, the label names the recombining ion abundance: `O++` is measured from O II lines, `N2+` from N II lines, `C++` from C II lines, `C3+` from C III lines, and `N3+` from N III lines.  Helium aliases are also supported: `He+` uses He I lines and `He++` uses He II lines.

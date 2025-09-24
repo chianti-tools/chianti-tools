@@ -358,3 +358,6 @@ nii = rc.read_aeff_n_ii_fsl13(
 ```
 
 These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, and `trans`, while the lower-level `read_o_ii_ssb17_data()` and `read_n_ii_fsl13_data()` functions return the full internal `chianti-tools` records.
+
+
+The examples include `examples/orl_abundance_monte_carlo.py`, a synthetic ORL abundance Monte Carlo workflow using `rc.calc_abund_rl(...)`.
