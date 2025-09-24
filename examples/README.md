@@ -214,6 +214,38 @@ This example propagates line-intensity, H-beta, temperature, and density uncerta
 
 The scalar CEL abundance path also accepts `pop_solver="cpp"` or `pop_solver="f90"` for testing the first-stage compiled abundance backends. For abundance MC, keep backend selection under `pop_solver` rather than `diag_solver`: `pop_solver="cpp_fast"` and `pop_solver="f90_fast"` select the dedicated compiled MC-loop backends, matching the diagnostic solver naming style.
 
+
+### General ORL ionic-abundance dispatch and source selection
+
+The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels.  For heavy-element ORLs, the label names the recombining ion abundance: `O++` is measured from O II lines, `N2+` from N II lines, `C++` from C II lines, `C3+` from C III lines, and `N3+` from N III lines.  Helium aliases are also supported: `He+` uses He I lines and `He++` uses He II lines.
+
+```python
+from chianti_tools import rc
+
+he1 = rc.calc_abund_rl("He+", 10000.0, 5000.0, 4471.50, line_flux=2.10)
+he2 = rc.calc_abund_rl("He++", 10000.0, 5000.0, 4686.0, line_flux=0.40)
+c2  = rc.calc_abund_rl("C++", 10000.0, 5000.0, 6151.43, line_flux=0.028)
+c3  = rc.calc_abund_rl("C3+", 10000.0, 5000.0, 4647.42, line_flux=0.030)
+n3  = rc.calc_abund_rl("N3+", 10000.0, 5000.0, 4640.64, line_flux=0.040)
+o2  = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4649.13, line_flux=1.20)
+n2  = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 5679.56, line_flux=0.35)
+```
+
+The default heavy-element ORL sources are chosen for the best current optical workflow: O II uses Storey, Sochi & Bastin (2017; `SSB17`) and N II uses Fang, Storey & Liu (2013; `FSL13`).  Older AtomNeb/pyEQUIB-style collection data remain available explicitly:
+
+```python
+o2_old = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4613.68, line_flux=0.009, source="rc_collection")
+n2_old = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 4442.02, line_flux=0.010, source="rc_collection")
+```
+
+To inspect supported sources, use:
+
+```python
+rc.available_rl_sources("O++")
+rc.available_rl_sources("N2+")
+rc.available_rl_sources()
+```
+
 ### AtomNeb-compatible N II/O II ORL readers
 
 For direct comparisons with AtomNeb-py, `chianti-tools` provides `examples/benchmark_atomneb_oii_nii.py`.  Run it with the AtomNeb-py directory that contains `atomic-data-rc`, or set `ATOMNEB_BASE_DIR`, `ATOMNEB_PY_BASE_DIR`, or `PYEQUIB_ATOMNEB_BASE_DIR`:

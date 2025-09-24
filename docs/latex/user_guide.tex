@@ -2271,6 +2271,26 @@ abund_n2_orl = rc.calc_abund_n_ii_rl(
 By default, the SSB17 O II implementation reads the compact \texttt{rc\_o\_iii\_SSB17/OIIlines\_ABC\_ORL\_b} Case-B optical cache for speed. This cache is built from the full \texttt{OIIlines\_ABC} table by \texttt{download\_rc\_oii()} or \texttt{build\_o\_ii\_ssb17\_orl\_b\_cache()}. Use \texttt{o\_ii\_source="SSB17\_full"} to force the full table. The interpolation follows the AtomNeb/proEQUIB temperature/density-grid workflow. The FSL13 N II implementation reads \texttt{rc\_n\_iii\_FSL13/table3.dat}--\texttt{table6.dat} directly.
 
 
+
+
+\subsection{General ORL ionic-abundance dispatch and source selection}\label{general-orl-ionic-abundance-dispatch-and-source-selection}
+
+The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels. For heavy-element ORLs, the label names the recombining ion abundance: \texttt{O++} is measured from O II lines, \texttt{N2+} from N II lines, \texttt{C++} from C II lines, \texttt{C3+} from C III lines, and \texttt{N3+} from N III lines. Helium aliases are also supported: \texttt{He+} uses He I lines and \texttt{He++} uses He II lines.
+
+\begin{verbatim}
+from chianti_tools import rc
+
+he1 = rc.calc_abund_rl("He+", 10000.0, 5000.0, 4471.50, line_flux=2.10)
+he2 = rc.calc_abund_rl("He++", 10000.0, 5000.0, 4686.0, line_flux=0.40)
+c2  = rc.calc_abund_rl("C++", 10000.0, 5000.0, 6151.43, line_flux=0.028)
+c3  = rc.calc_abund_rl("C3+", 10000.0, 5000.0, 4647.42, line_flux=0.030)
+n3  = rc.calc_abund_rl("N3+", 10000.0, 5000.0, 4640.64, line_flux=0.040)
+o2  = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4649.13, line_flux=1.20)
+n2  = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 5679.56, line_flux=0.35)
+\end{verbatim}
+
+The default heavy-element ORL sources are O II \texttt{SSB17} and N II \texttt{FSL13}. Older AtomNeb/pyEQUIB-style collection data remain available explicitly with \texttt{source="rc\_collection"}. Use \texttt{rc.available\_rl\_sources("O++")} or \texttt{rc.available\_rl\_sources()} to inspect supported sources.
+
 \subsection{AtomNeb-compatible N II/O II ORL readers}\label{atomneb-compatible-nii-oii-orl-readers}
 
 For direct comparisons with AtomNeb-py, \texttt{chianti-tools} provides

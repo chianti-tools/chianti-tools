@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.29 — 2025-09-23
+
+- Extended the generic recombination-line abundance dispatchers to support ionic-charge labels such as `He+`, `He++`, `C++`, `C3+`, `N2+`, `N3+`, and `O++`.
+- Added `rc.available_rl_sources(...)` / `rc.list_rl_sources(...)` to list supported recombination data sources.
+- Kept `O II` SSB17 and `N II` FSL13 as the default ORL abundance sources, while allowing older `rc_collection` data via `source="rc_collection"`, `o_ii_source="rc_collection"`, or `n_ii_source="rc_collection"`.
+- Documented the ORL abundance convention that O II lines measure O++/H+, N II lines measure N++/H+, C II lines measure C++/H+, C III lines measure C3+/H+, and N III lines measure N3+/H+.
+
+
 ## v0.2.28 — 2025-09-22
 
 - Added `obs.calc_cel_ionic_abundances_from_table(...)`, a cached batch helper for PB 6-style CEL abundance workflows.

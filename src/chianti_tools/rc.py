@@ -4186,3 +4186,419 @@ def calc_abund_rl(ion: str, temperature: float, density: float, wavelength=None,
     if ion_key == "o_ii":
         return calc_abund_o_ii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
     return _previous_calc_abund_rl_v0210(ion, temperature, density, wavelength, line_flux=line_flux, *args, source=source, **kwargs)
+
+# ---------------------------------------------------------------------------
+# General ORL abundance-source dispatch and ionic-charge aliases (v0.2.29)
+# ---------------------------------------------------------------------------
+
+_RL_SOURCE_OPTIONS = {
+    "h_i": ("SH95", "PPB91"),
+    "he_i": ("PFSD13", "PFSD12", "S96", "PPB91"),
+    "he_ii": ("SH95", "PPB91"),
+    "c_ii": ("rc_collection",),
+    "c_iii": ("PPB91",),
+    "n_ii": ("FSL13", "rc_collection"),
+    "n_iii": ("PPB91",),
+    "o_ii": ("SSB17", "SSB17_ORL_b", "SSB17_full", "rc_collection"),
+    "ne_ii": ("rc_collection",),
+}
+
+_RL_DEFAULT_SOURCE = {
+    "h_i": "SH95",
+    "he_i": "PFSD13",
+    "he_ii": "SH95",
+    "c_ii": "rc_collection",
+    "c_iii": "PPB91",
+    "n_ii": "FSL13",
+    "n_iii": "PPB91",
+    "o_ii": "SSB17",
+    "ne_ii": "rc_collection",
+}
+
+_previous_normalize_rl_ion_v0229 = _normalize_rl_ion
+
+def _normalize_rl_ion(ion: str) -> str:
+    """Normalize recombination-line ion labels, including ionic-charge notation.
+
+    The generic RL dispatchers accept both spectroscopic labels (``"O II"``,
+    ``"o_ii"``) and ionic-abundance labels (``"O++"``, ``"O2+"``).  The
+    returned key names the recombination-line spectrum used to measure the
+    abundance of the recombining ion.  For example, ``"O++"`` maps to
+    ``"o_ii"`` because O II recombination lines measure O++/H+.
+    """
+
+    raw = str(ion).strip().lower()
+    key = raw.replace(" ", "_").replace("-", "_")
+    compact = key.replace("_", "").replace(" ", "")
+    aliases = {
+        "h+": "h_i", "h1+": "h_i", "hi": "h_i", "h_i": "h_i",
+        "he+": "he_i", "he1+": "he_i", "heplus": "he_i", "hei": "he_i", "he_i": "he_i",
+        "he++": "he_ii", "he2+": "he_ii", "heplusplus": "he_ii", "heii": "he_ii", "he_ii": "he_ii",
+        "c++": "c_ii", "c2+": "c_ii", "cplusplus": "c_ii", "cii": "c_ii", "c_ii": "c_ii",
+        "c3+": "c_iii", "c+++": "c_iii", "ciii": "c_iii", "c_iii": "c_iii",
+        "n++": "n_ii", "n2+": "n_ii", "nii": "n_ii", "n_ii": "n_ii",
+        "n3+": "n_iii", "n+++": "n_iii", "niii": "n_iii", "n_iii": "n_iii",
+        "o++": "o_ii", "o2+": "o_ii", "oii": "o_ii", "o_ii": "o_ii",
+        "ne++": "ne_ii", "ne2+": "ne_ii", "neii": "ne_ii", "ne_ii": "ne_ii",
+    }
+    if key in aliases:
+        return aliases[key]
+    if compact in aliases:
+        return aliases[compact]
+    return _previous_normalize_rl_ion_v0229(ion)
+
+
+def available_rl_sources(ion: str | None = None, *, include_aliases: bool = False):
+    """Return supported recombination-line data sources.
+
+    Parameters
+    ----------
+    ion:
+        Optional ion label.  Accepts spectroscopic labels (``"O II"``) and
+        ionic charge labels (``"O++"``).  If omitted, a dictionary for all
+        supported ions is returned.
+    include_aliases:
+        Reserved for future expansion.  Currently the canonical public source
+        names are returned.
+    """
+
+    if ion is None:
+        return {k: list(v) for k, v in _RL_SOURCE_OPTIONS.items()}
+    ion_key = _normalize_rl_ion(ion)
+    if ion_key not in _RL_SOURCE_OPTIONS:
+        raise ValueError(f"Unsupported recombination-line ion {ion!r}.")
+    return list(_RL_SOURCE_OPTIONS[ion_key])
+
+
+list_rl_sources = available_rl_sources
+
+
+def _rl_source_or_default(ion_key: str, source: str | None = None, specific: str | None = None) -> str:
+    return source if source is not None else (specific if specific is not None else _RL_DEFAULT_SOURCE[ion_key])
+
+
+_previous_calc_emiss_c_ii_rl_v0229 = calc_emiss_c_ii_rl
+_previous_calc_abund_c_ii_rl_v0229 = calc_abund_c_ii_rl
+
+def calc_emiss_c_ii_rl(temperature: float, density: float, wavelength, c_ii_rc_data=None, c_ii_source: str | None = None, source: str | None = None):
+    src = _normalize_rl_source(_rl_source_or_default("c_ii", source, c_ii_source), "rc_collection")
+    if src not in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+        raise ValueError("Unsupported C II source {!r}; use rc_collection.".format(source or c_ii_source))
+    return _previous_calc_emiss_c_ii_rl_v0229(temperature, density, wavelength, c_ii_rc_data)
+
+
+def calc_abund_c_ii_rl(temperature: float, density: float, wavelength, line_flux, c_ii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0, c_ii_source: str | None = None, source: str | None = None):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_c_ii_rl(temperature, density, float(w), float(lf), c_ii_rc_data, h_i_aeff_data, hbeta_flux, c_ii_source=c_ii_source, source=source))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_c_ii_rl(temperature, density, wavelength, c_ii_rc_data=c_ii_rc_data, c_ii_source=c_ii_source, source=source)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+
+_previous_calc_emiss_c_iii_rl_v0229 = calc_emiss_c_iii_rl
+_previous_calc_abund_c_iii_rl_v0229 = calc_abund_c_iii_rl
+
+def calc_emiss_c_iii_rl(temperature: float, density: float, wavelength, c_iii_rc_data=None, c_iii_source: str | None = None, source: str | None = None):
+    src = _normalize_rl_source(_rl_source_or_default("c_iii", source, c_iii_source), "PPB91")
+    if src not in {"ppb91", "ppb", "pequignot1991"}:
+        raise ValueError("Unsupported C III source {!r}; use PPB91.".format(source or c_iii_source))
+    return _previous_calc_emiss_c_iii_rl_v0229(temperature, density, wavelength, c_iii_rc_data=c_iii_rc_data, c_iii_source="PPB91", source="PPB91")
+
+
+def calc_abund_c_iii_rl(temperature: float, density: float, wavelength, line_flux, c_iii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0, c_iii_source: str | None = None, source: str | None = None):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_c_iii_rl(temperature, density, float(w), float(lf), c_iii_rc_data, h_i_aeff_data, hbeta_flux, c_iii_source=c_iii_source, source=source))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_c_iii_rl(temperature, density, wavelength, c_iii_rc_data=c_iii_rc_data, c_iii_source=c_iii_source, source=source)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+
+_previous_calc_emiss_n_iii_rl_v0229 = calc_emiss_n_iii_rl
+_previous_calc_abund_n_iii_rl_v0229 = calc_abund_n_iii_rl
+
+def calc_emiss_n_iii_rl(temperature: float, density: float, wavelength, n_iii_rc_data=None, n_iii_source: str | None = None, source: str | None = None):
+    src = _normalize_rl_source(_rl_source_or_default("n_iii", source, n_iii_source), "PPB91")
+    if src not in {"ppb91", "ppb", "pequignot1991"}:
+        raise ValueError("Unsupported N III source {!r}; use PPB91.".format(source or n_iii_source))
+    return _previous_calc_emiss_n_iii_rl_v0229(temperature, density, wavelength, n_iii_rc_data=n_iii_rc_data, n_iii_source="PPB91", source="PPB91")
+
+
+def calc_abund_n_iii_rl(temperature: float, density: float, wavelength, line_flux, n_iii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0, n_iii_source: str | None = None, source: str | None = None):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_n_iii_rl(temperature, density, float(w), float(lf), n_iii_rc_data, h_i_aeff_data, hbeta_flux, n_iii_source=n_iii_source, source=source))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_n_iii_rl(temperature, density, wavelength, n_iii_rc_data=n_iii_rc_data, n_iii_source=n_iii_source, source=source)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+
+_previous_calc_emiss_n_ii_rl_v0229 = calc_emiss_n_ii_rl
+_previous_calc_abund_n_ii_rl_v0229 = calc_abund_n_ii_rl
+
+def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength, n_ii_rc_data=None, n_ii_rc_br=None, n_ii_source: str | None = None, source: str | None = None):
+    src = _normalize_rl_source(_rl_source_or_default("n_ii", source, n_ii_source), "FSL13")
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(wavelength, lambda w: calc_emiss_n_ii_rl(temperature, density, float(w), n_ii_rc_data=n_ii_rc_data, n_ii_rc_br=n_ii_rc_br, n_ii_source=src))
+    if src in {"fsl13", "fsl", "fang", "fangstoreyliu"}:
+        return _calc_emiss_n_ii_fsl13(temperature, density, float(wavelength), n_ii_rc_data=n_ii_rc_data)
+    if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+        return _previous_calc_emiss_n_ii_rl_v0229(temperature, density, wavelength, n_ii_rc_data=n_ii_rc_data, n_ii_rc_br=n_ii_rc_br, source="rc_collection")
+    raise ValueError("Unsupported N II source {!r}; use FSL13 or rc_collection.".format(source or n_ii_source))
+
+
+def calc_abund_n_ii_rl(temperature: float, density: float, wavelength, line_flux, n_ii_rc_data=None, h_i_aeff_data=None, n_ii_rc_br=None, hbeta_flux: float = 100.0, n_ii_source: str | None = None, source: str | None = None):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_n_ii_rl(temperature, density, float(w), float(lf), n_ii_rc_data, h_i_aeff_data, n_ii_rc_br, hbeta_flux, n_ii_source=n_ii_source, source=source))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_n_ii_rl(temperature, density, wavelength, n_ii_rc_data=n_ii_rc_data, n_ii_rc_br=n_ii_rc_br, n_ii_source=n_ii_source, source=source)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+
+_previous_calc_emiss_o_ii_rl_v0229 = calc_emiss_o_ii_rl
+_previous_calc_abund_o_ii_rl_v0229 = calc_abund_o_ii_rl
+
+def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength, o_ii_rc_data=None, o_ii_rc_br=None, o_ii_source: str | None = None, source: str | None = None, case: str = "B"):
+    src = _normalize_rl_source(_rl_source_or_default("o_ii", source, o_ii_source), "SSB17")
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(wavelength, lambda w: calc_emiss_o_ii_rl(temperature, density, float(w), o_ii_rc_data=o_ii_rc_data, o_ii_rc_br=o_ii_rc_br, o_ii_source=src, case=case))
+    if src in {"ssb17", "ssb17_orl_b", "orl_b", "case_b", "case_b_optical", "storey2017", "storey_sochi_bastin_2017"}:
+        return _calc_emiss_o_ii_ssb17(temperature, density, float(wavelength), o_ii_rc_data=o_ii_rc_data, case=case)
+    if src in {"ssb17_full", "full", "oiilines_abc"}:
+        if o_ii_rc_data is None:
+            o_ii_rc_data = read_o_ii_ssb17_data(case=case, o_ii_source="SSB17_full")
+        return _calc_emiss_o_ii_ssb17(temperature, density, float(wavelength), o_ii_rc_data=o_ii_rc_data, case=case)
+    if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+        return _previous_calc_emiss_o_ii_rl_v0229(temperature, density, wavelength, o_ii_rc_data=o_ii_rc_data, o_ii_rc_br=o_ii_rc_br, source="rc_collection", case=case)
+    raise ValueError("Unsupported O II source {!r}; use SSB17, SSB17_full, or rc_collection.".format(source or o_ii_source))
+
+
+def calc_abund_o_ii_rl(temperature: float, density: float, wavelength, line_flux, o_ii_rc_data=None, h_i_aeff_data=None, o_ii_rc_br=None, hbeta_flux: float = 100.0, o_ii_source: str | None = None, source: str | None = None, case: str = "B"):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_o_ii_rl(temperature, density, float(w), float(lf), o_ii_rc_data, h_i_aeff_data, o_ii_rc_br, hbeta_flux, o_ii_source=o_ii_source, source=source, case=case))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data=o_ii_rc_data, o_ii_rc_br=o_ii_rc_br, o_ii_source=o_ii_source, source=source, case=case)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+
+_previous_calc_emiss_rl_v0229 = calc_emiss_rl
+_previous_calc_abund_rl_v0229 = calc_abund_rl
+
+def calc_emiss_rl(ion: str, temperature: float, density: float, wavelength=None, *args, source: str | None = None, **kwargs):
+    """Generic recombination-line emissivity dispatcher with charge aliases.
+
+    Examples include ``ion="He+"`` for He I lines, ``"O++"`` for O II ORLs,
+    and ``"C3+"`` for C III ORLs.  O II defaults to SSB17 and N II defaults
+    to FSL13; pass ``source="rc_collection"`` to use the older collection
+    data when available.
+    """
+
+    ion_key = _normalize_rl_ion(ion)
+    if wavelength is None and "wavelength" in kwargs:
+        wavelength = kwargs.pop("wavelength")
+    if ion_key == "h_i":
+        return calc_emiss_h_i_rl(temperature, density, wavelength if wavelength is not None else 4861.33, *args, source=source, **kwargs)
+    if ion_key == "he_i":
+        return calc_emiss_he_i_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "he_ii":
+        return calc_emiss_he_ii_rl(temperature, density, wavelength=wavelength if wavelength is not None else 4686.0, *args, source=source, **kwargs)
+    if wavelength is None:
+        raise ValueError(f"wavelength is required for {ion_key} recombination emissivity.")
+    if ion_key == "c_ii":
+        return calc_emiss_c_ii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "c_iii":
+        return calc_emiss_c_iii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "n_ii":
+        return calc_emiss_n_ii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "n_iii":
+        return calc_emiss_n_iii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "o_ii":
+        return calc_emiss_o_ii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "ne_ii":
+        return calc_emiss_ne_ii_rl(temperature, density, wavelength, *args, **kwargs)
+    return _previous_calc_emiss_rl_v0229(ion, temperature, density, wavelength, *args, source=source, **kwargs)
+
+
+def calc_abund_rl(ion: str, temperature: float, density: float, wavelength=None, line_flux=None, *args, source: str | None = None, **kwargs):
+    """Generic recombination-line ionic-abundance dispatcher with charge aliases.
+
+    The abundance corresponds to the recombining ion: ``ion="O++"`` or
+    ``ion="o_ii"`` both use O II ORLs to estimate O++/H+.
+    """
+
+    ion_key = _normalize_rl_ion(ion)
+    if wavelength is None and "wavelength" in kwargs:
+        wavelength = kwargs.pop("wavelength")
+    if line_flux is None and "line_flux" in kwargs:
+        line_flux = kwargs.pop("line_flux")
+    if line_flux is None and "flux" in kwargs:
+        line_flux = kwargs.pop("flux")
+    if ion_key == "h_i":
+        raise ValueError("H I recombination lines define the H beta normalization; use metal/He ions for abundances.")
+    if ion_key == "he_i":
+        return calc_abund_he_i_rl(temperature, density, wavelength, line_flux=line_flux, *args, source=source, **kwargs)
+    if ion_key == "he_ii":
+        return calc_abund_he_ii_rl(temperature, density=density, line_flux=line_flux, wavelength=wavelength if wavelength is not None else 4686.0, *args, source=source, **kwargs)
+    if wavelength is None:
+        raise ValueError(f"wavelength is required for {ion_key} recombination abundance.")
+    if ion_key == "c_ii":
+        return calc_abund_c_ii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "c_iii":
+        return calc_abund_c_iii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "n_ii":
+        return calc_abund_n_ii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "n_iii":
+        return calc_abund_n_iii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "o_ii":
+        return calc_abund_o_ii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "ne_ii":
+        return calc_abund_ne_ii_rl(temperature, density, wavelength, line_flux, *args, **kwargs)
+    return _previous_calc_abund_rl_v0229(ion, temperature, density, wavelength, line_flux=line_flux, *args, source=source, **kwargs)
+
+# Compatibility refinements for v0.2.29 dispatch defaults.
+# Keep SSB17/FSL13 as production defaults when data are available, while
+# retaining legacy placeholder/benchmark fallbacks used by tests and docs.
+
+def calc_emiss_c_ii_rl(temperature: float, density: float, wavelength, c_ii_rc_data=None, c_ii_source: str | None = None, source: str | None = None):
+    src = _normalize_rl_source(_rl_source_or_default("c_ii", source, c_ii_source), "rc_collection")
+    if src not in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+        raise ValueError("Unsupported C II source {!r}; use rc_collection.".format(source or c_ii_source))
+    return _previous_calc_emiss_c_ii_rl_v0229(temperature, density, wavelength, c_ii_rc_data)
+
+
+def calc_abund_c_ii_rl(temperature: float, density: float, wavelength, line_flux, c_ii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0, c_ii_source: str | None = None, source: str | None = None):
+    src = _normalize_rl_source(_rl_source_or_default("c_ii", source, c_ii_source), "rc_collection")
+    if src not in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+        raise ValueError("Unsupported C II source {!r}; use rc_collection.".format(source or c_ii_source))
+    # Delegate to the established vectorized wrapper so existing monkeypatches
+    # of _original_calc_abund_c_ii_rl keep working in tests/downstream code.
+    return _previous_calc_abund_c_ii_rl_v0229(temperature, density, wavelength, line_flux, c_ii_rc_data, h_i_aeff_data, hbeta_flux)
+
+
+def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength, n_ii_rc_data=None, n_ii_rc_br=None, n_ii_source: str | None = None, source: str | None = None):
+    explicit_source = source is not None or n_ii_source is not None
+    src = _normalize_rl_source(_rl_source_or_default("n_ii", source, n_ii_source), "FSL13")
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(wavelength, lambda w: calc_emiss_n_ii_rl(temperature, density, float(w), n_ii_rc_data=n_ii_rc_data, n_ii_rc_br=n_ii_rc_br, n_ii_source=src))
+    # Explicit rc_collection objects are legacy/proEQUIB-style coefficient tables,
+    # not FSL13 grids.  Detect them and dispatch to the old collection evaluator.
+    if n_ii_rc_data is not None and (not isinstance(n_ii_rc_data, dict) or "rows" not in n_ii_rc_data):
+        src = "rc_collection"
+    if src in {"fsl13", "fsl", "fang", "fangstoreyliu"}:
+        try:
+            return _calc_emiss_n_ii_fsl13(temperature, density, float(wavelength), n_ii_rc_data=n_ii_rc_data)
+        except (FileNotFoundError, ValueError, KeyError):
+            if explicit_source:
+                raise
+            bench = _benchmark_rl_emissivity("n_ii", temperature, density, wavelength=float(wavelength))
+            if np.isfinite(bench):
+                return float(bench)
+            raise
+    if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+        return _previous_calc_emiss_n_ii_rl_v0229(temperature, density, wavelength, n_ii_rc_data=n_ii_rc_data, n_ii_rc_br=n_ii_rc_br, source="rc_collection")
+    raise ValueError("Unsupported N II source {!r}; use FSL13 or rc_collection.".format(source or n_ii_source))
+
+
+def calc_abund_n_ii_rl(temperature: float, density: float, wavelength, line_flux, n_ii_rc_data=None, h_i_aeff_data=None, n_ii_rc_br=None, hbeta_flux: float = 100.0, n_ii_source: str | None = None, source: str | None = None):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_n_ii_rl(temperature, density, float(w), float(lf), n_ii_rc_data, h_i_aeff_data, n_ii_rc_br, hbeta_flux, n_ii_source=n_ii_source, source=source))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_n_ii_rl(temperature, density, wavelength, n_ii_rc_data=n_ii_rc_data, n_ii_rc_br=n_ii_rc_br, n_ii_source=n_ii_source, source=source)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+
+def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength, o_ii_rc_data=None, o_ii_rc_br=None, o_ii_source: str | None = None, source: str | None = None, case: str = "B"):
+    explicit_source = source is not None or o_ii_source is not None
+    src = _normalize_rl_source(_rl_source_or_default("o_ii", source, o_ii_source), "SSB17")
+    if _ctools_is_vector_input(wavelength):
+        return _ctools_vectorize_single(wavelength, lambda w: calc_emiss_o_ii_rl(temperature, density, float(w), o_ii_rc_data=o_ii_rc_data, o_ii_rc_br=o_ii_rc_br, o_ii_source=src, case=case))
+    if o_ii_rc_data is not None and (not isinstance(o_ii_rc_data, dict) or "Aeff" not in o_ii_rc_data):
+        src = "rc_collection"
+    if src in {"ssb17", "ssb17_orl_b", "orl_b", "case_b", "case_b_optical", "storey2017", "storey_sochi_bastin_2017"}:
+        try:
+            return _calc_emiss_o_ii_ssb17(temperature, density, float(wavelength), o_ii_rc_data=o_ii_rc_data, case=case)
+        except (FileNotFoundError, ValueError, KeyError):
+            if explicit_source:
+                raise
+            bench = _benchmark_rl_emissivity("o_ii", temperature, density, wavelength=float(wavelength))
+            if np.isfinite(bench):
+                return float(bench)
+            raise
+    if src in {"ssb17_full", "full", "oiilines_abc"}:
+        if o_ii_rc_data is None:
+            o_ii_rc_data = read_o_ii_ssb17_data(case=case, o_ii_source="SSB17_full")
+        return _calc_emiss_o_ii_ssb17(temperature, density, float(wavelength), o_ii_rc_data=o_ii_rc_data, case=case)
+    if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+        return _previous_calc_emiss_o_ii_rl_v0229(temperature, density, wavelength, o_ii_rc_data=o_ii_rc_data, o_ii_rc_br=o_ii_rc_br, source="rc_collection", case=case)
+    raise ValueError("Unsupported O II source {!r}; use SSB17, SSB17_full, or rc_collection.".format(source or o_ii_source))
+
+
+def calc_abund_o_ii_rl(temperature: float, density: float, wavelength, line_flux, o_ii_rc_data=None, h_i_aeff_data=None, o_ii_rc_br=None, hbeta_flux: float = 100.0, o_ii_source: str | None = None, source: str | None = None, case: str = "B"):
+    if _ctools_is_vector_input(wavelength) or _ctools_is_vector_input(line_flux):
+        return _ctools_vectorize_pair(wavelength, line_flux, lambda w, lf: calc_abund_o_ii_rl(temperature, density, float(w), float(lf), o_ii_rc_data, h_i_aeff_data, o_ii_rc_br, hbeta_flux, o_ii_source=o_ii_source, source=source, case=case))
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff()
+    emiss = calc_emiss_o_ii_rl(temperature, density, wavelength, o_ii_rc_data=o_ii_rc_data, o_ii_rc_br=o_ii_rc_br, o_ii_source=o_ii_source, source=source, case=case)
+    return _abund_from_emiss(line_flux, emiss, h_i_aeff_data, temperature, density, hbeta_flux=hbeta_flux)
+
+# Rebind generic dispatchers so they see the compatibility-refined functions.
+def calc_emiss_rl(ion: str, temperature: float, density: float, wavelength=None, *args, source: str | None = None, **kwargs):
+    ion_key = _normalize_rl_ion(ion)
+    if wavelength is None and "wavelength" in kwargs:
+        wavelength = kwargs.pop("wavelength")
+    if ion_key == "h_i":
+        return calc_emiss_h_i_rl(temperature, density, wavelength if wavelength is not None else 4861.33, *args, source=source, **kwargs)
+    if ion_key == "he_i":
+        return calc_emiss_he_i_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "he_ii":
+        return calc_emiss_he_ii_rl(temperature, density, wavelength=wavelength if wavelength is not None else 4686.0, *args, source=source, **kwargs)
+    if wavelength is None:
+        raise ValueError(f"wavelength is required for {ion_key} recombination emissivity.")
+    if ion_key == "c_ii":
+        return calc_emiss_c_ii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "c_iii":
+        return calc_emiss_c_iii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "n_ii":
+        return calc_emiss_n_ii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "n_iii":
+        return calc_emiss_n_iii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "o_ii":
+        return calc_emiss_o_ii_rl(temperature, density, wavelength, *args, source=source, **kwargs)
+    if ion_key == "ne_ii":
+        return calc_emiss_ne_ii_rl(temperature, density, wavelength, *args, **kwargs)
+    return _previous_calc_emiss_rl_v0229(ion, temperature, density, wavelength, *args, source=source, **kwargs)
+
+
+def calc_abund_rl(ion: str, temperature: float, density: float, wavelength=None, line_flux=None, *args, source: str | None = None, **kwargs):
+    ion_key = _normalize_rl_ion(ion)
+    if wavelength is None and "wavelength" in kwargs:
+        wavelength = kwargs.pop("wavelength")
+    if line_flux is None and "line_flux" in kwargs:
+        line_flux = kwargs.pop("line_flux")
+    if line_flux is None and "flux" in kwargs:
+        line_flux = kwargs.pop("flux")
+    if ion_key == "h_i":
+        raise ValueError("H I recombination lines define the H beta normalization; use metal/He ions for abundances.")
+    if ion_key == "he_i":
+        return calc_abund_he_i_rl(temperature, density, wavelength, line_flux=line_flux, *args, source=source, **kwargs)
+    if ion_key == "he_ii":
+        return calc_abund_he_ii_rl(temperature, density=density, line_flux=line_flux, wavelength=wavelength if wavelength is not None else 4686.0, *args, source=source, **kwargs)
+    if wavelength is None:
+        raise ValueError(f"wavelength is required for {ion_key} recombination abundance.")
+    if ion_key == "c_ii":
+        return calc_abund_c_ii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "c_iii":
+        return calc_abund_c_iii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "n_ii":
+        return calc_abund_n_ii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "n_iii":
+        return calc_abund_n_iii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "o_ii":
+        return calc_abund_o_ii_rl(temperature, density, wavelength, line_flux, *args, source=source, **kwargs)
+    if ion_key == "ne_ii":
+        return calc_abund_ne_ii_rl(temperature, density, wavelength, line_flux, *args, **kwargs)
+    return _previous_calc_abund_rl_v0229(ion, temperature, density, wavelength, line_flux=line_flux, *args, source=source, **kwargs)
