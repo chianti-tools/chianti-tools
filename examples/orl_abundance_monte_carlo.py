@@ -39,6 +39,136 @@ class ORLLine:
     label: str | None = None
 
 
+
+@dataclass
+class ORLLineCache:
+    """Preloaded atomic data for one ORL line/source.
+
+    The first version of this example intentionally used the public generic
+    dispatcher for every MC draw.  That is simple but slow because data readers
+    may be called repeatedly.  This cache keeps the example pedagogical while
+    making the MC loop use preloaded rc_data objects.
+    """
+
+    source: str | None
+    kwargs: dict
+
+
+def _normalize_ion_label(ion: str) -> str:
+    return str(ion).strip().lower().replace(" ", "").replace("_", "")
+
+
+def _line_source(line: ORLLine, o_ii_source: str, n_ii_source: str) -> str | None:
+    source = line.source
+    key = _normalize_ion_label(line.ion)
+    if source is None and key in {"o++", "o2+"}:
+        source = o_ii_source
+    if source is None and key in {"n2+", "n++"}:
+        source = n_ii_source
+    return source
+
+
+def _prepare_orl_line_cache(line: ORLLine, *, h_i_aeff_data, o_ii_source: str, n_ii_source: str) -> ORLLineCache:
+    """Load source-specific ORL atomic data once for a line.
+
+    This avoids re-reading H I and metal/He recombination tables inside every
+    Monte Carlo sample.  It keeps the numerical path identical to the public
+    rc.calc_abund_* functions, but passes preloaded data objects through.
+    """
+
+    source = _line_source(line, o_ii_source, n_ii_source)
+    key = _normalize_ion_label(line.ion)
+    kwargs = {"h_i_aeff_data": h_i_aeff_data}
+
+    if key in {"he+", "he1", "hei"}:
+        kwargs["he_i_aeff_data"] = rc.read_he_i_aeff(source=source or "PFSD13")
+    elif key in {"he++", "he2+", "heii"}:
+        # SH95 is the default for He II 4686.  PPB91 uses a separate line table.
+        chosen = str(source or "SH95").strip().lower()
+        if chosen in {"ppb91", "ppb", "pequignot1991"}:
+            kwargs["he_ii_line_data"] = rc.read_he_ii_line_data()
+        else:
+            kwargs["he_ii_aeff_data"] = rc.read_he_ii_aeff(atomneb_compatible=True)["aeff"]
+    elif key in {"c++", "c2+", "cii"}:
+        kwargs["c_ii_rc_data"] = rc.read_c_ii_rc_data()
+    elif key in {"c3+", "c+++", "ciii"}:
+        kwargs["c_iii_rc_data"] = rc.read_c_iii_rc_data(source=source or "PPB91")
+    elif key in {"n2+", "n++", "nii"}:
+        src = str(source or "FSL13").strip().lower()
+        if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+            n_data, n_br = rc.read_n_ii_rc_data()
+            kwargs["n_ii_rc_data"] = n_data
+            kwargs["n_ii_rc_br"] = n_br
+        else:
+            kwargs["n_ii_rc_data"] = rc.read_n_ii_fsl13_data()
+    elif key in {"n3+", "n+++", "niii"}:
+        kwargs["n_iii_rc_data"] = rc.read_n_iii_rc_data(source=source or "PPB91")
+    elif key in {"o++", "o2+", "oii"}:
+        src = str(source or "SSB17").strip().lower()
+        if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+            o_data, o_br = rc.read_o_ii_rc_data()
+            kwargs["o_ii_rc_data"] = o_data
+            kwargs["o_ii_rc_br"] = o_br
+        else:
+            kwargs["o_ii_rc_data"] = rc.read_o_ii_ssb17_data(o_ii_source=source or "SSB17")
+    return ORLLineCache(source=source, kwargs=kwargs)
+
+
+def _calc_orl_abundance_scalar(line: ORLLine, *, temperature: float, density: float, hbeta_flux: float, source: str | None, cache_kwargs: dict | None = None) -> float:
+    """Evaluate one nominal ORL abundance, optionally using preloaded cache data."""
+
+    kwargs = dict(cache_kwargs or {})
+    return float(rc.calc_abund_rl(
+        line.ion,
+        float(temperature),
+        float(density),
+        line.wavelength,
+        line_flux=float(line.line_flux),
+        hbeta_flux=float(hbeta_flux),
+        source=source,
+        **kwargs,
+    ))
+
+
+def _check_cached_abundance_matches_direct(
+    line: ORLLine,
+    *,
+    temperature: float,
+    density: float,
+    hbeta_flux: float,
+    cache: ORLLineCache,
+    rtol: float = 1.0e-10,
+    atol: float = 1.0e-30,
+) -> tuple[float, float, float]:
+    """Return direct/cached nominal abundances and raise on disagreement."""
+
+    direct = _calc_orl_abundance_scalar(
+        line,
+        temperature=temperature,
+        density=density,
+        hbeta_flux=hbeta_flux,
+        source=cache.source,
+        cache_kwargs=None,
+    )
+    cached = _calc_orl_abundance_scalar(
+        line,
+        temperature=temperature,
+        density=density,
+        hbeta_flux=hbeta_flux,
+        source=cache.source,
+        cache_kwargs=cache.kwargs,
+    )
+    diff = abs(cached - direct)
+    scale = max(abs(direct), atol)
+    if diff > atol + rtol * scale:
+        label = line.label or f"{line.wavelength:.2f}"
+        raise RuntimeError(
+            f"Cached ORL abundance path disagrees with direct path for {line.ion} {label}: "
+            f"direct={direct:.16e}, cached={cached:.16e}, rel={diff / scale:.3e}."
+        )
+    return direct, cached, diff
+
+
 def _sample_symmetric(value: float, err: float, nsample: int, rng: np.random.Generator, distribution: str) -> np.ndarray:
     value = float(value)
     err = abs(float(err))
@@ -72,18 +202,14 @@ def _calc_orl_abundance_mc(
     distribution: str,
     rng: np.random.Generator,
     keep_samples: bool,
-    o_ii_source: str,
-    n_ii_source: str,
+    cache: ORLLineCache,
 ) -> ct.DiagnosticResult:
     flux_samples = _sample_symmetric(line.line_flux, line.line_err, nsample, rng, distribution)
     abund_samples = np.empty(nsample, dtype=float)
 
-    source = line.source
-    if source is None and line.ion.lower().replace(" ", "") in {"o++", "o2+"}:
-        source = o_ii_source
-    if source is None and line.ion.lower().replace(" ", "") in {"n2+", "n++"}:
-        source = n_ii_source
-
+    # The MC loop still uses the public rc.calc_abund_rl dispatcher, but all
+    # heavy data objects are passed in through cache.kwargs.  This avoids the
+    # repeated rc_data file reads that made the first example very slow.
     for i in range(nsample):
         abund_samples[i] = rc.calc_abund_rl(
             line.ion,
@@ -92,7 +218,8 @@ def _calc_orl_abundance_mc(
             line.wavelength,
             line_flux=float(flux_samples[i]),
             hbeta_flux=float(hbeta_samples[i]),
-            source=source,
+            source=cache.source,
+            **cache.kwargs,
         )
 
     value, err_minus, err_plus = _summarize(abund_samples, ci)
@@ -107,7 +234,7 @@ def _calc_orl_abundance_mc(
         info={
             "ion": line.ion,
             "wavelength": line.wavelength,
-            "source": source,
+            "source": cache.source,
             "line_flux": line.line_flux,
             "line_err": line.line_err,
             "hbeta_flux": 100.0,
@@ -115,7 +242,6 @@ def _calc_orl_abundance_mc(
             "sample_distribution": distribution,
         },
     )
-
 
 def _default_lines() -> list[ORLLine]:
     return [
@@ -154,6 +280,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     parser.add_argument("--o-ii-source", default="SSB17", help="O II source for O++ ORL abundance; default SSB17.")
     parser.add_argument("--n-ii-source", default="FSL13", help="N II source for N2+ ORL abundance; default FSL13.")
     parser.add_argument("--list-sources", action="store_true", help="Print supported ORL sources before running.")
+    parser.add_argument("--no-cache-check", action="store_true", help="Skip direct-vs-cached nominal abundance consistency checks.")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     if args.nsample <= 0:
@@ -163,6 +290,9 @@ def main(argv: Iterable[str] | None = None) -> int:
     te_samples = _sample_symmetric(args.temperature, args.temperature_err, args.nsample, rng, args.sample_distribution)
     ne_samples = _sample_symmetric(args.density, args.density_err, args.nsample, rng, args.sample_distribution)
     hbeta_samples = _sample_symmetric(args.hbeta_flux, args.hbeta_err, args.nsample, rng, args.sample_distribution)
+
+    # H beta data are shared by every abundance calculation.  Read once.
+    h_i_aeff_data = rc.read_h_i_aeff()
 
     print("ORL ionic-abundance Monte Carlo example")
     print("--------------------------------------")
@@ -175,16 +305,40 @@ def main(argv: Iterable[str] | None = None) -> int:
     print(f"O II source         : {args.o_ii_source}")
     print(f"N II source         : {args.n_ii_source}")
     print(f"keep_samples       : {args.keep_samples}")
+    print("cache              : preloaded H I and source-specific ORL data")
     print()
 
     if args.list_sources:
         _print_sources()
         print()
 
-    print(f"{'Ion':8s} {'Line':14s} {'Source':12s} {'Abundance':>14s} {'-err':>12s} {'+err':>12s} {'samples':>8s}")
-    print("-" * 86)
+    print(f"{'Ion':8s} {'Line':14s} {'Source':12s} {'Nominal':>14s} {'MC median':>14s} {'-err':>12s} {'+err':>12s} {'samples':>8s}")
+    print("-" * 103)
     for line in _default_lines():
         try:
+            cache = _prepare_orl_line_cache(
+                line,
+                h_i_aeff_data=h_i_aeff_data,
+                o_ii_source=args.o_ii_source,
+                n_ii_source=args.n_ii_source,
+            )
+            if args.no_cache_check:
+                nominal = _calc_orl_abundance_scalar(
+                    line,
+                    temperature=args.temperature,
+                    density=args.density,
+                    hbeta_flux=args.hbeta_flux,
+                    source=cache.source,
+                    cache_kwargs=cache.kwargs,
+                )
+            else:
+                nominal, _cached_nominal, _cache_diff = _check_cached_abundance_matches_direct(
+                    line,
+                    temperature=args.temperature,
+                    density=args.density,
+                    hbeta_flux=args.hbeta_flux,
+                    cache=cache,
+                )
             result = _calc_orl_abundance_mc(
                 line,
                 te_samples=te_samples,
@@ -195,12 +349,11 @@ def main(argv: Iterable[str] | None = None) -> int:
                 distribution=args.sample_distribution,
                 rng=rng,
                 keep_samples=args.keep_samples,
-                o_ii_source=args.o_ii_source,
-                n_ii_source=args.n_ii_source,
+                cache=cache,
             )
         except Exception as exc:
             label = line.label or f"{line.wavelength:.2f}"
-            source = line.source or (args.o_ii_source if line.ion in {"O++", "O2+"} else args.n_ii_source if line.ion in {"N2+", "N++"} else "default")
+            source = _line_source(line, args.o_ii_source, args.n_ii_source) or "default"
             print(f"{line.ion:8s} {label:14s} {source:12s} skipped: {exc}")
             continue
         label = line.label or f"{line.wavelength:.2f}"
@@ -208,7 +361,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         ns = 0 if result.samples is None else len(result.samples)
         print(
             f"{line.ion:8s} {label:14s} {source:12s} "
-            f"{result.value:14.6e} {result.err_minus:12.3e} {result.err_plus:12.3e} {ns:8d}"
+            f"{nominal:14.6e} {result.value:14.6e} {result.err_minus:12.3e} {result.err_plus:12.3e} {ns:8d}"
         )
 
     print()
@@ -218,6 +371,10 @@ def main(argv: Iterable[str] | None = None) -> int:
     print("* O++ uses O II recombination lines; N2+ uses N II recombination lines.")
     print("* O II SSB17 and N II FSL13 are the default modern optical sources.")
     print("* Use --sample-distribution uniform --ci 90 for paper-style uniform intervals.")
+    print("* The Nominal column is the direct scalar abundance at central Te/ne/flux values.")
+    print("* Cached nominal abundances are checked against direct rc.calc_abund_rl calls by default.")
+    print("* The example preloads H I and source-specific ORL data once; the first run may still")
+    print("  spend time reading large rc_data files such as the O II SSB17 cache.")
     print("* Some optional lines may be skipped if the corresponding rc_data source is not installed.")
     return 0
 

@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## v0.2.32 — 2025-09-25
+
+- Fixed the cached He II SH95 path in `examples/orl_abundance_monte_carlo.py` so it passes the AtomNeb-compatible SH95 effective-coefficient grid used by the direct scalar `rc.calc_abund_rl("He++", ...)` path.
+- Added a direct-vs-cached nominal abundance consistency check for every ORL line in the example; cached values must match direct `rc.calc_abund_rl(...)` values before the Monte Carlo loop runs.
+- The ORL MC example now prints both the nominal direct scalar abundance and the MC median abundance.
+- Added regression tests for the He II cached-data path and for the direct-vs-cached ORL consistency guard.
+
+## v0.2.31 — 2025-09-25
+
+- Optimized `examples/orl_abundance_monte_carlo.py` by preloading H I and source-specific ORL atomic data once before the Monte Carlo loops.
+- The example now caches He I/He II/C II/C III/N II/N III/O II rc_data objects and passes them into `rc.calc_abund_rl(...)`, avoiding repeated file reads for every MC sample.
+- Added a note that the first run may still spend time reading large rc_data files such as the O II SSB17 cache, but the per-sample loop is now much faster.
+
+
 ## v0.2.30 — 2025-09-24
 
 - Added `examples/orl_abundance_monte_carlo.py`, a synthetic recombination-line ionic-abundance Monte Carlo example analogous to `examples/cel_abundance_monte_carlo.py`.

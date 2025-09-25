@@ -361,3 +361,6 @@ These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, 
 
 
 The examples include `examples/orl_abundance_monte_carlo.py`, a synthetic ORL abundance Monte Carlo workflow using `rc.calc_abund_rl(...)`.
+
+The ORL Monte Carlo example preloads H I and source-specific ORL recombination data once before the sample loops, so it avoids repeated `rc_data` file reads for every Monte Carlo draw.
+

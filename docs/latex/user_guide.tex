@@ -2395,3 +2395,6 @@ python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
 \end{verbatim}
 
 This example calls 	exttt{ct.calc\_abundance(..., error\_method="mc")} with 	exttt{pop\_solver="numpy"}, 	exttt{"cpp"}, 	exttt{"f90"}, 	exttt{"cpp\_fast"}, and 	exttt{"f90\_fast"}. The abundance API does not use 	exttt{diag\_solver}; 	exttt{diag\_solver} is reserved for diagnostic inversions such as 	exttt{calc\_temperature}, 	exttt{calc\_density}, and 	exttt{calc\_cross\_temden}. For abundance work, 	exttt{pop\_solver="cpp"} and 	exttt{pop\_solver="f90"} select the scalar compiled abundance backends. 	exttt{pop\_solver="cpp\_fast"} and 	exttt{pop\_solver="f90\_fast"} select the dedicated compiled abundance-Monte-Carlo loop backends 	exttt{ct\_solve\_abundance\_mc} and 	exttt{ct\_f90\_solve\_abundance\_mc}.
+
+The ORL Monte Carlo example preloads H I and source-specific ORL recombination data once before the sample loops, so it avoids repeated rc\_data file reads for every Monte Carlo draw.
+
