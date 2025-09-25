@@ -88,7 +88,12 @@ def _prepare_orl_line_cache(line: ORLLine, *, h_i_aeff_data, o_ii_source: str, n
         if chosen in {"ppb91", "ppb", "pequignot1991"}:
             kwargs["he_ii_line_data"] = rc.read_he_ii_line_data()
         else:
-            kwargs["he_ii_aeff_data"] = rc.read_he_ii_aeff(atomneb_compatible=True)["aeff"]
+            # Use the native chianti-tools SH95 Case-B reader object.
+            # Do not use the AtomNeb-compatible compact array here: the direct
+            # abundance path for He II 4686 is Case B, and the cached path must
+            # carry the same native metadata so _sh95_emissivity reconstructs
+            # the correct temperature/density grid.
+            kwargs["he_ii_aeff_data"] = rc.read_he_ii_aeff(case="b")
     elif key in {"c++", "c2+", "cii"}:
         kwargs["c_ii_rc_data"] = rc.read_c_ii_rc_data()
     elif key in {"c3+", "c+++", "ciii"}:

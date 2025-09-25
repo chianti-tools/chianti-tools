@@ -19,21 +19,22 @@ def _load_orl_example_module():
     return module
 
 
-def test_he_ii_cache_uses_atomneb_compatible_sh95_grid(monkeypatch):
+def test_he_ii_cache_uses_native_case_b_sh95_grid(monkeypatch):
     mod = _load_orl_example_module()
     calls = []
 
     def fake_read_he_ii_aeff(*args, **kwargs):
         calls.append(kwargs)
-        assert kwargs.get("atomneb_compatible") is True
-        return {"aeff": "SH95_GRID"}
+        assert kwargs.get("case") == "b"
+        assert kwargs.get("atomneb_compatible", False) is False
+        return {"aeff": "SH95_GRID", "temperature": "T", "density": "NE", "atomneb_compatible": False}
 
     monkeypatch.setattr(rc, "read_he_ii_aeff", fake_read_he_ii_aeff)
     line = mod.ORLLine("He++", 4686.0, 0.40, 0.03, source="SH95", label="He II 4686")
     cache = mod._prepare_orl_line_cache(line, h_i_aeff_data="HBETA", o_ii_source="SSB17", n_ii_source="FSL13")
 
     assert calls
-    assert cache.kwargs["he_ii_aeff_data"] == "SH95_GRID"
+    assert cache.kwargs["he_ii_aeff_data"]["aeff"] == "SH95_GRID"
     assert cache.kwargs["h_i_aeff_data"] == "HBETA"
 
 

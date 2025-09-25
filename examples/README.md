@@ -291,3 +291,6 @@ These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, 
 
 The ORL Monte Carlo example preloads H I and source-specific ORL recombination data once before the sample loops, so it avoids repeated `rc_data` file reads for every Monte Carlo draw.
 
+
+
+Note: the ORL Monte Carlo example checks cached and direct scalar abundance paths before running the MC loop. He II cached ORL paths use the native Case-B SH95 reader object so the cached He II 4686 result matches `rc.calc_abund_rl("He++", ...)`.

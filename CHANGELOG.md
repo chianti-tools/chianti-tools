@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v0.2.33 — 2025-09-25
+
+- Fixed the cached He II SH95 path in `examples/orl_abundance_monte_carlo.py` to use the native Case-B chianti-tools SH95 reader object instead of the AtomNeb-compatible array path.
+- Kept the direct-vs-cached ORL scalar abundance guard and updated regression tests so cached He II 4686 agrees with direct `rc.calc_abund_rl("He++", ...)`.
+
 ## v0.2.32 — 2025-09-25
 
 - Fixed the cached He II SH95 path in `examples/orl_abundance_monte_carlo.py` so it passes the AtomNeb-compatible SH95 effective-coefficient grid used by the direct scalar `rc.calc_abund_rl("He++", ...)` path.
