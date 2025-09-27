@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.2.34 — 2025-09-26
+
+- Optimized `examples/orl_abundance_monte_carlo.py` with a vectorized NumPy ORL Monte Carlo path.
+- The example still preloads H I and source-specific ORL data once, but now evaluates supported cached ORL sources for all MC samples at once instead of calling the scalar dispatcher sample-by-sample.
+- Added vectorized bilinear interpolation for regular recombination-coefficient grids and vectorized H-beta interpolation for SH95-style data.
+- The default example lines (He+, He++, C++, C3+, N2+, N3+, O++) use the vectorized path when their cached source layout is supported, with a scalar cached fallback for custom/unsupported sources.
+- Kept the direct-vs-cached nominal abundance consistency guard added in v0.2.32/v0.2.33.
+
+
 ## v0.2.33 — 2025-09-25
 
 - Fixed the cached He II SH95 path in `examples/orl_abundance_monte_carlo.py` to use the native Case-B chianti-tools SH95 reader object instead of the AtomNeb-compatible array path.

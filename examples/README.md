@@ -294,3 +294,6 @@ The ORL Monte Carlo example preloads H I and source-specific ORL recombination d
 
 
 Note: the ORL Monte Carlo example checks cached and direct scalar abundance paths before running the MC loop. He II cached ORL paths use the native Case-B SH95 reader object so the cached He II 4686 result matches `rc.calc_abund_rl("He++", ...)`.
+
+
+ The ORL Monte Carlo example preloads recombination data and uses vectorized NumPy interpolation for supported cached ORL sources.

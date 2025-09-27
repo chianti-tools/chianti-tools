@@ -4,7 +4,10 @@
 This example is the recombination-line counterpart of
 ``cel_abundance_monte_carlo.py``.  It samples synthetic uncertainties in
 line intensity, H-beta intensity, electron temperature, and electron density,
-then propagates them through the generic ``rc.calc_abund_rl(...)`` dispatcher.
+then propagates them through cached recombination-line emissivity grids.  The
+Monte Carlo loop uses vectorized NumPy interpolation when a supported cached
+source is available, falling back to the public scalar ``rc.calc_abund_rl(...)``
+path only for unsupported/custom sources.
 
 The example uses ionic-abundance labels such as ``He+``, ``O++``, and
 ``N2+``.  For heavy-element ORLs, the label names the recombining ion
@@ -196,6 +199,316 @@ def _summarize(samples: np.ndarray, ci: float) -> tuple[float, float, float]:
     return float(med), float(med - lo), float(hi - med)
 
 
+
+def _interp2d_regular_vectorized(tab, x_samples, y_samples, x_grid, y_grid):
+    """Vectorized bilinear interpolation matching rc._interp2d_pyequib.
+
+    ``tab`` is indexed as ``tab[ix, iy]`` on regular coordinates ``x_grid`` and
+    ``y_grid``.  Inputs outside the grid are clipped, as in the scalar rc helper.
+    """
+
+    tab = np.asarray(tab, dtype=float)
+    x_grid = np.asarray(x_grid, dtype=float)
+    y_grid = np.asarray(y_grid, dtype=float)
+    x = np.asarray(x_samples, dtype=float)
+    y = np.asarray(y_samples, dtype=float)
+    if tab.ndim != 2 or x_grid.size < 2 or y_grid.size < 2:
+        raise ValueError("vectorized interpolation requires a 2-D table and two grid points per axis")
+    if tab.shape != (x_grid.size, y_grid.size):
+        if tab.T.shape == (x_grid.size, y_grid.size):
+            tab = tab.T
+        else:
+            nx = min(tab.shape[0], x_grid.size)
+            ny = min(tab.shape[1], y_grid.size)
+            tab = tab[:nx, :ny]
+            x_grid = x_grid[:nx]
+            y_grid = y_grid[:ny]
+    x = np.clip(x, np.nanmin(x_grid), np.nanmax(x_grid))
+    y = np.clip(y, np.nanmin(y_grid), np.nanmax(y_grid))
+    ix = np.searchsorted(x_grid, x, side="right") - 1
+    iy = np.searchsorted(y_grid, y, side="right") - 1
+    ix = np.clip(ix, 0, x_grid.size - 2).astype(int)
+    iy = np.clip(iy, 0, y_grid.size - 2).astype(int)
+    dx = x_grid[ix + 1] - x_grid[ix]
+    dy = y_grid[iy + 1] - y_grid[iy]
+    fx = 1.0 - np.divide(x - x_grid[ix], dx, out=np.zeros_like(x, dtype=float), where=dx != 0)
+    fy = 1.0 - np.divide(y - y_grid[iy], dy, out=np.zeros_like(y, dtype=float), where=dy != 0)
+    return (
+        tab[ix, iy] * fx * fy
+        + tab[ix + 1, iy] * (1.0 - fx) * fy
+        + tab[ix, iy + 1] * fx * (1.0 - fy)
+        + tab[ix + 1, iy + 1] * (1.0 - fx) * (1.0 - fy)
+    )
+
+
+def _hbeta_emissivity_vectorized(h_i_aeff_data, te_samples, ne_samples):
+    """Vectorized H beta emissivity for the SH95-style H I grid."""
+
+    if h_i_aeff_data is None:
+        raise ValueError("H I effective-recombination data are required")
+    if isinstance(h_i_aeff_data, dict):
+        arr = np.asarray(h_i_aeff_data.get("aeff", []), dtype=float)
+        temps = np.asarray(h_i_aeff_data.get("temperature", []), dtype=float)
+        dens = np.asarray(h_i_aeff_data.get("density", []), dtype=float)
+        atomneb_compatible = bool(h_i_aeff_data.get("atomneb_compatible", False))
+    else:
+        arr = np.asarray(h_i_aeff_data, dtype=float)
+        dens = arr[:, 0] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
+        temps = arr[:, 1] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
+        atomneb_compatible = arr.ndim == 2 and arr.shape[1] >= 302
+    if arr.ndim != 2 or arr.size == 0:
+        raise ValueError("invalid H I effective-recombination grid")
+    if temps.size != arr.shape[0] or dens.size != arr.shape[0]:
+        if arr.shape[1] >= 302:
+            dens = arr[:, 0]
+            temps = arr[:, 1]
+            atomneb_compatible = True
+        else:
+            raise ValueError("could not infer H I temperature/density coordinates")
+    hbeta_column = 297 if atomneb_compatible or arr.shape[1] >= 302 else 295
+    if hbeta_column >= arr.shape[1]:
+        raise ValueError("H beta column is outside the H I grid")
+    vals = arr[:, hbeta_column]
+    if not np.any(np.isfinite(vals) & (vals > 0)):
+        for fallback_col in (295, 293, 297):
+            if 0 <= fallback_col < arr.shape[1]:
+                fallback_vals = arr[:, fallback_col]
+                if np.any(np.isfinite(fallback_vals) & (fallback_vals > 0)):
+                    vals = fallback_vals
+                    break
+    te = np.maximum(np.asarray(te_samples, dtype=float), 1.0e-300)
+    ne = np.maximum(np.asarray(ne_samples, dtype=float), 1.0e-300)
+    dens_arr = np.asarray(dens, dtype=float)
+    finite_dens = dens_arr[np.isfinite(dens_arr)]
+    if finite_dens.size == 0:
+        raise ValueError("H I density grid is empty")
+    use_log_density_grid = np.nanmax(finite_dens) <= 20.0 and np.nanmin(finite_dens) >= -5.0
+    density_target = np.log10(ne)
+    density_coord = dens_arr if use_log_density_grid else np.log10(np.maximum(dens_arr, 1.0e-300))
+    unique_coord = np.unique(density_coord[np.isfinite(density_coord)])
+    out = np.full(te.shape, np.nan, dtype=float)
+    # Match the scalar helper: choose the nearest density slice, then interpolate in log10(T).
+    nearest_idx = np.argmin(np.abs(density_target[:, None] - unique_coord[None, :]), axis=1)
+    for j, coord in enumerate(unique_coord):
+        smask = nearest_idx == j
+        if not np.any(smask):
+            continue
+        mask = (
+            np.isfinite(temps)
+            & np.isfinite(density_coord)
+            & np.isfinite(vals)
+            & (temps > 0)
+            & (density_coord == coord)
+            & (vals > 0)
+        )
+        if mask.sum() >= 2:
+            order = np.argsort(temps[mask])
+            out[smask] = np.interp(np.log10(te[smask]), np.log10(temps[mask][order]), vals[mask][order])
+        elif mask.any():
+            out[smask] = vals[mask][0]
+    return out
+
+
+def _emiss_from_alpha_vectorized(alpha, wavelength):
+    return np.asarray(alpha, dtype=float) * rc.H_PLANCK * rc.C_LIGHT * 1.0e8 / float(wavelength)
+
+
+def _select_row_by_wavelength(data, wavelength: float, tolerance: float = 0.01):
+    idx = rc._select_index_by_wavelength(data, wavelength, tolerance=tolerance)
+    if isinstance(data, dict) and "rows" in data:
+        return idx, data["rows"][idx]
+    return idx, None
+
+
+def _line_emissivity_vectorized(line: ORLLine, cache: ORLLineCache, te_samples, ne_samples):
+    """Return vectorized ORL line emissivities for supported cached sources.
+
+    This function intentionally mirrors the scalar formulas in ``chianti_tools.rc``
+    but evaluates all Monte Carlo samples in one NumPy call.  Unsupported sources
+    raise ``NotImplementedError`` so the caller can use the scalar cached path.
+    """
+
+    key = _normalize_ion_label(line.ion)
+    source = str(cache.source or "").strip().lower()
+    te = np.asarray(te_samples, dtype=float)
+    ne = np.asarray(ne_samples, dtype=float)
+
+    if key in {"he+", "he1", "hei"}:
+        data = cache.kwargs.get("he_i_aeff_data")
+        selected_source = cache.source or "PFSD13"
+        src = rc._normalize_he_i_source(selected_source)
+        if src == "ppb91":
+            raise NotImplementedError("vectorized PPB91 He I is not implemented in this example")
+        resolved_linenum = rc._resolve_he_i_linenum(line.wavelength, wavelength=line.wavelength)
+        arr = rc._as_array_data(data)
+        if arr.ndim != 2:
+            raise NotImplementedError("unsupported He I data layout")
+        if arr.shape[1] < arr.shape[0] and arr.shape[0] == 46:
+            arr = arr.T
+        line_col = int(resolved_linenum) - 1
+        if arr.shape[1] <= line_col + 2:
+            raise NotImplementedError("compact He I grid is not implemented in vectorized example path")
+        T_values = np.asarray(arr[:, 0], dtype=float)
+        ne_values = np.asarray(arr[:, 1], dtype=float)
+        logne_values = ne_values if np.nanmax(ne_values) <= 20 else np.log10(np.maximum(ne_values, 1e-300))
+        temp_grid = np.unique(T_values[np.isfinite(T_values)])
+        dens_grid = np.unique(logne_values[np.isfinite(logne_values)])
+        if len(temp_grid) < 2 or len(dens_grid) < 2:
+            raise NotImplementedError("one-dimensional He I grids are not implemented in vectorized example path")
+        ems = np.full((len(temp_grid), len(dens_grid)), np.nan, dtype=float)
+        for row, T, lgne in zip(arr, T_values, logne_values):
+            ti = np.where(temp_grid == T)[0]
+            ni = np.where(dens_grid == lgne)[0]
+            if ti.size and ni.size and line_col + 2 < len(row):
+                ems[int(ti[0]), int(ni[0])] = row[line_col + 2]
+        if np.any(~np.isfinite(ems)):
+            finite = ems[np.isfinite(ems)]
+            fill = float(finite[0]) if finite.size else np.nan
+            ems = np.where(np.isfinite(ems), ems, fill)
+        teh = np.clip(te, np.nanmin(temp_grid), np.nanmax(temp_grid))
+        neh = np.clip(ne, 10.0 ** np.nanmin(dens_grid), 10.0 ** np.nanmax(dens_grid))
+        log_emiss = _interp2d_regular_vectorized(ems, teh, np.log10(neh), temp_grid, dens_grid)
+        return 10.0 ** log_emiss
+
+    if key in {"he++", "he2+", "heii"}:
+        if source in {"ppb91", "ppb", "pequignot1991"}:
+            raise NotImplementedError("vectorized PPB91 He II is not implemented in this example")
+        data = cache.kwargs.get("he_ii_aeff_data")
+        arr = rc._as_array_data(data)
+        if isinstance(data, dict):
+            vals = np.asarray(data.get("aeff", []), dtype=float)
+            temps = np.asarray(data.get("temperature", []), dtype=float)
+            dens = np.asarray(data.get("density", []), dtype=float)
+            atomneb_compatible = bool(data.get("atomneb_compatible", False))
+            if vals.ndim == 2 and temps.size == vals.shape[0] and dens.size == vals.shape[0]:
+                arr = np.column_stack([dens, temps, vals]) if not atomneb_compatible else vals
+        if arr.ndim != 2:
+            raise NotImplementedError("unsupported He II SH95 layout")
+        if arr.shape[1] < arr.shape[0] and arr.shape[0] in (302,):
+            arr = arr.T
+        line1 = rc.find_aeff_sh95_column(4, 3, 25) - 1
+        temp_grid = np.array([500., 1000., 3000., 5000., 7500., 10000., 12500., 15000., 20000., 30000., 50000., 100000.])
+        dens_grid = np.arange(13, dtype=float) + 2.0
+        ems = np.zeros((len(temp_grid), 13), dtype=float)
+        for row in arr[:min(156, arr.shape[0])]:
+            if row.size <= line1:
+                continue
+            loc = np.where(temp_grid == row[1])[0]
+            if loc.size == 0:
+                continue
+            npos = int(round(np.log10(max(row[0], 1.0e-300)) - 2.0))
+            if 0 <= npos < 13:
+                ems[int(loc[0]), npos] = row[line1]
+        teh = np.clip(te, temp_grid[0] * 1.1 if temp_grid[0] == 500 else temp_grid[0], temp_grid[-1])
+        neh = np.clip(ne, 1.1e2, 1.0e14)
+        return _interp2d_regular_vectorized(ems, teh, np.log10(neh), temp_grid, dens_grid)
+
+    if key in {"n2+", "n++", "nii"} and source in {"fsl13", "fsl", "fang", "fangstoreyliu"}:
+        data = cache.kwargs.get("n_ii_rc_data")
+        _idx, row = _select_row_by_wavelength(data, line.wavelength, tolerance=0.01)
+        tab = np.asarray(row["Aeff"], dtype=float)
+        coeff = _interp2d_regular_vectorized(
+            tab,
+            np.log10(np.clip(te, 125.0, 20000.0)),
+            np.log10(np.clip(ne, 100.0, 100000.0)),
+            np.log10(data["temperature_grid"]),
+            data["density_grid_log10"],
+        )
+        return _emiss_from_alpha_vectorized(coeff * 1.0e-15, float(row["Wavelength"]))
+
+    if key in {"o++", "o2+", "oii"} and source not in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+        data = cache.kwargs.get("o_ii_rc_data")
+        _idx, row = _select_row_by_wavelength(data, line.wavelength, tolerance=0.01)
+        coeff = _interp2d_regular_vectorized(
+            np.asarray(row["Aeff"], dtype=float),
+            np.log10(np.clip(te, 100.0, 25000.0)),
+            np.log10(np.clip(ne, 100.0, 100000.0)),
+            data["temperature_grid_log10"],
+            data["density_grid_log10"],
+        )
+        return coeff
+
+    # Analytic collection/PPB91-style sources.  These are cheap but vectorize well.
+    if key in {"c++", "c2+", "cii"}:
+        if source not in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
+            raise NotImplementedError(f"vectorized C II is only implemented for rc_collection, got {cache.source!r}")
+        data = cache.kwargs.get("c_ii_rc_data")
+        idx = rc._select_index_by_wavelength(data, line.wavelength, tolerance=0.05)
+        temp4 = te / 10000.0
+        a = float(rc._value(data, "a", idx)); b = float(rc._value(data, "b", idx))
+        c = float(rc._value(data, "c", idx)); d = float(rc._value(data, "d", idx)); f = float(rc._value(data, "f", idx))
+        br = float(rc._value(data, "br", idx, rc._value(data, "BR", idx, 1.0)))
+        aeff = 1.0e-14 * (a * (temp4 ** f)) * br
+        aeff *= (1.0 + b * (1.0 - temp4) + c * (1.0 - temp4) ** 2 + d * (1.0 - temp4) ** 3)
+        return _emiss_from_alpha_vectorized(aeff, float(rc._get_wavelengths(data)[idx]))
+
+    if key in {"c3+", "c+++", "ciii"}:
+        if source not in {"ppb91", "ppb", "pequignot1991"}:
+            raise NotImplementedError(f"vectorized C III is only implemented for PPB91, got {cache.source!r}")
+        data = cache.kwargs.get("c_iii_rc_data")
+        idx = rc._case_b_index(data, line.wavelength, tolerance=0.05)
+        temp4 = 1.0e-4 * te / (3.0 ** 2)
+        a = float(rc._value(data, "a", idx)); b = float(rc._value(data, "b", idx))
+        c = float(rc._value(data, "c", idx)); d = float(rc._value(data, "d", idx))
+        br = float(rc._value(data, "br", idx, rc._value(data, "BR", idx, 1.0)))
+        alpha = 1e-13 * 3.0 * a * (temp4 ** b) / (1.0 + c * (temp4 ** d)) * br
+        return _emiss_from_alpha_vectorized(alpha, float(rc._get_wavelengths(data)[idx]))
+
+    if key in {"n3+", "n+++", "niii"}:
+        if source not in {"ppb91", "ppb", "pequignot1991"}:
+            raise NotImplementedError(f"vectorized N III is only implemented for PPB91, got {cache.source!r}")
+        data = cache.kwargs.get("n_iii_rc_data")
+        idx = rc._case_b_index(data, line.wavelength, tolerance=0.05)
+        temp4 = 1.0e-4 * te / (4.0 ** 2)
+        a = float(rc._value(data, "a", idx)); b = float(rc._value(data, "b", idx))
+        c = float(rc._value(data, "c", idx)); d = float(rc._value(data, "d", idx))
+        br = float(rc._value(data, "br", idx, rc._value(data, "BR", idx, 1.0)))
+        alpha = 1e-13 * 4.0 * a * (temp4 ** b) / (1.0 + c * (temp4 ** d)) * br
+        return _emiss_from_alpha_vectorized(alpha, float(rc._get_wavelengths(data)[idx]))
+
+    raise NotImplementedError(f"vectorized ORL interpolation is not implemented for {line.ion} source={cache.source!r}")
+
+
+def _calc_orl_abundance_mc_vectorized(
+    line: ORLLine,
+    *,
+    te_samples: np.ndarray,
+    ne_samples: np.ndarray,
+    hbeta_samples: np.ndarray,
+    nsample: int,
+    ci: float,
+    distribution: str,
+    rng: np.random.Generator,
+    keep_samples: bool,
+    cache: ORLLineCache,
+) -> ct.DiagnosticResult:
+    flux_samples = _sample_symmetric(line.line_flux, line.line_err, nsample, rng, distribution)
+    line_emiss = _line_emissivity_vectorized(line, cache, te_samples, ne_samples)
+    hbeta_emiss = _hbeta_emissivity_vectorized(cache.kwargs.get("h_i_aeff_data"), te_samples, ne_samples)
+    abund_samples = (flux_samples / hbeta_samples) * hbeta_emiss / line_emiss
+    abund_samples = np.where(np.isfinite(abund_samples) & (line_emiss > 0) & (hbeta_emiss > 0), abund_samples, np.nan)
+    value, err_minus, err_plus = _summarize(abund_samples, ci)
+    return ct.DiagnosticResult(
+        value=value,
+        err_minus=err_minus,
+        err_plus=err_plus,
+        unit=None,
+        samples=abund_samples if keep_samples else None,
+        ratio=float(line.line_flux) / 100.0,
+        ratio_samples=flux_samples / hbeta_samples if keep_samples else None,
+        info={
+            "ion": line.ion,
+            "wavelength": line.wavelength,
+            "source": cache.source,
+            "line_flux": line.line_flux,
+            "line_err": line.line_err,
+            "hbeta_flux": 100.0,
+            "ci": ci,
+            "sample_distribution": distribution,
+            "mc_backend": "vectorized_numpy",
+        },
+    )
+
 def _calc_orl_abundance_mc(
     line: ORLLine,
     *,
@@ -212,9 +525,8 @@ def _calc_orl_abundance_mc(
     flux_samples = _sample_symmetric(line.line_flux, line.line_err, nsample, rng, distribution)
     abund_samples = np.empty(nsample, dtype=float)
 
-    # The MC loop still uses the public rc.calc_abund_rl dispatcher, but all
-    # heavy data objects are passed in through cache.kwargs.  This avoids the
-    # repeated rc_data file reads that made the first example very slow.
+    # Scalar fallback used only for unsupported/custom source layouts.  The default
+    # example lines use the vectorized NumPy path in _calc_orl_abundance_mc_vectorized.
     for i in range(nsample):
         abund_samples[i] = rc.calc_abund_rl(
             line.ion,
@@ -311,6 +623,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     print(f"N II source         : {args.n_ii_source}")
     print(f"keep_samples       : {args.keep_samples}")
     print("cache              : preloaded H I and source-specific ORL data")
+    print("MC backend          : vectorized NumPy interpolation when supported")
     print()
 
     if args.list_sources:
@@ -344,18 +657,32 @@ def main(argv: Iterable[str] | None = None) -> int:
                     hbeta_flux=args.hbeta_flux,
                     cache=cache,
                 )
-            result = _calc_orl_abundance_mc(
-                line,
-                te_samples=te_samples,
-                ne_samples=ne_samples,
-                hbeta_samples=hbeta_samples,
-                nsample=args.nsample,
-                ci=args.ci,
-                distribution=args.sample_distribution,
-                rng=rng,
-                keep_samples=args.keep_samples,
-                cache=cache,
-            )
+            try:
+                result = _calc_orl_abundance_mc_vectorized(
+                    line,
+                    te_samples=te_samples,
+                    ne_samples=ne_samples,
+                    hbeta_samples=hbeta_samples,
+                    nsample=args.nsample,
+                    ci=args.ci,
+                    distribution=args.sample_distribution,
+                    rng=rng,
+                    keep_samples=args.keep_samples,
+                    cache=cache,
+                )
+            except NotImplementedError:
+                result = _calc_orl_abundance_mc(
+                    line,
+                    te_samples=te_samples,
+                    ne_samples=ne_samples,
+                    hbeta_samples=hbeta_samples,
+                    nsample=args.nsample,
+                    ci=args.ci,
+                    distribution=args.sample_distribution,
+                    rng=rng,
+                    keep_samples=args.keep_samples,
+                    cache=cache,
+                )
         except Exception as exc:
             label = line.label or f"{line.wavelength:.2f}"
             source = _line_source(line, args.o_ii_source, args.n_ii_source) or "default"
@@ -378,6 +705,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     print("* Use --sample-distribution uniform --ci 90 for paper-style uniform intervals.")
     print("* The Nominal column is the direct scalar abundance at central Te/ne/flux values.")
     print("* Cached nominal abundances are checked against direct rc.calc_abund_rl calls by default.")
+    print("* The MC loop uses vectorized NumPy interpolation for supported cached ORL sources.")
     print("* The example preloads H I and source-specific ORL data once; the first run may still")
     print("  spend time reading large rc_data files such as the O II SSB17 cache.")
     print("* Some optional lines may be skipped if the corresponding rc_data source is not installed.")

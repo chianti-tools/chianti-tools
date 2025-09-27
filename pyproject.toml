@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chianti-tools"
-version = "0.1.10"
+version = "0.2.34"
 description = "CHIANTI atomic-data, level-population, emissivity, and diagnostic toolkit for UV, optical, and X-ray work"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -40,11 +40,15 @@ docs = [
 test = [
   "pytest>=7",
 ]
+plot = [
+  "matplotlib>=3",
+]
 dev = [
   "pytest>=7",
   "sphinx>=7",
   "myst-parser>=2",
   "sphinx-rtd-theme>=2",
+  "matplotlib>=3",
   "build",
   "twine",
 ]
@@ -61,7 +65,7 @@ chianti-tools = "chianti_tools.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-chianti_tools = ["py.typed"]
+chianti_tools = ["py.typed", "cpp/*.cpp", "cpp/*.sh", "cpp/*.md", "cpp/*.so"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

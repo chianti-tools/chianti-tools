@@ -1855,3 +1855,6 @@ This example calls `ct.calc_abundance(..., error_method="mc")` with `pop_solver=
 
 The ORL Monte Carlo example preloads H I and source-specific ORL recombination data once before the sample loops, so it avoids repeated `rc_data` file reads for every Monte Carlo draw.
 
+
+
+ The ORL Monte Carlo example preloads recombination data and uses vectorized NumPy interpolation for supported cached ORL sources.
