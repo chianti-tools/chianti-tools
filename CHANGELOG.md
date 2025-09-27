@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.2.35 — 2025-09-27
+
+- Fixed the vectorized ORL Monte Carlo example so it uses local physical constants for line-emissivity conversion instead of private/non-public `chianti_tools.rc.H_PLANCK` and `chianti_tools.rc.C_LIGHT` attributes.
+- This restores vectorized MC calculations for C II, C III, N II, N III, and other non-He/O lines that were skipped in v0.2.34 with an `H_PLANCK` attribute error.
+
+
 ## v0.2.34 — 2025-09-26
 
 - Optimized `examples/orl_abundance_monte_carlo.py` with a vectorized NumPy ORL Monte Carlo path.

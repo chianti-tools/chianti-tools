@@ -31,6 +31,11 @@ import numpy as np
 import chianti_tools as ct
 from chianti_tools import rc
 
+# Local physical constants used by the vectorized ORL emissivity path.
+# Keep these local instead of relying on private/public names in chianti_tools.rc.
+H_PLANCK = 6.62606957e-27  # erg s
+C_LIGHT = 2.99792458e10    # cm s^-1
+
 
 @dataclass(frozen=True)
 class ORLLine:
@@ -310,7 +315,7 @@ def _hbeta_emissivity_vectorized(h_i_aeff_data, te_samples, ne_samples):
 
 
 def _emiss_from_alpha_vectorized(alpha, wavelength):
-    return np.asarray(alpha, dtype=float) * rc.H_PLANCK * rc.C_LIGHT * 1.0e8 / float(wavelength)
+    return np.asarray(alpha, dtype=float) * H_PLANCK * C_LIGHT * 1.0e8 / float(wavelength)
 
 
 def _select_row_by_wavelength(data, wavelength: float, tolerance: float = 0.01):
