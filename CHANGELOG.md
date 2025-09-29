@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.2.36 — 2025-09-28
+
+- Fixed the vectorized N III PPB91 ORL Monte Carlo path in `examples/orl_abundance_monte_carlo.py` so it uses the same PPB91 z=3 convention as the scalar `rc.calc_emiss_n_iii_rl` path.
+- This restores agreement between the N3+ nominal direct abundance and the vectorized MC median in the standalone ORL abundance MC example.
+
+
 ## v0.2.35 — 2025-09-27
 
 - Fixed the vectorized ORL Monte Carlo example so it uses local physical constants for line-emissivity conversion instead of private/non-public `chianti_tools.rc.H_PLANCK` and `chianti_tools.rc.C_LIGHT` attributes.

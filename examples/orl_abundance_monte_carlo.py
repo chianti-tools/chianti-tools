@@ -464,11 +464,14 @@ def _line_emissivity_vectorized(line: ORLLine, cache: ORLLineCache, te_samples, 
             raise NotImplementedError(f"vectorized N III is only implemented for PPB91, got {cache.source!r}")
         data = cache.kwargs.get("n_iii_rc_data")
         idx = rc._case_b_index(data, line.wavelength, tolerance=0.05)
-        temp4 = 1.0e-4 * te / (4.0 ** 2)
+        # N III PPB91 follows the same z=3 convention used by
+        # rc.calc_emiss_n_iii_rl / rc._ppb91_coeff.  This is intentionally
+        # z=3, not the recombining ion charge 4.
+        temp4 = 1.0e-4 * te / (3.0 ** 2)
         a = float(rc._value(data, "a", idx)); b = float(rc._value(data, "b", idx))
         c = float(rc._value(data, "c", idx)); d = float(rc._value(data, "d", idx))
         br = float(rc._value(data, "br", idx, rc._value(data, "BR", idx, 1.0)))
-        alpha = 1e-13 * 4.0 * a * (temp4 ** b) / (1.0 + c * (temp4 ** d)) * br
+        alpha = 1e-13 * 3.0 * a * (temp4 ** b) / (1.0 + c * (temp4 ** d)) * br
         return _emiss_from_alpha_vectorized(alpha, float(rc._get_wavelengths(data)[idx]))
 
     raise NotImplementedError(f"vectorized ORL interpolation is not implemented for {line.ion} source={cache.source!r}")
