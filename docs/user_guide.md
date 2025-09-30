@@ -1752,6 +1752,18 @@ This synthetic example is the recombination-line counterpart of `cel_abundance_m
 python examples/orl_abundance_monte_carlo.py --sample-distribution uniform --ci 90 --list-sources
 ```
 
+
+### PB 6 ORL ionic-abundance benchmark
+
+`examples/pb6_mcmc_orl_ionic_abundances.py` is the real-data ORL counterpart of `pb6_mcmc_cel_ionic_abundances.py`. It reads the PB 6 dereddened line intensities from Danehkar (2021) `table4.dat`, compares line-by-line ORL ionic abundances with `table12.dat`, and can use `table7.dat` for the He I recombination temperature and `table8.dat` for the heavy-element ORL Te/ne constraints.
+
+```bash
+python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat table7.dat table8.dat \
+    --nsample 10000 --sample-distribution uniform --ci 90
+```
+
+The ORL and CEL benchmarks are intentionally kept separate. A later combined `pb6_mcmc_abundance_analysis.py` example should combine their retained samples to compute ADFs, ICFs, and total elemental abundances.
+
 ### General ORL ionic-abundance dispatch and source selection
 
 The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels.  For heavy-element ORLs, the label names the recombining ion abundance: `O++` is measured from O II lines, `N2+` from N II lines, `C++` from C II lines, `C3+` from C III lines, and `N3+` from N III lines.  Helium aliases are also supported: `He+` uses He I lines and `He++` uses He II lines.

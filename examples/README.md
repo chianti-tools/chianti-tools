@@ -47,6 +47,7 @@ python examples/benchmark_population_solvers.py
 python examples/benchmark_abundance_solvers.py
 python examples/cel_abundance_monte_carlo.py
 python examples/orl_abundance_monte_carlo.py
+python examples/pb6_mcmc_orl_ionic_abundances.py /path/to/table4.dat /path/to/table12.dat /path/to/table7.dat /path/to/table8.dat
 python examples/pb6_mcmc_cel_ionic_abundances.py /path/to/table4.dat /path/to/table11.dat /path/to/table6.dat --pop-solver cpp_fast
 ```
 
@@ -73,6 +74,9 @@ For deterministic single diagnostics, `diag_solver="equib"` is usually sufficien
 `cel_abundance_monte_carlo.py` demonstrates the public CEL abundance MC API with synthetic Te/ne uncertainty distributions.
 
 `orl_abundance_monte_carlo.py` is the analogous synthetic ORL abundance MC example. It samples Te, ne, Hβ, and recombination-line intensities, then propagates them through `rc.calc_abund_rl(...)` for He+, He++, C++, C3+, N2+, N3+, and O++. O II SSB17 and N II FSL13 are the default modern optical sources, with alternatives selectable from `rc.available_rl_sources(...)`.
+
+
+`pb6_mcmc_orl_ionic_abundances.py` is the PB 6 real-data ORL ionic-abundance benchmark. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat` intensities, compares line-by-line ORL abundances with `table12.dat`, and can optionally use `table7.dat` for the He I recombination temperature and `table8.dat` for heavy-element ORL Te/ne. It remains separate from the CEL benchmark; a later combined abundance-analysis example will use CEL and ORL samples together for ADFs, ICFs, and total elemental abundances.
 
 `pb6_mcmc_cel_ionic_abundances.py` extends the PB 6 real-data workflow to ionic abundances. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, reconstructs the PB 6 CEL physical-condition MC samples, propagates those samples into selected CEL ionic abundances with the cached batch helper `obs.calc_cel_ionic_abundances_from_table(...)`, and compares the results with published `table11.dat` CEL ionic abundances. Use `--sample-distribution uniform --ci 90` for the closest paper-style uncertainty convention. Use `--diag-solver` for Te/ne diagnostic MC and `--pop-solver` for the CEL abundance/emissivity MC backend; `--pop-solver cpp_fast` selects the compiled abundance MC loop when available. The required `table4.dat`, `table6.dat`, and `table11.dat` files are not included in the package and should be downloaded from the CDS/VizieR data record.
 

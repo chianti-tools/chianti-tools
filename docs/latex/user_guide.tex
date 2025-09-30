@@ -2295,6 +2295,18 @@ Alternative O~II/N~II sources can be selected with \texttt{--o-ii-source} and
 python examples/orl_abundance_monte_carlo.py --sample-distribution uniform --ci 90 --list-sources
 \end{verbatim}
 
+
+\subsection{PB 6 ORL ionic-abundance benchmark}
+
+The example \texttt{examples/pb6\_mcmc\_orl\_ionic\_abundances.py} is the real-data ORL counterpart of \texttt{pb6\_mcmc\_cel\_ionic\_abundances.py}.  It reads PB~6 dereddened line intensities from Danehkar (2021) \texttt{table4.dat}, compares line-by-line ORL ionic abundances with \texttt{table12.dat}, and can use \texttt{table7.dat} for the He~I recombination temperature and \texttt{table8.dat} for heavy-element ORL temperature/density constraints.
+
+\begin{verbatim}
+python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat \
+    table7.dat table8.dat --nsample 10000 --sample-distribution uniform --ci 90
+\end{verbatim}
+
+The ORL and CEL benchmarks are intentionally kept separate.  A later combined \texttt{pb6\_mcmc\_abundance\_analysis.py} example should combine their retained samples to compute ADFs, ICFs, and total elemental abundances.
+
 \subsection{General ORL ionic-abundance dispatch and source selection}\label{general-orl-ionic-abundance-dispatch-and-source-selection}
 
 The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels. For heavy-element ORLs, the label names the recombining ion abundance: \texttt{O++} is measured from O II lines, \texttt{N2+} from N II lines, \texttt{C++} from C II lines, \texttt{C3+} from C III lines, and \texttt{N3+} from N III lines. Helium aliases are also supported: \texttt{He+} uses He I lines and \texttt{He++} uses He II lines.

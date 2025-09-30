@@ -361,6 +361,8 @@ These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, 
 
 
 The examples include `examples/orl_abundance_monte_carlo.py`, a synthetic ORL abundance Monte Carlo workflow using `rc.calc_abund_rl(...)`.
+For real-data ORL validation, `examples/pb6_mcmc_orl_ionic_abundances.py` reads the PB 6 line intensities from Danehkar (2021) `table4.dat`, compares line-by-line ORL ionic abundances with `table12.dat`, and optionally uses `table7.dat`/`table8.dat` for the published recombination-line physical conditions. This example is intentionally separate from the CEL benchmark; combined ADF/ICF/total-abundance analysis will be handled by a later example.
+
 
 The ORL Monte Carlo example preloads H I and source-specific ORL recombination data once before the sample loops, so it avoids repeated `rc_data` file reads for every Monte Carlo draw.
 

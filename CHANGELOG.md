@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.2.37 — 2025-09-29
+
+- Added `examples/pb6_mcmc_orl_ionic_abundances.py`, a PB 6 ORL ionic-abundance Monte Carlo benchmark against Danehkar (2021, ApJS 257, 58) `table12.dat`.
+- The new ORL benchmark remains separate from the CEL benchmark and uses the cached/vectorized ORL machinery from `orl_abundance_monte_carlo.py`.
+- The script reads `table4.dat` line intensities, optional `table7.dat` He I recombination temperatures, optional `table8.dat` heavy-element ORL Te/ne constraints, and compares line-by-line ORL abundances with `table12.dat`.
+- O II SSB17 and N II FSL13 remain the default modern ORL sources, while `--o-ii-source` and `--n-ii-source` expose alternatives.
+- This prepares for a later combined `pb6_mcmc_abundance_analysis.py` example for ADFs, ICFs, and total elemental abundances.
+
+
 ## v0.2.36 — 2025-09-28
 
 - Fixed the vectorized N III PPB91 ORL Monte Carlo path in `examples/orl_abundance_monte_carlo.py` so it uses the same PPB91 z=3 convention as the scalar `rc.calc_emiss_n_iii_rl` path.
