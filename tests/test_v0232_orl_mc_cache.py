@@ -1,21 +1,12 @@
 from __future__ import annotations
 
-import importlib.util
-import sys
-from pathlib import Path
-
 import pytest
 
 from chianti_tools import rc
 
 
 def _load_orl_example_module():
-    path = Path(__file__).resolve().parents[1] / "examples" / "orl_abundance_monte_carlo.py"
-    spec = importlib.util.spec_from_file_location("orl_abundance_monte_carlo_example", path)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    import chianti_tools.orl_mc as module
     return module
 
 

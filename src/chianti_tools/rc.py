@@ -3687,7 +3687,7 @@ def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength, o_ii_rc_d
         src = "collection"
     if src in {"collection", "rc_collection", "atomneb"}:
         return _previous_calc_emiss_o_ii_rl_v0124(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br=o_ii_rc_br)
-    raise ValueError("Unsupported O II source {!r}; use rc_collection or pyEQUIB.".format(source or o_ii_source))
+    raise ValueError("Unsupported O II source {!r}; use collection or pyEQUIB.".format(source or o_ii_source))
 
 
 _previous_calc_abund_o_ii_rl_v0124 = calc_abund_o_ii_rl
@@ -4123,7 +4123,7 @@ def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength, n_ii_rc_d
         return _calc_emiss_n_ii_fsl13(temperature, density, float(wavelength), n_ii_rc_data=n_ii_rc_data)
     if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
         return _previous_calc_emiss_n_ii_rl_v0210(temperature, density, wavelength, n_ii_rc_data, n_ii_rc_br)
-    raise ValueError("Unsupported N II source {!r}; use rc_collection or FSL13.".format(source or n_ii_source))
+    raise ValueError("Unsupported N II source {!r}; use collection or FSL13.".format(source or n_ii_source))
 
 _previous_calc_abund_n_ii_rl_v0210 = calc_abund_n_ii_rl
 def calc_abund_n_ii_rl(temperature: float, density: float, wavelength, line_flux, n_ii_rc_data=None, h_i_aeff_data=None, n_ii_rc_br=None, hbeta_flux: float = 100.0, n_ii_source: str | None = None, source: str | None = None):
@@ -4149,7 +4149,7 @@ def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength, o_ii_rc_d
         return _previous_calc_emiss_o_ii_rl_v0210(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br, o_ii_source="pyEQUIB")
     if src in {"collection", "rc_collection", "atomneb"}:
         return _previous_calc_emiss_o_ii_rl_v0210(temperature, density, wavelength, o_ii_rc_data, o_ii_rc_br, o_ii_source="rc_collection")
-    raise ValueError("Unsupported O II source {!r}; use rc_collection, SSB17, SSB17_ORL_b, or SSB17_full.".format(source or o_ii_source))
+    raise ValueError("Unsupported O II source {!r}; use collection, SSB17, SSB17_ORL_b, or SSB17_full.".format(source or o_ii_source))
 
 _previous_calc_abund_o_ii_rl_v0210 = calc_abund_o_ii_rl
 def calc_abund_o_ii_rl(temperature: float, density: float, wavelength, line_flux, o_ii_rc_data=None, h_i_aeff_data=None, o_ii_rc_br=None, hbeta_flux: float = 100.0, o_ii_source: str | None = None, source: str | None = None, case: str = "B"):
@@ -4195,24 +4195,24 @@ _RL_SOURCE_OPTIONS = {
     "h_i": ("SH95", "PPB91"),
     "he_i": ("PFSD13", "PFSD12", "S96", "PPB91"),
     "he_ii": ("SH95", "PPB91"),
-    "c_ii": ("rc_collection",),
+    "c_ii": ("collection",),
     "c_iii": ("PPB91",),
-    "n_ii": ("FSL13", "rc_collection"),
+    "n_ii": ("FSL13", "collection"),
     "n_iii": ("PPB91",),
-    "o_ii": ("SSB17", "SSB17_ORL_b", "SSB17_full", "rc_collection"),
-    "ne_ii": ("rc_collection",),
+    "o_ii": ("SSB17", "SSB17_ORL_b", "SSB17_full", "collection"),
+    "ne_ii": ("collection",),
 }
 
 _RL_DEFAULT_SOURCE = {
     "h_i": "SH95",
     "he_i": "PFSD13",
     "he_ii": "SH95",
-    "c_ii": "rc_collection",
+    "c_ii": "collection",
     "c_iii": "PPB91",
     "n_ii": "FSL13",
     "n_iii": "PPB91",
     "o_ii": "SSB17",
-    "ne_ii": "rc_collection",
+    "ne_ii": "collection",
 }
 
 _previous_normalize_rl_ion_v0229 = _normalize_rl_ion
@@ -4283,7 +4283,7 @@ _previous_calc_abund_c_ii_rl_v0229 = calc_abund_c_ii_rl
 def calc_emiss_c_ii_rl(temperature: float, density: float, wavelength, c_ii_rc_data=None, c_ii_source: str | None = None, source: str | None = None):
     src = _normalize_rl_source(_rl_source_or_default("c_ii", source, c_ii_source), "rc_collection")
     if src not in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
-        raise ValueError("Unsupported C II source {!r}; use rc_collection.".format(source or c_ii_source))
+        raise ValueError("Unsupported C II source {!r}; use collection.".format(source or c_ii_source))
     return _previous_calc_emiss_c_ii_rl_v0229(temperature, density, wavelength, c_ii_rc_data)
 
 
@@ -4345,7 +4345,7 @@ def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength, n_ii_rc_d
         return _calc_emiss_n_ii_fsl13(temperature, density, float(wavelength), n_ii_rc_data=n_ii_rc_data)
     if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
         return _previous_calc_emiss_n_ii_rl_v0229(temperature, density, wavelength, n_ii_rc_data=n_ii_rc_data, n_ii_rc_br=n_ii_rc_br, source="rc_collection")
-    raise ValueError("Unsupported N II source {!r}; use FSL13 or rc_collection.".format(source or n_ii_source))
+    raise ValueError("Unsupported N II source {!r}; use FSL13 or collection.".format(source or n_ii_source))
 
 
 def calc_abund_n_ii_rl(temperature: float, density: float, wavelength, line_flux, n_ii_rc_data=None, h_i_aeff_data=None, n_ii_rc_br=None, hbeta_flux: float = 100.0, n_ii_source: str | None = None, source: str | None = None):
@@ -4372,7 +4372,7 @@ def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength, o_ii_rc_d
         return _calc_emiss_o_ii_ssb17(temperature, density, float(wavelength), o_ii_rc_data=o_ii_rc_data, case=case)
     if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
         return _previous_calc_emiss_o_ii_rl_v0229(temperature, density, wavelength, o_ii_rc_data=o_ii_rc_data, o_ii_rc_br=o_ii_rc_br, source="rc_collection", case=case)
-    raise ValueError("Unsupported O II source {!r}; use SSB17, SSB17_full, or rc_collection.".format(source or o_ii_source))
+    raise ValueError("Unsupported O II source {!r}; use SSB17, SSB17_full, or collection.".format(source or o_ii_source))
 
 
 def calc_abund_o_ii_rl(temperature: float, density: float, wavelength, line_flux, o_ii_rc_data=None, h_i_aeff_data=None, o_ii_rc_br=None, hbeta_flux: float = 100.0, o_ii_source: str | None = None, source: str | None = None, case: str = "B"):
@@ -4392,7 +4392,7 @@ def calc_emiss_rl(ion: str, temperature: float, density: float, wavelength=None,
 
     Examples include ``ion="He+"`` for He I lines, ``"O++"`` for O II ORLs,
     and ``"C3+"`` for C III ORLs.  O II defaults to SSB17 and N II defaults
-    to FSL13; pass ``source="rc_collection"`` to use the older collection
+    to FSL13; pass ``source="collection"`` to use the older collection
     data when available.
     """
 
@@ -4465,14 +4465,14 @@ def calc_abund_rl(ion: str, temperature: float, density: float, wavelength=None,
 def calc_emiss_c_ii_rl(temperature: float, density: float, wavelength, c_ii_rc_data=None, c_ii_source: str | None = None, source: str | None = None):
     src = _normalize_rl_source(_rl_source_or_default("c_ii", source, c_ii_source), "rc_collection")
     if src not in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
-        raise ValueError("Unsupported C II source {!r}; use rc_collection.".format(source or c_ii_source))
+        raise ValueError("Unsupported C II source {!r}; use collection.".format(source or c_ii_source))
     return _previous_calc_emiss_c_ii_rl_v0229(temperature, density, wavelength, c_ii_rc_data)
 
 
 def calc_abund_c_ii_rl(temperature: float, density: float, wavelength, line_flux, c_ii_rc_data=None, h_i_aeff_data=None, hbeta_flux: float = 100.0, c_ii_source: str | None = None, source: str | None = None):
     src = _normalize_rl_source(_rl_source_or_default("c_ii", source, c_ii_source), "rc_collection")
     if src not in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
-        raise ValueError("Unsupported C II source {!r}; use rc_collection.".format(source or c_ii_source))
+        raise ValueError("Unsupported C II source {!r}; use collection.".format(source or c_ii_source))
     # Delegate to the established vectorized wrapper so existing monkeypatches
     # of _original_calc_abund_c_ii_rl keep working in tests/downstream code.
     return _previous_calc_abund_c_ii_rl_v0229(temperature, density, wavelength, line_flux, c_ii_rc_data, h_i_aeff_data, hbeta_flux)
@@ -4499,7 +4499,7 @@ def calc_emiss_n_ii_rl(temperature: float, density: float, wavelength, n_ii_rc_d
             raise
     if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
         return _previous_calc_emiss_n_ii_rl_v0229(temperature, density, wavelength, n_ii_rc_data=n_ii_rc_data, n_ii_rc_br=n_ii_rc_br, source="rc_collection")
-    raise ValueError("Unsupported N II source {!r}; use FSL13 or rc_collection.".format(source or n_ii_source))
+    raise ValueError("Unsupported N II source {!r}; use FSL13 or collection.".format(source or n_ii_source))
 
 
 def calc_abund_n_ii_rl(temperature: float, density: float, wavelength, line_flux, n_ii_rc_data=None, h_i_aeff_data=None, n_ii_rc_br=None, hbeta_flux: float = 100.0, n_ii_source: str | None = None, source: str | None = None):
@@ -4534,7 +4534,7 @@ def calc_emiss_o_ii_rl(temperature: float, density: float, wavelength, o_ii_rc_d
         return _calc_emiss_o_ii_ssb17(temperature, density, float(wavelength), o_ii_rc_data=o_ii_rc_data, case=case)
     if src in {"collection", "rc_collection", "atomneb", "pyequib", "benchmark"}:
         return _previous_calc_emiss_o_ii_rl_v0229(temperature, density, wavelength, o_ii_rc_data=o_ii_rc_data, o_ii_rc_br=o_ii_rc_br, source="rc_collection", case=case)
-    raise ValueError("Unsupported O II source {!r}; use SSB17, SSB17_full, or rc_collection.".format(source or o_ii_source))
+    raise ValueError("Unsupported O II source {!r}; use SSB17, SSB17_full, or collection.".format(source or o_ii_source))
 
 
 def calc_abund_o_ii_rl(temperature: float, density: float, wavelength, line_flux, o_ii_rc_data=None, h_i_aeff_data=None, o_ii_rc_br=None, hbeta_flux: float = 100.0, o_ii_source: str | None = None, source: str | None = None, case: str = "B"):

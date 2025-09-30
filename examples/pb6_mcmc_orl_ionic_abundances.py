@@ -34,9 +34,10 @@ import numpy as np
 import chianti_tools as ct
 from chianti_tools import obs, rc
 
-# Reuse the cached/vectorized ORL machinery from the standalone ORL example.
-# The examples directory is on sys.path when this script is executed directly.
-from orl_abundance_monte_carlo import (  # type: ignore
+# Reuse the cached/vectorized ORL machinery from the main package.
+# This keeps the PB 6 benchmark runnable from any working directory and avoids
+# importing another file from the examples directory.
+from chianti_tools.orl_mc import (
     ORLLine,
     _calc_orl_abundance_scalar,
     _check_cached_abundance_matches_direct,
@@ -65,7 +66,7 @@ PB6_ORL_SPECS: list[PB6ORLSpec] = [
     PB6ORLSpec("He+", 5875.66, "He^+", "He I", "PFSD13", "he", "He+/H+ He I 5876"),
     PB6ORLSpec("He+", 6678.16, "He^+", "He I", "PFSD13", "he", "He+/H+ He I 6678"),
     PB6ORLSpec("He++", 4685.68, "He^2+", "He II", "SH95", "he", "He++/H+ He II 4686"),
-    PB6ORLSpec("C++", 6461.95, "C^2+", "C II", "rc_collection", "heavy", "C++/H+ C II 6462"),
+    PB6ORLSpec("C++", 6461.95, "C^2+", "C II", "collection", "heavy", "C++/H+ C II 6462"),
     PB6ORLSpec("N2+", 4613.87, "N^2+", "N II", None, "heavy", "N++/H+ N II 4614"),
     PB6ORLSpec("N2+", 4788.13, "N^2+", "N II", None, "heavy", "N++/H+ N II 4788"),
     PB6ORLSpec("N2+", 5676.02, "N^2+", "N II", None, "heavy", "N++/H+ N II 5676"),

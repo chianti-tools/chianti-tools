@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.38 — 2025-09-30
+
+- Moved the reusable cached/vectorized ORL Monte Carlo implementation into the main package as `chianti_tools.orl_mc`.
+- Updated `examples/orl_abundance_monte_carlo.py` to be a thin wrapper around `chianti_tools.orl_mc`.
+- Updated `examples/pb6_mcmc_orl_ionic_abundances.py` to import ORL MC helpers from the package instead of another example file, so it runs from any working directory.
+- Renamed the public recombination-line source alias `rc_collection` to `collection` in examples, source listings, and documentation while keeping `rc_collection` as a backward-compatible alias.
+
+
 ## v0.2.37 — 2025-09-29
 
 - Added `examples/pb6_mcmc_orl_ionic_abundances.py`, a PB 6 ORL ionic-abundance Monte Carlo benchmark against Danehkar (2021, ApJS 257, 58) `table12.dat`.
