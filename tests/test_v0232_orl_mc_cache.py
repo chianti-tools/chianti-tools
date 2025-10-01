@@ -6,7 +6,7 @@ from chianti_tools import rc
 
 
 def _load_orl_example_module():
-    import chianti_tools.orl_mc as module
+    import chianti_tools.rc_mc as module
     return module
 
 
@@ -21,8 +21,8 @@ def test_he_ii_cache_uses_native_case_b_sh95_grid(monkeypatch):
         return {"aeff": "SH95_GRID", "temperature": "T", "density": "NE", "atomneb_compatible": False}
 
     monkeypatch.setattr(rc, "read_he_ii_aeff", fake_read_he_ii_aeff)
-    line = mod.ORLLine("He++", 4686.0, 0.40, 0.03, source="SH95", label="He II 4686")
-    cache = mod._prepare_orl_line_cache(line, h_i_aeff_data="HBETA", o_ii_source="SSB17", n_ii_source="FSL13")
+    line = mod.RLLine("He++", 4686.0, 0.40, 0.03, source="SH95", label="He II 4686")
+    cache = mod._prepare_rl_line_cache(line, h_i_aeff_data="HBETA", o_ii_source="SSB17", n_ii_source="FSL13")
 
     assert calls
     assert cache.kwargs["he_ii_aeff_data"]["aeff"] == "SH95_GRID"
@@ -37,8 +37,8 @@ def test_cached_orl_nominal_check_accepts_matching_paths(monkeypatch):
         return 1.234e-4
 
     monkeypatch.setattr(rc, "calc_abund_rl", fake_calc_abund_rl)
-    line = mod.ORLLine("O++", 4649.13, 1.20, 0.10, source="SSB17", label="O II 4649")
-    cache = mod.ORLLineCache(source="SSB17", kwargs={"o_ii_rc_data": object(), "h_i_aeff_data": object()})
+    line = mod.RLLine("O++", 4649.13, 1.20, 0.10, source="SSB17", label="O II 4649")
+    cache = mod.RLLineCache(source="SSB17", kwargs={"o_ii_rc_data": object(), "h_i_aeff_data": object()})
 
     direct, cached, diff = mod._check_cached_abundance_matches_direct(
         line,
@@ -60,8 +60,8 @@ def test_cached_orl_nominal_check_raises_on_mismatch(monkeypatch):
         return 1.0 if calls["n"] == 1 else 1.1
 
     monkeypatch.setattr(rc, "calc_abund_rl", fake_calc_abund_rl)
-    line = mod.ORLLine("He++", 4686.0, 0.40, 0.03, source="SH95", label="He II 4686")
-    cache = mod.ORLLineCache(source="SH95", kwargs={"he_ii_aeff_data": object(), "h_i_aeff_data": object()})
+    line = mod.RLLine("He++", 4686.0, 0.40, 0.03, source="SH95", label="He II 4686")
+    cache = mod.RLLineCache(source="SH95", kwargs={"he_ii_aeff_data": object(), "h_i_aeff_data": object()})
 
     with pytest.raises(RuntimeError, match="Cached ORL abundance path disagrees"):
         mod._check_cached_abundance_matches_direct(

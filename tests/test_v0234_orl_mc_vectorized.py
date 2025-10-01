@@ -5,7 +5,7 @@ import pytest
 
 
 def _load_orl_example_module():
-    import chianti_tools.orl_mc as module
+    import chianti_tools.rc_mc as module
     return module
 
 
@@ -23,7 +23,7 @@ def test_vectorized_interp_matches_scalar_formula():
 
 def test_vectorized_mc_falls_back_for_unknown_source(monkeypatch):
     mod = _load_orl_example_module()
-    line = mod.ORLLine("C++", 6151.43, 0.028, 0.004, source="unknown", label="C II 6151")
-    cache = mod.ORLLineCache(source="unknown", kwargs={"h_i_aeff_data": object()})
+    line = mod.RLLine("C++", 6151.43, 0.028, 0.004, source="unknown", label="C II 6151")
+    cache = mod.RLLineCache(source="unknown", kwargs={"h_i_aeff_data": object()})
     with pytest.raises(NotImplementedError):
         mod._line_emissivity_vectorized(line, cache, np.array([10000.0]), np.array([5000.0]))

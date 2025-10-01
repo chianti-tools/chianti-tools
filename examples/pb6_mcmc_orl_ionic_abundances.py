@@ -37,14 +37,14 @@ from chianti_tools import obs, rc
 # Reuse the cached/vectorized ORL machinery from the main package.
 # This keeps the PB 6 benchmark runnable from any working directory and avoids
 # importing another file from the examples directory.
-from chianti_tools.orl_mc import (
-    ORLLine,
-    _calc_orl_abundance_scalar,
+from chianti_tools.rc_mc import (
+    RLLine,
+    _calc_rl_abundance_scalar,
     _check_cached_abundance_matches_direct,
     _hbeta_emissivity_vectorized,
     _line_emissivity_vectorized,
     _line_source,
-    _prepare_orl_line_cache,
+    _prepare_rl_line_cache,
     _sample_symmetric,
     _summarize,
 )
@@ -182,6 +182,48 @@ def _read_orl_conditions(table7: str | Path | None, table8: str | Path | None, *
     return cond
 
 
+def _apply_condition_overrides(cond: dict, args) -> dict:
+    """Apply optional symmetric command-line Te/ne overrides.
+
+    Table 7/8 values can have asymmetric lower/upper errors.  For simple
+    sensitivity tests, the command-line overrides use one symmetric error value,
+    e.g. ``--heavy-temperature 10000 --heavy-temperature-err 500`` means
+    ``10000 +/- 500 K``.  If a central value is supplied without an error, the
+    existing table/fallback error is retained; use an explicit error of zero for
+    a fixed value.
+    """
+
+    out = {key: tuple(value) for key, value in cond.items()}
+
+    def update(key: str, *, temperature, temperature_err, density, density_err):
+        te, tem, tep, ne, nem, nep = out[key]
+        if temperature is not None:
+            te = float(temperature)
+        if temperature_err is not None:
+            tem = tep = abs(float(temperature_err))
+        if density is not None:
+            ne = float(density)
+        if density_err is not None:
+            nem = nep = abs(float(density_err))
+        out[key] = (te, tem, tep, ne, nem, nep)
+
+    update(
+        "he",
+        temperature=args.he_temperature,
+        temperature_err=args.he_temperature_err,
+        density=args.he_density,
+        density_err=args.he_density_err,
+    )
+    update(
+        "heavy",
+        temperature=args.heavy_temperature,
+        temperature_err=args.heavy_temperature_err,
+        density=args.heavy_density,
+        density_err=args.heavy_density_err,
+    )
+    return out
+
+
 def _sample_asymmetric(value: float, err_minus: float, err_plus: float, nsample: int, rng: np.random.Generator, distribution: str) -> np.ndarray:
     value = float(value)
     em = abs(float(err_minus))
@@ -218,7 +260,7 @@ def _find_line_row(table: Iterable[dict], *, ion_label: str, wavelength: float, 
     return candidates[0][1]
 
 
-def _line_from_table4(table, spec: PB6ORLSpec, *, tolerance: float) -> ORLLine:
+def _line_from_table4(table, spec: PB6ORLSpec, *, tolerance: float) -> RLLine:
     row = _find_line_row(table, ion_label=spec.line_label, wavelength=spec.wavelength, tolerance=tolerance)
     value = float(row["intensity_dered"])
     low_pct = abs(float(row.get("intensity_err_low_percent") or 0.0))
@@ -226,7 +268,7 @@ def _line_from_table4(table, spec: PB6ORLSpec, *, tolerance: float) -> ORLLine:
     # Store the mean absolute uncertainty for scalar helpers; the MC function below
     # samples the asymmetric table errors directly from metadata in ``line_meta``.
     err = value * 0.5 * (low_pct + high_pct) / 100.0
-    return ORLLine(spec.ion, spec.wavelength, value, err, source=spec.source, label=f"{spec.line_label} {spec.wavelength:.0f}")
+    return RLLine(spec.ion, spec.wavelength, value, err, source=spec.source, label=f"{spec.line_label} {spec.wavelength:.0f}")
 
 
 def _table4_line_errors(table, spec: PB6ORLSpec, *, tolerance: float) -> tuple[float, float, float]:
@@ -243,7 +285,7 @@ def _published_lookup(table12, spec: PB6ORLSpec):
 
 
 def _mc_orl_abundance_for_line(
-    line: ORLLine,
+    line: RLLine,
     cache,
     *,
     temperature_samples: np.ndarray,
@@ -301,6 +343,14 @@ def main(argv: Iterable[str] | None = None) -> int:
     parser.add_argument("--ci", type=float, default=90.0, help="Central confidence interval percentage.")
     parser.add_argument("--hbeta-flux", type=float, default=100.0, help="H-beta intensity normalization.")
     parser.add_argument("--hbeta-err", type=float, default=0.0, help="Optional H-beta uncertainty; table4 intensities are already Hbeta-normalized.")
+    parser.add_argument("--he-temperature", type=float, default=None, help="Override He-line Te central value in K.")
+    parser.add_argument("--he-temperature-err", type=float, default=None, help="Symmetric He-line Te error, e.g. 5580 +/- 500 K.")
+    parser.add_argument("--he-density", type=float, default=None, help="Override He-line density central value in cm^-3.")
+    parser.add_argument("--he-density-err", type=float, default=None, help="Symmetric He-line density error, e.g. 5000 +/- 1000 cm^-3.")
+    parser.add_argument("--heavy-temperature", type=float, default=None, help="Override heavy-ORL Te central value in K.")
+    parser.add_argument("--heavy-temperature-err", type=float, default=None, help="Symmetric heavy-ORL Te error, e.g. 10000 +/- 500 K.")
+    parser.add_argument("--heavy-density", type=float, default=None, help="Override heavy-ORL density central value in cm^-3.")
+    parser.add_argument("--heavy-density-err", type=float, default=None, help="Symmetric heavy-ORL density error, e.g. 5000 +/- 1000 cm^-3.")
     parser.add_argument("--o-ii-source", default="SSB17", help="O II source for O++ ORL abundance; default SSB17.")
     parser.add_argument("--n-ii-source", default="FSL13", help="N II source for N2+ ORL abundance; default FSL13.")
     parser.add_argument("--line-tolerance", type=float, default=2.0, help="Wavelength matching tolerance for table4 lines in Angstrom.")
@@ -313,7 +363,10 @@ def main(argv: Iterable[str] | None = None) -> int:
     table4 = _read_table4(args.table4)
     obj = obs.select_object(table4, name=args.name, png=args.png)
     table12 = _read_table12(args.table12, name=args.name, png=args.png)
-    conditions = _read_orl_conditions(args.table7, args.table8, name=args.name, png=args.png)
+    conditions = _apply_condition_overrides(
+        _read_orl_conditions(args.table7, args.table8, name=args.name, png=args.png),
+        args,
+    )
     h_i_aeff_data = rc.read_h_i_aeff()
     hbeta_samples = _sample_symmetric(args.hbeta_flux, args.hbeta_err, args.nsample, rng, args.sample_distribution)
 
@@ -332,6 +385,15 @@ def main(argv: Iterable[str] | None = None) -> int:
     print(f"ci           : {args.ci:g}%")
     print(f"O II source  : {args.o_ii_source}")
     print(f"N II source  : {args.n_ii_source}")
+    override_used = any(
+        value is not None
+        for value in (
+            args.he_temperature, args.he_temperature_err, args.he_density, args.he_density_err,
+            args.heavy_temperature, args.heavy_temperature_err, args.heavy_density, args.heavy_density_err,
+        )
+    )
+    if override_used:
+        print("Te/ne override : command-line symmetric overrides applied where supplied")
     print(f"keep_samples : {args.keep_samples}")
     print("cache        : preloaded H I and source-specific ORL data")
     print("MC backend   : vectorized NumPy interpolation when supported")
@@ -357,7 +419,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             line = _line_from_table4(obj, spec, tolerance=args.line_tolerance)
             line_val, line_em, line_ep = _table4_line_errors(obj, spec, tolerance=args.line_tolerance)
             source = _line_source(line, args.o_ii_source, args.n_ii_source)
-            cache = _prepare_orl_line_cache(line, h_i_aeff_data=h_i_aeff_data, o_ii_source=args.o_ii_source, n_ii_source=args.n_ii_source)
+            cache = _prepare_rl_line_cache(line, h_i_aeff_data=h_i_aeff_data, o_ii_source=args.o_ii_source, n_ii_source=args.n_ii_source)
             if not args.no_cache_check:
                 _check_cached_abundance_matches_direct(
                     line,
@@ -411,6 +473,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     print("* O++ uses O II recombination lines; N2+ uses N II recombination lines.")
     print("* O II SSB17 and N II FSL13 are the default modern sources; use --o-ii-source/--n-ii-source to change them.")
     print("* table4 intensities are already normalized to Hbeta=100, so --hbeta-err defaults to 0 to avoid double counting.")
+    print("* Use --he-temperature/--he-density and --heavy-temperature/--heavy-density with matching -err options to test fixed or symmetric Te/ne assumptions.")
     print("* Exact equality with table12 is not expected because source choices, Te/ne assumptions and line selections may differ from the paper.")
     print(f"* Elapsed time: {time.perf_counter() - start:.3f} s")
     return 0

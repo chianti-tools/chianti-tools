@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.39 — 2025-10-01
+
+- Renamed the reusable recombination-line Monte Carlo helper module from `chianti_tools.orl_mc` to `chianti_tools.rc_mc`, because the code supports recombination lines beyond optical wavelengths.
+- Renamed the reusable helper/class names from `ORLLine`/`ORLLineCache` and `_orl_...` to `RLLine`/`RLLineCache` and `_rl_...`; backward-compatible aliases remain available.
+- Updated `examples/orl_abundance_monte_carlo.py` and `examples/pb6_mcmc_orl_ionic_abundances.py` to import from `chianti_tools.rc_mc`.
+- Added PB 6 ORL benchmark command-line options for simple symmetric Te/ne overrides: `--he-temperature`, `--he-temperature-err`, `--he-density`, `--he-density-err`, `--heavy-temperature`, `--heavy-temperature-err`, `--heavy-density`, and `--heavy-density-err`.
+
+
 ## v0.2.38 — 2025-09-30
 
 - Moved the reusable cached/vectorized ORL Monte Carlo implementation into the main package as `chianti_tools.orl_mc`.
