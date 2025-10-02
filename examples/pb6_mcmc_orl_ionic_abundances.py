@@ -76,7 +76,20 @@ PB6_ORL_SPECS: list[PB6ORLSpec] = [
 ]
 
 
-PB6_FALLBACK_CONDITIONS = {
+PB6_TABLE10_ORL_CONDITIONS = {
+    # Paper-style ORL assumptions for PB 6: Te(He I) and Ne([S II])
+    # for both He and heavy-element recombination-line abundances.  The
+    # command-line interface uses symmetric Te/ne uncertainties for these
+    # default paper-style conditions.
+    "he": (5580.0, 1110.0, 1110.0, 1800.0, 400.0, 400.0),
+    "heavy": (5580.0, 1110.0, 1110.0, 1800.0, 400.0, 400.0),
+}
+
+
+PB6_TABLE7_TABLE8_ORL_CONDITIONS = {
+    # Diagnostic values from the ORL Te/ne tables.  This mode is useful for
+    # sensitivity tests, but it is not the default PB 6 table12 reproduction
+    # mode because the paper adopted CEL densities for the ORL abundances.
     "he": (5580.0, 1020.0, 1110.0, 80600.0, 79900.0, 0.0),
     "heavy": (6300.0, 3100.0, 9700.0, 80600.0, 79900.0, 0.0),
 }
@@ -114,16 +127,31 @@ def _read_table12(path: str | Path, *, name: str = "PB 6", png: str | None = Non
     return rows
 
 
-def _read_orl_conditions(table7: str | Path | None, table8: str | Path | None, *, name: str = "PB 6", png: str | None = None):
-    """Read PB 6 ORL Te/ne conditions from table7/table8 when available.
+def _read_orl_conditions(
+    table7: str | Path | None,
+    table8: str | Path | None,
+    *,
+    name: str = "PB 6",
+    png: str | None = None,
+    mode: str = "table10",
+):
+    """Read/adopt PB 6 ORL Te/ne conditions.
 
-    The default mapping follows the paper tables: He lines use the He I mean
-    temperature from table7, while heavy-element ORLs use the N II ORL
-    temperature/density from table8 for PB 6.  If a table is missing, built-in
-    PB 6 fallback values are used.
+    The default ``mode="table10"`` uses the paper-style ORL assumptions
+    that reproduce table12 most closely for PB 6: Te(He I) and Ne([S II]) for
+    both He and heavy-element recombination-line abundances, with symmetric
+    uncertainties.
+
+    ``mode="table7-table8"`` preserves the previous sensitivity-test behavior:
+    He lines use the He I temperature from table7 and the heavy-element ORL
+    density from table8, while heavy-element ORLs use the N II ORL Te/ne from
+    table8 when available.
     """
 
-    cond = dict(PB6_FALLBACK_CONDITIONS)
+    if mode == "table10":
+        return dict(PB6_TABLE10_ORL_CONDITIONS)
+
+    cond = dict(PB6_TABLE7_TABLE8_ORL_CONDITIONS)
     name_norm = name.strip().lower() if name else None
     png_norm = png.strip().lower() if png else None
 
@@ -343,6 +371,17 @@ def main(argv: Iterable[str] | None = None) -> int:
     parser.add_argument("--ci", type=float, default=90.0, help="Central confidence interval percentage.")
     parser.add_argument("--hbeta-flux", type=float, default=100.0, help="H-beta intensity normalization.")
     parser.add_argument("--hbeta-err", type=float, default=0.0, help="Optional H-beta uncertainty; table4 intensities are already Hbeta-normalized.")
+    parser.add_argument(
+        "--condition-mode",
+        choices=["table10", "table7-table8"],
+        default="table10",
+        help=(
+            "ORL Te/ne assumptions. Default table10 uses paper-style PB 6 ORL "
+            "conditions: Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3 "
+            "for both He and heavy-element RLs. table7-table8 uses the older "
+            "table7/table8 diagnostic values for sensitivity tests."
+        ),
+    )
     parser.add_argument("--he-temperature", type=float, default=None, help="Override He-line Te central value in K.")
     parser.add_argument("--he-temperature-err", type=float, default=None, help="Symmetric He-line Te error, e.g. 5580 +/- 500 K.")
     parser.add_argument("--he-density", type=float, default=None, help="Override He-line density central value in cm^-3.")
@@ -364,7 +403,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     obj = obs.select_object(table4, name=args.name, png=args.png)
     table12 = _read_table12(args.table12, name=args.name, png=args.png)
     conditions = _apply_condition_overrides(
-        _read_orl_conditions(args.table7, args.table8, name=args.name, png=args.png),
+        _read_orl_conditions(args.table7, args.table8, name=args.name, png=args.png, mode=args.condition_mode),
         args,
     )
     h_i_aeff_data = rc.read_h_i_aeff()
@@ -383,6 +422,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     print(f"nsample      : {args.nsample}")
     print(f"distribution : {args.sample_distribution}")
     print(f"ci           : {args.ci:g}%")
+    print(f"condition mode: {args.condition_mode}")
     print(f"O II source  : {args.o_ii_source}")
     print(f"N II source  : {args.n_ii_source}")
     override_used = any(
@@ -472,6 +512,8 @@ def main(argv: Iterable[str] | None = None) -> int:
     print("* A future pb6_mcmc_abundance_analysis.py example should combine CEL and ORL samples for ADF/ICF/total abundances.")
     print("* O++ uses O II recombination lines; N2+ uses N II recombination lines.")
     print("* O II SSB17 and N II FSL13 are the default modern sources; use --o-ii-source/--n-ii-source to change them.")
+    print("* Default --condition-mode table10 uses Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3 for both He and heavy RLs.")
+    print("* Use --condition-mode table7-table8 to reproduce the older table7/table8 ORL diagnostic sensitivity test.")
     print("* table4 intensities are already normalized to Hbeta=100, so --hbeta-err defaults to 0 to avoid double counting.")
     print("* Use --he-temperature/--he-density and --heavy-temperature/--heavy-density with matching -err options to test fixed or symmetric Te/ne assumptions.")
     print("* Exact equality with table12 is not expected because source choices, Te/ne assumptions and line selections may differ from the paper.")

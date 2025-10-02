@@ -44,3 +44,17 @@ def test_pb6_orl_symmetric_condition_overrides():
     out = mod._apply_condition_overrides(cond, args)
     assert out["he"] == (9000.0, 500.0, 500.0, 3000.0, 250.0, 250.0)
     assert out["heavy"] == (10000.0, 600.0, 600.0, 5000.0, 1000.0, 1000.0)
+
+def test_pb6_orl_default_condition_mode_uses_table10_paper_values():
+    mod = _load_pb6_orl_example_module()
+    cond = mod._read_orl_conditions(None, None, mode="table10")
+    assert cond["he"] == (5580.0, 1110.0, 1110.0, 1800.0, 400.0, 400.0)
+    assert cond["heavy"] == (5580.0, 1110.0, 1110.0, 1800.0, 400.0, 400.0)
+
+
+def test_pb6_orl_table7_table8_mode_keeps_previous_diagnostic_fallbacks():
+    mod = _load_pb6_orl_example_module()
+    cond = mod._read_orl_conditions(None, None, mode="table7-table8")
+    assert cond["he"] == (5580.0, 1020.0, 1110.0, 80600.0, 79900.0, 0.0)
+    assert cond["heavy"] == (6300.0, 3100.0, 9700.0, 80600.0, 79900.0, 0.0)
+

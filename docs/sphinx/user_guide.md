@@ -1755,11 +1755,12 @@ python examples/orl_abundance_monte_carlo.py --sample-distribution uniform --ci 
 
 ### PB 6 ORL ionic-abundance benchmark
 
-`examples/pb6_mcmc_orl_ionic_abundances.py` is the real-data ORL counterpart of `pb6_mcmc_cel_ionic_abundances.py`. It reads the PB 6 dereddened line intensities from Danehkar (2021) `table4.dat`, compares line-by-line ORL ionic abundances with `table12.dat`, and can use `table7.dat` for the He I recombination temperature and `table8.dat` for the heavy-element ORL Te/ne constraints.
+`examples/pb6_mcmc_orl_ionic_abundances.py` is the real-data ORL counterpart of `pb6_mcmc_cel_ionic_abundances.py`. It reads the PB 6 dereddened line intensities from Danehkar (2021) `table4.dat` and compares line-by-line ORL ionic abundances with `table12.dat`. By default, `--condition-mode table10` uses the paper-style PB 6 ORL assumptions, Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3, for both He and heavy-element recombination lines. Use `--condition-mode table7-table8` to test the table7/table8 ORL diagnostic Te/ne values.
 
 ```bash
 python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat table7.dat table8.dat \
-    --nsample 10000 --sample-distribution uniform --ci 90
+    --nsample 10000 --sample-distribution uniform --ci 90 \
+    --condition-mode table10
 ```
 
 The ORL and CEL benchmarks are intentionally kept separate. A later combined `pb6_mcmc_abundance_analysis.py` example should combine their retained samples to compute ADFs, ICFs, and total elemental abundances.

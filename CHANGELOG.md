@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.40 — 2025-10-01
+
+- Updated `examples/pb6_mcmc_orl_ionic_abundances.py` so the default ORL physical-condition mode uses the paper-style PB 6 Table 10 assumptions: Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3 for both He and heavy-element recombination lines.
+- Added `--condition-mode table10|table7-table8` to keep the Table 10 reproduction mode as the default while preserving the previous table7/table8 ORL diagnostic sensitivity mode.
+- Kept the explicit `--he-*` and `--heavy-*` symmetric Te/ne overrides for custom tests.
+
+
 ## v0.2.39 — 2025-10-01
 
 - Renamed the reusable recombination-line Monte Carlo helper module from `chianti_tools.orl_mc` to `chianti_tools.rc_mc`, because the code supports recombination lines beyond optical wavelengths.
