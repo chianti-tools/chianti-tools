@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.41 — 2025-10-02
+
+- Added pure NumPy Monte Carlo propagation helpers for derived abundance quantities in `chianti_tools.icf`: `calc_adf_mc`, `calc_log_adf_mc`, `calc_element_abundance_mc`, and `calc_total_abundances_mc`.
+- Added `ICFMCResult`, which stores MC medians, confidence intervals, optional sample arrays, and optional ICF/observed ionic-sum sample arrays.
+- Added `examples/adf_icf_monte_carlo.py` to demonstrate using CEL/RL `DiagnosticResult.samples` for ADFs, ICFs, and total elemental abundances without C++/Fortran solvers.
+- Documented that ADF/ICF/total-abundance MC is algebraic sample-array propagation and should reuse CEL/RL abundance samples, especially for future combined PB 6 analysis workflows.
+
+
 ## v0.2.40 — 2025-10-01
 
 - Updated `examples/pb6_mcmc_orl_ionic_abundances.py` so the default ORL physical-condition mode uses the paper-style PB 6 Table 10 assumptions: Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3 for both He and heavy-element recombination lines.

@@ -95,6 +95,8 @@ python examples/pn_icf_abundance_workflow.py
 
 `pn_icf_abundance_workflow.py` starts from example ionic abundances and applies the classical ICF helpers in `chianti_tools.icf`, including total He, O, N, Ne, S, Ar, Cl, and C abundances plus ADF helpers.
 
+`adf_icf_monte_carlo.py` demonstrates the MC version of the same post-processing stage. It starts from synthetic CEL/RL `DiagnosticResult` sample arrays and propagates them with NumPy into ADFs, ICFs, abundance ratios, and total elemental abundances. No C++ or Fortran backend is used for this algebraic stage.
+
 
 ## Observational line-table examples
 

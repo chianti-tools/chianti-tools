@@ -47,12 +47,18 @@ from .rc import calc_emiss_rl, calc_abund_rl, available_rl_sources, list_rl_sour
 from .cel import list_diagnostics, get_diagnostic, list_lines, get_line, get_line_label, print_line_list
 from .icf import (
     ICFResult,
+    ICFMCResult,
     list_icf_schemes,
     calc_adf,
+    calc_adf_mc,
     calc_log_adf,
+    calc_log_adf_mc,
     calc_adf_log10,
+    calc_adf_log10_mc,
     calc_element_abundance,
+    calc_element_abundance_mc,
     calc_total_abundances,
+    calc_total_abundances_mc,
     calc_he_abundance,
     calc_o_abundance,
     calc_n_abundance,
@@ -68,7 +74,7 @@ from .icf import (
 from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_jbk, redlaw_fm, redlaw_smc, redlaw_lmc, list_ext_laws, deredden_flux, deredden_relflux
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
-__version__ = "0.2.40"
+__version__ = "0.2.41"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
@@ -134,12 +140,18 @@ __all__ = [
     "get_line_label",
     "print_line_list",
     "ICFResult",
+    "ICFMCResult",
     "list_icf_schemes",
     "calc_adf",
+    "calc_adf_mc",
     "calc_log_adf",
+    "calc_log_adf_mc",
     "calc_adf_log10",
+    "calc_adf_log10_mc",
     "calc_element_abundance",
+    "calc_element_abundance_mc",
     "calc_total_abundances",
+    "calc_total_abundances_mc",
     "calc_he_abundance",
     "calc_o_abundance",
     "calc_n_abundance",

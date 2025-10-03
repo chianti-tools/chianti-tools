@@ -170,6 +170,21 @@ heii4686 = rc.calc_emiss_he_ii_rl(10000.0, 1000.0, wavelength=4686.0)
 
 ### Reddening and ICF helpers
 
+`chianti_tools.icf` also supports Monte Carlo propagation for derived quantities after ionic abundances have already been measured.  Use `calc_adf_mc`, `calc_element_abundance_mc`, and `calc_total_abundances_mc` with `DiagnosticResult` objects from CEL/RL abundance MC runs; the derived ADFs, ICFs, and total abundances are propagated with NumPy sample arrays and do not require C++/Fortran backends.
+
+```python
+from chianti_tools import icf
+adf_o2 = icf.calc_adf_mc(o2_orl_result, o2_cel_result, ci=90, keep_samples=True)
+totals = icf.calc_total_abundances_mc({
+    "He+": he1_result,
+    "He++": he2_result,
+    "O+": o1_cel_result,
+    "O++": o2_cel_result,
+    "N+": n1_cel_result,
+}, elements=("He", "O", "N", "N/O"), ci=90, keep_samples=True)
+```
+
+
 The `ext` and `icf` modules provide common post-processing steps used in nebular abundance work.
 
 ```python

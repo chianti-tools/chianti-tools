@@ -1038,6 +1038,20 @@ for element, result in totals.items():
 
 The abundance-discrepancy helpers compare recombination-line and collisionally excited-line abundance estimates for the same ion or element. They return either the linear ADF or its base-10 logarithm, which is often more convenient for reporting.
 
+Monte Carlo versions propagate already-derived ionic-abundance samples into ADFs, classical ICFs, abundance ratios, and total elemental abundances. These helpers are pure NumPy sample-array operations; C++/Fortran population solvers are not used because the CEL/RL ionic abundances have already been computed.
+
+```python
+adf_o2 = icf.calc_adf_mc(o2_orl_result, o2_cel_result, ci=90, keep_samples=True)
+totals = icf.calc_total_abundances_mc(
+    {"He+": he1, "He++": he2, "O+": o1_cel, "O++": o2_cel, "N+": n1_cel},
+    elements=("He", "O", "N", "N/O"),
+    ci=90,
+    keep_samples=True,
+)
+```
+
+Use `keep_samples=True` when the derived ADF/ICF/total-abundance samples are needed for later plotting or combined analyses such as the planned PB 6 CEL+RL abundance workflow.
+
 ```python
 adf = icf.calc_adf(orl_abundance=o2_orl, cel_abundance=o2_cel)
 log_adf = icf.calc_log_adf(orl_abundance=o2_orl, cel_abundance=o2_cel)

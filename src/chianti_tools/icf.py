@@ -762,14 +762,321 @@ def calc_total_abundances(
     return out
 
 
+@dataclass
+class ICFMCResult:
+    """Monte Carlo result for ADF, ICF, and total elemental abundances.
+
+    The samples are propagated with NumPy from already-derived ionic-abundance
+    Monte Carlo samples, such as the ``samples`` arrays stored in
+    :class:`chianti_tools.diagnostics.DiagnosticResult` objects returned by the
+    CEL and recombination-line abundance examples.  No C++/Fortran backend is
+    used here because ADFs, ICFs, and total elemental abundances are algebraic
+    combinations of ionic abundances.
+    """
+
+    element: str
+    value: float
+    err_minus: float
+    err_plus: float
+    samples: np.ndarray | None = None
+    icf: float | None = None
+    observed: float | None = None
+    icf_samples: np.ndarray | None = None
+    observed_samples: np.ndarray | None = None
+    scheme: str = "classic"
+    formula: str = ""
+    note: str = ""
+    warning: str = ""
+    inputs: Mapping[str, Any] | None = None
+
+    def __float__(self) -> float:  # pragma: no cover - convenience only
+        return float(self.value)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "element": self.element,
+            "value": self.value,
+            "err_minus": self.err_minus,
+            "err_plus": self.err_plus,
+            "samples": self.samples,
+            "icf": self.icf,
+            "observed": self.observed,
+            "icf_samples": self.icf_samples,
+            "observed_samples": self.observed_samples,
+            "scheme": self.scheme,
+            "formula": self.formula,
+            "note": self.note,
+            "warning": self.warning,
+            "inputs": dict(self.inputs or {}),
+        }
+
+
+def _mc_percentiles(samples: np.ndarray, ci: float = 68.0) -> tuple[float, float, float]:
+    arr = np.asarray(samples, dtype=float)
+    finite = arr[np.isfinite(arr)]
+    if finite.size == 0:
+        return float("nan"), float("nan"), float("nan")
+    lo = 0.5 * (100.0 - float(ci))
+    hi = 100.0 - lo
+    qlo, q50, qhi = np.percentile(finite, [lo, 50.0, hi])
+    return float(q50), float(q50 - qlo), float(qhi - q50)
+
+
+def _value_and_samples(value: Any, name: str) -> tuple[float, np.ndarray | None]:
+    """Return scalar central value and optional MC samples from an input."""
+
+    # Import locally to avoid making icf.py depend on diagnostics at import time.
+    from .diagnostics import DiagnosticResult
+
+    if isinstance(value, DiagnosticResult):
+        central = _finite_float(value.value, name)
+        samples = getattr(value, "samples", None)
+        if samples is not None:
+            arr = np.asarray(samples, dtype=float)
+            if arr.size > 0:
+                return central, arr
+        return central, None
+    arr = np.asarray(value) if isinstance(value, (list, tuple, np.ndarray)) else None
+    if arr is not None and arr.ndim == 1 and arr.size > 1:
+        finite = arr.astype(float)
+        if np.any(~np.isfinite(finite)):
+            raise ValueError(f"{name} samples contain non-finite values.")
+        if np.any(finite < 0):
+            raise ValueError(f"{name} samples contain negative abundances.")
+        return float(np.median(finite)), finite
+    return _finite_float(value, name), None
+
+
+def _normalize_mc_ions(ions: Mapping[str, Any] | None = None, **kwargs: Any) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if ions:
+        for key, value in ions.items():
+            if value is None:
+                continue
+            out[_norm_key(key)] = value
+    for key, value in kwargs.items():
+        if value is None:
+            continue
+        out[_norm_key(key)] = value
+    return out
+
+
+def _infer_mc_nsample(values: Mapping[str, Any], nsample: int | None = None) -> int:
+    lengths: list[int] = []
+    for key, value in values.items():
+        _, samples = _value_and_samples(value, key)
+        if samples is not None:
+            lengths.append(int(samples.size))
+    if lengths:
+        first = lengths[0]
+        bad = [n for n in lengths if n != first]
+        if bad:
+            raise ValueError(f"MC sample arrays must all have the same length; got lengths {sorted(set(lengths))}.")
+        if nsample is not None and int(nsample) != first:
+            raise ValueError(f"Requested nsample={nsample}, but input MC samples have length {first}.")
+        return first
+    if nsample is None:
+        raise ValueError("At least one input abundance must provide MC samples, or nsample must be supplied.")
+    return int(nsample)
+
+
+def _expand_mc_values(values: Mapping[str, Any], nsample: int) -> tuple[dict[str, float], dict[str, np.ndarray]]:
+    central: dict[str, float] = {}
+    arrays: dict[str, np.ndarray] = {}
+    for key, value in values.items():
+        cval, samples = _value_and_samples(value, key)
+        central[key] = cval
+        if samples is None:
+            arrays[key] = np.full(nsample, cval, dtype=float)
+        else:
+            if samples.size != nsample:
+                raise ValueError(f"Input {key!r} has {samples.size} samples but expected {nsample}.")
+            arrays[key] = samples.astype(float, copy=False)
+    return central, arrays
+
+
+def calc_adf_mc(
+    orl_abundance: Any,
+    cel_abundance: Any,
+    *,
+    ci: float = 68.0,
+    keep_samples: bool = False,
+    nsample: int | None = None,
+) -> ICFMCResult:
+    """Monte Carlo abundance-discrepancy factor, ``ADF = ORL / CEL``.
+
+    Inputs may be scalars, sample arrays, or ``DiagnosticResult`` objects with
+    sample arrays.  The calculation is pure NumPy sample propagation; it does
+    not use compiled CEL population backends.
+    """
+
+    vals = {"orl": orl_abundance, "cel": cel_abundance}
+    n = _infer_mc_nsample(vals, nsample=nsample)
+    central, arrs = _expand_mc_values(vals, n)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        samples = arrs["orl"] / arrs["cel"]
+    samples = np.where(arrs["cel"] > 0.0, samples, np.nan)
+    value, err_minus, err_plus = _mc_percentiles(samples, ci=ci)
+    central_adf = _safe_div(central["orl"], central["cel"], "ADF")
+    return ICFMCResult(
+        "ADF",
+        value,
+        err_minus,
+        err_plus,
+        samples=samples.copy() if keep_samples else None,
+        scheme="sample",
+        formula="ADF = abundance(RL) / abundance(CEL)",
+        note=f"Central scalar ADF={central_adf:.6g}; MC value is the sample median.",
+        inputs=central,
+    )
+
+
+def calc_log_adf_mc(
+    orl_abundance: Any,
+    cel_abundance: Any,
+    *,
+    ci: float = 68.0,
+    keep_samples: bool = False,
+    nsample: int | None = None,
+) -> ICFMCResult:
+    """Monte Carlo ``log10(ADF)`` from RL and CEL abundance samples."""
+
+    adf = calc_adf_mc(orl_abundance, cel_abundance, ci=ci, keep_samples=True, nsample=nsample)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        samples = np.log10(adf.samples)
+    value, err_minus, err_plus = _mc_percentiles(samples, ci=ci)
+    return ICFMCResult(
+        "log10(ADF)",
+        value,
+        err_minus,
+        err_plus,
+        samples=samples.copy() if keep_samples else None,
+        scheme="sample",
+        formula="log10(ADF) = log10[abundance(RL) / abundance(CEL)]",
+        inputs=adf.inputs,
+    )
+
+
+def calc_adf_log10_mc(*args: Any, **kwargs: Any) -> ICFMCResult:
+    """Alias for :func:`calc_log_adf_mc`."""
+
+    return calc_log_adf_mc(*args, **kwargs)
+
+
+def calc_element_abundance_mc(
+    element: str,
+    ions: Mapping[str, Any],
+    *,
+    he_ions: Mapping[str, Any] | None = None,
+    scheme: str = "classic",
+    ci: float = 68.0,
+    keep_samples: bool = False,
+    nsample: int | None = None,
+) -> ICFMCResult:
+    """Monte Carlo classical ICF/total abundance from ionic-abundance samples.
+
+    The input mapping may contain scalars, arrays, or ``DiagnosticResult``
+    objects.  Scalars are broadcast across the sample dimension.  This function
+    evaluates the existing scalar classical ICF formulas sample-by-sample and
+    summarizes the resulting elemental-abundance distribution.
+    """
+
+    vals = _normalize_mc_ions(ions)
+    if he_ions:
+        vals.update(_normalize_mc_ions(he_ions))
+    n = _infer_mc_nsample(vals, nsample=nsample)
+    central, arrs = _expand_mc_values(vals, n)
+
+    samples = np.full(n, np.nan, dtype=float)
+    icf_samples = np.full(n, np.nan, dtype=float)
+    observed_samples = np.full(n, np.nan, dtype=float)
+    first_result: ICFResult | None = None
+    failures = 0
+    for i in range(n):
+        sample_ions = {key: float(arr[i]) for key, arr in arrs.items()}
+        try:
+            res = calc_element_abundance(element, sample_ions, scheme=scheme)
+        except (KeyError, ZeroDivisionError, ValueError, OverflowError):
+            failures += 1
+            continue
+        if first_result is None:
+            first_result = res
+        samples[i] = res.value
+        icf_samples[i] = res.icf
+        observed_samples[i] = res.observed
+
+    if first_result is None:
+        raise ValueError(f"No valid MC samples for element {element!r}; check required ionic abundances and denominators.")
+
+    value, err_minus, err_plus = _mc_percentiles(samples, ci=ci)
+    icf_value, _, _ = _mc_percentiles(icf_samples, ci=ci)
+    observed_value, _, _ = _mc_percentiles(observed_samples, ci=ci)
+    warning = first_result.warning or ""
+    if failures:
+        warning = (warning + " " if warning else "") + f"{failures} of {n} MC samples were invalid and ignored in percentiles."
+    return ICFMCResult(
+        first_result.element,
+        value,
+        err_minus,
+        err_plus,
+        samples=samples.copy() if keep_samples else None,
+        icf=icf_value,
+        observed=observed_value,
+        icf_samples=icf_samples.copy() if keep_samples else None,
+        observed_samples=observed_samples.copy() if keep_samples else None,
+        scheme=first_result.scheme,
+        formula=first_result.formula,
+        note=first_result.note,
+        warning=warning,
+        inputs=central,
+    )
+
+
+def calc_total_abundances_mc(
+    ions: Mapping[str, Any],
+    *,
+    he_ions: Mapping[str, Any] | None = None,
+    elements: list[str] | tuple[str, ...] = ("He", "O", "N", "Ne", "S", "Ar", "Cl", "C"),
+    scheme: str = "classic",
+    ci: float = 68.0,
+    keep_samples: bool = False,
+    nsample: int | None = None,
+    skip_missing: bool = True,
+) -> dict[str, ICFMCResult]:
+    """Calculate several MC elemental abundances from ionic-abundance samples."""
+
+    out: dict[str, ICFMCResult] = {}
+    for elem in elements:
+        try:
+            out[elem] = calc_element_abundance_mc(
+                elem,
+                ions,
+                he_ions=he_ions,
+                scheme=scheme,
+                ci=ci,
+                keep_samples=keep_samples,
+                nsample=nsample,
+            )
+        except (KeyError, ZeroDivisionError, ValueError):
+            if not skip_missing:
+                raise
+    return out
+
+
 __all__ = [
     "ICFResult",
+    "ICFMCResult",
     "list_icf_schemes",
     "calc_adf",
+    "calc_adf_mc",
     "calc_log_adf",
+    "calc_log_adf_mc",
     "calc_adf_log10",
+    "calc_adf_log10_mc",
     "calc_element_abundance",
+    "calc_element_abundance_mc",
     "calc_total_abundances",
+    "calc_total_abundances_mc",
     "calc_he_abundance",
     "calc_o_abundance",
     "calc_n_abundance",
