@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.43 — 2025-10-04
+
+- Updated `examples/pb6_mcmc_abundance_analysis.py` to accept optional `table13.dat` and compare supported derived ADF/ICF/total abundance quantities with Danehkar (2021) Table 13.
+- Added a Table 13 reader for the combined PB 6 analysis script, including ADF rows such as `adf(O^2+)` and supported total-abundance rows such as He/H, O/H, N/H, Ne/H, S/H, Ar/H, Cl/H, and C/H.
+- Fixed the representative ionic-abundance input table so CEL and RL O++ are labeled unambiguously and the CEL O++ row is no longer mislabeled as RL.
+- The combined script lists published Table 13 ADF rows that are not yet computed by the current formula-specific implementation, such as DMS14 elemental ADF rows.
+
+
 ## v0.2.42 — 2025-10-03
 
 - Added `examples/pb6_mcmc_abundance_analysis.py`, a combined PB 6 CEL+RL post-processing example that computes ADFs, classical ICF total abundances, and abundance ratios from retained CEL/RL Monte Carlo samples.

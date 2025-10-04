@@ -48,7 +48,7 @@ python examples/benchmark_abundance_solvers.py
 python examples/cel_abundance_monte_carlo.py
 python examples/orl_abundance_monte_carlo.py
 python examples/pb6_mcmc_orl_ionic_abundances.py /path/to/table4.dat /path/to/table12.dat /path/to/table7.dat /path/to/table8.dat
-python examples/pb6_mcmc_abundance_analysis.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table7.dat /path/to/table8.dat
+python examples/pb6_mcmc_abundance_analysis.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table7.dat /path/to/table8.dat
 python examples/pb6_mcmc_cel_ionic_abundances.py /path/to/table4.dat /path/to/table11.dat /path/to/table6.dat --pop-solver cpp_fast
 ```
 
@@ -77,7 +77,7 @@ For deterministic single diagnostics, `diag_solver="equib"` is usually sufficien
 `orl_abundance_monte_carlo.py` is the analogous synthetic ORL abundance MC example. It samples Te, ne, Hβ, and recombination-line intensities, then propagates them through `rc.calc_abund_rl(...)` for He+, He++, C++, C3+, N2+, N3+, and O++. O II SSB17 and N II FSL13 are the default modern optical sources, with alternatives selectable from `rc.available_rl_sources(...)`.
 
 
-`pb6_mcmc_orl_ionic_abundances.py` is the PB 6 real-data ORL ionic-abundance benchmark. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat` intensities and compares line-by-line ORL abundances with `table12.dat`. The default `--condition-mode table10` uses the paper-style PB 6 ORL assumptions, Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3, for both He and heavy-element recombination lines. Use `--condition-mode table7-table8` to test the table7/table8 ORL diagnostic Te/ne values. It remains separate from the CEL benchmark. `pb6_mcmc_abundance_analysis.py` combines the retained CEL and RL samples to compute ADFs, classical ICF total abundances, and abundance ratios.
+`pb6_mcmc_orl_ionic_abundances.py` is the PB 6 real-data ORL ionic-abundance benchmark. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat` intensities and compares line-by-line ORL abundances with `table12.dat`. The default `--condition-mode table10` uses the paper-style PB 6 ORL assumptions, Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3, for both He and heavy-element recombination lines. Use `--condition-mode table7-table8` to test the table7/table8 ORL diagnostic Te/ne values. It remains separate from the CEL benchmark. `pb6_mcmc_abundance_analysis.py` combines the retained CEL and RL samples to compute ADFs, classical ICF total abundances, and abundance ratios, and compare supported derived quantities with Danehkar (2021) table13.dat when supplied.
 
 `pb6_mcmc_cel_ionic_abundances.py` extends the PB 6 real-data workflow to ionic abundances. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, reconstructs the PB 6 CEL physical-condition MC samples, propagates those samples into selected CEL ionic abundances with the cached batch helper `obs.calc_cel_ionic_abundances_from_table(...)`, and compares the results with published `table11.dat` CEL ionic abundances. Use `--sample-distribution uniform --ci 90` for the closest paper-style uncertainty convention. Use `--diag-solver` for Te/ne diagnostic MC and `--pop-solver` for the CEL abundance/emissivity MC backend; `--pop-solver cpp_fast` selects the compiled abundance MC loop when available. The required `table4.dat`, `table6.dat`, and `table11.dat` files are not included in the package and should be downloaded from the CDS/VizieR data record.
 
@@ -305,4 +305,4 @@ Note: the ORL Monte Carlo example checks cached and direct scalar abundance path
 
  The ORL Monte Carlo example preloads recombination data and uses vectorized NumPy interpolation for supported cached ORL sources.
 
-`pb6_mcmc_abundance_analysis.py` is the real-data PB 6 combined post-processing example. It keeps the CEL and RL ionic-abundance benchmarks separate, then combines their retained MC samples with `chianti_tools.icf` to compute ADF(O++), classical ICF total abundances, and abundance ratios. The required PB 6 data tables can be downloaded from `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
+`pb6_mcmc_abundance_analysis.py` is the real-data PB 6 combined post-processing example. It keeps the CEL and RL ionic-abundance benchmarks separate, then combines their retained MC samples with `chianti_tools.icf` to compute ADF(O++), classical ICF total abundances, and abundance ratios, and compare supported rows with table13.dat. The required PB 6 data tables can be downloaded from `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.

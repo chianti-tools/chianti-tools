@@ -22,7 +22,7 @@ chianti-tools.  Download them from either:
 
 Usage
 -----
-python examples/pb6_mcmc_abundance_analysis.py table4.dat table6.dat table11.dat table12.dat table7.dat table8.dat \
+python examples/pb6_mcmc_abundance_analysis.py table4.dat table6.dat table11.dat table12.dat table13.dat table7.dat table8.dat \
     --nsample 10000 --sample-distribution uniform --ci 90
 """
 
@@ -72,6 +72,56 @@ RL_REPRESENTATIVES = {
     "N3+": ("N3+", 4640.64),
     "O++": ("O++", 4491.23),
 }
+
+
+def _read_table13(path: str | Path | None, *, name: str = "PB 6", png: str | None = None) -> dict[tuple[str, str, str], tuple[float, float, float]]:
+    """Read ApJS 257, 58 table13.dat mean ionic/ICF/ADF/total abundance rows."""
+
+    rows: dict[tuple[str, str, str], tuple[float, float, float]] = {}
+    if path is None:
+        return rows
+    name_norm = name.strip().lower() if name else None
+    png_norm = png.strip().lower() if png else None
+    with Path(path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            parts = [p.strip() for p in line.rstrip("\n").split("|")]
+            if len(parts) != 8:
+                continue
+            row_png, row_name, ion, qtype, icf_ref, abund, err_low, err_high = parts
+            if name_norm and row_name.strip().lower() != name_norm:
+                continue
+            if png_norm and row_png.strip().lower() != png_norm:
+                continue
+            try:
+                rows[(ion, qtype, icf_ref)] = (float(abund), float(err_low), float(err_high))
+            except ValueError:
+                continue
+    return rows
+
+
+def _fmt_published(pub: tuple[float, float, float] | None) -> str:
+    if pub is None:
+        return "..."
+    value, err_low, err_high = pub
+    return f"{value:.5e} {err_low:.2e} +{err_high:.2e}"
+
+
+def _delta_text(result: Any, pub: tuple[float, float, float] | None) -> str:
+    if pub is None:
+        return "..."
+    return f"{result.value - pub[0]:+.2e}"
+
+
+def _rel_delta_text(result: Any, pub: tuple[float, float, float] | None) -> str:
+    if pub is None or pub[0] == 0.0:
+        return "..."
+    return f"{100.0 * (result.value - pub[0]) / pub[0]:+.2f}%"
+
+
+def _table13_get(table13: dict[tuple[str, str, str], tuple[float, float, float]], ion: str, qtype: str, ref: str = ""):
+    return table13.get((ion, qtype, ref))
 
 
 def _fmt_result(result: Any) -> str:
@@ -173,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("table6", help="Path to table6.dat CEL Te/ne values")
     parser.add_argument("table11", help="Path to table11.dat CEL ionic abundances")
     parser.add_argument("table12", help="Path to table12.dat RL ionic abundances")
+    parser.add_argument("table13", nargs="?", default=None, help="Optional table13.dat mean ionic, ADF, ICF and total abundance file")
     parser.add_argument("table7", nargs="?", default=None, help="Optional table7.dat He I recombination temperature file")
     parser.add_argument("table8", nargs="?", default=None, help="Optional table8.dat heavy-element RL Te/ne file")
     parser.add_argument("--name", default="PB 6")
@@ -205,6 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     start = time.perf_counter()
     table4 = cel_ex._read_table4(args.table4)
     obj = obs.select_object(table4, name=args.name, png=args.png)
+    table13 = _read_table13(args.table13, name=args.name, png=args.png)
 
     print("PB 6 combined CEL+RL abundance MC analysis")
     print("-------------------------------------------")
@@ -212,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"table6       : {args.table6}")
     print(f"table11      : {args.table11}")
     print(f"table12      : {args.table12}")
+    if args.table13:
+        print(f"table13      : {args.table13}")
     if args.table7:
         print(f"table7       : {args.table7}")
     if args.table8:
@@ -241,13 +295,14 @@ def main(argv: list[str] | None = None) -> int:
     print("--------------------------------------")
     print(f"{'Ion':8s} {'Source':8s} {'value -err +err samples':>45s}")
     print("-" * 65)
-    for key in ["He+", "He++", "O+", "O++", "N+", "Ne++", "C++", "C3+", "N++", "N3+"]:
-        res = rl_results.get(key) if key in {"He+", "He++", "C++", "C3+", "N++", "N3+"} else cel_results.get(key)
-        if res is None and key == "O++":
-            # Show both O++ sources separately below.
-            continue
+    for key in ["He+", "He++", "O+", "N+", "Ne++", "C++", "C3+", "N++", "N3+"]:
+        if key in {"He+", "He++", "C++", "C3+", "N++", "N3+"}:
+            res = rl_results.get(key)
+            src = "RL"
+        else:
+            res = cel_results.get(key)
+            src = "CEL"
         if res is not None:
-            src = "RL" if key in rl_results else "CEL"
             print(f"{key:8s} {src:8s} {_fmt_result(res):>45s}")
     if cel_results.get("O++") is not None:
         print(f"{'O++':8s} {'CEL':8s} {_fmt_result(cel_results['O++']):>45s}")
@@ -255,11 +310,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{'O++':8s} {'RL':8s} {_fmt_result(rl_results['O++']):>45s}")
     print()
 
+    derived_rows: list[tuple[str, str, str, Any, str]] = []
+
     print("ADF results")
     print("-----------")
     if rl_results.get("O++") is not None and cel_results.get("O++") is not None:
         adf_o2 = icf.calc_adf_mc(rl_results["O++"], cel_results["O++"], ci=args.ci, keep_samples=args.keep_samples)
         print(f"{'ADF(O++)':12s} {_fmt_result(adf_o2)}")
+        derived_rows.append(("adf(O^2+)", "ORL/CEL", "", adf_o2, "O++(RL) / O++(CEL)"))
     else:
         print("ADF(O++) skipped: O++ RL or CEL representative missing")
     print()
@@ -291,6 +349,58 @@ def main(argv: list[str] | None = None) -> int:
     for key, res in totals.items():
         print(f"{key:12s} {_fmt_result(res):>45s}  {res.formula}")
 
+    # Map the derived classical outputs onto the closest table13 rows.  The
+    # implemented formulas are mainly KB94/classical style; DMS14/WL07 rows in
+    # table13 are left to future formula-specific implementations unless a
+    # matching quantity is explicitly listed here.
+    table13_map = {
+        "He": ("He/H", "ORL", ""),
+        "O": ("O/H", "CEL", "KB94"),
+        "N": ("N/H", "CEL", "KB94"),
+        "Ne": ("Ne/H", "CEL", "KB94"),
+        "S": ("S/H", "CEL", "KB94"),
+        "Ar": ("Ar/H", "CEL", "KB94"),
+        "Cl": ("Cl/H", "CEL", "L00"),
+        "C": ("C/H", "ORL", "WL07"),
+    }
+    for key, res in totals.items():
+        if key in table13_map:
+            ion, qtype, ref = table13_map[key]
+            derived_rows.append((ion, qtype, ref, res, res.formula))
+
+    if table13:
+        print()
+        print("Comparison with published table13 ADF/ICF/total abundances")
+        print("----------------------------------------------------------")
+        print(f"{'Quantity':<12} {'Type':<8} {'Ref':<6} {'chianti-tools MC':<34} {'Published table13':<34} {'Delta':>11} {'Rel':>9}")
+        print("-" * 122)
+        seen = set()
+        for ion, qtype, ref, res, _formula in derived_rows:
+            key = (ion, qtype, ref)
+            if key in seen:
+                continue
+            seen.add(key)
+            pub = _table13_get(table13, ion, qtype, ref)
+            print(
+                f"{ion:<12} {qtype:<8} {ref:<6} {_fmt_result(res):<34} {_fmt_published(pub):<34} "
+                f"{_delta_text(res, pub):>11} {_rel_delta_text(res, pub):>9}"
+            )
+        # Also show the table13 ADF rows that are not yet computed, so users can
+        # see which formula-specific ADF comparisons remain future work.
+        missing_adfs = []
+        for key, pub in sorted(table13.items()):
+            ion, qtype, ref = key
+            if qtype == "ORL/CEL" and key not in seen:
+                missing_adfs.append((ion, qtype, ref, pub))
+        if missing_adfs:
+            print()
+            print("Published table13 ADF rows not computed by this example yet")
+            print("----------------------------------------------------------")
+            print(f"{'Quantity':<12} {'Type':<8} {'Ref':<6} {'Published table13':<34}  note")
+            print("-" * 96)
+            for ion, qtype, ref, pub in missing_adfs:
+                print(f"{ion:<12} {qtype:<8} {ref:<6} {_fmt_published(pub):<34}  formula-specific comparison not implemented")
+
     print()
     print("Notes")
     print("-----")
@@ -299,6 +409,8 @@ def main(argv: list[str] | None = None) -> int:
     print("* Derived ADF/ICF quantities use NumPy sample-array propagation and no C++/Fortran solver.")
     print("* Heavy-element totals use CEL O/N/Ne/etc. representatives and RL He/C representatives by default.")
     print("* Use --keep-samples if derived ADF/ICF samples are needed for plots or downstream analysis.")
+    print("* table13.dat is optional; when supplied, derived ADF/ICF/total abundances are compared with published Table 13 rows.")
+    print("* DMS14/WL07 formula-specific elemental ADF rows are listed as future work unless a matching formula is implemented.")
     print(f"* Elapsed time: {time.perf_counter() - start:.3f} s")
     return 0
 
