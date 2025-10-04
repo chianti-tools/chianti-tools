@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.42 — 2025-10-03
+
+- Added `examples/pb6_mcmc_abundance_analysis.py`, a combined PB 6 CEL+RL post-processing example that computes ADFs, classical ICF total abundances, and abundance ratios from retained CEL/RL Monte Carlo samples.
+- Updated the ADF/ICF Monte Carlo documentation in Markdown, Sphinx Markdown, and LaTeX with the explicit `from chianti_tools import icf` example requested for `calc_adf_mc` and `calc_total_abundances_mc`.
+- Added CDS/VizieR data-download URLs to `examples/pb6_mcmc_orl_ionic_abundances.py` and the new combined PB 6 abundance-analysis example.
+- Documented that ADF/ICF/total-abundance MC is NumPy sample-array propagation and does not use C++/Fortran solvers.
+
+
 ## v0.2.41 — 2025-10-02
 
 - Added pure NumPy Monte Carlo propagation helpers for derived abundance quantities in `chianti_tools.icf`: `calc_adf_mc`, `calc_log_adf_mc`, `calc_element_abundance_mc`, and `calc_total_abundances_mc`.

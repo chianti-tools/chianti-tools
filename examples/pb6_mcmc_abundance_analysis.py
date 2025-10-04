@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Combined PB 6 CEL+RL abundance Monte Carlo analysis.
+
+This example combines the two separate PB 6 ionic-abundance benchmarks:
+
+* ``pb6_mcmc_cel_ionic_abundances.py`` for CEL ionic abundances.
+* ``pb6_mcmc_orl_ionic_abundances.py`` for recombination-line (RL) ionic abundances.
+
+It then propagates the retained MC samples into ADFs, classical ICF total
+abundances, and selected abundance ratios using :mod:`chianti_tools.icf`.
+The CEL and RL benchmark examples remain separate; this script is the combined
+post-processing workflow.
+
+Data
+----
+This example uses the CDS/VizieR machine-readable tables associated with
+Danehkar (2021, ApJS, 257, 58).  The required files are not distributed with
+chianti-tools.  Download them from either:
+
+* https://doi.org/10.26093/cds/vizier.22570058
+* https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58
+
+Usage
+-----
+python examples/pb6_mcmc_abundance_analysis.py table4.dat table6.dat table11.dat table12.dat table7.dat table8.dat \
+    --nsample 10000 --sample-distribution uniform --ci 90
+"""
+
+from __future__ import annotations
+
+import argparse
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+import chianti_tools as ct
+from chianti_tools import icf, obs, rc
+
+# Import the benchmark specifications/helpers from the sibling examples.  This
+# is acceptable here because this is an example script, while reusable MC logic
+# lives in chianti_tools.rc_mc and chianti_tools.icf.
+import pb6_mcmc_cel_ionic_abundances as cel_ex
+import pb6_mcmc_orl_ionic_abundances as rl_ex
+from chianti_tools.rc_mc import (
+    _check_cached_abundance_matches_direct,
+    _line_source,
+    _prepare_rl_line_cache,
+    _sample_symmetric,
+)
+
+
+CEL_REPRESENTATIVES = {
+    "O+": ("o_ii", 3726.03),
+    "O++": ("o_iii", 5006.84),
+    "N+": ("n_ii", 6583.50),
+    "Ne++": ("ne_iii", 3868.75),
+    "S+": ("s_ii", 6730.82),
+    "S++": ("s_iii", 6312.10),
+    "Ar++": ("ar_iii", 7135.80),
+    "Ar3+": ("ar_iv", 4740.17),
+    "Cl++": ("cl_iii", 5537.60),
+}
+
+RL_REPRESENTATIVES = {
+    "He+": ("He+", 5875.66),
+    "He++": ("He++", 4685.68),
+    "C++": ("C++", 6461.95),
+    "C3+": ("C3+", 4640.64),  # fallback below corrects to C III if present
+    "N++": ("N2+", 5676.02),
+    "N3+": ("N3+", 4640.64),
+    "O++": ("O++", 4491.23),
+}
+
+
+def _fmt_result(result: Any) -> str:
+    ns = 0 if getattr(result, "samples", None) is None else len(result.samples)
+    return f"{result.value:11.5e} -{result.err_minus:9.2e} +{result.err_plus:9.2e} {ns:7d}"
+
+
+def _make_cel_abundances(obj, conditions: dict[str, Any], args) -> dict[str, Any]:
+    specs = []
+    labels = []
+    for label, (ion, wave) in CEL_REPRESENTATIVES.items():
+        # Find the benchmark spec so the same Te/ne zone is used as the CEL table benchmark.
+        spec_obj = next((s for s in cel_ex.PB6_DEFAULT_ABUNDANCE_SPECS if s.ion == ion and abs(s.wavelength - wave) < 0.02), None)
+        if spec_obj is None:
+            continue
+        labels.append(label)
+        specs.append({
+            "ion": spec_obj.ion,
+            "wavelength": spec_obj.wavelength,
+            "te_key": spec_obj.te_key,
+            "ne_key": spec_obj.ne_key,
+            "level_num": args.level_num,
+            "tolerance": args.line_tolerance,
+        })
+
+    batch = obs.calc_cel_ionic_abundances_from_table(
+        obj,
+        specs,
+        conditions=conditions,
+        hbeta_flux=100.0,
+        error_method="mc",
+        nsample=args.nsample,
+        sample_distribution=args.sample_distribution,
+        ci=args.ci,
+        random_seed=args.seed + 1000,
+        keep_samples=True,
+        level_num=args.level_num,
+        tolerance=args.line_tolerance,
+        pop_solver=args.pop_solver,
+    )
+    out = {}
+    for label, item in zip(labels, batch):
+        if item.get("result") is not None:
+            out[label] = item["result"]
+    return out
+
+
+def _make_rl_abundances(obj, conditions: dict[str, tuple[float, float, float, float, float, float]], args) -> dict[str, Any]:
+    rng = np.random.default_rng(args.seed + 2000)
+    h_i_aeff_data = rc.read_h_i_aeff()
+    hbeta_samples = _sample_symmetric(100.0, args.hbeta_err, args.nsample, rng, args.sample_distribution)
+
+    out = {}
+    for spec in rl_ex.PB6_ORL_SPECS:
+        # Representative line selection for the combined example.
+        if spec.published_ion == "He^+" and abs(spec.wavelength - 5875.66) > 0.02:
+            continue
+        if spec.published_ion == "N^2+" and abs(spec.wavelength - 5676.02) > 0.02:
+            continue
+        key_map = {"He^+": "He+", "He^2+": "He++", "C^2+": "C++", "N^2+": "N++", "N^3+": "N3+", "O^2+": "O++"}
+        label = key_map.get(spec.published_ion)
+        if label is None:
+            continue
+        try:
+            line = rl_ex._line_from_table4(obj, spec, tolerance=args.line_tolerance)
+            line_val, line_em, line_ep = rl_ex._table4_line_errors(obj, spec, tolerance=args.line_tolerance)
+            cache = _prepare_rl_line_cache(line, h_i_aeff_data=h_i_aeff_data, o_ii_source=args.o_ii_source, n_ii_source=args.n_ii_source)
+            if not args.no_cache_check:
+                _check_cached_abundance_matches_direct(
+                    line,
+                    temperature=conditions[spec.condition_key][0],
+                    density=conditions[spec.condition_key][3],
+                    hbeta_flux=100.0,
+                    cache=cache,
+                )
+            te, tem, tep, ne, nem, nep = conditions[spec.condition_key]
+            te_samples = rl_ex._sample_asymmetric(te, tem, tep, args.nsample, rng, args.sample_distribution)
+            ne_samples = rl_ex._sample_asymmetric(ne, nem, nep, args.nsample, rng, args.sample_distribution)
+            line_samples = rl_ex._sample_asymmetric(line_val, line_em, line_ep, args.nsample, rng, args.sample_distribution)
+            result = rl_ex._mc_orl_abundance_for_line(
+                line,
+                cache,
+                temperature_samples=te_samples,
+                density_samples=ne_samples,
+                hbeta_samples=hbeta_samples,
+                line_flux_samples=line_samples,
+                ci=args.ci,
+                keep_samples=True,
+            )
+            out[label] = result
+        except Exception as exc:
+            print(f"warning: skipped RL representative {spec.published_ion} {spec.line_label} {spec.wavelength:.2f}: {exc}")
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Combined PB 6 CEL+RL ADF/ICF/total abundance MC analysis")
+    parser.add_argument("table4", help="Path to table4.dat line intensities")
+    parser.add_argument("table6", help="Path to table6.dat CEL Te/ne values")
+    parser.add_argument("table11", help="Path to table11.dat CEL ionic abundances")
+    parser.add_argument("table12", help="Path to table12.dat RL ionic abundances")
+    parser.add_argument("table7", nargs="?", default=None, help="Optional table7.dat He I recombination temperature file")
+    parser.add_argument("table8", nargs="?", default=None, help="Optional table8.dat heavy-element RL Te/ne file")
+    parser.add_argument("--name", default="PB 6")
+    parser.add_argument("--png", default="PNG278.8+04.9")
+    parser.add_argument("--nsample", type=int, default=1000)
+    parser.add_argument("--seed", type=int, default=12345)
+    parser.add_argument("--sample-distribution", choices=["normal", "uniform"], default="uniform")
+    parser.add_argument("--ci", type=float, default=90.0)
+    parser.add_argument("--level-num", type=int, default=5)
+    parser.add_argument("--diag-solver", default="cpp_fast", choices=["equib", "cpp", "cpp_fast", "f90", "f90_fast"])
+    parser.add_argument("--pop-solver", default="cpp_fast", choices=["numpy", "cpp", "f90", "cpp_fast", "f90_fast", "auto"])
+    parser.add_argument("--initial-density", type=float, default=1800.0)
+    parser.add_argument("--line-tolerance", type=float, default=2.0)
+    parser.add_argument("--o-ii-source", default="SSB17")
+    parser.add_argument("--n-ii-source", default="FSL13")
+    parser.add_argument("--condition-mode", choices=["table10", "table7-table8"], default="table10")
+    parser.add_argument("--he-temperature", type=float, default=None, help="Override He-line Te central value in K")
+    parser.add_argument("--he-temperature-err", type=float, default=None, help="Symmetric He-line Te error")
+    parser.add_argument("--he-density", type=float, default=None, help="Override He-line density central value in cm^-3")
+    parser.add_argument("--he-density-err", type=float, default=None, help="Symmetric He-line density error")
+    parser.add_argument("--heavy-temperature", type=float, default=None, help="Override heavy-RL Te central value in K")
+    parser.add_argument("--heavy-temperature-err", type=float, default=None, help="Symmetric heavy-RL Te error")
+    parser.add_argument("--heavy-density", type=float, default=None, help="Override heavy-RL density central value in cm^-3")
+    parser.add_argument("--heavy-density-err", type=float, default=None, help="Symmetric heavy-RL density error")
+    parser.add_argument("--hbeta-err", type=float, default=0.0)
+    parser.add_argument("--keep-samples", action="store_true", help="Keep derived ADF/ICF sample arrays in output result objects")
+    parser.add_argument("--no-cache-check", action="store_true")
+    args = parser.parse_args(argv)
+
+    start = time.perf_counter()
+    table4 = cel_ex._read_table4(args.table4)
+    obj = obs.select_object(table4, name=args.name, png=args.png)
+
+    print("PB 6 combined CEL+RL abundance MC analysis")
+    print("-------------------------------------------")
+    print(f"table4       : {args.table4}")
+    print(f"table6       : {args.table6}")
+    print(f"table11      : {args.table11}")
+    print(f"table12      : {args.table12}")
+    if args.table7:
+        print(f"table7       : {args.table7}")
+    if args.table8:
+        print(f"table8       : {args.table8}")
+    print(f"object       : {args.name} ({args.png})")
+    print(f"selected rows: {len(obj)}")
+    print(f"nsample      : {args.nsample}")
+    print(f"distribution : {args.sample_distribution}")
+    print(f"ci           : {args.ci:g}%")
+    print(f"CEL diag     : {args.diag_solver}")
+    print(f"CEL pop      : {args.pop_solver}")
+    print(f"RL condition : {args.condition_mode}")
+    print(f"RL sources   : O II={args.o_ii_source}, N II={args.n_ii_source}")
+    print("ADF/ICF backend: NumPy sample-array propagation; no C++/Fortran solver")
+    print()
+
+    cel_conditions = cel_ex._compute_physical_conditions(obj, args)
+    cel_results = _make_cel_abundances(obj, cel_conditions, args)
+
+    rl_conditions = rl_ex._apply_condition_overrides(
+        rl_ex._read_orl_conditions(args.table7, args.table8, name=args.name, png=args.png, mode=args.condition_mode),
+        args,
+    )
+    rl_results = _make_rl_abundances(obj, rl_conditions, args)
+
+    print("Representative ionic abundance inputs")
+    print("--------------------------------------")
+    print(f"{'Ion':8s} {'Source':8s} {'value -err +err samples':>45s}")
+    print("-" * 65)
+    for key in ["He+", "He++", "O+", "O++", "N+", "Ne++", "C++", "C3+", "N++", "N3+"]:
+        res = rl_results.get(key) if key in {"He+", "He++", "C++", "C3+", "N++", "N3+"} else cel_results.get(key)
+        if res is None and key == "O++":
+            # Show both O++ sources separately below.
+            continue
+        if res is not None:
+            src = "RL" if key in rl_results else "CEL"
+            print(f"{key:8s} {src:8s} {_fmt_result(res):>45s}")
+    if cel_results.get("O++") is not None:
+        print(f"{'O++':8s} {'CEL':8s} {_fmt_result(cel_results['O++']):>45s}")
+    if rl_results.get("O++") is not None:
+        print(f"{'O++':8s} {'RL':8s} {_fmt_result(rl_results['O++']):>45s}")
+    print()
+
+    print("ADF results")
+    print("-----------")
+    if rl_results.get("O++") is not None and cel_results.get("O++") is not None:
+        adf_o2 = icf.calc_adf_mc(rl_results["O++"], cel_results["O++"], ci=args.ci, keep_samples=args.keep_samples)
+        print(f"{'ADF(O++)':12s} {_fmt_result(adf_o2)}")
+    else:
+        print("ADF(O++) skipped: O++ RL or CEL representative missing")
+    print()
+
+    ions_for_totals = {}
+    # Classical ICFs use CEL heavy-element ionic abundances for O/N/Ne and RL He.
+    for key in ["He+", "He++"]:
+        if key in rl_results:
+            ions_for_totals[key] = rl_results[key]
+    for key in ["O+", "O++", "N+", "Ne++", "S+", "S++", "Ar++", "Ar3+", "Cl++"]:
+        if key in cel_results:
+            ions_for_totals[key] = cel_results[key]
+    # Carbon is usually from RLs in this optical benchmark.
+    for key in ["C++", "C3+"]:
+        if key in rl_results:
+            ions_for_totals[key] = rl_results[key]
+
+    totals = icf.calc_total_abundances_mc(
+        ions_for_totals,
+        elements=("He", "O", "N", "Ne", "S", "Ar", "Cl", "C", "N/O", "Ne/O", "C/O"),
+        ci=args.ci,
+        keep_samples=args.keep_samples,
+        skip_missing=True,
+    )
+    print("ICF / total elemental abundances")
+    print("--------------------------------")
+    print(f"{'Quantity':12s} {'value -err +err samples':>45s}  formula")
+    print("-" * 95)
+    for key, res in totals.items():
+        print(f"{key:12s} {_fmt_result(res):>45s}  {res.formula}")
+
+    print()
+    print("Notes")
+    print("-----")
+    print("* This example combines the separate PB 6 CEL and RL ionic-abundance workflows.")
+    print("* CEL and RL benchmark scripts remain separate; this script demonstrates sample-array post-processing.")
+    print("* Derived ADF/ICF quantities use NumPy sample-array propagation and no C++/Fortran solver.")
+    print("* Heavy-element totals use CEL O/N/Ne/etc. representatives and RL He/C representatives by default.")
+    print("* Use --keep-samples if derived ADF/ICF samples are needed for plots or downstream analysis.")
+    print(f"* Elapsed time: {time.perf_counter() - start:.3f} s")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

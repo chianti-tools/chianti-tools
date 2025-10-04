@@ -7,6 +7,16 @@ Danehkar (2021, ApJS, 257, 58) ``table4.dat``, computes line-by-line ORL ionic
 abundances with Monte Carlo uncertainty propagation, and compares them with the
 published ORL ionic abundances in ``table12.dat``.
 
+Data
+----
+This example uses the CDS/VizieR machine-readable tables associated with
+Danehkar (2021, ApJS, 257, 58).  The required files are not distributed with
+chianti-tools.  Download ``table4.dat``, ``table7.dat``, ``table8.dat`` and
+``table12.dat`` from either:
+
+* https://doi.org/10.26093/cds/vizier.22570058
+* https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58
+
 Usage
 -----
 python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat

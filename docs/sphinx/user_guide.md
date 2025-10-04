@@ -1041,16 +1041,30 @@ The abundance-discrepancy helpers compare recombination-line and collisionally e
 Monte Carlo versions propagate already-derived ionic-abundance samples into ADFs, classical ICFs, abundance ratios, and total elemental abundances. These helpers are pure NumPy sample-array operations; C++/Fortran population solvers are not used because the CEL/RL ionic abundances have already been computed.
 
 ```python
-adf_o2 = icf.calc_adf_mc(o2_orl_result, o2_cel_result, ci=90, keep_samples=True)
+from chianti_tools import icf
+
+adf_o2 = icf.calc_adf_mc(
+    o2_orl_result,
+    o2_cel_result,
+    ci=90,
+    keep_samples=True,
+)
+
 totals = icf.calc_total_abundances_mc(
-    {"He+": he1, "He++": he2, "O+": o1_cel, "O++": o2_cel, "N+": n1_cel},
+    {
+        "He+": he1_result,
+        "He++": he2_result,
+        "O+": o1_cel_result,
+        "O++": o2_cel_result,
+        "N+": n1_cel_result,
+    },
     elements=("He", "O", "N", "N/O"),
     ci=90,
     keep_samples=True,
 )
 ```
 
-Use `keep_samples=True` when the derived ADF/ICF/total-abundance samples are needed for later plotting or combined analyses such as the planned PB 6 CEL+RL abundance workflow.
+Use `keep_samples=True` when the derived ADF/ICF/total-abundance samples are needed for later plotting or combined analyses such as `examples/pb6_mcmc_abundance_analysis.py`.
 
 ```python
 adf = icf.calc_adf(orl_abundance=o2_orl, cel_abundance=o2_cel)
@@ -1777,7 +1791,7 @@ python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat table7.d
     --condition-mode table10
 ```
 
-The ORL and CEL benchmarks are intentionally kept separate. A later combined `pb6_mcmc_abundance_analysis.py` example should combine their retained samples to compute ADFs, ICFs, and total elemental abundances.
+The ORL and CEL benchmarks are intentionally kept separate. The combined `pb6_mcmc_abundance_analysis.py` example combines their retained samples to compute ADFs, ICFs, and total elemental abundances.
 
 ### General ORL ionic-abundance dispatch and source selection
 
@@ -1885,3 +1899,10 @@ The ORL Monte Carlo example preloads H I and source-specific ORL recombination d
 
 
  The ORL Monte Carlo example preloads recombination data and uses vectorized NumPy interpolation for supported cached ORL sources.
+
+The combined PB 6 post-processing example keeps the ionic-abundance benchmarks separate but combines their retained MC samples for ADFs, ICFs, and total abundances:
+
+```bash
+python examples/pb6_mcmc_abundance_analysis.py table4.dat table6.dat table11.dat table12.dat table7.dat table8.dat \
+    --nsample 10000 --sample-distribution uniform --ci 90
+```
