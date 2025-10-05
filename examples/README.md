@@ -48,7 +48,7 @@ python examples/benchmark_abundance_solvers.py
 python examples/cel_abundance_monte_carlo.py
 python examples/orl_abundance_monte_carlo.py
 python examples/pb6_mcmc_orl_ionic_abundances.py /path/to/table4.dat /path/to/table12.dat /path/to/table7.dat /path/to/table8.dat
-python examples/pb6_mcmc_abundance_analysis.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table7.dat /path/to/table8.dat
+python examples/pb6_mcmc_abundance_analysis.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table7.dat /path/to/table8.dat The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N^2+) comparison, and reports KB94-style adf(O) and adf(N) when table13.dat is supplied.
 python examples/pb6_mcmc_cel_ionic_abundances.py /path/to/table4.dat /path/to/table11.dat /path/to/table6.dat --pop-solver cpp_fast
 ```
 

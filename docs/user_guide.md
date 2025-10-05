@@ -1903,6 +1903,6 @@ The ORL Monte Carlo example preloads H I and source-specific ORL recombination d
 The combined PB 6 post-processing example keeps the ionic-abundance benchmarks separate but combines their retained MC samples for ADFs, ICFs, and total abundances:
 
 ```bash
-python examples/pb6_mcmc_abundance_analysis.py table4.dat table6.dat table11.dat table12.dat table13.dat table7.dat table8.dat \
+python examples/pb6_mcmc_abundance_analysis.py table4.dat table6.dat table11.dat table12.dat table13.dat table7.dat table8.dat \ The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N^2+) comparison, and reports KB94-style adf(O) and adf(N) when table13.dat is supplied.
     --nsample 10000 --sample-distribution uniform --ci 90
 ```

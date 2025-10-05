@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.44 — 2025-10-04
+
+- Updated `examples/pb6_mcmc_abundance_analysis.py` to infer CEL N2+ from N+ using the paper assumption `N2+/N+ = O2+/O+` for the PB 6 `adf(N^2+)` Table 13 comparison.
+- Added sample-by-sample `adf(N^2+)` propagation using `N2+_CEL = N+_CEL * O2+_CEL / O+_CEL` and `adf(N^2+) = N2+_RL / N2+_CEL`.
+- Added KB94-style elemental ADF comparisons for `adf(O)` and `adf(N)` where the current sample-based formulas match the available inputs; DMS14 rows remain listed as future work.
+- Added a `CEL*` representative input row for the inferred CEL N2+ and documented that derived ADF/ICF calculations remain pure NumPy sample-array propagation.
+
+
 ## v0.2.43 — 2025-10-04
 
 - Updated `examples/pb6_mcmc_abundance_analysis.py` to accept optional `table13.dat` and compare supported derived ADF/ICF/total abundance quantities with Danehkar (2021) Table 13.

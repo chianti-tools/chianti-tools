@@ -129,6 +129,63 @@ def _fmt_result(result: Any) -> str:
     return f"{result.value:11.5e} -{result.err_minus:9.2e} +{result.err_plus:9.2e} {ns:7d}"
 
 
+def _mc_result_from_samples(
+    label: str,
+    samples: np.ndarray,
+    *,
+    ci: float,
+    keep_samples: bool,
+    formula: str,
+    note: str = "",
+) -> icf.ICFMCResult:
+    """Build an ICFMCResult from already-computed NumPy samples."""
+
+    value, err_minus, err_plus = icf._mc_percentiles(np.asarray(samples, dtype=float), ci=ci)
+    return icf.ICFMCResult(
+        label,
+        value,
+        err_minus,
+        err_plus,
+        samples=np.asarray(samples, dtype=float).copy() if keep_samples else None,
+        scheme="sample",
+        formula=formula,
+        note=note,
+    )
+
+
+def _samples_or_broadcast(result: Any, nsample: int) -> np.ndarray:
+    """Return retained samples or broadcast the central value."""
+
+    samples = getattr(result, "samples", None)
+    if samples is None or len(samples) == 0:
+        return np.full(nsample, float(result.value), dtype=float)
+    arr = np.asarray(samples, dtype=float)
+    if arr.size != nsample:
+        raise ValueError(f"Expected {nsample} samples, got {arr.size} for {getattr(result, 'element', 'input')}.")
+    return arr
+
+
+def _make_ratio_result(
+    label: str,
+    numerator: Any,
+    denominator: Any,
+    *,
+    ci: float,
+    keep_samples: bool,
+    nsample: int,
+    formula: str,
+    note: str = "",
+) -> icf.ICFMCResult:
+    """Sample-wise ratio for PB 6 ADF-style derived quantities."""
+
+    num = _samples_or_broadcast(numerator, nsample)
+    den = _samples_or_broadcast(denominator, nsample)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio = num / den
+    ratio = np.where(den > 0.0, ratio, np.nan)
+    return _mc_result_from_samples(label, ratio, ci=ci, keep_samples=keep_samples, formula=formula, note=note)
+
+
 def _make_cel_abundances(obj, conditions: dict[str, Any], args) -> dict[str, Any]:
     specs = []
     labels = []
@@ -291,6 +348,26 @@ def main(argv: list[str] | None = None) -> int:
     )
     rl_results = _make_rl_abundances(obj, rl_conditions, args)
 
+    # Paper-specific inferred CEL N2+: Danehkar (2021) estimates CEL N2+
+    # from N+ by assuming N2+/N+ = O2+/O+ based on ionization potentials.
+    inferred_n2_cel = None
+    if all(key in cel_results for key in ("N+", "O++", "O+")):
+        nplus = _samples_or_broadcast(cel_results["N+"], args.nsample)
+        o2cel = _samples_or_broadcast(cel_results["O++"], args.nsample)
+        oplus = _samples_or_broadcast(cel_results["O+"], args.nsample)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            n2cel_samples = nplus * o2cel / oplus
+        n2cel_samples = np.where(oplus > 0.0, n2cel_samples, np.nan)
+        inferred_n2_cel = _mc_result_from_samples(
+            "N++_CEL_inferred",
+            n2cel_samples,
+            ci=args.ci,
+            keep_samples=True,
+            formula="N++(CEL) = N+(CEL) * O++(CEL) / O+(CEL)",
+            note="Danehkar (2021) assumption: N2+/N+ = O2+/O+.",
+        )
+
+
     print("Representative ionic abundance inputs")
     print("--------------------------------------")
     print(f"{'Ion':8s} {'Source':8s} {'value -err +err samples':>45s}")
@@ -304,6 +381,8 @@ def main(argv: list[str] | None = None) -> int:
             src = "CEL"
         if res is not None:
             print(f"{key:8s} {src:8s} {_fmt_result(res):>45s}")
+    if inferred_n2_cel is not None:
+        print(f"{'N++':8s} {'CEL*':8s} {_fmt_result(inferred_n2_cel):>45s}")
     if cel_results.get("O++") is not None:
         print(f"{'O++':8s} {'CEL':8s} {_fmt_result(cel_results['O++']):>45s}")
     if rl_results.get("O++") is not None:
@@ -314,12 +393,30 @@ def main(argv: list[str] | None = None) -> int:
 
     print("ADF results")
     print("-----------")
+    adf_results: dict[str, Any] = {}
     if rl_results.get("O++") is not None and cel_results.get("O++") is not None:
         adf_o2 = icf.calc_adf_mc(rl_results["O++"], cel_results["O++"], ci=args.ci, keep_samples=args.keep_samples)
+        adf_results["adf(O^2+)"] = adf_o2
         print(f"{'ADF(O++)':12s} {_fmt_result(adf_o2)}")
         derived_rows.append(("adf(O^2+)", "ORL/CEL", "", adf_o2, "O++(RL) / O++(CEL)"))
     else:
         print("ADF(O++) skipped: O++ RL or CEL representative missing")
+    if rl_results.get("N++") is not None and inferred_n2_cel is not None:
+        adf_n2 = _make_ratio_result(
+            "adf(N^2+)",
+            rl_results["N++"],
+            inferred_n2_cel,
+            ci=args.ci,
+            keep_samples=args.keep_samples,
+            nsample=args.nsample,
+            formula="N++(RL) / [N+(CEL) * O++(CEL) / O+(CEL)]",
+            note="CEL N++ inferred from N++/N+ = O++/O+.",
+        )
+        adf_results["adf(N^2+)"] = adf_n2
+        print(f"{'ADF(N++)':12s} {_fmt_result(adf_n2)}")
+        derived_rows.append(("adf(N^2+)", "ORL/CEL", "", adf_n2, adf_n2.formula))
+    else:
+        print("ADF(N++) skipped: N++ RL or inferred N++ CEL representative missing")
     print()
 
     ions_for_totals = {}
@@ -335,13 +432,84 @@ def main(argv: list[str] | None = None) -> int:
         if key in rl_results:
             ions_for_totals[key] = rl_results[key]
 
+    # Keep total-abundance samples internally so elemental ADFs can be computed
+    # sample-by-sample even when the user does not request output samples.
     totals = icf.calc_total_abundances_mc(
         ions_for_totals,
         elements=("He", "O", "N", "Ne", "S", "Ar", "Cl", "C", "N/O", "Ne/O", "C/O"),
         ci=args.ci,
-        keep_samples=args.keep_samples,
+        keep_samples=True,
         skip_missing=True,
     )
+    # Elemental ADFs using KB94/classical totals.  For oxygen, use the same
+    # KB94 scaling as the paper comparison: O(RL) = O++(RL) * O(CEL)/O++(CEL),
+    # so adf(O) is directly comparable with the KB94 table13 row.  For nitrogen,
+    # use the observed RL stages N++ + N3+ divided by the KB94 CEL N total.
+    if totals.get("O") is not None and rl_results.get("O++") is not None and cel_results.get("O++") is not None:
+        o_cel_total_samples = _samples_or_broadcast(totals["O"], args.nsample)
+        o2_rl_samples = _samples_or_broadcast(rl_results["O++"], args.nsample)
+        o2_cel_samples = _samples_or_broadcast(cel_results["O++"], args.nsample)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            o_rl_total_samples = o2_rl_samples * o_cel_total_samples / o2_cel_samples
+        o_rl_total_samples = np.where(o2_cel_samples > 0.0, o_rl_total_samples, np.nan)
+        o_rl_total = _mc_result_from_samples(
+            "O_RL_total_KB94",
+            o_rl_total_samples,
+            ci=args.ci,
+            keep_samples=True,
+            formula="O(RL) = O++(RL) * O(CEL) / O++(CEL)",
+        )
+        adf_o_kb94 = _make_ratio_result(
+            "adf(O)",
+            o_rl_total,
+            totals["O"],
+            ci=args.ci,
+            keep_samples=args.keep_samples,
+            nsample=args.nsample,
+            formula="O(RL total, KB94-scaled) / O(CEL total, KB94)",
+        )
+        adf_results["adf(O)"] = adf_o_kb94
+        derived_rows.append(("adf(O)", "ORL/CEL", "KB94", adf_o_kb94, adf_o_kb94.formula))
+
+    if totals.get("N") is not None and rl_results.get("N++") is not None:
+        n2_rl_samples = _samples_or_broadcast(rl_results["N++"], args.nsample)
+        if rl_results.get("N3+") is not None:
+            n3_rl_samples = _samples_or_broadcast(rl_results["N3+"], args.nsample)
+        else:
+            n3_rl_samples = np.zeros(args.nsample, dtype=float)
+        n_rl_total = _mc_result_from_samples(
+            "N_RL_total",
+            n2_rl_samples + n3_rl_samples,
+            ci=args.ci,
+            keep_samples=True,
+            formula="N(RL) = N++(RL) + N3+(RL)",
+        )
+        adf_n_kb94 = _make_ratio_result(
+            "adf(N)",
+            n_rl_total,
+            totals["N"],
+            ci=args.ci,
+            keep_samples=args.keep_samples,
+            nsample=args.nsample,
+            formula="[N++(RL) + N3+(RL)] / N(CEL total, KB94)",
+        )
+        adf_results["adf(N)"] = adf_n_kb94
+        derived_rows.append(("adf(N)", "ORL/CEL", "KB94", adf_n_kb94, adf_n_kb94.formula))
+
+    if len(adf_results) > 2:
+        print("Additional elemental ADF results")
+        print("-------------------------------")
+        for key in ("adf(O)", "adf(N)"):
+            if key in adf_results:
+                print(f"{key:12s} {_fmt_result(adf_results[key])}")
+        print()
+
+    if not args.keep_samples:
+        for res in totals.values():
+            res.samples = None
+            res.icf_samples = None
+            res.observed_samples = None
+
     print("ICF / total elemental abundances")
     print("--------------------------------")
     print(f"{'Quantity':12s} {'value -err +err samples':>45s}  formula")
@@ -410,7 +578,8 @@ def main(argv: list[str] | None = None) -> int:
     print("* Heavy-element totals use CEL O/N/Ne/etc. representatives and RL He/C representatives by default.")
     print("* Use --keep-samples if derived ADF/ICF samples are needed for plots or downstream analysis.")
     print("* table13.dat is optional; when supplied, derived ADF/ICF/total abundances are compared with published Table 13 rows.")
-    print("* DMS14/WL07 formula-specific elemental ADF rows are listed as future work unless a matching formula is implemented.")
+    print("* DMS14 formula-specific elemental ADF rows are listed as future work unless a matching formula is implemented.")
+    print("* CEL N++ is inferred from N+ using N++/N+ = O++/O+ for the adf(N^2+) comparison.")
     print(f"* Elapsed time: {time.perf_counter() - start:.3f} s")
     return 0
 
