@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.46 — 2025-10-06
+
+- Fixed the Fortran CEL backend Makefile so it forces `FC = gfortran` instead of using `FC ?= gfortran`.
+- This prevents environments where `make` supplies `FC=f77` from trying to build `libctcel_f90.so` with the obsolete/missing `f77` compiler.
+- Retained `-ffree-line-length-none` in the default Fortran flags.
+
+
 ## v0.2.45 — 2025-10-05
 
 - Renamed the compiled CEL/statistical-equilibrium backend source files from `ct_populations.cpp` and `ct_populations.f90` to `ct_cel_backend.cpp` and `ct_cel_backend.f90`.

@@ -1,4 +1,4 @@
-FC ?= gfortran
+FC = gfortran
 FFLAGS ?= -O3 -fPIC -ffree-line-length-none
 LIB = libctcel_f90.so
 SRC = ct_cel_backend.f90
