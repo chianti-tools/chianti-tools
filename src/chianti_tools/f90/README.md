@@ -1,8 +1,6 @@
-# chianti-tools Fortran backend
+# chianti-tools Fortran CEL backend
 
-This optional backend builds `libctpop_f90.so`, a small Fortran90 shared library
-for testing EQUIB-style statistical-equilibrium population and diagnostic loops
-through `ctypes`.
+This backend builds `libctcel_f90.so`, a small Fortran90 shared library for testing EQUIB-style statistical-equilibrium population, diagnostic, and CEL-abundance loops through `ctypes`. Source installs build this library automatically during `pip install .`; the manual commands below are useful for development or rebuilding in-place.
 
 The default build flags include `-ffree-line-length-none` so long interface declarations compile reliably with gfortran.
 

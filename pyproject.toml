@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chianti-tools"
-version = "0.2.34"
+version = "0.2.45"
 description = "CHIANTI atomic-data, level-population, emissivity, and diagnostic toolkit for UV, optical, and X-ray work"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -65,7 +65,11 @@ chianti-tools = "chianti_tools.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-chianti_tools = ["py.typed", "cpp/*.cpp", "cpp/*.sh", "cpp/*.md", "cpp/*.so"]
+chianti_tools = [
+  "py.typed",
+  "cpp/*.cpp", "cpp/*.sh", "cpp/*.md", "cpp/*.so",
+  "f90/*.f90", "f90/*.sh", "f90/*.md", "f90/*.so",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

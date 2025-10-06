@@ -1,8 +1,8 @@
 CXX ?= g++
 CXXFLAGS ?= -O3 -std=c++17 -fPIC -Wall -Wextra
 LDFLAGS ?= -shared
-TARGET := libctpop.so
-SRC := ct_populations.cpp
+TARGET := libctcel.so
+SRC := ct_cel_backend.cpp
 
 .PHONY: all clean
 
@@ -12,4 +12,4 @@ $(TARGET): $(SRC)
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $<
 
 clean:
-	rm -f $(TARGET)
+	rm -f $(TARGET) libctcel.so

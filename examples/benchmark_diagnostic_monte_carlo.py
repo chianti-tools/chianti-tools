@@ -34,14 +34,14 @@ def _backend_status() -> list[Backend]:
     try:
         from chianti_tools import cpp_backend
         ok = cpp_backend.is_available()
-        reason = "" if ok else "libctpop.so not available"
+        reason = "" if ok else "libctcel.so not available"
         backends.append(Backend("C++ cpp_fast", "cpp_fast", ok, reason))
     except Exception as exc:  # pragma: no cover - environment dependent
         backends.append(Backend("C++ cpp_fast", "cpp_fast", False, str(exc)))
     try:
         from chianti_tools import f90_backend
         ok = f90_backend.is_available()
-        reason = "" if ok else "libctpop_f90.so not available"
+        reason = "" if ok else "libctcel_f90.so not available"
         backends.append(Backend("Fortran f90_fast", "f90_fast", ok, reason))
     except Exception as exc:  # pragma: no cover - environment dependent
         backends.append(Backend("Fortran f90_fast", "f90_fast", False, str(exc)))

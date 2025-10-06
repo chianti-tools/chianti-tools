@@ -357,12 +357,12 @@ For faster exploratory work, temperature and density diagnostics accept a
 pyEQUIB-style coarse-to-fine root search through `diag_solver="equib"`.  The
 older robust logarithmic-grid search remains available as `diag_solver="grid"`.
 The `solver="equib"` keyword is also accepted as an alias for `diag_solver`.  The
-population backend is controlled separately with `pop_solver`. Supported values
+CEL backend is controlled separately with `pop_solver`. Supported values
 are `"numpy"`, `"auto"`, and `"cpp"`. The optional C++ shared-library backend
-is used by `pop_solver="cpp"` when `libctpop.so` has been built, while
+is used by `pop_solver="cpp"` when `libctcel.so` has been built, while
 `pop_solver="auto"` uses the C++ backend if it is available and otherwise falls
 back to NumPy.  Fast C++ diagnostic loops are available with `diag_solver="cpp_fast"` when
-`libctpop.so` has been built.  This moves the coarse-to-fine diagnostic loop,
+`libctcel.so` has been built.  This moves the coarse-to-fine diagnostic loop,
 repeated population solves, and line-ratio evaluations into C++ for supported
 fixed-temperature density diagnostics and temperature diagnostics.  The older
 `diag_solver="cpp"` spelling is retained for the v0.1.96 density-only C++ path.

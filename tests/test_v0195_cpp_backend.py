@@ -45,7 +45,7 @@ def test_cpp_backend_requires_library_when_missing_or_matches_numpy_when_availab
 
 def test_cpp_source_and_build_script_are_packaged():
     root = Path(__file__).resolve().parents[1]
-    assert (root / "src" / "chianti_tools" / "cpp" / "ct_populations.cpp").exists()
+    assert (root / "src" / "chianti_tools" / "cpp" / "ct_cel_backend.cpp").exists()
     assert (root / "src" / "chianti_tools" / "cpp" / "build_lib.sh").exists()
 
 

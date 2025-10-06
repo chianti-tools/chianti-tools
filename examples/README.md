@@ -56,7 +56,7 @@ python examples/pb6_mcmc_cel_ionic_abundances.py /path/to/table4.dat /path/to/ta
 
 `benchmark_diagnostic_solvers.py` compares the historical grid diagnostic solver with the faster pyEQUIB-style `diag_solver="equib"` search.
 
-`benchmark_population_solvers.py` compares the NumPy population backend with the optional C++/Fortran shared-library backends when `libctpop.so` and/or `libctpop_f90.so` have been built.
+`benchmark_population_solvers.py` compares the NumPy CEL backend with the optional C++/Fortran shared-library backends when `libctcel.so` and/or `libctcel_f90.so` have been built.
 
 `benchmark_abundance_solvers.py` compares the scalar CEL abundance path for `pop_solver="numpy"`, `pop_solver="cpp"`, and `pop_solver="f90"`. It is intended to validate the first-stage compiled abundance backends before dedicated compiled abundance-Monte-Carlo loops are added.
 

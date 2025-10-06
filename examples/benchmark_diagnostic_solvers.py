@@ -157,8 +157,8 @@ def main() -> int:
 
     print("Use diag_solver='equib' for faster exploratory diagnostics.")
     print("Use diag_solver='grid' for the older robust logarithmic-grid search.")
-    print("Use diag_solver='cpp_fast' for the optional C++ full diagnostic loops when libctpop.so is available.")
-    print("Use diag_solver='f90_fast' for the optional Fortran90 diagnostic loops when libctpop_f90.so is available.")
+    print("Use diag_solver='cpp_fast' for the optional C++ full diagnostic loops when libctcel.so is available.")
+    print("Use diag_solver='f90_fast' for the optional Fortran90 diagnostic loops when libctcel_f90.so is available.")
     return 0
 
 

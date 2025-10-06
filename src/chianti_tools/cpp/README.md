@@ -1,7 +1,6 @@
-# Optional C++ backend
+# C++ CEL backend
 
-This directory contains the optional C++ shared library used by `chianti-tools`
-for selected accelerated numerical kernels.
+This directory contains the C++ shared library used by `chianti-tools` for accelerated CEL/statistical-equilibrium kernels. Source installs build this library automatically during `pip install .`; the manual commands below are useful for development or rebuilding in-place.
 
 Build with either:
 
@@ -15,11 +14,11 @@ or:
 make
 ```
 
-Both commands create `libctpop.so` in this directory.  The Python wrapper also
+Both commands create `libctcel.so` in this directory.  The Python wrapper also
 honors:
 
 ```bash
-export CHIANTI_TOOLS_CPP_LIB=/path/to/libctpop.so
+export CHIANTI_TOOLS_CEL_CPP_LIB=/path/to/libctcel.so
 ```
 
 Current C++ entry points:

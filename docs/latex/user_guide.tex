@@ -136,6 +136,12 @@ From the source tree:
 pip install .
 \end{lstlisting}
 
+The source install builds the required compiled CEL backends, 	exttt{libctcel.so} and
+	exttt{libctcel\_f90.so}. A working 	exttt{make}, 	exttt{g++}, and
+	exttt{gfortran} are therefore required for source installs. This prevents users
+from requesting 	exttt{diag\_solver="cpp\_fast"} or
+	exttt{pop\_solver="cpp\_fast"} while unknowingly running a slow fallback path.
+
 For development:
 
 \begin{lstlisting}[language=bash]
@@ -359,13 +365,13 @@ pyEQUIB-style coarse-to-fine root search through
 \texttt{diag\_solver="equib"}. The older robust logarithmic-grid search
 remains available as \texttt{diag\_solver="grid"}. The
 \texttt{solver="equib"} keyword is also accepted as an alias for
-\texttt{diag\_solver}. The population backend is controlled separately with
+\texttt{diag\_solver}. The CEL backend is controlled separately with
 \texttt{pop\_solver}. Supported values are \texttt{"numpy"},
 \texttt{"auto"}, and \texttt{"cpp"}. The optional C++ shared-library backend
-is used by \texttt{pop\_solver="cpp"} when \texttt{libctpop.so} has been built,
+is used by \texttt{pop\_solver="cpp"} when \texttt{libctcel.so} has been built,
 while \texttt{pop\_solver="auto"} uses the C++ backend if it is available and
 otherwise falls back to NumPy. Fast C++ diagnostic loops are available with
-\texttt{diag\_solver="cpp\_fast"} when \texttt{libctpop.so} has been built.
+\texttt{diag\_solver="cpp\_fast"} when \texttt{libctcel.so} has been built.
 This moves the coarse-to-fine diagnostic loop, repeated population solves, and
 line-ratio evaluations into C++ for supported temperature and density
 diagnostics. The older \texttt{diag\_solver="cpp"} spelling is retained for
@@ -2056,9 +2062,9 @@ python examples/benchmark_xstar.py
 python examples/benchmark_cloudy.py
 \end{lstlisting}
 
-\subsection{Optional compiled population backends}\label{optional-compiled-population-backends}
+\subsection{Optional compiled CEL backends}\label{optional-compiled-population-backends}
 
-The default population backend is pure NumPy and requires no compilation. For
+The default CEL backend is pure NumPy and requires no compilation. For
 experiments with the optional C++ or Fortran90 linear-solver backends, build the
 shared libraries from a source checkout:
 

@@ -1,4 +1,4 @@
-"""Optional ctypes wrapper for the Fortran90 population/diagnostic backend."""
+"""ctypes wrapper for the Fortran90 CEL/statistical-equilibrium backend."""
 
 from __future__ import annotations
 
@@ -16,10 +16,10 @@ def candidate_library_paths() -> list[Path]:
     """Return possible locations for the optional Fortran shared library."""
 
     here = Path(__file__).resolve().parent
-    names = ["libctpop_f90.so", "ctpop_f90.dll", "libctpop_f90.dylib"]
+    names = ["libctcel_f90.so", "ctcel_f90.dll", "libctcel_f90.dylib", "libctpop_f90.so", "ctpop_f90.dll", "libctpop_f90.dylib"]
     dirs = [here, here / "f90"]
     paths: list[Path] = []
-    env = os.environ.get("CHIANTI_TOOLS_F90_LIB")
+    env = os.environ.get("CHIANTI_TOOLS_CEL_F90_LIB") or os.environ.get("CHIANTI_TOOLS_F90_LIB")
     if env:
         paths.append(Path(env).expanduser())
     for d in dirs:
@@ -59,9 +59,9 @@ def load_library():
     path = find_library_path()
     if path is None:
         _LIB_ERROR = FileNotFoundError(
-            "Fortran population backend library was not found. Build it with "
-            "`cd src/chianti_tools/f90 && make`, or set "
-            "CHIANTI_TOOLS_F90_LIB=/path/to/libctpop_f90.so."
+            "Fortran CEL backend library was not found. Build it with "
+            "`cd src/chianti_tools/f90 && make`, or install chianti-tools from source with compiled backends enabled. You may also set "
+            "CHIANTI_TOOLS_CEL_F90_LIB=/path/to/libctcel_f90.so."
         )
         raise _LIB_ERROR
     try:
@@ -261,7 +261,7 @@ def solve_abundance(
     out_line_emissivity = ctypes.c_double(0.0)
     lib = load_library()
     if not hasattr(lib, "ct_f90_solve_abundance"):
-        raise RuntimeError("Fortran library does not provide ct_f90_solve_abundance; rebuild libctpop_f90.so")
+        raise RuntimeError("Fortran library does not provide ct_f90_solve_abundance; rebuild libctcel_f90.so")
     status = int(lib.ct_f90_solve_abundance(
         n,
         int(l1.size),
@@ -334,7 +334,7 @@ def solve_abundance_mc(
     failures = ctypes.c_int(0)
     lib = load_library()
     if not hasattr(lib, "ct_f90_solve_abundance_mc"):
-        raise RuntimeError("Fortran library does not provide ct_f90_solve_abundance_mc; rebuild libctpop_f90.so")
+        raise RuntimeError("Fortran library does not provide ct_f90_solve_abundance_mc; rebuild libctcel_f90.so")
     status = int(lib.ct_f90_solve_abundance_mc(
         n,
         int(l1.size),
@@ -636,7 +636,7 @@ def solve_cross_temden_mc(
     out_dr = np.empty(tr.size, dtype=np.float64)
     lib = load_library()
     if not hasattr(lib, "ct_f90_solve_cross_temden_mc"):
-        raise RuntimeError("Fortran library does not provide ct_f90_solve_cross_temden_mc; rebuild libctpop_f90.so")
+        raise RuntimeError("Fortran library does not provide ct_f90_solve_cross_temden_mc; rebuild libctcel_f90.so")
     failures = int(lib.ct_f90_solve_cross_temden_mc(
         int(tA.shape[0]), int(tl1.size), int(ttemps.size), tA, tg, te, tl1, tl2, ttemps, tups, tnum, tden,
         int(dA.shape[0]), int(dl1.size), int(dtemps.size), dA, dg, de, dl1, dl2, dtemps, dups, dnum, dden,

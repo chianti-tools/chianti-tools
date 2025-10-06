@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.45 — 2025-10-05
+
+- Renamed the compiled CEL/statistical-equilibrium backend source files from `ct_populations.cpp` and `ct_populations.f90` to `ct_cel_backend.cpp` and `ct_cel_backend.f90`.
+- Renamed the compiled shared libraries from `libctpop.so` and `libctpop_f90.so` to `libctcel.so` and `libctcel_f90.so`; the Python wrappers still fall back to the old library names for backward compatibility.
+- Added a setuptools build hook so `pip install .` builds the required C++ and Fortran CEL backends automatically using `make`, `g++`, and `gfortran`.
+- Updated package data, documentation, backend wrappers, examples, and tests for the new `ct_cel_backend`/`libctcel` naming.
+
+
 ## v0.2.44 — 2025-10-04
 
 - Updated `examples/pb6_mcmc_abundance_analysis.py` to infer CEL N2+ from N+ using the paper assumption `N2+/N+ = O2+/O+` for the PB 6 `adf(N^2+)` Table 13 comparison.

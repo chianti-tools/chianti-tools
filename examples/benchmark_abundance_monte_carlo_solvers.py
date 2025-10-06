@@ -47,13 +47,13 @@ def _backend_status(requested: list[str]) -> list[Backend]:
         if s == "numpy":
             out.append(Backend("NumPy", "numpy", True, ""))
         elif s == "cpp":
-            out.append(Backend("C++ scalar", "cpp", cpp_ok, "libctpop.so not available" if not cpp_ok else ""))
+            out.append(Backend("C++ scalar", "cpp", cpp_ok, "libctcel.so not available" if not cpp_ok else ""))
         elif s == "f90":
-            out.append(Backend("Fortran scalar", "f90", f90_ok, "libctpop_f90.so not available" if not f90_ok else ""))
+            out.append(Backend("Fortran scalar", "f90", f90_ok, "libctcel_f90.so not available" if not f90_ok else ""))
         elif s == "cpp_fast":
-            out.append(Backend("C++ cpp_fast", "cpp_fast", cpp_ok, "libctpop.so not available" if not cpp_ok else ""))
+            out.append(Backend("C++ cpp_fast", "cpp_fast", cpp_ok, "libctcel.so not available" if not cpp_ok else ""))
         elif s == "f90_fast":
-            out.append(Backend("Fortran f90_fast", "f90_fast", f90_ok, "libctpop_f90.so not available" if not f90_ok else ""))
+            out.append(Backend("Fortran f90_fast", "f90_fast", f90_ok, "libctcel_f90.so not available" if not f90_ok else ""))
         elif s == "auto":
             out.append(Backend("auto", "auto", True, ""))
         else:

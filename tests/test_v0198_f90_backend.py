@@ -48,8 +48,8 @@ def test_f90_density_loop_synthetic_matches_simple_limit():
 
 def test_f90_source_renamed_and_mc_symbols_if_built():
     root = __import__("pathlib").Path(__file__).resolve().parents[1]
-    assert (root / "src" / "chianti_tools" / "f90" / "ct_populations.f90").exists()
-    assert not (root / "src" / "chianti_tools" / "f90" / "ct_populations_f90.f90").exists()
+    assert (root / "src" / "chianti_tools" / "f90" / "ct_cel_backend.f90").exists()
+    assert not (root / "src" / "chianti_tools" / "f90" / "ct_cel_backend_f90.f90").exists()
     try:
         lib = f90_backend.load_library()
     except Exception:

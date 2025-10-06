@@ -1,4 +1,4 @@
-"""Optional ctypes wrapper for the C++ population-solver backend."""
+"""ctypes wrapper for the C++ CEL/statistical-equilibrium backend."""
 
 from __future__ import annotations
 
@@ -17,9 +17,9 @@ def candidate_library_paths() -> list[Path]:
     """Return possible locations for the optional C++ shared library."""
 
     here = Path(__file__).resolve().parent
-    names = ["libctpop.so", "ctpop.dll", "libctpop.dylib"]
+    names = ["libctcel.so", "ctcel.dll", "libctcel.dylib", "libctpop.so", "ctpop.dll", "libctpop.dylib"]
     dirs: list[Path] = [here, here / "cpp"]
-    env = os.environ.get("CHIANTI_TOOLS_CPP_LIB")
+    env = os.environ.get("CHIANTI_TOOLS_CEL_CPP_LIB") or os.environ.get("CHIANTI_TOOLS_CPP_LIB")
     paths: list[Path] = []
     if env:
         paths.append(Path(env).expanduser())
@@ -60,9 +60,9 @@ def load_library():
     path = find_library_path()
     if path is None:
         _LIB_ERROR = FileNotFoundError(
-            "C++ population backend library was not found. Build it with "
-            "`cd src/chianti_tools/cpp && ./build_lib.sh`, or set "
-            "CHIANTI_TOOLS_CPP_LIB=/path/to/libctpop.so."
+            "C++ CEL backend library was not found. Build it with "
+            "`cd src/chianti_tools/cpp && ./build_lib.sh`, or install chianti-tools from source with compiled backends enabled. You may also set "
+            "CHIANTI_TOOLS_CEL_CPP_LIB=/path/to/libctcel.so."
         )
         raise _LIB_ERROR
     try:
@@ -309,7 +309,7 @@ def solve_density_equib(
     out_ratio = ctypes.c_double(0.0)
     lib = load_library()
     if not hasattr(lib, "ct_solve_density_equib"):
-        raise RuntimeError("C++ library does not provide ct_solve_density_equib; rebuild libctpop.so")
+        raise RuntimeError("C++ library does not provide ct_solve_density_equib; rebuild libctcel.so")
     status = int(lib.ct_solve_density_equib(
         n,
         A,
@@ -372,7 +372,7 @@ def solve_abundance(
     out_line_emissivity = ctypes.c_double(0.0)
     lib = load_library()
     if not hasattr(lib, "ct_solve_abundance"):
-        raise RuntimeError("C++ library does not provide ct_solve_abundance; rebuild libctpop.so")
+        raise RuntimeError("C++ library does not provide ct_solve_abundance; rebuild libctcel.so")
     status = int(lib.ct_solve_abundance(
         n,
         int(l1.size),
@@ -448,7 +448,7 @@ def solve_abundance_mc(
     failures = ctypes.c_int(0)
     lib = load_library()
     if not hasattr(lib, "ct_solve_abundance_mc"):
-        raise RuntimeError("C++ library does not provide ct_solve_abundance_mc; rebuild libctpop.so")
+        raise RuntimeError("C++ library does not provide ct_solve_abundance_mc; rebuild libctcel.so")
     status = int(lib.ct_solve_abundance_mc(
         n,
         int(l1.size),
@@ -546,7 +546,7 @@ def solve_abundance_mc_summary(
         hbeta_flux_samples, hbeta_emissivity_samples)
     lib = load_library()
     if not hasattr(lib, "ct_solve_abundance_mc_summary"):
-        raise RuntimeError("C++ library does not provide ct_solve_abundance_mc_summary; rebuild libctpop.so")
+        raise RuntimeError("C++ library does not provide ct_solve_abundance_mc_summary; rebuild libctcel.so")
     p_lo, p_mid, p_hi = [float(x) for x in percentiles]
     value = ctypes.c_double(np.nan)
     err_minus = ctypes.c_double(np.nan)
@@ -604,7 +604,7 @@ def solve_temperature_equib(
     out_ratio = ctypes.c_double(0.0)
     lib = load_library()
     if not hasattr(lib, "ct_solve_temperature_equib"):
-        raise RuntimeError("C++ library does not provide ct_solve_temperature_equib; rebuild libctpop.so")
+        raise RuntimeError("C++ library does not provide ct_solve_temperature_equib; rebuild libctcel.so")
     status = int(lib.ct_solve_temperature_equib(
         n,
         int(l1.size),
@@ -698,7 +698,7 @@ def solve_temperature_mc(
     out_ratios = np.empty(ratios.size, dtype=np.float64)
     lib = load_library()
     if not hasattr(lib, "ct_solve_temperature_mc"):
-        raise RuntimeError("C++ library does not provide ct_solve_temperature_mc; rebuild libctpop.so")
+        raise RuntimeError("C++ library does not provide ct_solve_temperature_mc; rebuild libctcel.so")
     failures = int(lib.ct_solve_temperature_mc(
         int(A.shape[0]), int(l1.size), int(temps.size), A, g, e, l1, l2, temps, ups, num, den,
         ratios, dens, int(ratios.size), float(temp_min), float(temp_max),
@@ -742,7 +742,7 @@ def solve_density_mc(
     out_ratios = np.empty(ratios.size, dtype=np.float64)
     lib = load_library()
     if not hasattr(lib, "ct_solve_density_mc"):
-        raise RuntimeError("C++ library does not provide ct_solve_density_mc; rebuild libctpop.so")
+        raise RuntimeError("C++ library does not provide ct_solve_density_mc; rebuild libctcel.so")
     failures = int(lib.ct_solve_density_mc(
         int(A.shape[0]), int(l1.size), int(temps.size), A, g, e, l1, l2, temps, ups, num, den,
         ratios, sample_t, int(ratios.size), float(density_min), float(density_max),
@@ -784,7 +784,7 @@ def solve_cross_temden_mc(
     out_dr = np.empty(tr.size, dtype=np.float64)
     lib = load_library()
     if not hasattr(lib, "ct_solve_cross_temden_mc"):
-        raise RuntimeError("C++ library does not provide ct_solve_cross_temden_mc; rebuild libctpop.so")
+        raise RuntimeError("C++ library does not provide ct_solve_cross_temden_mc; rebuild libctcel.so")
     failures = int(lib.ct_solve_cross_temden_mc(
         int(tA.shape[0]), int(tl1.size), int(ttemps.size), tA, tg, te, tl1, tl2, ttemps, tups, tnum, tden,
         int(dA.shape[0]), int(dl1.size), int(dtemps.size), dA, dg, de, dl1, dl2, dtemps, dups, dnum, dden,

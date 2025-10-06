@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark NumPy and optional C++/Fortran population backends.
+"""Benchmark NumPy and optional C++/Fortran CEL backends.
 
 Build optional backends first with:
 
