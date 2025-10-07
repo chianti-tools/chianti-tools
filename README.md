@@ -51,6 +51,16 @@ macOS:
   brew install gcc make
 ```
 
+Check compiled backend status with:
+
+```python
+import chianti_tools as ct
+print(ct.compiled_backend_status())
+```
+
+A compiled backend is considered usable only if its shared library exists, loads on the current machine, and exposes all required symbols. This catches stale `.so` files copied from another computer or built for an incompatible compiler/runtime.
+
+
 
 For development:
 
@@ -164,8 +174,7 @@ The `solver="equib"` keyword is also accepted as an alias for `diag_solver`.  Th
 CEL backend is controlled separately with `pop_solver`. Supported values
 are `"numpy"`, `"auto"`, and `"cpp"`. The optional C++ shared-library backend
 is used by `pop_solver="cpp"` when `libctcel.so` has been built, while
-`pop_solver="auto"` uses the C++ backend if it is available and otherwise falls
-back to NumPy.
+`pop_solver="auto"` uses the validated C++ fast backend for MC abundance work; explicit compiled solver requests raise an error if the backend is missing or incompatible.
 
 Recommended solver choices: for deterministic single diagnostics,
 `diag_solver="equib"` is usually sufficient; for Monte Carlo uncertainty

@@ -1,9 +1,19 @@
 # CHANGELOG
 
+## v0.2.48 — 2025-10-07
+
+- Added robust compiled CEL backend validation via `chianti_tools.compiled_backend_status()`.
+- C++/Fortran backend availability now requires that the shared library exists, loads successfully on the current machine, and exposes all required symbols.
+- Explicit compiled solver requests (`diag_solver="cpp_fast"`, `diag_solver="f90_fast"`, `pop_solver="cpp_fast"`, etc.) now raise clear errors instead of silently falling back to slow Python/NumPy paths when a backend is missing or incompatible.
+- Monte Carlo abundance calculations default to `pop_solver="cpp_fast"` unless another solver is explicitly selected.
+- Updated the MC abundance benchmark to print detailed backend validation status.
+
+
 ## v0.2.47 — 2025-10-06
 
 - Added a clear installation failure message when the required C++/Fortran CEL backends cannot be built during `pip install .`.
 - The message lists required tools (`g++`, `gfortran`, `make`) and package-manager commands for Fedora, Ubuntu, and macOS/Homebrew.
+
 
 ## v0.2.46 — 2025-10-06
 

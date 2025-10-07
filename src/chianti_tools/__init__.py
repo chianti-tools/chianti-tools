@@ -12,6 +12,7 @@ Cloudy-converted CHIANTI 9-style data.
 
 from . import atom, cel, convert, cpp_backend, f90_backend, diagnostics, emissivity, ext, icf, io, obs, rc, solver, xray
 from .data import CHIANTI_DATABASE_URLS, CHIANTI_VERSION_ALIASES, resolve_chianti_version
+from .backend_status import compiled_backend_status
 
 from .io import (
     available_ions,
@@ -74,7 +75,7 @@ from .icf import (
 from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_jbk, redlaw_fm, redlaw_smc, redlaw_lmc, list_ext_laws, deredden_flux, deredden_relflux
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
-__version__ = "0.2.47"
+__version__ = "0.2.48"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
@@ -87,6 +88,7 @@ __all__ = [
     "atom",
     "convert",
     "cpp_backend",
+    "backend_status",
     "f90_backend",
     "cel",
     "diagnostics",
@@ -100,6 +102,7 @@ __all__ = [
     "CHIANTI_DATABASE_URLS",
     "CHIANTI_VERSION_ALIASES",
     "resolve_chianti_version",
+    "compiled_backend_status",
     "available_ions",
     "bundled_chianti_path",
     "clean_chianti_folder",

@@ -41,6 +41,16 @@ macOS:
   brew install gcc make
 ```
 
+Check compiled backend status with:
+
+```python
+import chianti_tools as ct
+print(ct.compiled_backend_status())
+```
+
+A compiled backend is considered usable only if its shared library exists, loads on the current machine, and exposes all required symbols. This catches stale `.so` files copied from another computer or built for an incompatible compiler/runtime.
+
+
 For development:
 
 ```bash
@@ -381,8 +391,7 @@ The `solver="equib"` keyword is also accepted as an alias for `diag_solver`.  Th
 CEL backend is controlled separately with `pop_solver`. Supported values
 are `"numpy"`, `"auto"`, and `"cpp"`. The optional C++ shared-library backend
 is used by `pop_solver="cpp"` when `libctcel.so` has been built, while
-`pop_solver="auto"` uses the C++ backend if it is available and otherwise falls
-back to NumPy.  Fast C++ diagnostic loops are available with `diag_solver="cpp_fast"` when
+`pop_solver="auto"` uses the validated C++ fast backend for MC abundance work; explicit compiled solver requests raise an error if the backend is missing or incompatible.  Fast C++ diagnostic loops are available with `diag_solver="cpp_fast"` when
 `libctcel.so` has been built.  This moves the coarse-to-fine diagnostic loop,
 repeated population solves, and line-ratio evaluations into C++ for supported
 fixed-temperature density diagnostics and temperature diagnostics.  The older
@@ -551,7 +560,7 @@ ne_dist = ct.calc_density(
 )
 ```
 
-The returned `DiagnosticResult` stores the median value, percentile uncertainties, the nominal ratio, and optionally the Monte Carlo samples.  By default, Monte Carlo diagnostics use `sample_distribution="normal"` and `ci=68`, corresponding to Gaussian line-flux errors and the central 68% interval (16th, 50th, and 84th percentiles).  Use `sample_distribution="uniform"` to sample uniformly between `value - err_minus` and `value + err_plus`, and use `ci=90` for the central 90% interval (5th, 50th, and 95th percentiles).  If a `DiagnosticResult` is supplied as the fixed temperature or density of another diagnostic, its samples are propagated into the next calculation.  For Monte Carlo diagnostics, the default solver is `diag_solver="cpp_fast"`; this uses the compiled C++ backend when available and falls back to the Python path if needed.  Use `diag_solver="equib"` explicitly for the pure-Python reference path.
+The returned `DiagnosticResult` stores the median value, percentile uncertainties, the nominal ratio, and optionally the Monte Carlo samples.  By default, Monte Carlo diagnostics use `sample_distribution="normal"` and `ci=68`, corresponding to Gaussian line-flux errors and the central 68% interval (16th, 50th, and 84th percentiles).  Use `sample_distribution="uniform"` to sample uniformly between `value - err_minus` and `value + err_plus`, and use `ci=90` for the central 90% interval (5th, 50th, and 95th percentiles).  If a `DiagnosticResult` is supplied as the fixed temperature or density of another diagnostic, its samples are propagated into the next calculation.  For Monte Carlo diagnostics, the default solver is `diag_solver="cpp_fast"`; this requires a validated compiled C++ backend and raises a clear error if the backend is missing or incompatible.  Use `diag_solver="equib"` explicitly for the pure-Python reference path.
 
 Use `examples/benchmark_diagnostic_monte_carlo.py` to compare the pure-Python MC path with the optional compiled MC paths:
 
@@ -940,7 +949,7 @@ pop_solver="f90_fast"  Fortran abundance MC loop backend
 pop_solver="auto"      choose the best available backend
 ```
 
-For MC abundance calculations, `pop_solver="auto"` and production examples should prefer `pop_solver="cpp_fast"` when the C++ library is available, falling back to `f90_fast`, scalar compiled backends, or NumPy as needed.  When `keep_samples=False`, the C++ fast backend uses a summary-only compiled path so abundance samples do not need to be materialized in Python.
+For MC abundance calculations, the default is `pop_solver="cpp_fast"` unless another solver is explicitly selected.  Explicit compiled solver requests require a validated backend and do not silently fall back to NumPy.  When `keep_samples=False`, the C++ fast backend uses a summary-only compiled path so abundance samples do not need to be materialized in Python.
 
 The compiled CEL abundance scalar backends are available through `pop_solver="cpp"` and `pop_solver="f90"`. Dedicated compiled abundance MC-loop backends are available through `pop_solver="cpp_fast"` and `pop_solver="f90_fast"`, matching the existing style used by the diagnostic MC solvers.
 

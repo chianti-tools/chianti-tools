@@ -40,14 +40,80 @@ def find_library_path() -> Path | None:
     return None
 
 
-def is_available() -> bool:
-    """Return True if the optional Fortran shared library can be loaded."""
 
+_REQUIRED_SYMBOLS = ['ct_f90_solve_populations_from_rates', 'ct_f90_solve_temperature_equib', 'ct_f90_solve_density_equib', 'ct_f90_solve_temperature_mc', 'ct_f90_solve_density_mc', 'ct_f90_solve_cross_temden_mc', 'ct_f90_solve_abundance', 'ct_f90_solve_abundance_mc']
+
+
+def backend_status() -> dict[str, object]:
+    """Return detailed validation status for the Fortran CEL backend.
+
+    The library is considered usable only if the file exists, can be loaded
+    by ctypes on this machine, and exposes all symbols required by the public
+    compiled diagnostic/abundance APIs.
+    """
+
+    path = find_library_path()
+    status: dict[str, object] = {
+        "backend": "Fortran",
+        "file_found": path is not None,
+        "loadable": False,
+        "usable": False,
+        "path": str(path) if path is not None else None,
+        "error": None,
+        "missing_symbols": [],
+        "required_symbols": list(_REQUIRED_SYMBOLS),
+    }
+    if path is None:
+        status["error"] = "library file not found"
+        return status
     try:
-        load_library()
-    except Exception:
-        return False
-    return True
+        lib = ctypes.CDLL(str(path))
+        missing_required = [name for name in _REQUIRED_SYMBOLS if not hasattr(lib, name)]
+        if missing_required:
+            raise RuntimeError(
+                "Compiled CEL backend is present but is not compatible with this chianti-tools version; "
+                "missing required symbols: " + ", ".join(missing_required)
+            )
+        status["loadable"] = True
+        missing = [name for name in _REQUIRED_SYMBOLS if not hasattr(lib, name)]
+        status["missing_symbols"] = missing
+        if missing:
+            status["error"] = "missing required symbols: " + ", ".join(missing)
+        else:
+            status["usable"] = True
+    except Exception as exc:
+        status["error"] = str(exc)
+    return status
+
+
+def require_available(feature: str | None = None) -> None:
+    """Raise a clear RuntimeError if the Fortran CEL backend is unusable."""
+
+    st = backend_status()
+    if st.get("usable"):
+        return
+    label = "Fortran CEL backend"
+    requested = f" for {feature}" if feature else ""
+    path = st.get("path") or "not found"
+    error = st.get("error") or "unknown error"
+    raise RuntimeError(
+        f"{label}{requested} is required but is not usable.\n"
+        f"Path checked: {path}\n"
+        f"Backend error: {error}\n\n"
+        "Rebuild/install the compiled CEL backends on this machine.\n"
+        "Source-tree build commands:\n"
+        "  make -C src/chianti_tools/cpp clean all\n"
+        "  make -C src/chianti_tools/f90 clean all\n\n"
+        "Compiler packages:\n"
+        "  Fedora: sudo dnf install gcc gcc-c++ gcc-gfortran make\n"
+        "  Ubuntu: sudo apt install build-essential gfortran make\n"
+        "  macOS: brew install gcc make"
+    )
+
+def is_available() -> bool:
+    """Return True if the optional shared library is usable on this machine."""
+
+    return bool(backend_status().get("usable"))
 
 
 def load_library():
@@ -66,6 +132,12 @@ def load_library():
         raise _LIB_ERROR
     try:
         lib = ctypes.CDLL(str(path))
+        missing_required = [name for name in _REQUIRED_SYMBOLS if not hasattr(lib, name)]
+        if missing_required:
+            raise RuntimeError(
+                "Compiled CEL backend is present but is not compatible with this chianti-tools version; "
+                "missing required symbols: " + ", ".join(missing_required)
+            )
         lib.ct_f90_solve_populations_from_rates.argtypes = [
             ctypes.c_int,
             np.ctypeslib.ndpointer(dtype=np.float64, ndim=2, flags=("C_CONTIGUOUS", "ALIGNED")),

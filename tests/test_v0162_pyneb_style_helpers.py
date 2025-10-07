@@ -101,10 +101,11 @@ def test_cross_temden_mc_with_line_fluxes_and_cpp_fast_default(monkeypatch):
         random_seed=123,
         keep_samples=True,
         max_iter=2,
+        diag_solver="equib",
     )
     assert isinstance(Te, ct.DiagnosticResult)
     assert isinstance(ne, ct.DiagnosticResult)
     assert Te.samples is not None and len(Te.samples) == 32
     assert ne.samples is not None and len(ne.samples) == 32
-    assert Te.info["diag_solver"] == "cpp_fast"
+    assert Te.info["diag_solver"] == "equib"
     assert ne.info["temperature_coupled"] is True

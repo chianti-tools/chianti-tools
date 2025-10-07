@@ -40,20 +40,24 @@ class Backend:
 
 def _backend_status(requested: list[str]) -> list[Backend]:
     out: list[Backend] = []
-    cpp_ok = cpp_backend.is_available()
-    f90_ok = f90_backend.is_available()
+    cpp_status = cpp_backend.backend_status()
+    f90_status = f90_backend.backend_status()
+    cpp_ok = bool(cpp_status.get("usable"))
+    f90_ok = bool(f90_status.get("usable"))
+    cpp_reason = str(cpp_status.get("error") or "libctcel.so not usable")
+    f90_reason = str(f90_status.get("error") or "libctcel_f90.so not usable")
     for solver in requested:
         s = solver.lower()
         if s == "numpy":
             out.append(Backend("NumPy", "numpy", True, ""))
         elif s == "cpp":
-            out.append(Backend("C++ scalar", "cpp", cpp_ok, "libctcel.so not available" if not cpp_ok else ""))
+            out.append(Backend("C++ scalar", "cpp", cpp_ok, cpp_reason if not cpp_ok else ""))
         elif s == "f90":
-            out.append(Backend("Fortran scalar", "f90", f90_ok, "libctcel_f90.so not available" if not f90_ok else ""))
+            out.append(Backend("Fortran scalar", "f90", f90_ok, f90_reason if not f90_ok else ""))
         elif s == "cpp_fast":
-            out.append(Backend("C++ cpp_fast", "cpp_fast", cpp_ok, "libctcel.so not available" if not cpp_ok else ""))
+            out.append(Backend("C++ cpp_fast", "cpp_fast", cpp_ok, cpp_reason if not cpp_ok else ""))
         elif s == "f90_fast":
-            out.append(Backend("Fortran f90_fast", "f90_fast", f90_ok, "libctcel_f90.so not available" if not f90_ok else ""))
+            out.append(Backend("Fortran f90_fast", "f90_fast", f90_ok, f90_reason if not f90_ok else ""))
         elif s == "auto":
             out.append(Backend("auto", "auto", True, ""))
         else:
@@ -157,8 +161,10 @@ def main() -> int:
     print(f"distribution       : {args.sample_distribution}")
     print(f"ci                 : {args.ci:g}%")
     print(f"keep_samples       : {not args.summary_only}")
-    print(f"cpp found          : {cpp_backend.find_library_path()}")
-    print(f"f90 found          : {f90_backend.find_library_path()}")
+    cpp_status = cpp_backend.backend_status()
+    f90_status = f90_backend.backend_status()
+    print(f"cpp backend        : usable={cpp_status.get('usable')} path={cpp_status.get('path')} error={cpp_status.get('error')}")
+    print(f"f90 backend        : usable={f90_status.get('usable')} path={f90_status.get('path')} error={f90_status.get('error')}")
     print()
     for b in backends:
         status = "available" if b.available else f"skipped ({b.reason})"

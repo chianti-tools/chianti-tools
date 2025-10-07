@@ -384,8 +384,7 @@ def _default_mc_diag_solver(diag_solver_name: str, diag_solver: str | None = Non
     Deterministic scalar diagnostics keep their normal default.  For
     ``error_method='mc'`` the public default is ``diag_solver='cpp_fast'``
     unless the user explicitly selected another solver.  The compiled path
-    falls back to the Python path if the optional shared library is not
-    available.
+    raises a clear RuntimeError if the compiled backend is missing or unusable.
     """
 
     if _is_mc_error_method(error_method) and diag_solver is None and solver is None:
@@ -1053,30 +1052,12 @@ def calc_temperature(
                     temp_max=temp_max,
                     temperature_guess=temperature_guess,
                 )
-            except Exception:
-                values = np.empty(int(nsample), dtype=float)
-                for i, (rs, dens_i) in enumerate(zip(ratio_samples, density_samples)):
-                    try:
-                        values[i] = calc_temperature(
-                            ion_or_line_flux_ratio,
-                            line_flux_ratio=float(rs),
-                            density=float(dens_i),
-                            upper_levels=upper_levels,
-                            lower_levels=lower_levels,
-                            wave_ratio=wave_ratio,
-                            elj_data=elj_data,
-                            omij_data=omij_data,
-                            aij_data=aij_data,
-                            temp_min=temp_min,
-                            temperature_guess=temperature_guess,
-                            temp_max=temp_max,
-                            nlevels=nlevels,
-                            diag_solver="equib",
-                            pop_solver=pop_solver,
-                            return_info=False,
-                        )
-                    except Exception:
-                        values[i] = np.nan
+            except Exception as exc:
+                raise RuntimeError(
+                    f"diag_solver={diag_solver_name!r} was requested for temperature MC, "
+                    "but the compiled CEL backend is missing, unusable, or failed during execution. "
+                    "Run chianti_tools.compiled_backend_status() for details."
+                ) from exc
         else:
             values = np.empty(int(nsample), dtype=float)
             for i, (rs, dens_i) in enumerate(zip(ratio_samples, density_samples)):
@@ -1145,12 +1126,12 @@ def calc_temperature(
                     temp_max=temp_max,
                     temperature_guess=temperature_guess,
                 )
-        except Exception:
-            if str(pop_solver).lower() in {"cpp", "f90"}:
-                raise
-            def f(T):
-                return line_ratio(T, density_value, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
-            value = _solve_diagnostic(f, temp_min, temp_max, float(line_flux_ratio), guess=temperature_guess, diag_solver="equib")
+        except Exception as exc:
+            raise RuntimeError(
+                f"diag_solver={diag_solver_name!r} was requested for temperature, "
+                "but the compiled CEL backend is missing, unusable, or failed during execution. "
+                "Run chianti_tools.compiled_backend_status() for details."
+            ) from exc
     else:
         def f(T):
             return line_ratio(T, density_value, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
@@ -1270,30 +1251,12 @@ def calc_density(
                     dens_max=dens_max,
                     density_guess=density_guess,
                 )
-            except Exception:
-                values = np.empty(int(nsample), dtype=float)
-                for i, (rs, temp_i) in enumerate(zip(ratio_samples, temperature_samples)):
-                    try:
-                        values[i] = calc_density(
-                            ion_or_line_flux_ratio,
-                            line_flux_ratio=float(rs),
-                            temperature=float(temp_i),
-                            upper_levels=upper_levels,
-                            lower_levels=lower_levels,
-                            wave_ratio=wave_ratio,
-                            elj_data=elj_data,
-                            omij_data=omij_data,
-                            aij_data=aij_data,
-                            dens_min=dens_min,
-                            dens_max=dens_max,
-                            density_guess=density_guess,
-                            nlevels=nlevels,
-                            diag_solver="equib",
-                            pop_solver=pop_solver,
-                            return_info=False,
-                        )
-                    except Exception:
-                        values[i] = np.nan
+            except Exception as exc:
+                raise RuntimeError(
+                    f"diag_solver={diag_solver_name!r} was requested for density MC, "
+                    "but the compiled CEL backend is missing, unusable, or failed during execution. "
+                    "Run chianti_tools.compiled_backend_status() for details."
+                ) from exc
         else:
             values = np.empty(int(nsample), dtype=float)
             for i, (rs, temp_i) in enumerate(zip(ratio_samples, temperature_samples)):
@@ -1362,12 +1325,12 @@ def calc_density(
                     dens_max=dens_max,
                     density_guess=density_guess,
                 )
-        except Exception:
-            if str(pop_solver).lower() in {"cpp", "f90"}:
-                raise
-            def f(ne):
-                return line_ratio(temperature_value, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
-            value = _solve_diagnostic(f, dens_min, dens_max, float(line_flux_ratio), guess=density_guess, diag_solver="equib")
+        except Exception as exc:
+            raise RuntimeError(
+                f"diag_solver={diag_solver_name!r} was requested for density, "
+                "but the compiled CEL backend is missing, unusable, or failed during execution. "
+                "Run chianti_tools.compiled_backend_status() for details."
+            ) from exc
     else:
         def f(ne):
             return line_ratio(temperature_value, ne, upper_levels, lower_levels, elj_data, omij_data, aij_data, nlevels=nlevels, pop_solver=pop_solver)
@@ -1483,8 +1446,8 @@ def calc_cross_temden(
     ``error_method="mc"`` and provide line-flux dictionaries.  The Monte Carlo
     path perturbs individual line fluxes first, then solves the coupled
     diagnostics for each sampled ratio pair.  If no solver is explicitly set,
-    the MC path defaults to ``diag_solver="cpp_fast"`` and falls back to the
-    Python ``equib`` path if the optional compiled backend is unavailable.
+    the MC path defaults to ``diag_solver="cpp_fast"`` and raises a clear
+    RuntimeError if the compiled backend is missing or unusable.
     """
 
     diag_solver_name = _normalize_diag_solver(diag_solver=diag_solver, solver=solver)
@@ -1546,23 +1509,12 @@ def calc_cross_temden(
                     max_cross_iter=max_iter,
                     tol=tol,
                 )
-            except Exception:
-                temp_samples = np.empty(int(nsample), dtype=float)
-                dens_samples = np.empty(int(nsample), dtype=float)
-                failures = 0
-                for i, (tr, dr) in enumerate(zip(temp_ratio_samples, dens_ratio_samples)):
-                    try:
-                        T_i, ne_i = calc_cross_temden(
-                            temp_ion=temp_ion, temp_ratio=float(tr), temp_wave_ratio=temp_wave_ratio,
-                            dens_ion=dens_ion, dens_ratio=float(dr), dens_wave_ratio=dens_wave_ratio,
-                            temperature_init=temperature_init, density_init=density_init,
-                            temp_level_num=temp_level_num, dens_level_num=dens_level_num, root=root,
-                            temp_min=temp_min, temp_max=temp_max, dens_min=dens_min, dens_max=dens_max,
-                            max_iter=max_iter, tol=tol, diag_solver="equib", pop_solver=pop_solver, return_info=False,
-                        )
-                        temp_samples[i] = float(T_i); dens_samples[i] = float(ne_i)
-                    except Exception:
-                        failures += 1; temp_samples[i] = np.nan; dens_samples[i] = np.nan
+            except Exception as exc:
+                raise RuntimeError(
+                    f"diag_solver={diag_solver_name!r} was requested for cross Te/ne MC, "
+                    "but the compiled CEL backend is missing, unusable, or failed during execution. "
+                    "Run chianti_tools.compiled_backend_status() for details."
+                ) from exc
         else:
             temp_samples = np.empty(int(nsample), dtype=float)
             dens_samples = np.empty(int(nsample), dtype=float)
@@ -1873,11 +1825,8 @@ def calc_abundance(
             sample_distribution=sample_distribution,
         )
         requested_backend_name = None if pop_solver is None else str(pop_solver).lower()
-        backend_name = requested_backend_name
+        backend_name = "cpp_fast" if requested_backend_name in {None, "auto"} else requested_backend_name
         use_fast_backend = backend_name in {"cpp_fast", "f90_fast"}
-        if backend_name == "auto":
-            use_fast_backend = True
-            backend_name = "cpp_fast"
         if use_fast_backend:
             fast_backend = "cpp" if backend_name == "cpp_fast" else "f90"
             hbeta_emissivity_samples = np.asarray([
@@ -1935,15 +1884,16 @@ def calc_abundance(
                             "ci": float(ci),
                             "atomic_levels": atomic_levels,
                             "matches": match_info or [],
-                            "pop_solver": pop_solver or "numpy",
+                            "pop_solver": backend_name if _is_mc_error_method(error_method) else (pop_solver or "numpy"),
                             "summary_only": True,
                         },
                     )
-            except Exception:
-                if requested_backend_name == "auto":
-                    values = None
-                else:
-                    raise
+            except Exception as exc:
+                raise RuntimeError(
+                    f"pop_solver={backend_name!r} was requested for abundance MC, "
+                    "but the compiled CEL backend is missing, unusable, or failed during execution. "
+                    "Run chianti_tools.compiled_backend_status() for details."
+                ) from exc
             else:
                 values = np.asarray(values, dtype=float)
         else:
@@ -1987,7 +1937,7 @@ def calc_abundance(
                 "ci": float(ci),
                 "atomic_levels": atomic_levels,
                 "matches": match_info or [],
-                "pop_solver": pop_solver or "numpy",
+                "pop_solver": backend_name if _is_mc_error_method(error_method) else (pop_solver or "numpy"),
             },
             ci=ci,
         )
