@@ -128,6 +128,7 @@ from chianti_tools import rc, ext, icf
 \section{Installation and Data
 Setup}\label{installation-and-data-setup}
 
+
 \subsection{Installing \texttt{chianti-tools}}\label{installing-chianti-tools}
 
 From the source tree:
@@ -136,11 +137,30 @@ From the source tree:
 pip install .
 \end{lstlisting}
 
-The source install builds the required compiled CEL backends, 	exttt{libctcel.so} and
-	exttt{libctcel\_f90.so}. A working 	exttt{make}, 	exttt{g++}, and
-	exttt{gfortran} are therefore required for source installs. This prevents users
-from requesting 	exttt{diag\_solver="cpp\_fast"} or
-	exttt{pop\_solver="cpp\_fast"} while unknowingly running a slow fallback path.
+The source install builds the required compiled CEL backends, \texttt{libctcel.so} and
+\texttt{libctcel\_f90.so}. A working \texttt{make}, \texttt{g++}, and
+\texttt{gfortran} are therefore required for source installs. This prevents users
+from requesting \texttt{diag\_solver="cpp\_fast"} or
+\texttt{pop\_solver="cpp\_fast"} while unknowingly running a slow fallback path.
+
+If the compiled backend build fails, the install error includes this reminder:
+
+\begin{lstlisting}
+chianti-tools requires compiled CEL backends for MC diagnostics/abundances.
+Could not build the C++/Fortran backends.
+
+Please install:
+  g++, gfortran, make
+
+Fedora:
+  sudo dnf install gcc gcc-c++ gcc-gfortran make
+
+Ubuntu:
+  sudo apt install build-essential gfortran make
+
+macOS:
+  brew install gcc make
+\end{lstlisting}
 
 For development:
 

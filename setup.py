@@ -14,6 +14,33 @@ from pathlib import Path
 
 from setuptools import setup
 from setuptools.command.build_py import build_py as _build_py
+
+BACKEND_BUILD_FAILURE_MESSAGE = """
+
+chianti-tools requires compiled CEL backends for MC diagnostics/abundances.
+Could not build the C++/Fortran backends.
+
+Please install:
+  g++, gfortran, make
+
+Fedora:
+  sudo dnf install gcc gcc-c++ gcc-gfortran make
+
+Ubuntu:
+  sudo apt install build-essential gfortran make
+
+macOS:
+  brew install gcc make
+""".strip()
+
+
+def _backend_build_error(label: str, detail: str) -> RuntimeError:
+    return RuntimeError(
+        f"{BACKEND_BUILD_FAILURE_MESSAGE}\n\n"
+        f"Backend: {label}\n"
+        f"Build detail: {detail}"
+    )
+
 try:
     from wheel.bdist_wheel import bdist_wheel as _bdist_wheel
 except Exception:  # pragma: no cover - wheel is in build-system requirements
@@ -41,19 +68,12 @@ class build_py(_build_py):
         try:
             subprocess.run(["make", "clean", "all"], cwd=directory, check=True)
         except FileNotFoundError as exc:
-            raise RuntimeError(
-                f"Could not build the required {label} backend because 'make' was not found. "
-                "Install make and the required compiler toolchain, then rerun pip install."
-            ) from exc
+            raise _backend_build_error(label, "make was not found") from exc
         except subprocess.CalledProcessError as exc:
-            raise RuntimeError(
-                f"Could not build the required {label} backend. "
-                "Install the required compiler toolchain (g++ for C++; gfortran for Fortran) "
-                "and rerun pip install."
-            ) from exc
+            raise _backend_build_error(label, f"make clean all exited with status {exc.returncode}") from exc
         built = directory / library
         if not built.is_file():
-            raise RuntimeError(f"{label} backend build finished but {built} was not created")
+            raise _backend_build_error(label, f"build finished but {built} was not created")
 
 
 if _bdist_wheel is not None:

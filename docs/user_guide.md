@@ -20,6 +20,27 @@ From the source tree:
 pip install .
 ```
 
+`pip install .` builds the required compiled CEL backends (`libctcel.so` and `libctcel_f90.so`) from source. A working `make`, `g++`, and `gfortran` are required.
+
+If the compiled backend build fails, the install error includes this reminder:
+
+```text
+chianti-tools requires compiled CEL backends for MC diagnostics/abundances.
+Could not build the C++/Fortran backends.
+
+Please install:
+  g++, gfortran, make
+
+Fedora:
+  sudo dnf install gcc gcc-c++ gcc-gfortran make
+
+Ubuntu:
+  sudo apt install build-essential gfortran make
+
+macOS:
+  brew install gcc make
+```
+
 For development:
 
 ```bash

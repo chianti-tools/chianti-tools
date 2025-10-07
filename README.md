@@ -32,6 +32,25 @@ therefore required for source installs.  This prevents users from requesting
 `diag_solver="cpp_fast"` or `pop_solver="cpp_fast"` while unknowingly running a
 slow fallback path.
 
+If the compiled backend build fails, the install error includes this reminder:
+
+```text
+chianti-tools requires compiled CEL backends for MC diagnostics/abundances.
+Could not build the C++/Fortran backends.
+
+Please install:
+  g++, gfortran, make
+
+Fedora:
+  sudo dnf install gcc gcc-c++ gcc-gfortran make
+
+Ubuntu:
+  sudo apt install build-essential gfortran make
+
+macOS:
+  brew install gcc make
+```
+
 
 For development:
 

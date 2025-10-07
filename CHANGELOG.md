@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v0.2.47 — 2025-10-06
+
+- Added a clear installation failure message when the required C++/Fortran CEL backends cannot be built during `pip install .`.
+- The message lists required tools (`g++`, `gfortran`, `make`) and package-manager commands for Fedora, Ubuntu, and macOS/Homebrew.
+
 ## v0.2.46 — 2025-10-06
 
 - Fixed the Fortran CEL backend Makefile so it forces `FC = gfortran` instead of using `FC ?= gfortran`.
