@@ -306,3 +306,12 @@ Note: the ORL Monte Carlo example checks cached and direct scalar abundance path
  The ORL Monte Carlo example preloads recombination data and uses vectorized NumPy interpolation for supported cached ORL sources.
 
 `pb6_mcmc_abundance_analysis.py` is the real-data PB 6 combined post-processing example. It keeps the CEL and RL ionic-abundance benchmarks separate, then combines their retained MC samples with `chianti_tools.icf` to compute ADF(O++), classical ICF total abundances, and abundance ratios, and compare supported rows with table13.dat. The required PB 6 data tables can be downloaded from `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
+
+
+## He I recombination temperature diagnostic
+
+`he_i_temperature_diagnostic.py` demonstrates `ct.calc_he_i_temperature(...)` for proEQUIB-style He I optical recombination-line ratios such as `5876/4471`, with optional Monte Carlo propagation of line-ratio and density uncertainties.
+
+```bash
+python examples/he_i_temperature_diagnostic.py --ratio 5876/4471 --nsample 10000 --sample-distribution uniform --ci 90
+```

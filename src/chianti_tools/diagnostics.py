@@ -949,6 +949,297 @@ def _solve_cross_temden_mc_compiled(
         max_cross_iter=int(max_cross_iter), tol=float(tol),
     )
 
+
+# -----------------------------------------------------------------------------
+# He I recombination-line temperature diagnostics
+
+_HE_I_TEMP_RATIO_IDS = {
+    1: (5876.0, 4471.0),
+    2: (6678.0, 4471.0),
+    3: (6678.0, 5876.0),
+    4: (7281.0, 4471.0),
+    5: (7281.0, 5876.0),
+    6: (7281.0, 6678.0),
+}
+
+_HE_I_TEMP_COEFFS_PORTER = {
+    2.0: {
+        4471.0: (6.835e-26, -0.8224, -0.0074),
+        5876.0: (1.838e-25, -0.9745, -0.0086),
+        6678.0: (5.251e-26, -0.9819, -0.0088),
+        7281.0: (9.104e-27, -0.5594, 0.0007),
+    },
+    4.0: {
+        4471.0: (6.775e-26, -0.8270, -0.0041),
+        5876.0: (1.824e-25, -0.9702, -0.0068),
+        6678.0: (5.203e-26, -0.9767, -0.0068),
+        7281.0: (9.463e-27, -0.5289, 0.0068),
+    },
+    6.0: {
+        4471.0: (6.746e-26, -0.8337, 0.0067),
+        5876.0: (1.819e-25, -0.9509, 0.0035),
+        6678.0: (5.185e-26, -0.9581, 0.0035),
+        7281.0: (9.663e-27, -0.5307, 0.0179),
+    },
+}
+
+_HE_I_TEMP_COEFFS_BENJAMIN = {
+    2.0: {
+        4471.0: (6.68e-26, -1.048, -0.080),
+        5876.0: (1.73e-25, -1.091, -0.024),
+        6678.0: (5.25e-26, -1.202, -0.091),
+        7281.0: (8.88e-27, -0.547, 0.015),
+    },
+    4.0: {
+        4471.0: (3.36e-26, 0.092, 0.665),
+        5876.0: (8.42e-26, 0.304, 0.821),
+        6678.0: (4.17e-26, -0.712, 0.192),
+        7281.0: (1.19e-26, -0.012, 0.072),
+    },
+    6.0: {
+        4471.0: (3.03e-26, 0.286, 0.793),
+        5876.0: (8.03e-26, 0.484, 0.908),
+        6678.0: (4.03e-26, -0.607, 0.247),
+        7281.0: (1.45e-26, -0.051, -0.018),
+    },
+}
+
+
+def _he_i_temp_coeff_table(coeff_set: str):
+    key = str(coeff_set).strip().lower()
+    if key in {"porter", "porter2012", "pfsd", "pfsd13", "default"}:
+        return _HE_I_TEMP_COEFFS_PORTER
+    if key in {"benjamin", "benjamin1999", "benjamin99"}:
+        return _HE_I_TEMP_COEFFS_BENJAMIN
+    raise ValueError("coeff_set must be 'porter' or 'benjamin'.")
+
+
+def _interp_he_i_temp_coeffs(density: float, coeff_set: str = "porter") -> dict[float, tuple[float, float, float]]:
+    dens = max(float(density), 1.0e-30)
+    logne = float(np.log10(dens))
+    table = _he_i_temp_coeff_table(coeff_set)
+    if logne < 2.0:
+        return dict(table[2.0])
+    if logne < 4.0:
+        f = (logne - 2.0) / 2.0
+        lo, hi = table[2.0], table[4.0]
+    elif logne < 6.0:
+        f = (logne - 4.0) / 2.0
+        lo, hi = table[4.0], table[6.0]
+    else:
+        return dict(table[6.0])
+    out: dict[float, tuple[float, float, float]] = {}
+    for w in (4471.0, 5876.0, 6678.0, 7281.0):
+        a0, b0, c0 = lo[w]
+        a1, b1, c1 = hi[w]
+        out[w] = (a0 + (a1 - a0) * f, b0 + (b1 - b0) * f, c0 + (c1 - c0) * f)
+    return out
+
+
+def _normalize_he_i_ratio_id(line_ratio_no=None, ratio: str | None = None, numerator=None, denominator=None) -> int:
+    if line_ratio_no is not None:
+        n = int(line_ratio_no)
+        if n not in _HE_I_TEMP_RATIO_IDS:
+            raise ValueError("line_ratio_no must be one of 1..6.")
+        return n
+    if ratio is not None:
+        text = str(ratio).strip().lower().replace("he", "").replace("i", "")
+        text = text.replace(" ", "").replace("a", "")
+        if "/" not in text:
+            raise ValueError("ratio must have form '5876/4471'.")
+        left, right = text.split("/", 1)
+        numerator = float(left)
+        denominator = float(right)
+    if numerator is None or denominator is None:
+        raise ValueError("Supply line_ratio_no, ratio='5876/4471', or numerator and denominator wavelengths.")
+    num = float(numerator)
+    den = float(denominator)
+    for idx, (n0, d0) in _HE_I_TEMP_RATIO_IDS.items():
+        if abs(num - n0) <= 2.0 and abs(den - d0) <= 2.0:
+            return idx
+    raise ValueError("Supported He I ratios are 5876/4471, 6678/4471, 6678/5876, 7281/4471, 7281/5876, and 7281/6678.")
+
+
+def he_i_temperature_ratio(
+    temperature: float,
+    density: float,
+    *,
+    line_ratio_no=None,
+    ratio: str | None = None,
+    numerator=None,
+    denominator=None,
+    coeff_set: str = "porter",
+) -> float:
+    """Return the fitted He I recombination-line ratio at ``temperature``/``density``.
+
+    Supported ratios are 5876/4471, 6678/4471, 6678/5876, 7281/4471,
+    7281/5876, and 7281/6678.  The default coefficients follow the non-public
+    proEQUIB branch used in the PB 6 workflow; ``coeff_set='benjamin'`` uses the
+    older Benjamin-style coefficient block retained in that IDL routine.
+    """
+
+    idx = _normalize_he_i_ratio_id(line_ratio_no=line_ratio_no, ratio=ratio, numerator=numerator, denominator=denominator)
+    num_w, den_w = _HE_I_TEMP_RATIO_IDS[idx]
+    coeffs = _interp_he_i_temp_coeffs(float(density), coeff_set=coeff_set)
+    anum, bnum, cnum = coeffs[num_w]
+    aden, bden, cden = coeffs[den_w]
+    t4 = max(float(temperature), 1.0e-30) / 1.0e4
+    return float((anum / aden) * t4 ** (bnum - bden) * np.exp((cnum - cden) / t4))
+
+
+def _calc_he_i_temperature_scalar(
+    observed_ratio: float,
+    density: float,
+    *,
+    line_ratio_no=None,
+    ratio: str | None = None,
+    numerator=None,
+    denominator=None,
+    coeff_set: str = "porter",
+    temperature_min: float = 1000.0,
+    temperature_max: float = 14990.0,
+    temperature_step: float = 10.0,
+) -> float:
+    idx = _normalize_he_i_ratio_id(line_ratio_no=line_ratio_no, ratio=ratio, numerator=numerator, denominator=denominator)
+    obs = float(observed_ratio)
+    if not np.isfinite(obs) or obs <= 0.0:
+        return np.nan
+    temps = np.arange(float(temperature_min), float(temperature_max) + 0.5 * float(temperature_step), float(temperature_step), dtype=float)
+    if temps.size == 0:
+        raise ValueError("temperature grid is empty.")
+    model = np.array([
+        he_i_temperature_ratio(t, density, line_ratio_no=idx, coeff_set=coeff_set) for t in temps
+    ], dtype=float)
+    chi = ((obs - model) ** 2) / np.maximum(model * model, 1.0e-300)
+    ok = np.isfinite(chi)
+    if not np.any(ok):
+        return np.nan
+    ii = int(np.nanargmin(np.where(ok, chi, np.nan)))
+    return float(temps[ii])
+
+
+def calc_he_i_temperature(
+    observed_ratio: float | tuple | dict | None = None,
+    density: float | DiagnosticResult | tuple | dict | None = None,
+    *,
+    line_fluxes: dict[str, Any] | None = None,
+    line_ratio_no=None,
+    ratio: str | None = None,
+    numerator=None,
+    denominator=None,
+    coeff_set: str = "porter",
+    error_method: str | None = None,
+    nsample: int = 1000,
+    sample_distribution: str = "normal",
+    ci: float = 68.0,
+    seed: int | None = None,
+    keep_samples: bool = False,
+    temperature_min: float = 1000.0,
+    temperature_max: float = 14990.0,
+    temperature_step: float = 10.0,
+) -> float | DiagnosticResult:
+    """He I recombination temperature diagnostic from optical He I ratios.
+
+    Parameters
+    ----------
+    observed_ratio:
+        Observed intensity ratio, e.g. I(5876)/I(4471).  For MC, this can be a
+        scalar uncertainty specification ``(value, err)`` or a mapping with
+        ``value``/``err`` fields.  Alternatively pass ``line_fluxes`` and
+        ``ratio='5876/4471'``.
+    density:
+        Electron density in cm^-3.  This can also be a ``DiagnosticResult`` or
+        uncertainty specification for MC propagation.
+    line_ratio_no, ratio, numerator, denominator:
+        Ratio selection.  Supported ratios are 5876/4471, 6678/4471,
+        6678/5876, 7281/4471, 7281/5876, and 7281/6678.
+    coeff_set:
+        ``'porter'`` uses the default proEQUIB coefficient branch; ``'benjamin'``
+        uses the alternate Benjamin coefficient block from the IDL helper.
+
+    Returns
+    -------
+    float or DiagnosticResult
+        Electron temperature in K, with MC samples if requested.
+    """
+
+    if density is None:
+        raise ValueError("density is required for He I temperature diagnostics.")
+    idx = _normalize_he_i_ratio_id(line_ratio_no=line_ratio_no, ratio=ratio, numerator=numerator, denominator=denominator)
+    num_w, den_w = _HE_I_TEMP_RATIO_IDS[idx]
+
+    if line_fluxes is not None:
+        ratio_text = f"{num_w:.0f}/{den_w:.0f}"
+        if error_method == "mc":
+            nominal_ratio, ratio_samples = _draw_flux_samples(
+                ratio_text,
+                line_fluxes,
+                int(nsample),
+                np.random.default_rng(seed),
+                sample_distribution=sample_distribution,
+                clip_positive=True,
+            )
+        else:
+            nominal_ratio = _line_flux_ratio_from_fluxes(ratio_text, line_fluxes)
+            ratio_samples = None
+    else:
+        if observed_ratio is None:
+            raise ValueError("observed_ratio or line_fluxes is required.")
+        nominal_ratio = _parse_flux_spec(observed_ratio)[0] if isinstance(observed_ratio, (dict, tuple, list, np.ndarray)) else float(observed_ratio)
+        ratio_samples = None
+
+    if isinstance(density, (dict, tuple, list, np.ndarray)) and not isinstance(density, DiagnosticResult):
+        dens_nominal = _parse_flux_spec(density)[0]
+    else:
+        dens_nominal = _extract_nominal(density)
+    value = _calc_he_i_temperature_scalar(
+        nominal_ratio,
+        dens_nominal,
+        line_ratio_no=idx,
+        coeff_set=coeff_set,
+        temperature_min=temperature_min,
+        temperature_max=temperature_max,
+        temperature_step=temperature_step,
+    )
+
+    if error_method != "mc":
+        return value
+
+    rng = np.random.default_rng(seed)
+    if ratio_samples is None:
+        _, ratio_samples = _draw_scalar_samples(
+            observed_ratio,
+            int(nsample),
+            rng,
+            clip_positive=True,
+            sample_distribution=sample_distribution,
+        )
+    dens_samples = _sample_auxiliary(
+        density,
+        int(nsample),
+        rng,
+        clip_positive=True,
+        sample_distribution=sample_distribution,
+    )
+    samples = np.array([
+        _calc_he_i_temperature_scalar(
+            r,
+            d,
+            line_ratio_no=idx,
+            coeff_set=coeff_set,
+            temperature_min=temperature_min,
+            temperature_max=temperature_max,
+            temperature_step=temperature_step,
+        )
+        for r, d in zip(np.asarray(ratio_samples, dtype=float), np.asarray(dens_samples, dtype=float))
+    ], dtype=float)
+    if not keep_samples:
+        result = _summarize_samples(samples, unit="K", ratio=float(nominal_ratio), ratio_samples=None, info={"line_ratio_no": idx, "ratio": f"{num_w:.0f}/{den_w:.0f}", "coeff_set": coeff_set}, ci=ci)
+        result.samples = None
+        return result
+    return _summarize_samples(samples, unit="K", ratio=float(nominal_ratio), ratio_samples=np.asarray(ratio_samples, dtype=float), info={"line_ratio_no": idx, "ratio": f"{num_w:.0f}/{den_w:.0f}", "coeff_set": coeff_set}, ci=ci)
+
+
 def calc_temperature(
     ion_or_line_flux_ratio=None,
     line_flux_ratio: float | None = None,

@@ -35,7 +35,7 @@ from .io import (
 
 from .solver import calc_populations, calc_crit_density
 from .emissivity import calc_emissivity, calc_emissivity_grid, calc_ratio_grid, print_transition, match_wavelength, match_wavelengths, match_wave_ratio
-from .diagnostics import DiagnosticResult, calc_temperature, calc_density, calc_temperature_diagnostic, calc_density_diagnostic, calc_cross_temden, calc_abundance, print_ionic
+from .diagnostics import DiagnosticResult, he_i_temperature_ratio, calc_he_i_temperature, calc_temperature, calc_density, calc_temperature_diagnostic, calc_density_diagnostic, calc_cross_temden, calc_abundance, print_ionic
 from .rc import download_rc, download_rc_oii, build_o_ii_ssb17_orl_b_cache, bundled_rc_path, get_rc_root, set_rc_root, prompt_download_rc_if_missing, read_h_i_aeff, read_he_i_aeff, read_he_i_wavelengths, he_i_wavelength_to_linenum
 from .rc import get_h_i_wavelengths, available_h_i_wavelengths, get_h_i_energies, available_h_i_energies, h_i_wavelength_to_transition, calc_emiss_h_i_rl, calc_emiss_h_beta, calc_emiss_h_alpha
 from .rc import get_he_i_wavelengths, available_he_i_wavelengths, get_he_i_energies, available_he_i_energies, get_he_ii_wavelengths, available_he_ii_wavelengths, get_he_ii_energies, available_he_ii_energies, he_ii_wavelength_to_transition, read_he_ii_line_data
@@ -75,7 +75,7 @@ from .icf import (
 from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_jbk, redlaw_fm, redlaw_smc, redlaw_lmc, list_ext_laws, deredden_flux, deredden_relflux
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
-__version__ = "0.2.48"
+__version__ = "0.2.49"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
@@ -129,6 +129,8 @@ __all__ = [
     "match_wavelengths",
     "match_wave_ratio",
     "DiagnosticResult",
+    "he_i_temperature_ratio",
+    "calc_he_i_temperature",
     "calc_temperature",
     "calc_density",
     "calc_temperature_diagnostic",

@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.2.49 — 2025-10-08
+
+- Added He I recombination-line electron-temperature diagnostics using proEQUIB-style fitting coefficients for the optical ratios 5876/4471, 6678/4471, 6678/5876, 7281/4471, 7281/5876, and 7281/6678.
+- Added `he_i_temperature_ratio(...)` and `calc_he_i_temperature(...)` with deterministic and Monte Carlo uncertainty propagation.
+- `calc_he_i_temperature(..., error_method="mc")` supports ratio uncertainties, line-flux dictionaries, density uncertainties or `DiagnosticResult` density samples, normal/uniform sampling, confidence intervals, and optional retained samples.
+- Added `examples/he_i_temperature_diagnostic.py` documenting that the He I recombination-temperature diagnostic is a NumPy/proEQUIB-style fitted-ratio calculation and does not use the CEL C++/Fortran population backends.
+- Added tests for He I ratio round-tripping, supported ratios, MC propagation, and line-flux-based sampling.
+
+
 ## v0.2.48 — 2025-10-07
 
 - Added robust compiled CEL backend validation via `chianti_tools.compiled_backend_status()`.

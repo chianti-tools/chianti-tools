@@ -488,6 +488,39 @@ Te = ct.calc_temperature(
 )
 ```
 
+
+### 3.8.1 He I recombination temperature diagnostics
+
+He I recombination-line ratios can be used as an electron-temperature diagnostic independent of the CEL statistical-equilibrium solver.  The helper follows the proEQUIB-style fitted He I ratio formulae and supports the optical ratios `5876/4471`, `6678/4471`, `6678/5876`, `7281/4471`, `7281/5876`, and `7281/6678`.
+
+```python
+Te_he = ct.calc_he_i_temperature(
+    (2.92, 0.05),
+    density=(1800.0, 400.0),
+    ratio="5876/4471",
+    error_method="mc",
+    nsample=10000,
+    sample_distribution="uniform",
+    ci=90,
+    keep_samples=True,
+)
+```
+
+The same diagnostic can be driven from line-flux dictionaries:
+
+```python
+Te_he = ct.calc_he_i_temperature(
+    density=(1800.0, 400.0),
+    line_fluxes={"5876": (120.0, 5.0), "4471": (41.0, 2.0)},
+    ratio="5876/4471",
+    error_method="mc",
+    nsample=10000,
+    ci=90,
+)
+```
+
+This is a recombination-line fitted-ratio calculation and does not use the C++/Fortran CEL population backends.  The default coefficient branch is the one used by the proEQUIB-style IDL helper; `coeff_set="benjamin"` selects the alternate Benjamin coefficient block retained there.
+
 ### 3.9 Density diagnostics
 
 Density diagnostics solve for `ne` at a fixed temperature. The [S II] doublet is a

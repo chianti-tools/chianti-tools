@@ -690,6 +690,39 @@ Te = ct.calc_temperature(
 )
 \end{lstlisting}
 
+
+\subsubsection{He I recombination temperature diagnostics}\label{he-i-recombination-temperature-diagnostics}
+
+He I recombination-line ratios can be used as an electron-temperature diagnostic independent of the CEL statistical-equilibrium solver.  The helper follows proEQUIB-style fitted He I ratio formulae and supports the optical ratios \texttt{5876/4471}, \texttt{6678/4471}, \texttt{6678/5876}, \texttt{7281/4471}, \texttt{7281/5876}, and \texttt{7281/6678}.
+
+\begin{lstlisting}[language=Python]
+Te_he = ct.calc_he_i_temperature(
+    (2.92, 0.05),
+    density=(1800.0, 400.0),
+    ratio="5876/4471",
+    error_method="mc",
+    nsample=10000,
+    sample_distribution="uniform",
+    ci=90,
+    keep_samples=True,
+)
+\end{lstlisting}
+
+The same diagnostic can be driven from line-flux dictionaries:
+
+\begin{lstlisting}[language=Python]
+Te_he = ct.calc_he_i_temperature(
+    density=(1800.0, 400.0),
+    line_fluxes={"5876": (120.0, 5.0), "4471": (41.0, 2.0)},
+    ratio="5876/4471",
+    error_method="mc",
+    nsample=10000,
+    ci=90,
+)
+\end{lstlisting}
+
+This is a recombination-line fitted-ratio calculation and does not use the C++/Fortran CEL population backends.  The default coefficient branch is the one used by the proEQUIB-style IDL helper; \texttt{coeff\_set="benjamin"} selects the alternate Benjamin coefficient block retained there.
+
 \subsection{Density diagnostics}\label{density-diagnostics}
 
 Density diagnostics solve for \texttt{ne} at a fixed
