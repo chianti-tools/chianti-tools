@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.2.50 - Pure-Python install opt-out for compiled CEL backends — 2025-10-09
+
+- Added the documented `CHIANTI_TOOLS_SKIP_CEL_BACKEND=1` environment variable for source installs that intentionally skip the compiled C++/Fortran CEL backends.
+- Kept normal `pip install .` behavior as the full install: it builds `libctcel.so` and `libctcel_f90.so` and fails with clear compiler instructions if the build cannot complete.
+- Kept the older `CHIANTI_TOOLS_SKIP_BACKEND_BUILD=1` as a deprecated developer alias.
+- Removed compiled shared-library artifacts from the build output when the pure-Python opt-out is used, so skipped-backend installs do not accidentally ship stale `.so` files.
+- Documented Linux/macOS full installs and Linux/macOS/Windows pure-Python opt-out commands.
+
+
 ## v0.2.49 — 2025-10-08
 
 - Added He I recombination-line electron-temperature diagnostics using proEQUIB-style fitting coefficients for the optical ratios 5876/4471, 6678/4471, 6678/5876, 7281/4471, 7281/5876, and 7281/6678.

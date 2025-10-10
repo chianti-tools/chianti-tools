@@ -60,6 +60,39 @@ print(ct.compiled_backend_status())
 
 A compiled backend is considered usable only if its shared library exists, loads on the current machine, and exposes all required symbols. This catches stale `.so` files copied from another computer or built for an incompatible compiler/runtime.
 
+#### Pure-Python opt-out install
+
+The default Linux/macOS source install is the full install and builds the compiled CEL backends. Users who intentionally want a pure-Python install can opt out explicitly:
+
+```bash
+CHIANTI_TOOLS_SKIP_CEL_BACKEND=1 pip install .
+```
+
+For a public PyPI source install, force source mode so the environment variable is honored:
+
+```bash
+CHIANTI_TOOLS_SKIP_CEL_BACKEND=1 pip install --no-binary chianti-tools chianti-tools
+```
+
+Windows shell examples:
+
+```powershell
+# PowerShell
+$env:CHIANTI_TOOLS_SKIP_CEL_BACKEND = "1"
+pip install --no-binary chianti-tools chianti-tools
+```
+
+```cmd
+REM Command Prompt
+set CHIANTI_TOOLS_SKIP_CEL_BACKEND=1
+pip install --no-binary chianti-tools chianti-tools
+```
+
+A skipped-backend install still supports pure-Python functionality such as recombination-line emissivities and abundances, vectorized RL MC, ICF/ADF sample propagation, table utilities, extinction helpers, and He I temperature diagnostics. It does not provide `diag_solver="cpp_fast"`, `diag_solver="f90_fast"`, `pop_solver="cpp_fast"`, or `pop_solver="f90_fast"`; explicit requests for those compiled solvers raise a clear error.
+
+Prebuilt wheels, when available, are installed as-is by pip. The skip variable affects source builds; it does not remove compiled libraries from a wheel that already contains them.
+
+
 
 
 For development:

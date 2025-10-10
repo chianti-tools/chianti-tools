@@ -34,6 +34,21 @@ macOS:
 """.strip()
 
 
+
+
+def _env_truthy(name: str) -> bool:
+    value = os.environ.get(name, "")
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _skip_cel_backend_build() -> bool:
+    """Return True for documented pure-Python opt-out installs.
+
+    CHIANTI_TOOLS_SKIP_BACKEND_BUILD is kept as a deprecated alias for local
+    developer builds made before v0.2.50.
+    """
+    return _env_truthy("CHIANTI_TOOLS_SKIP_CEL_BACKEND") or _env_truthy("CHIANTI_TOOLS_SKIP_BACKEND_BUILD")
+
 def _backend_build_error(label: str, detail: str) -> RuntimeError:
     return RuntimeError(
         f"{BACKEND_BUILD_FAILURE_MESSAGE}\n\n"
@@ -52,16 +67,37 @@ class build_py(_build_py):
 
     def run(self):
         root = Path(__file__).resolve().parent
-        if os.environ.get("CHIANTI_TOOLS_SKIP_BACKEND_BUILD") == "1":
+        skip_backend = _skip_cel_backend_build()
+        if skip_backend:
             self.announce(
                 "Skipping compiled CEL backend build because "
-                "CHIANTI_TOOLS_SKIP_BACKEND_BUILD=1",
+                "CHIANTI_TOOLS_SKIP_CEL_BACKEND=1",
                 level=2,
             )
         else:
             self._build_backend(root / "src" / "chianti_tools" / "cpp", "C++ CEL", "libctcel.so")
             self._build_backend(root / "src" / "chianti_tools" / "f90", "Fortran CEL", "libctcel_f90.so")
         super().run()
+        if skip_backend:
+            self._remove_compiled_backends_from_build()
+
+    def _remove_compiled_backends_from_build(self) -> None:
+        """Remove bundled/shared-library artifacts for pure-Python opt-out builds."""
+        build_root = Path(self.build_lib) / "chianti_tools"
+        patterns = (
+            "cpp/libctcel.so", "cpp/libctpop.so",
+            "cpp/libctcel.dylib", "cpp/libctpop.dylib",
+            "cpp/ctcel.dll", "cpp/ctpop.dll",
+            "f90/libctcel_f90.so", "f90/libctpop_f90.so",
+            "f90/libctcel_f90.dylib", "f90/libctpop_f90.dylib",
+            "f90/ctcel_f90.dll", "f90/ctpop_f90.dll",
+            "f90/ct_cel_backend_f90_mod.mod",
+        )
+        for rel in patterns:
+            path = build_root / rel
+            if path.exists():
+                self.announce(f"Removing skipped CEL backend artifact {path}", level=2)
+                path.unlink()
 
     def _build_backend(self, directory: Path, label: str, library: str) -> None:
         self.announce(f"Building {label} backend in {directory}", level=2)
@@ -78,11 +114,11 @@ class build_py(_build_py):
 
 if _bdist_wheel is not None:
     class bdist_wheel(_bdist_wheel):
-        """Mark wheels as platform-specific because they contain compiled .so files."""
+        """Mark wheels as platform-specific unless CEL backends are skipped."""
 
         def finalize_options(self):
             super().finalize_options()
-            self.root_is_pure = False
+            self.root_is_pure = bool(_skip_cel_backend_build())
 else:  # pragma: no cover
     bdist_wheel = None
 
