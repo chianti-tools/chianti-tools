@@ -456,4 +456,4 @@ The ORL Monte Carlo example preloads H I and source-specific ORL recombination d
 
 ### He I recombination temperature diagnostics
 
-He I optical recombination ratios can be converted to electron temperatures with `ct.calc_he_i_temperature(...)`.  Supported ratios include `5876/4471`, `6678/4471`, `6678/5876`, `7281/4471`, `7281/5876`, and `7281/6678`, with deterministic or Monte Carlo uncertainty propagation.
+He I optical recombination ratios can be converted to electron temperatures with `ct.calc_he_i_temperature(...)`.  Supported ratios include `5876/4471`, `6678/4471`, `6678/5876`, `7281/4471`, `7281/5876`, and `7281/6678`, with deterministic or Monte Carlo uncertainty propagation.  The Monte Carlo path uses a vectorized NumPy inversion of the proEQUIB-style fitted ratio grid, so it does not require the compiled CEL C++/Fortran backends.

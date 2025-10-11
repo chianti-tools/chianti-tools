@@ -45,7 +45,7 @@ def _skip_cel_backend_build() -> bool:
     """Return True for documented pure-Python opt-out installs.
 
     CHIANTI_TOOLS_SKIP_BACKEND_BUILD is kept as a deprecated alias for local
-    developer builds made before v0.2.50.
+    developer builds made before v0.2.51.
     """
     return _env_truthy("CHIANTI_TOOLS_SKIP_CEL_BACKEND") or _env_truthy("CHIANTI_TOOLS_SKIP_BACKEND_BUILD")
 

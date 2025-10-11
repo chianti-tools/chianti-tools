@@ -1087,6 +1087,143 @@ def he_i_temperature_ratio(
     return float((anum / aden) * t4 ** (bnum - bden) * np.exp((cnum - cden) / t4))
 
 
+
+def _he_i_ratio_coeff_arrays(density, idx: int, *, coeff_set: str = "porter"):
+    """Return vectorized logK, B, C coefficients for a He I ratio.
+
+    The fitted ratio has the form
+
+        R(Te, ne) = exp(logK) * t4**B * exp(C/t4)
+
+    where t4 = Te / 1e4.  Coefficients are interpolated in log10(ne)
+    between the tabulated density blocks.
+    """
+
+    dens = np.asarray(density, dtype=float)
+    scalar = dens.ndim == 0
+    dens = np.atleast_1d(dens)
+    dens = np.maximum(dens, 1.0e-30)
+    logne = np.log10(dens)
+    table = _he_i_temp_coeff_table(coeff_set)
+    num_w, den_w = _HE_I_TEMP_RATIO_IDS[int(idx)]
+
+    def coeff_for_wave(wave):
+        out = np.empty((dens.size, 3), dtype=float)
+        mask_low = logne < 2.0
+        mask_mid1 = (logne >= 2.0) & (logne < 4.0)
+        mask_mid2 = (logne >= 4.0) & (logne < 6.0)
+        mask_high = logne >= 6.0
+
+        out[mask_low, :] = table[2.0][wave]
+        out[mask_high, :] = table[6.0][wave]
+        if np.any(mask_mid1):
+            f = ((logne[mask_mid1] - 2.0) / 2.0)[:, None]
+            lo = np.asarray(table[2.0][wave], dtype=float)
+            hi = np.asarray(table[4.0][wave], dtype=float)
+            out[mask_mid1, :] = lo + (hi - lo) * f
+        if np.any(mask_mid2):
+            f = ((logne[mask_mid2] - 4.0) / 2.0)[:, None]
+            lo = np.asarray(table[4.0][wave], dtype=float)
+            hi = np.asarray(table[6.0][wave], dtype=float)
+            out[mask_mid2, :] = lo + (hi - lo) * f
+        return out
+
+    num = coeff_for_wave(num_w)
+    den = coeff_for_wave(den_w)
+    logk = np.log(num[:, 0] / den[:, 0])
+    b = num[:, 1] - den[:, 1]
+    c = num[:, 2] - den[:, 2]
+    if scalar:
+        return float(logk[0]), float(b[0]), float(c[0])
+    return logk, b, c
+
+
+def _he_i_temperature_from_ratio_vectorized(
+    observed_ratio,
+    density,
+    *,
+    line_ratio_no=None,
+    ratio: str | None = None,
+    numerator=None,
+    denominator=None,
+    coeff_set: str = "porter",
+    temperature_min: float = 1000.0,
+    temperature_max: float = 14990.0,
+    temperature_step: float = 10.0,
+    chunk_size: int = 20000,
+):
+    """Vectorized inversion for the He I temperature ratio fit.
+
+    The fit has an analytic form for a fixed density.  We therefore solve the
+    ratio equation with vectorized bracketed bisection for all MC samples, then
+    snap the result to the same temperature grid used by the original scalar
+    proEQUIB-style helper.  Samples outside the model range fall back to the
+    nearest boundary, matching the old nearest-grid behavior.
+    """
+
+    idx = _normalize_he_i_ratio_id(line_ratio_no=line_ratio_no, ratio=ratio, numerator=numerator, denominator=denominator)
+    obs = np.asarray(observed_ratio, dtype=float)
+    dens = np.asarray(density, dtype=float)
+    obs, dens = np.broadcast_arrays(obs, dens)
+    flat_obs = obs.ravel()
+    flat_dens = dens.ravel()
+    out = np.full(flat_obs.shape, np.nan, dtype=float)
+
+    tmin = float(temperature_min)
+    tmax = float(temperature_max)
+    step = float(temperature_step)
+    if tmax <= tmin or step <= 0.0:
+        raise ValueError("temperature grid is empty.")
+    t4_min = tmin / 1.0e4
+    t4_max = tmax / 1.0e4
+
+    valid = np.isfinite(flat_obs) & (flat_obs > 0.0) & np.isfinite(flat_dens) & (flat_dens > 0.0)
+    indices = np.nonzero(valid)[0]
+    if indices.size == 0:
+        return out.reshape(obs.shape)
+
+    chunk = max(1, int(chunk_size))
+    for start in range(0, indices.size, chunk):
+        sel = indices[start:start + chunk]
+        obs_sel = flat_obs[sel]
+        log_obs = np.log(obs_sel)
+        logk, b, c = _he_i_ratio_coeff_arrays(flat_dens[sel], idx, coeff_set=coeff_set)
+
+        def f(t4):
+            return logk + b * np.log(t4) + c / t4 - log_obs
+
+        flo = f(t4_min)
+        fhi = f(t4_max)
+        inc = fhi > flo
+
+        lo = np.full(sel.size, t4_min, dtype=float)
+        hi = np.full(sel.size, t4_max, dtype=float)
+        bracket = np.isfinite(flo) & np.isfinite(fhi) & (flo * fhi <= 0.0)
+
+        for _ in range(36):
+            mid = 0.5 * (lo + hi)
+            fm = f(mid)
+            move_lo = np.where(inc, fm < 0.0, fm > 0.0)
+            move_lo &= bracket & np.isfinite(fm)
+            lo = np.where(move_lo, mid, lo)
+            hi = np.where((~move_lo) & bracket & np.isfinite(fm), mid, hi)
+
+        temp = 0.5 * (lo + hi) * 1.0e4
+
+        # If the observed ratio is outside the fitted range, choose the nearest
+        # boundary in ratio space, matching the original nearest-grid search.
+        outside = ~bracket
+        if np.any(outside):
+            choose_lo = np.abs(flo[outside]) <= np.abs(fhi[outside])
+            temp[outside] = np.where(choose_lo, tmin, tmax)
+
+        # Snap to the requested grid spacing so deterministic and MC results
+        # remain backward-compatible with the original scalar grid search.
+        temp = tmin + np.round((temp - tmin) / step) * step
+        temp = np.clip(temp, tmin, tmax)
+        out[sel] = temp
+    return out.reshape(obs.shape)
+
 def _calc_he_i_temperature_scalar(
     observed_ratio: float,
     density: float,
@@ -1104,18 +1241,16 @@ def _calc_he_i_temperature_scalar(
     obs = float(observed_ratio)
     if not np.isfinite(obs) or obs <= 0.0:
         return np.nan
-    temps = np.arange(float(temperature_min), float(temperature_max) + 0.5 * float(temperature_step), float(temperature_step), dtype=float)
-    if temps.size == 0:
-        raise ValueError("temperature grid is empty.")
-    model = np.array([
-        he_i_temperature_ratio(t, density, line_ratio_no=idx, coeff_set=coeff_set) for t in temps
-    ], dtype=float)
-    chi = ((obs - model) ** 2) / np.maximum(model * model, 1.0e-300)
-    ok = np.isfinite(chi)
-    if not np.any(ok):
-        return np.nan
-    ii = int(np.nanargmin(np.where(ok, chi, np.nan)))
-    return float(temps[ii])
+    vals = _he_i_temperature_from_ratio_vectorized(
+        np.asarray([obs], dtype=float),
+        np.asarray([density], dtype=float),
+        line_ratio_no=idx,
+        coeff_set=coeff_set,
+        temperature_min=temperature_min,
+        temperature_max=temperature_max,
+        temperature_step=temperature_step,
+    )
+    return float(np.asarray(vals, dtype=float).ravel()[0])
 
 
 def calc_he_i_temperature(
@@ -1221,18 +1356,15 @@ def calc_he_i_temperature(
         clip_positive=True,
         sample_distribution=sample_distribution,
     )
-    samples = np.array([
-        _calc_he_i_temperature_scalar(
-            r,
-            d,
-            line_ratio_no=idx,
-            coeff_set=coeff_set,
-            temperature_min=temperature_min,
-            temperature_max=temperature_max,
-            temperature_step=temperature_step,
-        )
-        for r, d in zip(np.asarray(ratio_samples, dtype=float), np.asarray(dens_samples, dtype=float))
-    ], dtype=float)
+    samples = np.asarray(_he_i_temperature_from_ratio_vectorized(
+        np.asarray(ratio_samples, dtype=float),
+        np.asarray(dens_samples, dtype=float),
+        line_ratio_no=idx,
+        coeff_set=coeff_set,
+        temperature_min=temperature_min,
+        temperature_max=temperature_max,
+        temperature_step=temperature_step,
+    ), dtype=float)
     if not keep_samples:
         result = _summarize_samples(samples, unit="K", ratio=float(nominal_ratio), ratio_samples=None, info={"line_ratio_no": idx, "ratio": f"{num_w:.0f}/{den_w:.0f}", "coeff_set": coeff_set}, ci=ci)
         result.samples = None

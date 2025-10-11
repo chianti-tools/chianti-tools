@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.51 — 2025-10-10
+
+- Accelerated `ct.calc_he_i_temperature(..., error_method="mc")` by replacing the per-sample Python inversion loop with a vectorized NumPy temperature-grid inversion.
+- Kept the same proEQUIB-style nearest-grid solution and supported He I ratios, while making the MC example substantially faster for `nsample=10000`.
+- Updated documentation to note that He I temperature MC uses vectorized NumPy and does not require C++/Fortran CEL backends.
+
+
 ## v0.2.50 - Pure-Python install opt-out for compiled CEL backends — 2025-10-09
 
 - Added the documented `CHIANTI_TOOLS_SKIP_CEL_BACKEND=1` environment variable for source installs that intentionally skip the compiled C++/Fortran CEL backends.
