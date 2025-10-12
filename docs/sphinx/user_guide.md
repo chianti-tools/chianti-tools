@@ -552,7 +552,7 @@ Te_he = ct.calc_he_i_temperature(
 )
 ```
 
-This is a recombination-line fitted-ratio calculation and does not use the C++/Fortran CEL population backends.  The default coefficient branch is the one used by the proEQUIB-style IDL helper; `coeff_set="benjamin"` selects the alternate Benjamin coefficient block retained there.
+This is a recombination-line fitted-ratio calculation and does not use the C++/Fortran CEL population backends.  The default coefficient branch is the one used by the proEQUIB-style IDL helper.  The `coeff_set="benjamin"` option follows the Benjamin et al. (1999, ApJ, 514, 307) analytic He I emissivity approach with Zhang et al. (2005, MNRAS, 358, 457) fitting-parameter style; the low-temperature extension is based on the Smits (1996, MNRAS, 278, 683) He I recombination model.
 
 ### 3.9 Density diagnostics
 
@@ -733,6 +733,31 @@ python examples/diagnostic_grid_plot.py
 The script writes `diagnostic_grid_plot.png` and `diagnostic_grid_overlay.png`.
 
 ## 4. Recombination Lines: RLs
+
+
+### 4.0 RL atomic-data source names and references
+
+The `source` keyword selects the recombination-data family used for a line or ion.  The table below summarizes the main source names exposed by `chianti-tools`; the names are intentionally short because they are used directly in calls such as `source="SH95"`, `he_i_source="PFSD13"`, or `o_ii_source="SSB17"`.
+
+| Ion / lines | `chianti-tools` source | Main reference(s) | Notes |
+|---|---|---|---|
+| H+ / H I | `SH95` | Storey & Hummer (1995, MNRAS, 272, 41S) | Default H I Case-B source; Case A is also available when present. |
+| H+ / H I | `PPB91` | Pequignot, Petitjean & Boisson (1991, A&A, 251, 680) | Optional legacy/collection-style source. |
+| He+ / He I | `PFSD13` | Porter, Ferland, Storey & Detisch (2013, MNRAS, 433, L89) | Default He I source when available. |
+| He+ / He I | `PFSD12` | Porter, Ferland, Storey & Detisch (2012, MNRAS, 425, L28) | Alternative He I source. |
+| He+ / He I | `S96` | Smits (1996, MNRAS, 278, 683) | Legacy He I recombination data. |
+| He+ / He I | `PPB91` | Pequignot, Petitjean & Boisson (1991, A&A, 251, 680) | Optional legacy source. |
+| He++ / He II | `SH95` | Storey & Hummer (1995, MNRAS, 272, 41S) | Default hydrogenic He II source. |
+| He++ / He II | `PPB91` | Pequignot, Petitjean & Boisson (1991, A&A, 251, 680) | Optional explicitly tabulated He II lines. |
+| C++ / C II | `collection` | Davey, Storey & Kisielius (2000, A&AS, 142, 85); collection tables | AtomNeb/pyEQUIB-style collection source. |
+| C3+ / C III | `PPB91` | Pequignot, Petitjean & Boisson (1991, A&A, 251, 680) | Default simple C III source used by the examples. |
+| N2+ / N II | `FSL13` | Fang, Storey & Liu (2011, A&A, 530, A18) | Default modern N II optical recombination source. |
+| N2+ / N II | `collection` | Pequignot, Petitjean & Boisson (1991, A&A, 251, 680); collection tables | Legacy collection-style N II source. |
+| N3+ / N III | `PPB91` | Pequignot, Petitjean & Boisson (1991, A&A, 251, 680) | Default simple N III source used by the examples. |
+| O++ / O II | `SSB17` | Storey, Sochi & Bastin (2017, MNRAS, 470, 379) | Default modern O II source; uses the compact Case-B optical cache when available. |
+| O++ / O II | `SSB17_full` | Storey, Sochi & Bastin (2017, MNRAS, 470, 379) | Forces the full CDS `OIIlines_ABC` table. |
+| O++ / O II | `collection` | Storey (1994, A&A, 282, 999); Liu et al. (1995, MNRAS, 272, 369); collection tables | Legacy collection-style O II source. |
+| Ne++ / Ne II | `collection` | Kisielius et al. (1998, A&AS, 133, 257); Storey (unpublished); collection tables | Collection-style Ne II source. |
 
 ### 4.1 H I recombination lines
 

@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v0.2.53 — 2025-10-12
+
+- Added short literature notes for the He I recombination-temperature diagnostic.
+  The diagnostics documentation and inline comments now mention Benjamin et al.
+  (1999), Zhang et al. (2005), and Smits (1996) for the Benjamin/Zhang-style
+  fitted He I ratio method.
+- Added a recombination-line source/reference table to the Markdown, Sphinx,
+  and LaTeX user guides so users can see how source names such as `SH95`,
+  `PFSD13`, `FSL13`, `SSB17`, `PPB91`, and `collection` map to atomic data
+  references.
+
+
 ## v0.2.52 — 2025-10-11
 
 - Added `examples/pb6_mcmc_he_i_temperature.py`, a PB 6 He I recombination-temperature Monte Carlo benchmark analogous to `pb6_mcmc_physical_conditions.py`.

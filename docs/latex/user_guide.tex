@@ -107,7 +107,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.2.50}
+\date{v0.2.53}
 
 \begin{document}
 \maketitle
@@ -753,7 +753,7 @@ Te_he = ct.calc_he_i_temperature(
 )
 \end{lstlisting}
 
-This is a recombination-line fitted-ratio calculation and does not use the C++/Fortran CEL population backends.  The default coefficient branch is the one used by the proEQUIB-style IDL helper; \texttt{coeff\_set="benjamin"} selects the alternate Benjamin coefficient block retained there.
+This is a recombination-line fitted-ratio calculation and does not use the C++/Fortran CEL population backends.  The default coefficient branch is the one used by the proEQUIB-style IDL helper.  The \texttt{coeff\_set="benjamin"} option follows the Benjamin et al. (1999, ApJ, 514, 307) analytic He I emissivity approach with Zhang et al. (2005, MNRAS, 358, 457) fitting-parameter style; the low-temperature extension is based on the Smits (1996, MNRAS, 278, 683) He I recombination model.
 
 For real-data validation, \texttt{examples/pb6\_mcmc\_he\_i\_temperature.py} reads He I 4471, 5876, and 6678 intensities from Danehkar (2021) \texttt{table4.dat}, propagates line-flux and density uncertainties, and compares the 5876/4471, 6678/4471, and mean He I temperatures with \texttt{table7.dat}. The required tables can be downloaded from \texttt{https://doi.org/10.26093/cds/vizier.22570058} or \texttt{https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58}.
 
@@ -957,6 +957,38 @@ The script writes \texttt{diagnostic\_grid\_plot.png}
 and \texttt{diagnostic\_grid\_overlay.png}.
 
 \section{Recombination Lines: RLs}\label{recombination-lines-rls}
+
+
+\subsection{RL atomic-data source names and references}\label{rl-atomic-data-source-names-and-references}
+
+The \texttt{source} keyword selects the recombination-data family used for a line or ion.  The table below summarizes the main source names exposed by \texttt{chianti-tools}; the names are used directly in calls such as \texttt{source="SH95"}, \texttt{he\_i\_source="PFSD13"}, or \texttt{o\_ii\_source="SSB17"}.
+
+{\small
+\begin{longtable}{@{}p{0.15\linewidth}p{0.15\linewidth}p{0.43\linewidth}p{0.20\linewidth}@{}}
+\toprule
+Ion / lines & Source & Main reference(s) & Notes \\
+\midrule
+\endhead
+H+ / H I & \texttt{SH95} & Storey \& Hummer (1995, MNRAS, 272, 41S) & Default H I Case-B source; Case A is also available when present. \\
+H+ / H I & \texttt{PPB91} & Pequignot, Petitjean \& Boisson (1991, A\&A, 251, 680) & Optional legacy/collection-style source. \\
+He+ / He I & \texttt{PFSD13} & Porter, Ferland, Storey \& Detisch (2013, MNRAS, 433, L89) & Default He I source when available. \\
+He+ / He I & \texttt{PFSD12} & Porter, Ferland, Storey \& Detisch (2012, MNRAS, 425, L28) & Alternative He I source. \\
+He+ / He I & \texttt{S96} & Smits (1996, MNRAS, 278, 683) & Legacy He I recombination data. \\
+He+ / He I & \texttt{PPB91} & Pequignot, Petitjean \& Boisson (1991, A\&A, 251, 680) & Optional legacy source. \\
+He++ / He II & \texttt{SH95} & Storey \& Hummer (1995, MNRAS, 272, 41S) & Default hydrogenic He II source. \\
+He++ / He II & \texttt{PPB91} & Pequignot, Petitjean \& Boisson (1991, A\&A, 251, 680) & Optional explicitly tabulated He II lines. \\
+C++ / C II & \texttt{collection} & Davey, Storey \& Kisielius (2000, A\&AS, 142, 85); collection tables & AtomNeb/pyEQUIB-style collection source. \\
+C3+ / C III & \texttt{PPB91} & Pequignot, Petitjean \& Boisson (1991, A\&A, 251, 680) & Default simple C III source used by the examples. \\
+N2+ / N II & \texttt{FSL13} & Fang, Storey \& Liu (2011, A\&A, 530, A18) & Default modern N II optical recombination source. \\
+N2+ / N II & \texttt{collection} & Pequignot, Petitjean \& Boisson (1991, A\&A, 251, 680); collection tables & Legacy collection-style N II source. \\
+N3+ / N III & \texttt{PPB91} & Pequignot, Petitjean \& Boisson (1991, A\&A, 251, 680) & Default simple N III source used by the examples. \\
+O++ / O II & \texttt{SSB17} & Storey, Sochi \& Bastin (2017, MNRAS, 470, 379) & Default modern O II source; uses the compact Case-B optical cache when available. \\
+O++ / O II & \texttt{SSB17\_full} & Storey, Sochi \& Bastin (2017, MNRAS, 470, 379) & Forces the full CDS \texttt{OIIlines\_ABC} table. \\
+O++ / O II & \texttt{collection} & Storey (1994, A\&A, 282, 999); Liu et al. (1995, MNRAS, 272, 369); collection tables & Legacy collection-style O II source. \\
+Ne++ / Ne II & \texttt{collection} & Kisielius et al. (1998, A\&AS, 133, 257); Storey (unpublished); collection tables & Collection-style Ne II source. \\
+\bottomrule
+\end{longtable}
+}
 
 \subsection{H I recombination
 lines}\label{h-i-recombination-lines}

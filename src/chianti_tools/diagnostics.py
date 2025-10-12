@@ -952,6 +952,12 @@ def _solve_cross_temden_mc_compiled(
 
 # -----------------------------------------------------------------------------
 # He I recombination-line temperature diagnostics
+#
+# The fitted-ratio approach follows the Benjamin et al. (1999, ApJ, 514, 307)
+# analytic He I emissivity formalism as used with the Zhang et al. (2005,
+# MNRAS, 358, 457) fitting parameters.  Zhang et al. extended the diagnostic
+# to lower temperatures using the Smits (1996, MNRAS, 278, 683) He I
+# recombination model together with metastable-level collisional rates.
 
 _HE_I_TEMP_RATIO_IDS = {
     1: (5876.0, 4471.0),
@@ -1075,7 +1081,10 @@ def he_i_temperature_ratio(
     Supported ratios are 5876/4471, 6678/4471, 6678/5876, 7281/4471,
     7281/5876, and 7281/6678.  The default coefficients follow the non-public
     proEQUIB branch used in the PB 6 workflow; ``coeff_set='benjamin'`` uses the
-    older Benjamin-style coefficient block retained in that IDL routine.
+    Benjamin et al. (1999, ApJ, 514, 307) analytic He I emissivity formalism
+    with the Zhang et al. (2005, MNRAS, 358, 457) fitting-parameter style.
+    The low-temperature applicability follows the Smits (1996, MNRAS, 278,
+    683) He I recombination model used by Zhang et al.
     """
 
     idx = _normalize_he_i_ratio_id(line_ratio_no=line_ratio_no, ratio=ratio, numerator=numerator, denominator=denominator)
@@ -1290,7 +1299,10 @@ def calc_he_i_temperature(
         6678/5876, 7281/4471, 7281/5876, and 7281/6678.
     coeff_set:
         ``'porter'`` uses the default proEQUIB coefficient branch; ``'benjamin'``
-        uses the alternate Benjamin coefficient block from the IDL helper.
+        selects the Benjamin et al. (1999, ApJ, 514, 307) / Zhang et al.
+        (2005, MNRAS, 358, 457) fitted-ratio branch.  The Zhang et al.
+        extension uses the Smits (1996, MNRAS, 278, 683) He I recombination
+        model for low-temperature applicability.
 
     Returns
     -------
