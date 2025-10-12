@@ -315,3 +315,9 @@ Note: the ORL Monte Carlo example checks cached and direct scalar abundance path
 ```bash
 python examples/he_i_temperature_diagnostic.py --ratio 5876/4471 --nsample 10000 --sample-distribution uniform --ci 90
 ```
+
+`pb6_mcmc_he_i_temperature.py` benchmarks the PB 6 He I recombination-temperature diagnostics against Danehkar (2021) `table7.dat`. It reads He I 4471, 5876, and 6678 dereddened intensities from `table4.dat`, propagates line-flux and density uncertainties, and compares the 5876/4471, 6678/4471, and mean He I temperatures with the published values. The data files can be downloaded from `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
+
+```bash
+python examples/pb6_mcmc_he_i_temperature.py table4.dat table7.dat --nsample 10000 --sample-distribution uniform --ci 90
+```

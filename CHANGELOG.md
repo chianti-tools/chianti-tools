@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.52 — 2025-10-11
+
+- Added `examples/pb6_mcmc_he_i_temperature.py`, a PB 6 He I recombination-temperature Monte Carlo benchmark analogous to `pb6_mcmc_physical_conditions.py`.
+- The example reads He I dereddened line intensities from `table4.dat`, propagates line-flux and density uncertainties with `ct.calc_he_i_temperature(...)`, and compares the 5876/4471, 6678/4471, and mean He I temperatures against `table7.dat`.
+- Documented the CDS/VizieR download links and noted that the He I diagnostic is a vectorized NumPy/proEQUIB-style fitted-ratio calculation, not a CEL C++/Fortran solver.
+
+
 ## v0.2.51 — 2025-10-10
 
 - Accelerated `ct.calc_he_i_temperature(..., error_method="mc")` by replacing the per-sample Python inversion loop with a vectorized NumPy temperature-grid inversion.

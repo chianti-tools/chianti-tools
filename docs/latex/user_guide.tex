@@ -755,6 +755,13 @@ Te_he = ct.calc_he_i_temperature(
 
 This is a recombination-line fitted-ratio calculation and does not use the C++/Fortran CEL population backends.  The default coefficient branch is the one used by the proEQUIB-style IDL helper; \texttt{coeff\_set="benjamin"} selects the alternate Benjamin coefficient block retained there.
 
+For real-data validation, \texttt{examples/pb6\_mcmc\_he\_i\_temperature.py} reads He I 4471, 5876, and 6678 intensities from Danehkar (2021) \texttt{table4.dat}, propagates line-flux and density uncertainties, and compares the 5876/4471, 6678/4471, and mean He I temperatures with \texttt{table7.dat}. The required tables can be downloaded from \texttt{https://doi.org/10.26093/cds/vizier.22570058} or \texttt{https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58}.
+
+\begin{lstlisting}[language=bash]
+python examples/pb6_mcmc_he_i_temperature.py table4.dat table7.dat \
+    --nsample 10000 --sample-distribution uniform --ci 90
+\end{lstlisting}
+
 \subsection{Density diagnostics}\label{density-diagnostics}
 
 Density diagnostics solve for \texttt{ne} at a fixed
