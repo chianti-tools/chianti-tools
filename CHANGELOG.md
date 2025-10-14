@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## v0.2.54 — 2025-10-13
+
+- Added multi-Balmer extinction workflow in `chianti_tools.ext`:
+  `h_i_balmer_emissivity`, `h_i_balmer_intrinsic_ratio`, and
+  `c_hbeta_from_balmer_multi`.
+- The multi-line `c(Hbeta)` estimator uses H I Case-B Storey & Hummer
+  (1995) predictions from `rc_data`, the default Seaton/Howarth Galactic
+  reddening law (`GAL`), intrinsic-intensity weighting, and MC propagation
+  of Balmer-line flux errors.
+- Added `examples/ic4997_mcmc_balmer_extinction.py`, benchmarking the
+  IC 4997 Table A1 Balmer fluxes against the published Table 3 extinctions
+  from Danehkar & Parthasarathy (2022).
+
+
 ## v0.2.53 — 2025-10-12
 
 - Added short literature notes for the He I recombination-temperature diagnostic.

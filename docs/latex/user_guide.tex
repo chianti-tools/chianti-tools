@@ -1549,16 +1549,19 @@ c_balmer = ext.c_hbeta_from_balmer(
 \end{lstlisting}
 
 The intrinsic Balmer decrement can also be computed from SH95 H I
-emissivities instead of assuming a fixed value:
+Case-B emissivities instead of assuming a fixed value:
 
 \begin{lstlisting}[language=Python]
+from chianti_tools import ext, rc
+
 T_e = 10000.0
 n_e = 1000.0
 observed_ha_hb = 4.0
 
-j_halpha = rc.calc_emiss_h_i_rl(T_e, n_e, wavelength=6562.77)
-j_hbeta = rc.calc_emiss_h_i_rl(T_e, n_e, wavelength=4861.33)
-intrinsic_ha_hb = j_halpha / j_hbeta
+h_i = rc.read_h_i_aeff(case="b", atomneb_compatible=True)
+intrinsic_ha_hb = ext.h_i_balmer_intrinsic_ratio(
+    3, T_e, n_e, h_i_aeff_data=h_i
+)
 
 c_hbeta = ext.c_hbeta_from_balmer(
     observed_ratio=observed_ha_hb,
@@ -1567,6 +1570,41 @@ c_hbeta = ext.c_hbeta_from_balmer(
     wavelength_den=4861.33,
 )
 \end{lstlisting}
+
+For high-quality spectra it is better to estimate \texttt{c(H$\beta$)} from
+several Balmer lines. The multi-line helper uses Storey \& Hummer (1995)
+H I Case-B predictions, the selected reddening law, weights proportional to
+the predicted intrinsic line strengths, and optional MC propagation of flux
+errors:
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import ext, rc
+
+h_i = rc.read_h_i_aeff(case="b", atomneb_compatible=True)
+lines = [
+    {"label": "B5", "wavelength": 4340.47, "observed": 39.02, "err": 1.5, "err_is_percent": True},
+    {"label": "B6", "wavelength": 4101.74, "observed": 20.35, "err": 1.0, "err_is_percent": True},
+    {"label": "B7", "wavelength": 3970.07, "observed": 12.54, "err": 0.7, "err_is_percent": True},
+]
+
+chb = ext.c_hbeta_from_balmer_multi(
+    lines,
+    temperature=17990.0,
+    density=30400.0,
+    h_i_aeff_data=h_i,
+    law="GAL",
+    error_method="mc",
+    nsample=10000,
+    ci=90,
+)
+print(chb.value, chb.err_minus, chb.err_plus)
+\end{lstlisting}
+
+The example \texttt{examples/ic4997\_mcmc\_balmer\_extinction.py}
+benchmarks this workflow against the IC 4997 Table 3 extinction values of
+Danehkar \& Parthasarathy (2022, MNRAS, 514, 1217). The example data are
+available from \texttt{https://doi.org/10.26093/cds/vizier.75141217} and
+\texttt{https://cdsarc.cds.unistra.fr/viz-bin/cat/J/MNRAS/514/1217}.
 
 \subsection{c(H$\beta$) from radio--H$\beta$}\label{chux3b2-from-radiohux3b2}
 
@@ -2558,7 +2596,7 @@ The example \texttt{examples/benchmark\_abundance\_solvers.py} compares scalar C
 
 
 \subsection{v0.2.25 abundance Monte Carlo optimization}
-The abundance Monte Carlo benchmark keeps samples by default so that the NumPy, C++, Fortran, C++ fast, and Fortran fast paths can be compared using both summary values and sample arrays.  Use 	exttt{--summary-only} with 	exttt{examples/benchmark\_abundance\_monte\_carlo\_solvers.py} to test the production path where abundance samples are not returned.  In v0.2.25/v0.2.26, the compiled fast abundance Monte Carlo loops precompute collision-transition metadata, logarithmic temperature-grid information, and line-emissivity coefficients outside the sample loop, then reuse dense population-solver work arrays inside the loop.  The 	exttt{--summary-only} mode tests the no-sample-return path; timings can remain similar to the default keep-samples mode because the per-sample level-population solve dominates.
+The abundance Monte Carlo benchmark keeps samples by default so that the NumPy, C++, Fortran, C++ fast, and Fortran fast paths can be compared using both summary values and sample arrays.  Use \texttt{--summary-only} with \texttt{examples/benchmark\_abundance\_monte\_carlo\_solvers.py} to test the production path where abundance samples are not returned.  In v0.2.25/v0.2.26, the compiled fast abundance Monte Carlo loops precompute collision-transition metadata, logarithmic temperature-grid information, and line-emissivity coefficients outside the sample loop, then reuse dense population-solver work arrays inside the loop.  The \texttt{--summary-only} mode tests the no-sample-return path; timings can remain similar to the default keep-samples mode because the per-sample level-population solve dominates.
 
 \end{document}
 
@@ -2569,7 +2607,7 @@ A second timing example exercises the same abundance calculation in Monte Carlo 
 python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
 \end{verbatim}
 
-This example calls 	exttt{ct.calc\_abundance(..., error\_method="mc")} with 	exttt{pop\_solver="numpy"}, 	exttt{"cpp"}, 	exttt{"f90"}, 	exttt{"cpp\_fast"}, and 	exttt{"f90\_fast"}. The abundance API does not use 	exttt{diag\_solver}; 	exttt{diag\_solver} is reserved for diagnostic inversions such as 	exttt{calc\_temperature}, 	exttt{calc\_density}, and 	exttt{calc\_cross\_temden}. For abundance work, 	exttt{pop\_solver="cpp"} and 	exttt{pop\_solver="f90"} select the scalar compiled abundance backends. 	exttt{pop\_solver="cpp\_fast"} and 	exttt{pop\_solver="f90\_fast"} select the dedicated compiled abundance-Monte-Carlo loop backends 	exttt{ct\_solve\_abundance\_mc} and 	exttt{ct\_f90\_solve\_abundance\_mc}.
+This example calls \texttt{ct.calc\_abundance(..., error\_method="mc")} with \texttt{pop\_solver="numpy"}, \texttt{"cpp"}, \texttt{"f90"}, \texttt{"cpp\_fast"}, and \texttt{"f90\_fast"}. The abundance API does not use \texttt{diag\_solver}; \texttt{diag\_solver} is reserved for diagnostic inversions such as \texttt{calc\_temperature}, \texttt{calc\_density}, and \texttt{calc\_cross\_temden}. For abundance work, \texttt{pop\_solver="cpp"} and \texttt{pop\_solver="f90"} select the scalar compiled abundance backends. \texttt{pop\_solver="cpp\_fast"} and \texttt{pop\_solver="f90\_fast"} select the dedicated compiled abundance-Monte-Carlo loop backends \texttt{ct\_solve\_abundance\_mc} and \texttt{ct\_f90\_solve\_abundance\_mc}.
 
 The ORL Monte Carlo example preloads H I and source-specific ORL recombination data once before the sample loops, so it avoids repeated rc\_data file reads for every Monte Carlo draw.
 

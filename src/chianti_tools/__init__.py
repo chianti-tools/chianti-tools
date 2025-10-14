@@ -72,10 +72,10 @@ from .icf import (
     calc_ne_over_o,
     calc_c_over_o,
 )
-from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_jbk, redlaw_fm, redlaw_smc, redlaw_lmc, list_ext_laws, deredden_flux, deredden_relflux
+from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_jbk, redlaw_fm, redlaw_smc, redlaw_lmc, list_ext_laws, deredden_flux, deredden_relflux, h_i_balmer_emissivity, h_i_balmer_intrinsic_ratio, c_hbeta_from_balmer_multi
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
-__version__ = "0.2.53"
+__version__ = "0.2.54"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
@@ -246,6 +246,9 @@ __all__ = [
     "list_ext_laws",
     "deredden_flux",
     "deredden_relflux",
+    "h_i_balmer_emissivity",
+    "h_i_balmer_intrinsic_ratio",
+    "c_hbeta_from_balmer_multi",
     "LineTable",
     "read_line_table",
     "read_cds_line_table",

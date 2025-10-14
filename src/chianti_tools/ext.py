@@ -20,6 +20,9 @@ workflows.  Use ``redlaw_x`` when the desired quantity is explicitly
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Any, Mapping, Sequence
+
 import numpy as np
 
 __all__ = [
@@ -38,6 +41,10 @@ __all__ = [
     "apply_extinction_correction",
     "deredden_intensity",
     "c_hbeta_from_balmer",
+    "ExtinctionResult",
+    "h_i_balmer_emissivity",
+    "h_i_balmer_intrinsic_ratio",
+    "c_hbeta_from_balmer_multi",
     "c_hbeta_from_radio_hbeta",
     "c_hbeta_from_radio",
     "ebv_from_c_hbeta",
@@ -700,6 +707,331 @@ def deredden_intensity(
         fmlaw=fmlaw,
     )
 
+
+
+@dataclass
+class ExtinctionResult:
+    """Monte Carlo/summary result for a Balmer extinction calculation."""
+
+    value: float
+    err_minus: float | None = None
+    err_plus: float | None = None
+    samples: np.ndarray | None = None
+    unit: str | None = None
+    lines: list[dict[str, Any]] | None = None
+    weights: np.ndarray | None = None
+    individual: np.ndarray | None = None
+    intrinsic: np.ndarray | None = None
+    observed: np.ndarray | None = None
+    wavelengths: np.ndarray | None = None
+    formula: str | None = None
+    note: str | None = None
+
+
+def _balmer_upper_from_label(label: str | int | float) -> int:
+    """Return upper Balmer level n from labels such as ``B5``, ``H5`` or 4340."""
+
+    if isinstance(label, (int, np.integer)):
+        return int(label)
+    if isinstance(label, float):
+        # laboratory wavelength fallback for common Balmer lines used in the
+        # multi-Balmer extinction examples.
+        wave = float(label)
+        known = {
+            6562.79: 3,
+            4861.33: 4,
+            4340.47: 5,
+            4101.74: 6,
+            3970.07: 7,
+            3889.05: 8,
+            3835.39: 9,
+            3797.90: 10,
+            3770.63: 11,
+            3750.15: 12,
+            3734.37: 13,
+            3711.97: 15,
+            3697.15: 17,
+        }
+        return known[min(known, key=lambda w: abs(w - wave))]
+    text = str(label).strip().upper().replace(" ", "")
+    if text.startswith("BALMER"):
+        text = text.replace("BALMER", "B")
+    if text.startswith("B") and text[1:].isdigit():
+        return int(text[1:])
+    if text.startswith("H") and text[1:].isdigit():
+        return int(text[1:])
+    try:
+        return _balmer_upper_from_label(float(text))
+    except Exception as exc:
+        raise ValueError(f"Could not infer Balmer upper level from {label!r}") from exc
+
+
+def _h_i_sh95_raw_column_for_balmer(n_upper: int) -> int:
+    """Return SH95 raw-column index for the Balmer transition n->2.
+
+    Storey & Hummer (1995) H I files in the AtomNeb/pyEQUIB layout have
+    density and temperature in raw columns 0 and 1, followed by a triangular
+    list of effective recombination coefficients.  For the Balmer series this
+    gives raw column ``303 - n(n-1)/2``; e.g. Hbeta (4->2) is raw column 297.
+    """
+
+    n = int(n_upper)
+    if n < 3:
+        raise ValueError("Balmer lines require n_upper >= 3")
+    return 303 - n * (n - 1) // 2
+
+
+def _interp_h_i_sh95_column(h_i_aeff_data: Any, temperature: float, density: float, column: int) -> float:
+    """Interpolate one raw SH95 H I effective-coefficient column."""
+
+    if h_i_aeff_data is None:
+        from . import rc
+
+        h_i_aeff_data = rc.read_h_i_aeff(atomneb_compatible=True)
+    if isinstance(h_i_aeff_data, dict):
+        arr = np.asarray(h_i_aeff_data.get("aeff", []), dtype=float)
+        temps = np.asarray(h_i_aeff_data.get("temperature", []), dtype=float)
+        dens = np.asarray(h_i_aeff_data.get("density", []), dtype=float)
+        atomneb_compatible = bool(h_i_aeff_data.get("atomneb_compatible", False))
+    else:
+        arr = np.asarray(h_i_aeff_data, dtype=float)
+        dens = arr[:, 0] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
+        temps = arr[:, 1] if arr.ndim == 2 and arr.shape[1] >= 2 else np.array([])
+        atomneb_compatible = arr.ndim == 2 and arr.shape[1] >= 302
+
+    if arr.ndim != 2 or arr.size == 0:
+        return np.nan
+    # Non-AtomNeb-compatible SH95 arrays returned by read_h_i_aeff() omit the
+    # first two raw columns, so convert raw column -> compact column.
+    col = int(column if atomneb_compatible or arr.shape[1] >= 302 else column - 2)
+    if col < 0 or col >= arr.shape[1]:
+        return np.nan
+
+    vals = arr[:, col]
+    if temps.size != arr.shape[0] or dens.size != arr.shape[0]:
+        if arr.shape[1] >= 302:
+            dens = arr[:, 0]
+            temps = arr[:, 1]
+        else:
+            return np.nan
+
+    T0 = max(float(temperature), 1.0e-300)
+    ne0 = max(float(density), 1.0e-300)
+    dens_arr = np.asarray(dens, dtype=float)
+    finite_dens = dens_arr[np.isfinite(dens_arr)]
+    if finite_dens.size == 0:
+        return np.nan
+    # SH95 H I density coordinate is often stored directly in cm^-3, while
+    # some compact test arrays may store log10(ne).  Use the same convention as
+    # diagnostics.hbeta_emissivity_from_sh95.
+    use_log_density_grid = np.nanmax(finite_dens) <= 20.0 and np.nanmin(finite_dens) >= -5.0
+    density_target = np.log10(ne0) if use_log_density_grid else ne0
+    density_coord = dens_arr if use_log_density_grid else np.maximum(dens_arr, 1.0e-300)
+    if not use_log_density_grid:
+        density_target = np.log10(density_target)
+        density_coord = np.log10(density_coord)
+
+    unique_coord = np.unique(density_coord[np.isfinite(density_coord)])
+    if unique_coord.size == 0:
+        return np.nan
+    nearest_coord = unique_coord[np.argmin(np.abs(unique_coord - density_target))]
+    mask = (
+        np.isfinite(temps)
+        & np.isfinite(density_coord)
+        & np.isfinite(vals)
+        & (temps > 0)
+        & (density_coord == nearest_coord)
+        & (vals > 0)
+    )
+    if mask.sum() >= 2:
+        order = np.argsort(temps[mask])
+        return float(np.interp(np.log10(T0), np.log10(temps[mask][order]), vals[mask][order]))
+    if mask.any():
+        return float(vals[mask][0])
+    return np.nan
+
+
+def h_i_balmer_emissivity(
+    n_upper: int | str | float,
+    temperature: float,
+    density: float,
+    *,
+    h_i_aeff_data: Any = None,
+    case: str = "b",
+) -> float:
+    """Return H I Case-B Balmer emissivity from Storey & Hummer (1995).
+
+    ``n_upper`` may be the upper level number (e.g. ``5`` for Hgamma), a
+    Balmer label such as ``"B5"``/``"H5"``, or a common Balmer wavelength.
+    """
+
+    if h_i_aeff_data is None:
+        from . import rc
+
+        h_i_aeff_data = rc.read_h_i_aeff(case=case, atomneb_compatible=True)
+    n = _balmer_upper_from_label(n_upper)
+    return _interp_h_i_sh95_column(h_i_aeff_data, temperature, density, _h_i_sh95_raw_column_for_balmer(n))
+
+
+def h_i_balmer_intrinsic_ratio(
+    n_upper: int | str | float,
+    temperature: float,
+    density: float,
+    *,
+    h_i_aeff_data: Any = None,
+    case: str = "b",
+    denominator: int | str | float = 4,
+) -> float:
+    """Return intrinsic H I Case-B Balmer intensity ratio relative to Hbeta."""
+
+    if h_i_aeff_data is None:
+        from . import rc
+
+        h_i_aeff_data = rc.read_h_i_aeff(case=case, atomneb_compatible=True)
+    j_num = h_i_balmer_emissivity(n_upper, temperature, density, h_i_aeff_data=h_i_aeff_data, case=case)
+    j_den = h_i_balmer_emissivity(denominator, temperature, density, h_i_aeff_data=h_i_aeff_data, case=case)
+    if not np.isfinite(j_num) or not np.isfinite(j_den) or j_den <= 0:
+        return np.nan
+    return float(j_num / j_den)
+
+
+def _sample_normal_or_uniform(value, err, n, rng, distribution):
+    value = float(value)
+    err = float(err or 0.0)
+    if err <= 0 or n <= 0:
+        return np.full(int(n), value, dtype=float)
+    if str(distribution).lower().startswith("uni"):
+        return rng.uniform(value - err, value + err, int(n))
+    return rng.normal(value, err, int(n))
+
+
+def c_hbeta_from_balmer_multi(
+    lines: Sequence[Mapping[str, Any]],
+    temperature: float = 10000.0,
+    density: float = 1000.0,
+    *,
+    h_i_aeff_data: Any = None,
+    case: str = "b",
+    ext_law: str | None = "GAL",
+    law: str | None = None,
+    rv: float | None = None,
+    fmlaw: str | None = None,
+    weight_method: str = "intrinsic",
+    error_method: str | None = None,
+    nsample: int = 1000,
+    sample_distribution: str = "normal",
+    ci: float = 68.0,
+    random_seed: int | None = None,
+    keep_samples: bool = False,
+) -> ExtinctionResult:
+    """Estimate c(Hbeta) from multiple Balmer lines relative to Hbeta.
+
+    Each line entry should provide at least ``wavelength`` and either
+    ``observed`` or ``flux`` (on an Hbeta=100 scale).  Optional ``err`` is a
+    1-sigma uncertainty in the same units.  Intrinsic ratios are computed from
+    H I Case-B Storey & Hummer (1995) effective recombination coefficients.
+    The default ``GAL`` reddening law follows the Seaton (1979) / Howarth
+    (1983) Galactic law used by pyEQUIB-style workflows.  The multi-line mean
+    is weighted by the predicted intrinsic line strength unless explicit
+    ``weight`` values are supplied.
+    """
+
+    if h_i_aeff_data is None:
+        from . import rc
+
+        h_i_aeff_data = rc.read_h_i_aeff(case=case, atomneb_compatible=True)
+    rows: list[dict[str, Any]] = []
+    for item in lines:
+        wave = float(item.get("wavelength", item.get("lambda", item.get("lambdaLab", np.nan))))
+        if not np.isfinite(wave):
+            continue
+        observed = item.get("observed", item.get("flux", item.get("F", item.get("F(lambda)", None))))
+        if observed is None:
+            continue
+        observed = float(observed)
+        if not np.isfinite(observed) or observed <= 0:
+            continue
+        n_upper = item.get("n_upper", item.get("n", item.get("mult", item.get("label", wave))))
+        try:
+            n_upper = _balmer_upper_from_label(n_upper)
+        except Exception:
+            n_upper = _balmer_upper_from_label(wave)
+        if n_upper == 4:
+            continue
+        err = item.get("err", item.get("flux_err", item.get("e_flux", item.get("e_F(lambda)", 0.0))))
+        if err is None:
+            err = 0.0
+        err = float(err)
+        # Percent errors are common in CDS line tables; users can pass either
+        # absolute errors or set err_is_percent=True per row.
+        if bool(item.get("err_is_percent", False)):
+            err = observed * err / 100.0
+        intrinsic = h_i_balmer_intrinsic_ratio(n_upper, temperature, density, h_i_aeff_data=h_i_aeff_data, case=case)
+        f_lambda = float(redlaw(wave, ext_law=ext_law, law=law, rv=rv, fmlaw=fmlaw))
+        if not np.isfinite(intrinsic) or intrinsic <= 0 or not np.isfinite(f_lambda) or f_lambda == 0:
+            continue
+        c_val = c_hbeta_from_balmer(observed / 100.0, intrinsic, wave, 4861.33, ext_law=ext_law, law=law, rv=rv, fmlaw=fmlaw)
+        weight = item.get("weight", None)
+        if weight is None:
+            weight = intrinsic if str(weight_method).lower() != "table" else 1.0
+        rows.append({
+            "wavelength": wave,
+            "n_upper": int(n_upper),
+            "label": item.get("label", f"B{int(n_upper)}"),
+            "observed": observed,
+            "err": err,
+            "intrinsic": float(intrinsic),
+            "weight": float(weight),
+            "c_hbeta": float(c_val),
+        })
+    if not rows:
+        return ExtinctionResult(np.nan, np.nan, np.nan, None, lines=[])
+    c_arr = np.array([r["c_hbeta"] for r in rows], dtype=float)
+    w_arr = np.array([r["weight"] for r in rows], dtype=float)
+    if not np.any(np.isfinite(w_arr) & (w_arr > 0)):
+        w_arr = np.ones_like(c_arr)
+    value = float(np.average(c_arr, weights=w_arr))
+    samples = None
+    err_minus = err_plus = None
+    if error_method is not None and str(error_method).lower() in {"mc", "mcmc", "montecarlo", "monte_carlo"}:
+        rng = np.random.default_rng(random_seed)
+        ns = int(nsample)
+        sample_stack = []
+        for r in rows:
+            obs_s = _sample_normal_or_uniform(r["observed"], r["err"], ns, rng, sample_distribution)
+            obs_s = np.where(obs_s > 0, obs_s, np.nan)
+            c_s = np.log10(float(r["intrinsic"]) / (obs_s / 100.0)) / float(redlaw(r["wavelength"], ext_law=ext_law, law=law, rv=rv, fmlaw=fmlaw))
+            sample_stack.append(c_s)
+        mat = np.vstack(sample_stack)
+        weights = w_arr[:, None]
+        valid = np.isfinite(mat)
+        num = np.nansum(np.where(valid, mat * weights, 0.0), axis=0)
+        den = np.nansum(np.where(valid, weights, 0.0), axis=0)
+        out_samples = num / den
+        finite = out_samples[np.isfinite(out_samples)]
+        if finite.size:
+            lo = (100.0 - float(ci)) / 2.0
+            hi = 100.0 - lo
+            qlo, qmid, qhi = np.percentile(finite, [lo, 50.0, hi])
+            value = float(qmid)
+            err_minus = float(qmid - qlo)
+            err_plus = float(qhi - qmid)
+        samples = out_samples if keep_samples else None
+    return ExtinctionResult(
+        value=value,
+        err_minus=err_minus,
+        err_plus=err_plus,
+        samples=samples,
+        unit=None,
+        lines=rows,
+        weights=w_arr,
+        individual=c_arr,
+        intrinsic=np.array([r["intrinsic"] for r in rows], dtype=float),
+        observed=np.array([r["observed"] for r in rows], dtype=float),
+        wavelengths=np.array([r["wavelength"] for r in rows], dtype=float),
+        formula="weighted multi-Balmer c(Hbeta)",
+        note="Case-B H I Storey & Hummer (1995); Seaton/Howarth GAL law by default",
+    )
 
 def c_hbeta_from_balmer(
     observed_ratio,

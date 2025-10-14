@@ -1243,16 +1243,19 @@ c_balmer = ext.c_hbeta_from_balmer(
 )
 ```
 
-The intrinsic Balmer decrement can also be computed from SH95 H I emissivities instead of assuming a fixed value:
+The intrinsic Balmer decrement can also be computed from SH95 H I Case-B emissivities instead of assuming a fixed value:
 
 ```python
+from chianti_tools import ext, rc
+
 T_e = 10000.0
 n_e = 1000.0
 observed_ha_hb = 4.0
 
-j_halpha = rc.calc_emiss_h_i_rl(T_e, n_e, wavelength=6562.77)
-j_hbeta = rc.calc_emiss_h_i_rl(T_e, n_e, wavelength=4861.33)
-intrinsic_ha_hb = j_halpha / j_hbeta
+h_i = rc.read_h_i_aeff(case="b", atomneb_compatible=True)
+intrinsic_ha_hb = ext.h_i_balmer_intrinsic_ratio(
+    3, T_e, n_e, h_i_aeff_data=h_i
+)
 
 c_hbeta = ext.c_hbeta_from_balmer(
     observed_ratio=observed_ha_hb,
@@ -1261,6 +1264,33 @@ c_hbeta = ext.c_hbeta_from_balmer(
     wavelength_den=4861.33,
 )
 ```
+
+For high-quality spectra it is better to estimate `c(Hbeta)` from several Balmer lines. The multi-line helper uses Storey & Hummer (1995) H I Case-B predictions, the selected reddening law, weights proportional to the predicted intrinsic line strengths, and optional MC propagation of flux errors:
+
+```python
+from chianti_tools import ext, rc
+
+h_i = rc.read_h_i_aeff(case="b", atomneb_compatible=True)
+lines = [
+    {"label": "B5", "wavelength": 4340.47, "observed": 39.02, "err": 1.5, "err_is_percent": True},
+    {"label": "B6", "wavelength": 4101.74, "observed": 20.35, "err": 1.0, "err_is_percent": True},
+    {"label": "B7", "wavelength": 3970.07, "observed": 12.54, "err": 0.7, "err_is_percent": True},
+]
+
+chb = ext.c_hbeta_from_balmer_multi(
+    lines,
+    temperature=17990.0,
+    density=30400.0,
+    h_i_aeff_data=h_i,
+    law="GAL",
+    error_method="mc",
+    nsample=10000,
+    ci=90,
+)
+print(chb.value, chb.err_minus, chb.err_plus)
+```
+
+The example `examples/ic4997_mcmc_balmer_extinction.py` benchmarks this workflow against the IC 4997 Table 3 extinction values of Danehkar & Parthasarathy (2022, MNRAS, 514, 1217). The example data are available from `https://doi.org/10.26093/cds/vizier.75141217` and `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/MNRAS/514/1217`.
 
 ### 6.3 c(Hβ) from radio–Hβ
 
@@ -1728,6 +1758,7 @@ These examples combine reddening corrections with abundance post-processing. Use
 ```bash
 python examples/reddening_extinction.py
 python examples/extinction_law_values.py
+python examples/ic4997_mcmc_balmer_extinction.py tablea1.dat table3.dat --nsample 10000 --ci 90
 python examples/pn_icf_abundance_workflow.py
 ```
 

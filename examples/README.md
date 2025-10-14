@@ -89,10 +89,11 @@ For deterministic single diagnostics, `diag_solver="equib"` is usually sufficien
 ```bash
 python examples/reddening_extinction.py
 python examples/extinction_law_values.py
+python examples/ic4997_mcmc_balmer_extinction.py tablea1.dat table3.dat --nsample 10000 --ci 90
 python examples/pn_icf_abundance_workflow.py
 ```
 
-`reddening_extinction.py` shows Balmer-decrement extinction, radio--Hβ extinction, relative line-intensity dereddening, absolute-flux dereddening, the `law=` alias for `ext.redlaw(...)`, and SH95 H I emissivity-based Balmer ratios. `extinction_law_values.py` prints numerical `f(lambda)` and `X(lambda)` values for common nebular wavelengths and selected extinction laws.
+`reddening_extinction.py` shows Balmer-decrement extinction, radio--Hβ extinction, relative line-intensity dereddening, absolute-flux dereddening, the `law=` alias for `ext.redlaw(...)`, and SH95 H I emissivity-based Balmer ratios. `ic4997_mcmc_balmer_extinction.py` benchmarks the multi-Balmer `c(Hbeta)` workflow against the IC 4997 table3.dat extinctions of Danehkar & Parthasarathy (2022, MNRAS, 514, 1217), using tablea1.dat observed Balmer fluxes and SH95 H I Case-B predictions. Download the data from `https://doi.org/10.26093/cds/vizier.75141217` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/MNRAS/514/1217`. `extinction_law_values.py` prints numerical `f(lambda)` and `X(lambda)` values for common nebular wavelengths and selected extinction laws.
 
 `pn_icf_abundance_workflow.py` starts from example ionic abundances and applies the classical ICF helpers in `chianti_tools.icf`, including total He, O, N, Ne, S, Ar, Cl, and C abundances plus ADF helpers.
 
