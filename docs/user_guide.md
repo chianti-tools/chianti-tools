@@ -72,7 +72,7 @@ $env:CHIANTI_TOOLS_SKIP_CEL_BACKEND = "1"
 pip install --no-binary chianti-tools chianti-tools
 ```
 
-```cmd
+```batch
 REM Command Prompt
 set CHIANTI_TOOLS_SKIP_CEL_BACKEND=1
 pip install --no-binary chianti-tools chianti-tools
@@ -306,11 +306,9 @@ The printed ionic summary is generated from the tagged LaTeX listing by `docs/ge
 ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
 ```
 
-```text
-Temperature =   10000.0 K
-Density =    1000.0 cm-3
-...
-H-beta emissivity: 1.237E-25 N(H+) Ne  [erg/s]
+```{literalinclude} generated/print_ionic_oiii.txt
+:language: text
+:caption: Generated output from `ct.print_ionic` for O III.
 ```
 
 ### 3.3 CEL emissivities
@@ -361,7 +359,17 @@ These helpers translate user-facing wavelengths and wavelength-ratio expressions
 ct.match_wavelength("o_iii", 5007, level_num=5)
 ct.match_wavelengths("s_ii", "6731+6716", level_num=5)
 ct.match_wave_ratio("o_iii", "4363/(5007+4959)", level_num=5)
+```
+
+The printable transition report is generated from the tagged LaTeX listing by `docs/generate_doc_outputs.py`:
+
+```python
 ct.print_transition("o_iii", "5007+4959", level_num=5)
+```
+
+```{literalinclude} generated/print_transition_oiii_5007_4959.txt
+:language: text
+:caption: Generated transition report for the [O III] 5007+4959 selection.
 ```
 
 For wavelength-based calculations, `return_info=True` returns both the value and
@@ -379,7 +387,17 @@ is a convenience catalog rather than a replacement for the CHIANTI atomic data.
 ct.list_lines("o_iii")             # all built-in O III CEL entries
 ct.get_line("o_iii", 5007)        # closest built-in entry near 5007 A
 ct.get_line_label("o_iii", 5007)  # e.g. a familiar O III 5007 label
+```
+
+The printable line-list report is generated from the tagged LaTeX listing by `docs/generate_doc_outputs.py`:
+
+```python
 ct.print_line_list("o_iii")       # readable table for interactive use
+```
+
+```{literalinclude} generated/print_line_list_oiii.txt
+:language: text
+:caption: Generated built-in line-list report for O III.
 ```
 
 ### 3.7 Built-in CEL diagnostic definitions
@@ -808,6 +826,11 @@ for label, wave in [
     print(label, upper, lower, emiss)
 ```
 
+```{literalinclude} generated/h_i_transition_emissivity_examples.txt
+:language: text
+:caption: Generated H I transition and emissivity examples.
+```
+
 PPB91 H I rows can also be used when the `rc_PPB91/h_ii_aeff.dat` table is available:
 
 ```python
@@ -1097,8 +1120,7 @@ batch = obs.calc_cel_ionic_abundances_from_table(
     ci=90,
     pop_solver="cpp_fast",
 )
-```
-python
+```python
 o2_orl = rc.calc_abund_rl("o_ii", 10000.0, 5000.0, 4613.68, line_flux=0.009)
 ```
 
@@ -1140,6 +1162,11 @@ print(N_H.value, N_H.icf, N_H.formula)
 print(S_H.value, S_H.icf, S_H.note)
 ```
 
+```{literalinclude} generated/icf_classic_abundance_examples.txt
+:language: text
+:caption: Generated classical ICF abundance examples.
+```
+
 The main classical formulas include the common optical oxygen correction `O/H = (O+ + O++) * (1 + He++/He+)^(2/3)`, `N/H = N+ * (O/O+)`, `Ne/H = Ne++ * (O/O++)`, the classical sulphur correction, argon branches, carbon branches, and `Cl/H = Cl++ * (S/S++)`.  The returned `ICFResult` records the selected formula and note so the applied branch is transparent.
 
 ```python
@@ -1155,6 +1182,11 @@ print(icf.calc_ne_over_o(ions=ions).value)
 print(icf.calc_c_over_o(ions=ions).value)
 ```
 
+```{literalinclude} generated/icf_result_details.txt
+:language: text
+:caption: Generated details from an `ICFResult`.
+```
+
 Top-level convenience aliases are available as `ct.calc_element_abundance(...)`, `ct.calc_total_abundances(...)`, `ct.calc_adf(...)`, and `ct.calc_log_adf(...)`.  See `examples/pn_icf_abundance_workflow.py`.
 
 ### 5.4 Total elemental abundances
@@ -1165,6 +1197,11 @@ When several ionic abundances are available, `calc_total_abundances` applies the
 totals = icf.calc_total_abundances(ions)
 for element, result in totals.items():
     print(element, result.value, result.icf, result.note)
+```
+
+```{literalinclude} generated/icf_total_abundances.txt
+:language: text
+:caption: Generated total-abundance ICF summary.
 ```
 
 ### 5.5 Abundance discrepancy factors

@@ -23,3 +23,4 @@ chianti_tools.egg-info/
 _build/
 docs/_build/
 docs/sphinx/_build/
+docs/generated/

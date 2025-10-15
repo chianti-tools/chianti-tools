@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.57 - 2026-05-28
+
+- Extended documentation-output support by tagging additional Python `lstlisting` examples that produce printed output.
+- Added generated-output inclusions for LaTeX and MyST/Sphinx Markdown for transition reports, CEL line-list reports, H I emissivity examples, and ICF result summaries.
+- Expanded `docs/generate_doc_outputs.py` default namespace with common aliases (`rc`, `ext`, `icf`, `xray`, `io`, and `obs`) so tagged snippets can stay concise.
+- Fixed the Sphinx highlighting warning by replacing the unknown Markdown code-fence lexer `cmd` with `batch` for Windows Command Prompt examples.
+
+
 ## v0.2.56 — 2025-10-15
 
 - Added `docs/generate_doc_outputs.py`, a documentation-output generator that scans tagged LaTeX `lstlisting` Python blocks, executes them with a shared namespace containing `ct`, captures standard output, and writes reproducible text files under `docs/generated/`.

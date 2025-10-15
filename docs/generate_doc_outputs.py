@@ -12,9 +12,10 @@ Tag a listing with a LaTeX comment immediately before the block::
     ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
     \end{lstlisting}
 
-By default the execution namespace already contains ``ct`` and ``np``::
+By default the execution namespace already contains common aliases::
 
     import chianti_tools as ct
+    from chianti_tools import rc, ext, icf, xray, io, obs
     import numpy as np
 
 Only tagged blocks are executed. This is intentional: many documentation code
@@ -120,6 +121,21 @@ def build_namespace(setup_file: Path | None = None) -> dict[str, object]:
         import chianti_tools as ct  # type: ignore
 
         namespace["ct"] = ct
+        try:
+            from chianti_tools import rc, ext, icf, xray, io, obs  # type: ignore
+
+            namespace.update({
+                "rc": rc,
+                "ext": ext,
+                "icf": icf,
+                "xray": xray,
+                "io": io,
+                "obs": obs,
+            })
+        except Exception:
+            # Some optional submodules may depend on local data or optional
+            # dependencies. Tagged snippets can still import what they need.
+            pass
     except Exception as exc:  # pragma: no cover - depends on local install/data
         raise RuntimeError(
             "Could not import chianti_tools. Run with PYTHONPATH=src or install "
