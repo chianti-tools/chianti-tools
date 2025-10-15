@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.55 — 2025-10-14
+
+- Added standard Balmer line-list helpers in `chianti_tools.ext`: `balmer_line_list()` and `filter_balmer_lines()`.
+- Extended the IC 4997 multi-Balmer extinction example with `--balmer-set {short,full,strong,ic4997,selected}`, `--balmer-wavelengths`, `--line-match-tolerance`, and `--include-halpha`.
+- Documented the full/short/custom Balmer-line selection workflow in Markdown and LaTeX user guides.
+
+
 ## v0.2.54 — 2025-10-13
 
 - Added multi-Balmer extinction workflow in `chianti_tools.ext`:

@@ -459,3 +459,6 @@ The ORL Monte Carlo example preloads H I and source-specific ORL recombination d
 He I optical recombination ratios can be converted to electron temperatures with `ct.calc_he_i_temperature(...)`.  Supported ratios include `5876/4471`, `6678/4471`, `6678/5876`, `7281/4471`, `7281/5876`, and `7281/6678`, with deterministic or Monte Carlo uncertainty propagation.  The Monte Carlo path uses a vectorized NumPy inversion of the proEQUIB-style fitted ratio grid, so it does not require the compiled CEL C++/Fortran backends.
 
 For real-data validation, `examples/pb6_mcmc_he_i_temperature.py` reads He I 4471, 5876, and 6678 intensities from Danehkar (2021) `table4.dat`, propagates line-flux and density uncertainties, and compares the 5876/4471, 6678/4471, and mean He I temperatures with `table7.dat`. The required tables can be downloaded from `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
+
+
+Extinction workflow update: `examples/ic4997_mcmc_balmer_extinction.py` supports `--balmer-set short`, `--balmer-set full`, and `--balmer-set selected --balmer-wavelengths ...` for multi-Balmer c(Hbeta) calculations.

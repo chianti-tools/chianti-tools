@@ -6,6 +6,10 @@ Parthasarathy (2022, MNRAS, 514, 1217).  It estimates c(Hbeta) from multiple
 observed Balmer lines relative to Hbeta using H I Case-B Storey & Hummer (1995)
 predictions and the default Galactic Seaton/Howarth reddening law.
 
+Example command:
+  python examples/ic4997_mcmc_balmer_extinction.py tablea1.dat table3.dat \
+      --nsample 10000 --ci 90
+
 CDS/VizieR data:
   https://doi.org/10.26093/cds/vizier.75141217
   https://cdsarc.cds.unistra.fr/viz-bin/cat/J/MNRAS/514/1217
@@ -119,11 +123,29 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keep-samples", action="store_true")
     p.add_argument("--seed", type=int, default=12345)
     p.add_argument("--law", default="GAL", help="reddening law; GAL is Seaton/Howarth")
+    p.add_argument("--balmer-set", choices=("short", "full", "strong", "ic4997", "selected"), default="short",
+                   help="Balmer-line set: short/ic4997 matches the published IC 4997 table3 subset; full uses all available Balmer lines from the pyEQUIB ext_list-style list; selected uses --balmer-wavelengths")
+    p.add_argument("--balmer-wavelengths", default=None,
+                   help="comma-separated custom Balmer wavelengths to use, e.g. 3697.15,3711.97,4340.47")
+    p.add_argument("--line-match-tolerance", type=float, default=1.0, help="wavelength matching tolerance [Angstrom]")
+    p.add_argument("--include-halpha", action="store_true", help="include Halpha/B3 when selected or present; disabled by default because Halpha was saturated in IC 4997")
     p.add_argument("--rc-root", default=None, help="path to rc_data; optional if configured")
     args = p.parse_args(argv)
 
     t0 = time.perf_counter()
-    balmer = read_tablea1_balmer(args.tablea1, name=args.name)
+    balmer_all = read_tablea1_balmer(args.tablea1, name=args.name)
+    selected_waves = None
+    if args.balmer_set == "selected":
+        if not args.balmer_wavelengths:
+            raise SystemExit("--balmer-set selected requires --balmer-wavelengths")
+        selected_waves = [float(x) for x in args.balmer_wavelengths.replace(";", ",").split(",") if x.strip()]
+    balmer = ext.filter_balmer_lines(
+        balmer_all,
+        line_set=("short" if args.balmer_set == "selected" else args.balmer_set),
+        wavelengths=selected_waves,
+        tolerance=args.line_match_tolerance,
+        include_halpha=args.include_halpha,
+    )
     published = read_table3_extinction(args.table3, name=args.name)
     h_i = rc.read_h_i_aeff(rc_root=args.rc_root, case="b", atomneb_compatible=True)
     result = ext.c_hbeta_from_balmer_multi(
@@ -145,6 +167,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"tablea1     : {args.tablea1}")
     print(f"table3      : {args.table3}")
     print(f"object      : {args.name}")
+    print(f"Balmer set  : {args.balmer_set}")
+    if selected_waves is not None:
+        print("selected λ  : " + ", ".join(f"{w:.2f}" for w in selected_waves))
     print(f"Balmer lines: {len(result.lines or [])}")
     print(f"temperature : {args.temperature:g} K")
     print(f"density     : {args.density:g} cm^-3")
@@ -197,7 +222,10 @@ def main(argv: list[str] | None = None) -> int:
     print("Notes")
     print("-----")
     print("* Observed Balmer fluxes are read from tablea1.dat on the F(Hbeta)=100 scale.")
-    print("* Halpha is not used, matching the IC 4997 analysis where Halpha was saturated.")
+    print("* Use --balmer-set full for all available Balmer lines, --balmer-set short/ic4997 for the")
+    print("  published IC 4997 subset, or --balmer-set selected --balmer-wavelengths ... for a custom list.")
+    print("* Halpha is not used by default, matching the IC 4997 analysis where Halpha was saturated;")
+    print("  pass --include-halpha to include it when appropriate.")
     print("* Intrinsic ratios use H I Case-B Storey & Hummer (1995) data from rc_data.")
     print("* The weighted mean uses weights proportional to predicted intrinsic Balmer intensities.")
     print("* Download data from https://doi.org/10.26093/cds/vizier.75141217 or")

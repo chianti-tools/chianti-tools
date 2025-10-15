@@ -55,3 +55,27 @@ def test_c_hbeta_from_balmer_multi_mc_keeps_samples():
     assert np.isfinite(out.value)
     assert out.err_minus >= 0.0
     assert out.err_plus >= 0.0
+
+
+def test_balmer_line_list_full_and_short():
+    full = ext.balmer_line_list("full", include_halpha=True)
+    labels = {r["label"] for r in full}
+    assert "B25" in labels
+    assert "B3" in labels
+    assert "B4" not in labels
+    short = ext.balmer_line_list("short")
+    short_labels = {r["label"] for r in short}
+    assert short_labels == {"B17", "B15", "B13", "B12", "B11", "B10", "B9", "B7", "B6", "B5"}
+
+
+def test_filter_balmer_lines_selected_wavelengths():
+    rows = [
+        {"label": "B5", "wavelength": 4340.47, "observed": 40.0},
+        {"label": "B6", "wavelength": 4101.74, "observed": 20.0},
+        {"label": "B3", "wavelength": 6562.77, "observed": 300.0},
+    ]
+    sel = ext.filter_balmer_lines(rows, wavelengths=[4340.5], tolerance=1.0)
+    assert len(sel) == 1
+    assert sel[0]["label"] == "B5"
+    full_noha = ext.filter_balmer_lines(rows, line_set="full", include_halpha=False)
+    assert {r["label"] for r in full_noha} == {"B5", "B6"}

@@ -322,3 +322,6 @@ python examples/he_i_temperature_diagnostic.py --ratio 5876/4471 --nsample 10000
 ```bash
 python examples/pb6_mcmc_he_i_temperature.py table4.dat table7.dat --nsample 10000 --sample-distribution uniform --ci 90
 ```
+
+
+Extinction workflow update: `examples/ic4997_mcmc_balmer_extinction.py` supports `--balmer-set short`, `--balmer-set full`, and `--balmer-set selected --balmer-wavelengths ...` for multi-Balmer c(Hbeta) calculations.

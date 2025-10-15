@@ -45,6 +45,8 @@ __all__ = [
     "h_i_balmer_emissivity",
     "h_i_balmer_intrinsic_ratio",
     "c_hbeta_from_balmer_multi",
+    "balmer_line_list",
+    "filter_balmer_lines",
     "c_hbeta_from_radio_hbeta",
     "c_hbeta_from_radio",
     "ebv_from_c_hbeta",
@@ -850,6 +852,111 @@ def _interp_h_i_sh95_column(h_i_aeff_data: Any, temperature: float, density: flo
         return float(vals[mask][0])
     return np.nan
 
+
+
+# Balmer list adapted from the pyEQUIB ext_list.dat hydrogen Balmer entries.
+# It is used for selecting full/short/custom Balmer subsets in multi-line
+# extinction workflows; Hbeta (B4) is included in the list for completeness,
+# but is normally treated as the denominator and excluded from c(Hbeta) lines.
+_BALMER_LINES = [
+    (3669.46, "B25", 25), (3671.48, "B24", 24), (3673.74, "B23", 23),
+    (3676.36, "B22", 22), (3679.36, "B21", 21), (3682.81, "B20", 20),
+    (3686.83, "B19", 19), (3691.56, "B18", 18), (3697.15, "B17", 17),
+    (3703.86, "B16", 16), (3711.97, "B15", 15), (3721.94, "B14", 14),
+    (3734.37, "B13", 13), (3750.15, "B12", 12), (3770.63, "B11", 11),
+    (3797.90, "B10", 10), (3835.39, "B9", 9), (3889.05, "B8", 8),
+    (3970.07, "B7", 7), (4101.74, "B6", 6), (4340.47, "B5", 5),
+    (4861.33, "B4", 4), (6562.77, "B3", 3),
+]
+_SHORT_BALMER_LABELS = {"B17", "B15", "B13", "B12", "B11", "B10", "B9", "B7", "B6", "B5"}
+_STRONG_BALMER_LABELS = {"B7", "B6", "B5", "B3"}
+
+
+def balmer_line_list(set_name: str = "full", *, include_hbeta: bool = False, include_halpha: bool = True) -> list[dict[str, Any]]:
+    """Return standard Balmer-line metadata for extinction workflows.
+
+    Parameters
+    ----------
+    set_name:
+        ``"full"`` returns the complete B25--B3 list from the pyEQUIB-style
+        extinction list; ``"short"`` returns the IC 4997/Table 3 subset used
+        by Danehkar & Parthasarathy (2022); ``"strong"`` returns the strongest
+        common Balmer lines.  Hbeta is excluded by default because it is the
+        denominator in c(Hbeta) calculations.
+    include_hbeta:
+        Include B4/Hbeta in the returned metadata.
+    include_halpha:
+        Include B3/Halpha when it belongs to the requested set.  For saturated
+        Halpha observations, keep this False in the calling selection routine.
+    """
+
+    key = str(set_name).strip().lower()
+    if key in {"ic4997", "table3"}:
+        labels = _SHORT_BALMER_LABELS
+    elif key == "short":
+        labels = _SHORT_BALMER_LABELS
+    elif key == "strong":
+        labels = _STRONG_BALMER_LABELS
+    elif key == "full":
+        labels = None
+    else:
+        raise ValueError("Unknown Balmer set {!r}; use full, short, strong, or ic4997.".format(set_name))
+    out: list[dict[str, Any]] = []
+    for wave, label, n_upper in _BALMER_LINES:
+        if labels is not None and label not in labels:
+            continue
+        if label == "B4" and not include_hbeta:
+            continue
+        if label == "B3" and not include_halpha:
+            continue
+        out.append({"wavelength": wave, "label": label, "n_upper": n_upper})
+    return out
+
+
+def filter_balmer_lines(
+    lines: Sequence[Mapping[str, Any]],
+    *,
+    line_set: str = "short",
+    wavelengths: Sequence[float] | None = None,
+    tolerance: float = 1.0,
+    include_halpha: bool = False,
+) -> list[dict[str, Any]]:
+    """Filter observed Balmer line dictionaries by a standard set or wavelengths.
+
+    ``wavelengths`` takes precedence over ``line_set`` and is useful when a user
+    wants an exact custom list.  Matching is by nearest wavelength within
+    ``tolerance`` Angstrom.  Hbeta is always excluded because it is the reference
+    line for the returned relative intensities.
+    """
+
+    if wavelengths is not None:
+        targets = [float(w) for w in wavelengths]
+        labels = None
+    else:
+        meta = balmer_line_list(line_set, include_hbeta=False, include_halpha=include_halpha)
+        targets = [float(m["wavelength"]) for m in meta]
+        labels = {str(m["label"]) for m in meta}
+    selected: list[dict[str, Any]] = []
+    for row in lines:
+        try:
+            wave = float(row.get("wavelength", row.get("lambda", np.nan)))
+            n_upper = _balmer_upper_from_label(row.get("n_upper", row.get("label", wave)))
+        except Exception:
+            continue
+        if n_upper == 4:
+            continue
+        if n_upper == 3 and not include_halpha:
+            continue
+        label = str(row.get("label", f"B{n_upper}"))
+        keep = False
+        if wavelengths is not None:
+            keep = any(abs(wave - tw) <= float(tolerance) for tw in targets)
+        else:
+            keep = label.replace("H", "B") in labels if labels is not None else True
+        if keep:
+            selected.append(dict(row))
+    selected.sort(key=lambda r: float(r.get("wavelength", np.nan)))
+    return selected
 
 def h_i_balmer_emissivity(
     n_upper: int | str | float,

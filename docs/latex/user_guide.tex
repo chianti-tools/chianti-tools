@@ -1582,9 +1582,21 @@ from chianti_tools import ext, rc
 
 h_i = rc.read_h_i_aeff(case="b", atomneb_compatible=True)
 lines = [
-    {"label": "B5", "wavelength": 4340.47, "observed": 39.02, "err": 1.5, "err_is_percent": True},
-    {"label": "B6", "wavelength": 4101.74, "observed": 20.35, "err": 1.0, "err_is_percent": True},
-    {"label": "B7", "wavelength": 3970.07, "observed": 12.54, "err": 0.7, "err_is_percent": True},
+    {
+        "label": "B5", "wavelength": 4340.47,
+        "observed": 39.02, "err": 1.5,
+        "err_is_percent": True,
+    },
+    {
+        "label": "B6", "wavelength": 4101.74,
+        "observed": 20.35, "err": 1.0,
+        "err_is_percent": True,
+    },
+    {
+        "label": "B7", "wavelength": 3970.07,
+        "observed": 12.54, "err": 0.7,
+        "err_is_percent": True,
+    },
 ]
 
 chb = ext.c_hbeta_from_balmer_multi(
@@ -1599,6 +1611,28 @@ chb = ext.c_hbeta_from_balmer_multi(
 )
 print(chb.value, chb.err_minus, chb.err_plus)
 \end{lstlisting}
+
+
+The standard Balmer line metadata can be selected from a built-in list adapted
+from the pyEQUIB \texttt{ext\_list.dat} hydrogen entries. Use
+\texttt{set\_name="full"} for B25--B3, \texttt{set\_name="short"} or
+\texttt{"ic4997"} for the IC 4997 Table 3 subset, or pass explicit wavelengths
+to \texttt{filter\_balmer\_lines}:
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import ext
+
+all_balmer = ext.balmer_line_list("full", include_halpha=True)
+short_balmer = ext.balmer_line_list("short")
+selected = ext.filter_balmer_lines(
+    observed_lines,
+    wavelengths=[3697.15, 3711.97, 4340.47],
+    tolerance=1.0,
+)
+\end{lstlisting}
+
+The IC 4997 benchmark exposes these choices with \texttt{--balmer-set full},
+\texttt{--balmer-set short}, or \texttt{--balmer-set selected --balmer-wavelengths ...}.
 
 The example \texttt{examples/ic4997\_mcmc\_balmer\_extinction.py}
 benchmarks this workflow against the IC 4997 Table 3 extinction values of

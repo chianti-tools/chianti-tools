@@ -1290,6 +1290,22 @@ chb = ext.c_hbeta_from_balmer_multi(
 print(chb.value, chb.err_minus, chb.err_plus)
 ```
 
+The standard Balmer line metadata can be selected from a built-in list adapted from the pyEQUIB `ext_list.dat` hydrogen entries.  Use `set_name="full"` for B25--B3, `set_name="short"`/`"ic4997"` for the IC 4997 Table 3 subset, or pass explicit wavelengths to `filter_balmer_lines`:
+
+```python
+from chianti_tools import ext
+
+all_balmer = ext.balmer_line_list("full", include_halpha=True)
+short_balmer = ext.balmer_line_list("short")
+selected = ext.filter_balmer_lines(
+    observed_lines,
+    wavelengths=[3697.15, 3711.97, 4340.47],
+    tolerance=1.0,
+)
+```
+
+The IC 4997 benchmark exposes these choices with `--balmer-set full`, `--balmer-set short`, or `--balmer-set selected --balmer-wavelengths ...`.
+
 The example `examples/ic4997_mcmc_balmer_extinction.py` benchmarks this workflow against the IC 4997 Table 3 extinction values of Danehkar & Parthasarathy (2022, MNRAS, 514, 1217). The example data are available from `https://doi.org/10.26093/cds/vizier.75141217` and `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/MNRAS/514/1217`.
 
 ### 6.3 c(Hβ) from radio–Hβ
