@@ -103,11 +103,27 @@
   tabsize=4,
   upquote=true
 }
+
+\lstdefinestyle{ctterminal}{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{ctcodebackground},
+  breaklines=true,
+  columns=fullflexible,
+  frame=single,
+  framerule=0.4pt,
+  keepspaces=true,
+  showspaces=false,
+  showstringspaces=false,
+  showtabs=false,
+  numbers=none,
+  tabsize=4,
+  upquote=true
+}
 \lstset{style=ctpython}
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.2.53}
+\date{v0.2.56}
 
 \begin{document}
 \maketitle
@@ -520,8 +536,20 @@ high-density regime before interpreting diagnostics.
 \begin{lstlisting}[language=Python]
 pops = ct.calc_populations("o_iii", temperature=10000.0, density=1000.0, level_num=5)
 ncrit = ct.calc_crit_density("o_iii", temperature=10000.0, level_num=5)
+\end{lstlisting}
+
+The printed ionic summary can be regenerated for the documentation by
+tagging the following listing for the documentation-output generator.
+
+% chianti-tools-doc-output: print_ionic_oiii.txt
+\begin{lstlisting}[language=Python]
 ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
 \end{lstlisting}
+
+\lstinputlisting[
+  style=ctterminal,
+  caption={Generated output from \texttt{ct.print\_ionic} for O~III.}
+]{../generated/print_ionic_oiii.txt}
 
 \subsection{CEL emissivities}\label{cel-emissivities}
 

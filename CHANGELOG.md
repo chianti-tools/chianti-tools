@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.56 — 2025-10-15
+
+- Added `docs/generate_doc_outputs.py`, a documentation-output generator that scans tagged LaTeX `lstlisting` Python blocks, executes them with a shared namespace containing `ct`, captures standard output, and writes reproducible text files under `docs/generated/`.
+- Added the first generated-output hook for the `ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)` documentation example.
+- Added a LaTeX terminal-output listing style and wired the generated `print_ionic_oiii.txt` output into the LaTeX and Sphinx documentation.
+
+
 ## v0.2.55 — 2025-10-14
 
 - Added standard Balmer line-list helpers in `chianti_tools.ext`: `balmer_line_list()` and `filter_balmer_lines()`.

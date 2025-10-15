@@ -298,7 +298,19 @@ The n-level solver computes statistical-equilibrium level populations for an ion
 ```python
 pops = ct.calc_populations("o_iii", temperature=10000.0, density=1000.0, level_num=5)
 ncrit = ct.calc_crit_density("o_iii", temperature=10000.0, level_num=5)
+```
+
+The printed ionic summary is generated from the tagged LaTeX listing by `docs/generate_doc_outputs.py`:
+
+```python
 ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
+```
+
+```text
+Temperature =   10000.0 K
+Density =    1000.0 cm-3
+...
+H-beta emissivity: 1.237E-25 N(H+) Ne  [erg/s]
 ```
 
 ### 3.3 CEL emissivities

@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+r"""Generate documentation output blocks from tagged LaTeX listings.
+
+This utility scans LaTeX files for Python ``lstlisting`` blocks tagged with a
+nearby output marker, executes the code, captures stdout, and writes the result
+as plain-text files that can be included in LaTeX/Sphinx/Markdown documents.
+
+Tag a listing with a LaTeX comment immediately before the block::
+
+    % chianti-tools-doc-output: print_ionic_oiii.txt
+    \begin{lstlisting}[language=Python]
+    ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
+    \end{lstlisting}
+
+By default the execution namespace already contains ``ct`` and ``np``::
+
+    import chianti_tools as ct
+    import numpy as np
+
+Only tagged blocks are executed. This is intentional: many documentation code
+blocks are fragments, installation commands, or examples that should not run as
+part of output generation.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import os
+from dataclasses import dataclass
+from pathlib import Path
+import re
+import runpy
+import sys
+import textwrap
+import traceback
+from typing import Iterable
+
+
+_MARKER_RE = re.compile(
+    r"^\s*%\s*(?:chianti-tools-doc-output|ct-doc-output)\s*:\s*(?P<name>[^\s]+)\s*$",
+    re.MULTILINE,
+)
+_SKIP_RE = re.compile(
+    r"^\s*%\s*(?:chianti-tools-doc-skip|ct-doc-skip)\b.*$",
+    re.MULTILINE,
+)
+_LISTING_RE = re.compile(
+    r"\\begin\{lstlisting\}(?:\[(?P<opts>[^\]]*)\])?\s*\n"
+    r"(?P<code>.*?)"
+    r"\n\\end\{lstlisting\}",
+    re.DOTALL,
+)
+
+
+@dataclass(frozen=True)
+class DocOutputBlock:
+    tex_file: Path
+    output_name: str
+    code: str
+    line: int
+
+
+def _is_python_listing(opts: str | None) -> bool:
+    """Return True if the listing options indicate Python code."""
+    if not opts:
+        return False
+    normalized = re.sub(r"\s+", "", opts).lower()
+    return (
+        "language=python" in normalized
+        or "style=ctpython" in normalized
+        or "style=pythoncode" in normalized
+    )
+
+
+def _line_number(text: str, offset: int) -> int:
+    return text.count("\n", 0, offset) + 1
+
+
+def _nearest_marker(prefix: str, max_lines: int = 8) -> str | None:
+    """Find the closest output marker in the lines before a listing."""
+    tail = "\n".join(prefix.splitlines()[-max_lines:])
+    if _SKIP_RE.search(tail):
+        return None
+    matches = list(_MARKER_RE.finditer(tail))
+    if not matches:
+        return None
+    return matches[-1].group("name")
+
+
+def discover_blocks(tex_files: Iterable[Path]) -> list[DocOutputBlock]:
+    """Discover tagged Python lstlisting blocks in LaTeX files."""
+    blocks: list[DocOutputBlock] = []
+    for tex_file in tex_files:
+        text = tex_file.read_text(encoding="utf-8")
+        for match in _LISTING_RE.finditer(text):
+            if not _is_python_listing(match.group("opts")):
+                continue
+            output_name = _nearest_marker(text[: match.start()])
+            if output_name is None:
+                continue
+            code = textwrap.dedent(match.group("code")).strip("\n")
+            blocks.append(
+                DocOutputBlock(
+                    tex_file=tex_file,
+                    output_name=output_name,
+                    code=code,
+                    line=_line_number(text, match.start()),
+                )
+            )
+    return blocks
+
+
+def build_namespace(setup_file: Path | None = None) -> dict[str, object]:
+    """Create the default execution namespace for documentation examples."""
+    namespace: dict[str, object] = {"__name__": "__doc_output__"}
+
+    try:
+        import chianti_tools as ct  # type: ignore
+
+        namespace["ct"] = ct
+    except Exception as exc:  # pragma: no cover - depends on local install/data
+        raise RuntimeError(
+            "Could not import chianti_tools. Run with PYTHONPATH=src or install "
+            "the package before generating documentation outputs."
+        ) from exc
+
+    try:
+        import numpy as np  # type: ignore
+
+        namespace["np"] = np
+    except Exception:
+        pass
+
+    if setup_file is not None:
+        setup_path = setup_file.resolve()
+        namespace.update(runpy.run_path(str(setup_path)))
+
+    return namespace
+
+
+def safe_output_path(outdir: Path, output_name: str) -> Path:
+    """Resolve an output path and prevent accidental writes outside outdir."""
+    candidate = (outdir / output_name).resolve()
+    outdir_resolved = outdir.resolve()
+    if os.path.commonpath([str(candidate), str(outdir_resolved)]) != str(outdir_resolved):
+        raise ValueError(f"Unsafe output name outside output directory: {output_name!r}")
+    return candidate
+
+
+def execute_block(block: DocOutputBlock, namespace: dict[str, object]) -> str:
+    """Execute one block and return captured stdout."""
+    buffer = io.StringIO()
+    compiled = compile(block.code, f"{block.tex_file}:{block.line}", "exec")
+    with contextlib.redirect_stdout(buffer):
+        exec(compiled, namespace)
+    return buffer.getvalue().rstrip() + "\n"
+
+
+def generate_outputs(
+    blocks: Iterable[DocOutputBlock],
+    outdir: Path,
+    namespace: dict[str, object],
+    *,
+    dry_run: bool = False,
+    keep_going: bool = False,
+) -> int:
+    """Generate output files. Return the number of failed blocks."""
+    outdir.mkdir(parents=True, exist_ok=True)
+    failures = 0
+
+    for block in blocks:
+        path = safe_output_path(outdir, block.output_name)
+        source = f"{block.tex_file}:{block.line}"
+        print(f"Generating {path} from {source}")
+
+        if dry_run:
+            continue
+
+        try:
+            text = execute_block(block, namespace)
+        except Exception:
+            failures += 1
+            print(f"ERROR while executing {source}", file=sys.stderr)
+            traceback.print_exc()
+            if not keep_going:
+                raise
+            continue
+
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    return failures
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Generate plain-text documentation outputs from tagged LaTeX lstlisting blocks."
+    )
+    parser.add_argument(
+        "tex_files",
+        nargs="*",
+        type=Path,
+        default=[Path("docs/latex/user_guide.tex")],
+        help="LaTeX files to scan. Default: docs/latex/user_guide.tex",
+    )
+    parser.add_argument(
+        "--outdir",
+        type=Path,
+        default=Path("docs/generated"),
+        help="Directory where generated .txt files are written. Default: docs/generated",
+    )
+    parser.add_argument(
+        "--setup-file",
+        type=Path,
+        default=None,
+        help="Optional Python file executed before documentation snippets.",
+    )
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="List tagged blocks without executing them.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show what would be generated without executing snippets.",
+    )
+    parser.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="Continue after snippet failures and report failures at the end.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    blocks = discover_blocks(args.tex_files)
+
+    if args.list:
+        for block in blocks:
+            print(f"{block.output_name}\t{block.tex_file}:{block.line}")
+        return 0
+
+    if not blocks:
+        print("No tagged Python lstlisting blocks found.")
+        return 0
+
+    namespace = build_namespace(args.setup_file)
+    failures = generate_outputs(
+        blocks,
+        args.outdir,
+        namespace,
+        dry_run=args.dry_run,
+        keep_going=args.keep_going,
+    )
+    if failures:
+        print(f"Completed with {failures} failed block(s).", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
