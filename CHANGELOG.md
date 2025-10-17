@@ -1,7 +1,13 @@
 # CHANGELOG
 
+## v0.2.59 — 2025-10-17
 
-## v0.2.58 - 2025-10-16
+- Removed captions from generated-output inclusions in the LaTeX user guide so terminal-output blocks no longer appear as numbered ``Listing`` captions.
+- Removed ``:caption:`` fields from generated-output ``literalinclude`` blocks in the Sphinx/MyST user guide for cleaner Markdown/HTML output.
+- Kept code examples and generated-output files unchanged; this release only polishes generated-output presentation.
+
+
+## v0.2.58 — 2025-10-16
 
 - Expanded documentation-output coverage for examples that return values but previously did not print them.
 - Added `print(...)` statements to selected LaTeX and Sphinx Markdown examples so generated output files show scalar emissivities, diagnostics, and recombination-line values.
@@ -9,7 +15,7 @@
 - Added placeholder files in `docs/generated/` so documentation builds have stable include targets before local regeneration.
 
 
-## v0.2.57 - 2025-10-15
+## v0.2.57 — 2025-10-15
 
 - Extended documentation-output support by tagging additional Python `lstlisting` examples that produce printed output.
 - Added generated-output inclusions for LaTeX and MyST/Sphinx Markdown for transition reports, CEL line-list reports, H I emissivity examples, and ICF result summaries.
