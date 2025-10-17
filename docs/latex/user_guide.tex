@@ -371,6 +371,7 @@ wavelength to the closest CHIANTI transition within the selected
 \texttt{level\_num} model, so users do not need to
 write the explicit level string for common lines.
 
+% chianti-tools-doc-output: quickstart_cel_emissivity_oiii_5007.txt
 \begin{lstlisting}[language=Python]
 j5007 = ct.calc_emissivity(
     "o_iii",
@@ -379,7 +380,13 @@ j5007 = ct.calc_emissivity(
     wave="5007",
     level_num=5,
 )
+print("[O III] 5007 emissivity:", j5007)
 \end{lstlisting}
+
+\lstinputlisting[
+  style=ctterminal,
+  caption={Generated [O~III] 5007 emissivity output.}
+]{../generated/quickstart_cel_emissivity_oiii_5007.txt}
 
 \subsection{Compute a recombination-line
 emissivity}\label{compute-a-recombination-line-emissivity}
@@ -391,10 +398,18 @@ examples below demonstrate the common scalar API: provide temperature,
 density, and a wavelength, and the function returns the interpolated
 effective-emissivity coefficient for that recombination line.
 
+% chianti-tools-doc-output: quickstart_rl_emissivities_hbeta_heii4686.txt
 \begin{lstlisting}[language=Python]
 hbeta = rc.calc_emiss_h_i_rl(10000.0, 1000.0, wavelength=4861.33)
 heii4686 = rc.calc_emiss_he_ii_rl(10000.0, 1000.0, wavelength=4686.0)
+print("H-beta emissivity:", hbeta)
+print("He II 4686 emissivity:", heii4686)
 \end{lstlisting}
+
+\lstinputlisting[
+  style=ctterminal,
+  caption={Generated H~I H beta and He~II 4686 recombination-line emissivity output.}
+]{../generated/quickstart_rl_emissivities_hbeta_heii4686.txt}
 
 \subsection{Compute Te, ne, and abundance from common
 diagnostics}\label{compute-te-ne-and-abundance-from-common-diagnostics}
@@ -405,6 +420,7 @@ temperature, then the [S II] doublet gives an electron density, and
 finally the [O III] 5007 line intensity is converted to an O++/H+
 abundance using those physical conditions.
 
+% chianti-tools-doc-output: quickstart_diagnostics_abundance.txt
 \begin{lstlisting}[language=Python]
 Te = ct.calc_temperature(
     diagnostic="[O III] 4363/(5007+4959)",
@@ -426,7 +442,15 @@ opp = ct.calc_abundance(
     wave="5007",
     level_num=5,
 )
+print("Te([O III]):", Te)
+print("ne([S II]):", ne)
+print("O++/H+:", opp)
 \end{lstlisting}
+
+\lstinputlisting[
+  style=ctterminal,
+  caption={Generated quick-start diagnostic and abundance output.}
+]{../generated/quickstart_diagnostics_abundance.txt}
 
 For faster exploratory work, temperature and density diagnostics accept a
 pyEQUIB-style coarse-to-fine root search through
@@ -555,6 +579,7 @@ ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
 
 Level strings remain supported:
 
+% chianti-tools-doc-output: cel_emissivity_oiii_5007_level_string.txt
 \begin{lstlisting}[language=Python]
 j5007 = ct.calc_emissivity(
     "o_iii",
@@ -563,13 +588,26 @@ j5007 = ct.calc_emissivity(
     atomic_levels="3,4/",
     level_num=5,
 )
+print("[O III] 5007 emissivity from level string:", j5007)
 \end{lstlisting}
+
+\lstinputlisting[
+  style=ctterminal,
+  caption={Generated [O~III] 5007 emissivity output using a level string.}
+]{../generated/cel_emissivity_oiii_5007_level_string.txt}
 
 The wavelength form is usually simpler:
 
+% chianti-tools-doc-output: cel_emissivity_oiii_5007_wavelength.txt
 \begin{lstlisting}[language=Python]
 j5007 = ct.calc_emissivity("o_iii", 10000.0, 5000.0, wave="5007", level_num=5)
+print("[O III] 5007 emissivity from wavelength:", j5007)
 \end{lstlisting}
+
+\lstinputlisting[
+  style=ctterminal,
+  caption={Generated [O~III] 5007 emissivity output using wavelength matching.}
+]{../generated/cel_emissivity_oiii_5007_wavelength.txt}
 
 \subsection{Wavelength and energy
 helpers}\label{wavelength-and-energy-helpers}
@@ -1047,24 +1085,42 @@ H I uses Storey \& Hummer (1995; \texttt{SH95}) by
 default. Case B is the default; case A is available when the
 corresponding table is present.
 
+% chianti-tools-doc-output: h_i_basic_emissivities.txt
 \begin{lstlisting}[language=Python]
 hi = rc.read_h_i_aeff()          # default SH95 case B
 hi_a = rc.read_h_i_aeff(case="a")
 
 j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0)
-j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=4861.33)
-j_halpha = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=6562.77)
+j_hbeta_wave = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=4861.33)
+j_halpha_wave = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=6562.77)
 
-j_hbeta = rc.calc_emiss_h_beta(10000.0, 5000.0)
-j_halpha = rc.calc_emiss_h_alpha(10000.0, 5000.0)
+j_hbeta_named = rc.calc_emiss_h_beta(10000.0, 5000.0)
+j_halpha_named = rc.calc_emiss_h_alpha(10000.0, 5000.0)
+print("H-beta emissivity:", j_hbeta)
+print("H-beta emissivity from wavelength:", j_hbeta_wave)
+print("H-alpha emissivity from wavelength:", j_halpha_wave)
+print("H-beta emissivity from named helper:", j_hbeta_named)
+print("H-alpha emissivity from named helper:", j_halpha_named)
 \end{lstlisting}
+
+\lstinputlisting[
+  style=ctterminal,
+  caption={Generated basic H~I recombination-line emissivity output.}
+]{../generated/h_i_basic_emissivities.txt}
 
 The generic dispatcher is useful when writing ion-agnostic recombination
 workflows:
 
+% chianti-tools-doc-output: h_i_generic_dispatcher_emissivity.txt
 \begin{lstlisting}[language=Python]
 j_hbeta = rc.calc_emiss_rl("h_i", 10000.0, 5000.0, 4861.33)
+print("H-beta emissivity from generic dispatcher:", j_hbeta)
 \end{lstlisting}
+
+\lstinputlisting[
+  style=ctterminal,
+  caption={Generated H~I generic-dispatcher emissivity output.}
+]{../generated/h_i_generic_dispatcher_emissivity.txt}
 
 Other hydrogenic lines in the SH95 grid can be selected by wavelength.
 The helper maps the wavelength to the nearest supported transition:
@@ -1091,11 +1147,18 @@ for label, wave in [
 PPB91 H I rows can also be used when the
 \texttt{rc\_PPB91/h\_ii\_aeff.dat} table is available:
 
+% chianti-tools-doc-output: h_i_ppb91_hbeta_emissivity.txt
 \begin{lstlisting}[language=Python]
 j_hbeta_ppb91 = rc.calc_emiss_h_i_rl(
     10000.0, 5000.0, wavelength=4861.33, h_i_source="PPB91"
 )
+print("H-beta PPB91 emissivity:", j_hbeta_ppb91)
 \end{lstlisting}
+
+\lstinputlisting[
+  style=ctterminal,
+  caption={Generated H~I PPB91 H beta emissivity output.}
+]{../generated/h_i_ppb91_hbeta_emissivity.txt}
 
 \subsection{He I recombination
 lines}\label{he-i-recombination-lines}
@@ -1105,6 +1168,7 @@ The He I reader supports several sources.
 \texttt{PFSD12}, \texttt{S96}, and
 \texttt{PPB91} can also be selected explicitly.
 
+% chianti-tools-doc-output: he_i_emissivity_abundance.txt
 \begin{lstlisting}[language=Python]
 he_i = rc.read_he_i_aeff(source="PFSD13")
 he_i = rc.read_he_i_aeff(source="PFSD12")
@@ -1125,7 +1189,14 @@ abund_he_i = rc.calc_abund_he_i_rl(
     line_flux=2.104,
     he_i_source="PFSD13",
 )
+print("He I 4471 emissivity:", emiss_he_i)
+print("He+/H+ from He I 4471:", abund_he_i)
 \end{lstlisting}
+
+\lstinputlisting[
+  style=ctterminal,
+  caption={Generated He~I recombination-line emissivity and abundance output.}
+]{../generated/he_i_emissivity_abundance.txt}
 
 The third positional argument may also be a wavelength, while legacy
 PFSD line numbers remain supported:
@@ -1142,6 +1213,7 @@ lines}\label{he-ii-recombination-lines}
 wavelength mapping for hydrogenic He II transitions. PPB91 can be
 selected for explicitly tabulated lines.
 
+% chianti-tools-doc-output: he_ii_emissivity_abundance.txt
 \begin{lstlisting}[language=Python]
 emiss_he_ii = rc.calc_emiss_he_ii_rl(
     10000.0,
@@ -1158,9 +1230,18 @@ abund_he_ii = rc.calc_abund_he_ii_rl(
     he_ii_source="SH95",
 )
 
-rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=5412.0, he_ii_source="SH95")
-rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=3203.17, he_ii_source="PPB91")
+emiss_he_ii_5412 = rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=5412.0, he_ii_source="SH95")
+emiss_he_ii_3203 = rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=3203.17, he_ii_source="PPB91")
+print("He II 4686 emissivity:", emiss_he_ii)
+print("He++/H+ from He II 4686:", abund_he_ii)
+print("He II 5412 emissivity:", emiss_he_ii_5412)
+print("He II 3203.17 PPB91 emissivity:", emiss_he_ii_3203)
 \end{lstlisting}
+
+\lstinputlisting[
+  style=ctterminal,
+  caption={Generated He~II recombination-line emissivity and abundance output.}
+]{../generated/he_ii_emissivity_abundance.txt}
 
 \subsection{Heavy-element recombination
 lines}\label{heavy-element-recombination-lines}

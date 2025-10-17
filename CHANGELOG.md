@@ -1,6 +1,15 @@
 # CHANGELOG
 
-## v0.2.57 - 2026-05-28
+
+## v0.2.58 - 2025-10-16
+
+- Expanded documentation-output coverage for examples that return values but previously did not print them.
+- Added `print(...)` statements to selected LaTeX and Sphinx Markdown examples so generated output files show scalar emissivities, diagnostics, and recombination-line values.
+- Added additional `% chianti-tools-doc-output: ...` tags and matching `\lstinputlisting` / MyST `literalinclude` blocks for quick-start CEL/RL emissivity examples, diagnostic-abundance examples, CEL emissivity examples, and selected H I/He I/He II recombination-line examples.
+- Added placeholder files in `docs/generated/` so documentation builds have stable include targets before local regeneration.
+
+
+## v0.2.57 - 2025-10-15
 
 - Extended documentation-output support by tagging additional Python `lstlisting` examples that produce printed output.
 - Added generated-output inclusions for LaTeX and MyST/Sphinx Markdown for transition reports, CEL line-list reports, H I emissivity examples, and ICF result summaries.

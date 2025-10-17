@@ -213,6 +213,12 @@ j5007 = ct.calc_emissivity(
     wave="5007",
     level_num=5,
 )
+print("[O III] 5007 emissivity:", j5007)
+```
+
+```{literalinclude} ../generated/quickstart_cel_emissivity_oiii_5007.txt
+:language: text
+:caption: Generated [O III] 5007 emissivity output.
 ```
 
 ### 2.3 Compute a recombination-line emissivity
@@ -222,6 +228,13 @@ Recombination-line helpers live in `chianti_tools.rc` and use the installed `rc_
 ```python
 hbeta = rc.calc_emiss_h_i_rl(10000.0, 1000.0, wavelength=4861.33)
 heii4686 = rc.calc_emiss_he_ii_rl(10000.0, 1000.0, wavelength=4686.0)
+print("H-beta emissivity:", hbeta)
+print("He II 4686 emissivity:", heii4686)
+```
+
+```{literalinclude} ../generated/quickstart_rl_emissivities_hbeta_heii4686.txt
+:language: text
+:caption: Generated H I H beta and He II 4686 recombination-line emissivity output.
 ```
 
 ### 2.4 Compute Te, ne, and abundance from common diagnostics
@@ -249,6 +262,14 @@ opp = ct.calc_abundance(
     wave="5007",
     level_num=5,
 )
+print("Te([O III]):", Te)
+print("ne([S II]):", ne)
+print("O++/H+:", opp)
+```
+
+```{literalinclude} ../generated/quickstart_diagnostics_abundance.txt
+:language: text
+:caption: Generated quick-start diagnostic and abundance output.
 ```
 
 ## 3. Collisionally Excited Lines: CELs
@@ -323,12 +344,24 @@ j5007 = ct.calc_emissivity(
     atomic_levels="3,4/",
     level_num=5,
 )
+print("[O III] 5007 emissivity from level string:", j5007)
+```
+
+```{literalinclude} ../generated/cel_emissivity_oiii_5007_level_string.txt
+:language: text
+:caption: Generated [O III] 5007 emissivity output using a level string.
 ```
 
 The wavelength form is usually simpler:
 
 ```python
 j5007 = ct.calc_emissivity("o_iii", 10000.0, 5000.0, wave="5007", level_num=5)
+print("[O III] 5007 emissivity from wavelength:", j5007)
+```
+
+```{literalinclude} ../generated/cel_emissivity_oiii_5007_wavelength.txt
+:language: text
+:caption: Generated [O III] 5007 emissivity output using wavelength matching.
 ```
 
 ### 3.4 Wavelength and energy helpers
@@ -798,17 +831,33 @@ hi = rc.read_h_i_aeff()          # default SH95 case B
 hi_a = rc.read_h_i_aeff(case="a")
 
 j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0)
-j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=4861.33)
-j_halpha = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=6562.77)
+j_hbeta_wave = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=4861.33)
+j_halpha_wave = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=6562.77)
 
-j_hbeta = rc.calc_emiss_h_beta(10000.0, 5000.0)
-j_halpha = rc.calc_emiss_h_alpha(10000.0, 5000.0)
+j_hbeta_named = rc.calc_emiss_h_beta(10000.0, 5000.0)
+j_halpha_named = rc.calc_emiss_h_alpha(10000.0, 5000.0)
+print("H-beta emissivity:", j_hbeta)
+print("H-beta emissivity from wavelength:", j_hbeta_wave)
+print("H-alpha emissivity from wavelength:", j_halpha_wave)
+print("H-beta emissivity from named helper:", j_hbeta_named)
+print("H-alpha emissivity from named helper:", j_halpha_named)
+```
+
+```{literalinclude} ../generated/h_i_basic_emissivities.txt
+:language: text
+:caption: Generated basic H I recombination-line emissivity output.
 ```
 
 The generic dispatcher is useful when writing ion-agnostic recombination workflows:
 
 ```python
 j_hbeta = rc.calc_emiss_rl("h_i", 10000.0, 5000.0, 4861.33)
+print("H-beta emissivity from generic dispatcher:", j_hbeta)
+```
+
+```{literalinclude} ../generated/h_i_generic_dispatcher_emissivity.txt
+:language: text
+:caption: Generated H I generic-dispatcher emissivity output.
 ```
 
 Other hydrogenic lines in the SH95 grid can be selected by wavelength.  The helper maps the wavelength to the nearest supported transition:
@@ -837,6 +886,12 @@ PPB91 H I rows can also be used when the `rc_PPB91/h_ii_aeff.dat` table is avail
 j_hbeta_ppb91 = rc.calc_emiss_h_i_rl(
     10000.0, 5000.0, wavelength=4861.33, h_i_source="PPB91"
 )
+print("H-beta PPB91 emissivity:", j_hbeta_ppb91)
+```
+
+```{literalinclude} ../generated/h_i_ppb91_hbeta_emissivity.txt
+:language: text
+:caption: Generated H I PPB91 H beta emissivity output.
 ```
 
 ### 4.2 He I recombination lines
@@ -863,6 +918,13 @@ abund_he_i = rc.calc_abund_he_i_rl(
     line_flux=2.104,
     he_i_source="PFSD13",
 )
+print("He I 4471 emissivity:", emiss_he_i)
+print("He+/H+ from He I 4471:", abund_he_i)
+```
+
+```{literalinclude} ../generated/he_i_emissivity_abundance.txt
+:language: text
+:caption: Generated He I recombination-line emissivity and abundance output.
 ```
 
 The third positional argument may also be a wavelength, while legacy PFSD line numbers remain supported:
@@ -892,8 +954,17 @@ abund_he_ii = rc.calc_abund_he_ii_rl(
     he_ii_source="SH95",
 )
 
-rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=5412.0, he_ii_source="SH95")
-rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=3203.17, he_ii_source="PPB91")
+emiss_he_ii_5412 = rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=5412.0, he_ii_source="SH95")
+emiss_he_ii_3203 = rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=3203.17, he_ii_source="PPB91")
+print("He II 4686 emissivity:", emiss_he_ii)
+print("He++/H+ from He II 4686:", abund_he_ii)
+print("He II 5412 emissivity:", emiss_he_ii_5412)
+print("He II 3203.17 PPB91 emissivity:", emiss_he_ii_3203)
+```
+
+```{literalinclude} ../generated/he_ii_emissivity_abundance.txt
+:language: text
+:caption: Generated He II recombination-line emissivity and abundance output.
 ```
 
 ### 4.4 Heavy-element recombination lines

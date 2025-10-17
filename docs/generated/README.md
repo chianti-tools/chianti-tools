@@ -1,11 +1,14 @@
 # Generated documentation outputs
 
-This directory is used by `docs/generate_doc_outputs.py`.
+This directory stores plain-text output captured from tagged Python
+`lstlisting` blocks in `docs/latex/user_guide.tex`.
 
-The generator scans tagged Python `lstlisting` blocks in LaTeX documentation,
-executes them, captures standard output, and writes plain-text files here.
-Generated text files are intentionally reproducible and may be regenerated with:
+Regenerate these files from the package root after configuring local CHIANTI
+and recombination-line data paths:
 
 ```bash
 PYTHONPATH=src python docs/generate_doc_outputs.py
 ```
+
+The placeholder files are included so LaTeX/Sphinx literal includes have stable
+targets before local regeneration.
