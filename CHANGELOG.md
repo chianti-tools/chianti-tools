@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.60 — 2025-10-18
+
+- Expanded `docs/generate_doc_outputs.py` to also run selected plotting examples and collect their generated figures into `docs/generated/`.
+- Added automatic conversion of generated PNG figures to EPS for LaTeX inclusion.
+- Added documentation image inclusions for `examples/diagnostic_grid_plot.py`, `examples/extinction_law_plot.py`, `diagnostic_grid_plot.png`, `diagnostic_grid_overlay.png`, and `extinction_law_plot.png` in LaTeX and Sphinx/MyST Markdown docs.
+- Added the `python examples/extinction_law_plot.py` command and example image to the extinction-law documentation section.
+
+
 ## v0.2.59 — 2025-10-17
 
 - Removed captions from generated-output inclusions in the LaTeX user guide so terminal-output blocks no longer appear as numbered ``Listing`` captions.

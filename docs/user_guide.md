@@ -762,6 +762,10 @@ python examples/diagnostic_grid_plot.py
 
 The script writes `diagnostic_grid_plot.png` and `diagnostic_grid_overlay.png`.
 
+![](../generated/diagnostic_grid_plot.png)
+
+![](../generated/diagnostic_grid_overlay.png)
+
 ## 4. Recombination Lines: RLs
 
 
@@ -1278,6 +1282,14 @@ x_fm = ext.redlaw_x(wavelength, law="FM", fmlaw="AVGLMC")
 ```
 
 A practical choice of law depends on the goal.  Use `GAL` for the standard Galactic Seaton (1979) + Howarth (1983) nebular law used by pyEQUIB/IRAF-style workflows.  Use `CCM` when you explicitly want the Cardelli, Clayton & Mathis law.  Use `GAL2` for Savage & Mathis (1979), `JBK` for Whitford/Seaton/Kaler, and `FM` for Fitzpatrick--Massa/Fitzpatrick curves.  Use `SMC` or `LMC` for smooth SMC/LMC-style curves in plotting and simple dereddening workflows.  The `FM` law supports `fmlaw="GAL"`, `fmlaw="LMC2"`, and `fmlaw="AVGLMC"`.
+
+```bash
+python examples/extinction_law_plot.py
+```
+
+The script writes `extinction_law_plot.png`.
+
+![](../generated/extinction_law_plot.png)
 
 ### 6.2 c(Hβ) from Balmer decrement
 

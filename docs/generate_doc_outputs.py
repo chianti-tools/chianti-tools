@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-r"""Generate documentation output blocks from tagged LaTeX listings.
+r"""Generate documentation text outputs and figures.
 
 This utility scans LaTeX files for Python ``lstlisting`` blocks tagged with a
 nearby output marker, executes the code, captures stdout, and writes the result
 as plain-text files that can be included in LaTeX/Sphinx/Markdown documents.
+It also runs a small curated set of plotting examples and collects the
+generated figures into ``docs/generated``.
 
 Tag a listing with a LaTeX comment immediately before the block::
 
@@ -33,6 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 import runpy
+import shutil
 import sys
 import textwrap
 import traceback
@@ -63,8 +66,25 @@ class DocOutputBlock:
     line: int
 
 
+@dataclass(frozen=True)
+class FigureJob:
+    script: Path
+    outputs: tuple[str, ...]
+
+
+FIGURE_JOBS: tuple[FigureJob, ...] = (
+    FigureJob(
+        script=Path("examples/diagnostic_grid_plot.py"),
+        outputs=("diagnostic_grid_plot.png", "diagnostic_grid_overlay.png"),
+    ),
+    FigureJob(
+        script=Path("examples/extinction_law_plot.py"),
+        outputs=("extinction_law_plot.png",),
+    ),
+)
+
+
 def _is_python_listing(opts: str | None) -> bool:
-    """Return True if the listing options indicate Python code."""
     if not opts:
         return False
     normalized = re.sub(r"\s+", "", opts).lower()
@@ -80,7 +100,6 @@ def _line_number(text: str, offset: int) -> int:
 
 
 def _nearest_marker(prefix: str, max_lines: int = 8) -> str | None:
-    """Find the closest output marker in the lines before a listing."""
     tail = "\n".join(prefix.splitlines()[-max_lines:])
     if _SKIP_RE.search(tail):
         return None
@@ -91,7 +110,6 @@ def _nearest_marker(prefix: str, max_lines: int = 8) -> str | None:
 
 
 def discover_blocks(tex_files: Iterable[Path]) -> list[DocOutputBlock]:
-    """Discover tagged Python lstlisting blocks in LaTeX files."""
     blocks: list[DocOutputBlock] = []
     for tex_file in tex_files:
         text = tex_file.read_text(encoding="utf-8")
@@ -114,7 +132,6 @@ def discover_blocks(tex_files: Iterable[Path]) -> list[DocOutputBlock]:
 
 
 def build_namespace(setup_file: Path | None = None) -> dict[str, object]:
-    """Create the default execution namespace for documentation examples."""
     namespace: dict[str, object] = {"__name__": "__doc_output__"}
 
     try:
@@ -133,10 +150,8 @@ def build_namespace(setup_file: Path | None = None) -> dict[str, object]:
                 "obs": obs,
             })
         except Exception:
-            # Some optional submodules may depend on local data or optional
-            # dependencies. Tagged snippets can still import what they need.
             pass
-    except Exception as exc:  # pragma: no cover - depends on local install/data
+    except Exception as exc:
         raise RuntimeError(
             "Could not import chianti_tools. Run with PYTHONPATH=src or install "
             "the package before generating documentation outputs."
@@ -157,7 +172,6 @@ def build_namespace(setup_file: Path | None = None) -> dict[str, object]:
 
 
 def safe_output_path(outdir: Path, output_name: str) -> Path:
-    """Resolve an output path and prevent accidental writes outside outdir."""
     candidate = (outdir / output_name).resolve()
     outdir_resolved = outdir.resolve()
     if os.path.commonpath([str(candidate), str(outdir_resolved)]) != str(outdir_resolved):
@@ -166,7 +180,6 @@ def safe_output_path(outdir: Path, output_name: str) -> Path:
 
 
 def execute_block(block: DocOutputBlock, namespace: dict[str, object]) -> str:
-    """Execute one block and return captured stdout."""
     buffer = io.StringIO()
     compiled = compile(block.code, f"{block.tex_file}:{block.line}", "exec")
     with contextlib.redirect_stdout(buffer):
@@ -182,7 +195,6 @@ def generate_outputs(
     dry_run: bool = False,
     keep_going: bool = False,
 ) -> int:
-    """Generate output files. Return the number of failed blocks."""
     outdir.mkdir(parents=True, exist_ok=True)
     failures = 0
 
@@ -210,9 +222,96 @@ def generate_outputs(
     return failures
 
 
+@contextlib.contextmanager
+def _pushd(path: Path):
+    old = Path.cwd()
+    os.chdir(path)
+    try:
+        yield
+    finally:
+        os.chdir(old)
+
+
+def convert_png_to_eps(png_path: Path, eps_path: Path) -> None:
+    try:
+        from PIL import Image  # type: ignore
+
+        with Image.open(png_path) as image:
+            if image.mode in {"RGBA", "LA", "P"}:
+                image = image.convert("RGB")
+            image.save(eps_path, format="EPS")
+        return
+    except Exception:
+        pass
+
+    import matplotlib.pyplot as plt  # type: ignore
+
+    image = plt.imread(png_path)
+    height, width = image.shape[:2]
+    dpi = 100.0
+    fig = plt.figure(figsize=(width / dpi, height / dpi), dpi=dpi)
+    ax = fig.add_axes([0.0, 0.0, 1.0, 1.0])
+    ax.imshow(image)
+    ax.axis("off")
+    fig.savefig(eps_path, format="eps")
+    plt.close(fig)
+
+
+def run_figure_job(job: FigureJob, outdir: Path, *, dry_run: bool = False) -> None:
+    script_path = job.script.resolve()
+    print(f"Generating figures from {job.script}")
+    if dry_run:
+        for name in job.outputs:
+            print(f"  -> {outdir / name}")
+            print(f"  -> {outdir / (Path(name).stem + '.eps')}")
+        return
+
+    outdir.mkdir(parents=True, exist_ok=True)
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    with _pushd(outdir), contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        runpy.run_path(str(script_path), run_name="__main__")
+
+    text = stdout.getvalue().strip()
+    if text:
+        print(text)
+    errtext = stderr.getvalue().strip()
+    if errtext:
+        print(errtext, file=sys.stderr)
+
+    for name in job.outputs:
+        png_path = outdir / name
+        if not png_path.exists():
+            raise FileNotFoundError(f"Expected figure not created: {png_path}")
+        eps_path = outdir / f"{png_path.stem}.eps"
+        convert_png_to_eps(png_path, eps_path)
+
+
+def generate_figures(
+    outdir: Path,
+    *,
+    dry_run: bool = False,
+    keep_going: bool = False,
+) -> int:
+    failures = 0
+    for job in FIGURE_JOBS:
+        try:
+            run_figure_job(job, outdir, dry_run=dry_run)
+        except Exception:
+            failures += 1
+            print(f"ERROR while executing figure job {job.script}", file=sys.stderr)
+            traceback.print_exc()
+            if not keep_going:
+                raise
+    return failures
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Generate plain-text documentation outputs from tagged LaTeX lstlisting blocks."
+        description=(
+            "Generate plain-text documentation outputs from tagged LaTeX "
+            "lstlisting blocks and generate selected example figures."
+        )
     )
     parser.add_argument(
         "tex_files",
@@ -225,7 +324,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--outdir",
         type=Path,
         default=Path("docs/generated"),
-        help="Directory where generated .txt files are written. Default: docs/generated",
+        help="Directory where generated output files are written. Default: docs/generated",
     )
     parser.add_argument(
         "--setup-file",
@@ -236,17 +335,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--list",
         action="store_true",
-        help="List tagged blocks without executing them.",
+        help="List tagged blocks and figure jobs without executing them.",
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Show what would be generated without executing snippets.",
+        help="Show what would be generated without executing snippets or examples.",
     )
     parser.add_argument(
         "--keep-going",
         action="store_true",
-        help="Continue after snippet failures and report failures at the end.",
+        help="Continue after snippet or figure failures and report failures at the end.",
     )
     return parser.parse_args(argv)
 
@@ -257,23 +356,27 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.list:
         for block in blocks:
-            print(f"{block.output_name}\t{block.tex_file}:{block.line}")
-        return 0
-
-    if not blocks:
-        print("No tagged Python lstlisting blocks found.")
+            print(f"TXT\t{block.output_name}\t{block.tex_file}:{block.line}")
+        for job in FIGURE_JOBS:
+            print(f"FIG\t{job.script}\t{', '.join(job.outputs)}")
         return 0
 
     namespace = build_namespace(args.setup_file)
-    failures = generate_outputs(
+    failures = 0
+    failures += generate_outputs(
         blocks,
         args.outdir,
         namespace,
         dry_run=args.dry_run,
         keep_going=args.keep_going,
     )
+    failures += generate_figures(
+        args.outdir,
+        dry_run=args.dry_run,
+        keep_going=args.keep_going,
+    )
     if failures:
-        print(f"Completed with {failures} failed block(s).", file=sys.stderr)
+        print(f"Completed with {failures} failed task(s).", file=sys.stderr)
         return 1
     return 0
 

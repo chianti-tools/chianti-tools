@@ -43,6 +43,8 @@
 \usepackage{xcolor}
 \usepackage[margin=1in]{geometry}
 \usepackage{listings}
+\usepackage{graphicx}
+\usepackage{epstopdf}
 \newcommand{\passthrough}[1]{#1}
 \usepackage{longtable,booktabs,array}
 \usepackage{calc} % for calculating minipage widths
@@ -1020,6 +1022,14 @@ python examples/diagnostic_grid_plot.py
 The script writes \texttt{diagnostic\_grid\_plot.png}
 and \texttt{diagnostic\_grid\_overlay.png}.
 
+\begin{center}
+\includegraphics[width=0.95\linewidth]{../generated/diagnostic_grid_plot.eps}
+\end{center}
+
+\begin{center}
+\includegraphics[width=0.72\linewidth]{../generated/diagnostic_grid_overlay.eps}
+\end{center}
+
 \section{Recombination Lines: RLs}\label{recombination-lines-rls}
 
 
@@ -1633,6 +1643,16 @@ Fitzpatrick--Massa/Fitzpatrick curves, and \texttt{SMC} or \texttt{LMC}
 for the pyEQUIB SMC and LMC laws. The \texttt{FM} law supports
 \texttt{fmlaw="GAL"}, \texttt{fmlaw="LMC2"}, and
 \texttt{fmlaw="AVGLMC"}.
+
+\begin{lstlisting}[language=bash]
+python examples/extinction_law_plot.py
+\end{lstlisting}
+
+The script writes \texttt{extinction\_law\_plot.png}.
+
+\begin{center}
+\includegraphics[width=0.82\linewidth]{../generated/extinction_law_plot.eps}
+\end{center}
 
 \subsection{c(H$\beta$) from Balmer
 decrement}\label{chux3b2-from-balmer-decrement}
