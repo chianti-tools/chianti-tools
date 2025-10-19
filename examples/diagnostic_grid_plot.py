@@ -17,7 +17,8 @@ Run from the package root with::
 
     python examples/diagnostic_grid_plot.py
 
-It writes ``diagnostic_grid_plot.png`` and ``diagnostic_grid_overlay.png`` in the current working directory.
+It writes ``diagnostic_grid_plot.png``, ``diagnostic_grid_plot.eps``,
+``diagnostic_grid_overlay.png``, and ``diagnostic_grid_overlay.eps`` in the current working directory.
 """
 
 from __future__ import annotations
@@ -89,8 +90,11 @@ def main() -> None:
     axes[1].set_title(r"[SII]: log(F(6731) / F(6716))")
 
     output = "diagnostic_grid_plot.png"
+    output_eps = "diagnostic_grid_plot.eps"
     fig.savefig(output, dpi=200)
+    fig.savefig(output_eps, format="eps")
     print(f"Wrote {output}")
+    print(f"Wrote {output_eps}")
 
     # A second, classic diagnostic-diagram view overlays one contour from each
     # diagnostic.  This is useful when the measured ratios are known: the
@@ -148,8 +152,11 @@ def main() -> None:
     ax.set_title(r"Cross diagnostic: [O III] 4363/(5007+4959) and [S II] 6731/6716")
 
     overlay_output = "diagnostic_grid_overlay.png"
+    overlay_output_eps = "diagnostic_grid_overlay.eps"
     fig2.savefig(overlay_output, dpi=200)
+    fig2.savefig(overlay_output_eps, format="eps")
     print(f"Wrote {overlay_output}")
+    print(f"Wrote {overlay_output_eps}")
 
 
 if __name__ == "__main__":

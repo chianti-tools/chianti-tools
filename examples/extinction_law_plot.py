@@ -4,7 +4,7 @@ This example compares a small set of available pyEQUIB-style extinction laws.  T
 
     X(lambda) = A(lambda) / E(B-V) = R_V * A(lambda) / A(V)
 
-The script writes ``extinction_law_plot.png`` in the current directory.
+The script writes ``extinction_law_plot.png`` and ``extinction_law_plot.eps`` in the current directory.
 """
 
 import numpy as np
@@ -38,8 +38,10 @@ plt.ylim(-1.0, 18.0)
 plt.legend()
 plt.tight_layout()
 plt.savefig("extinction_law_plot.png", dpi=150)
+plt.savefig("extinction_law_plot.eps", format="eps")
 plt.close()
 
 print("Saved extinction_law_plot.png")
+print("Saved extinction_law_plot.eps")
 print("Available laws:")
 print(ct.list_ext_laws())

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.61 — 2025-10-19
+
+- Updated plotting examples to save EPS files directly from Matplotlib, avoiding large raster-PNG-to-EPS conversions.
+- Updated `docs/generate_doc_outputs.py` to collect native PNG/EPS outputs from plotting examples instead of converting PNG files to EPS.
+- Removed `epstopdf` from the LaTeX preamble because the documented workflow can use `latex -> dvips -> ps2pdf` with native EPS files.
+
+
 ## v0.2.60 — 2025-10-18
 
 - Expanded `docs/generate_doc_outputs.py` to also run selected plotting examples and collect their generated figures into `docs/generated/`.

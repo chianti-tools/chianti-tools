@@ -760,7 +760,7 @@ density-sensitive [S II] ratio.
 python examples/diagnostic_grid_plot.py
 ```
 
-The script writes `diagnostic_grid_plot.png` and `diagnostic_grid_overlay.png`.
+The script writes `diagnostic_grid_plot.png`, `diagnostic_grid_plot.eps`, `diagnostic_grid_overlay.png`, and `diagnostic_grid_overlay.eps`.
 
 ![](../generated/diagnostic_grid_plot.png)
 
@@ -1287,7 +1287,7 @@ A practical choice of law depends on the goal.  Use `GAL` for the standard Galac
 python examples/extinction_law_plot.py
 ```
 
-The script writes `extinction_law_plot.png`.
+The script writes `extinction_law_plot.png` and `extinction_law_plot.eps`.
 
 ![](../generated/extinction_law_plot.png)
 

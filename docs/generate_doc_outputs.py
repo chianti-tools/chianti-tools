@@ -75,11 +75,16 @@ class FigureJob:
 FIGURE_JOBS: tuple[FigureJob, ...] = (
     FigureJob(
         script=Path("examples/diagnostic_grid_plot.py"),
-        outputs=("diagnostic_grid_plot.png", "diagnostic_grid_overlay.png"),
+        outputs=(
+            "diagnostic_grid_plot.png",
+            "diagnostic_grid_plot.eps",
+            "diagnostic_grid_overlay.png",
+            "diagnostic_grid_overlay.eps",
+        ),
     ),
     FigureJob(
         script=Path("examples/extinction_law_plot.py"),
-        outputs=("extinction_law_plot.png",),
+        outputs=("extinction_law_plot.png", "extinction_law_plot.eps"),
     ),
 )
 
@@ -232,38 +237,12 @@ def _pushd(path: Path):
         os.chdir(old)
 
 
-def convert_png_to_eps(png_path: Path, eps_path: Path) -> None:
-    try:
-        from PIL import Image  # type: ignore
-
-        with Image.open(png_path) as image:
-            if image.mode in {"RGBA", "LA", "P"}:
-                image = image.convert("RGB")
-            image.save(eps_path, format="EPS")
-        return
-    except Exception:
-        pass
-
-    import matplotlib.pyplot as plt  # type: ignore
-
-    image = plt.imread(png_path)
-    height, width = image.shape[:2]
-    dpi = 100.0
-    fig = plt.figure(figsize=(width / dpi, height / dpi), dpi=dpi)
-    ax = fig.add_axes([0.0, 0.0, 1.0, 1.0])
-    ax.imshow(image)
-    ax.axis("off")
-    fig.savefig(eps_path, format="eps")
-    plt.close(fig)
-
-
 def run_figure_job(job: FigureJob, outdir: Path, *, dry_run: bool = False) -> None:
     script_path = job.script.resolve()
     print(f"Generating figures from {job.script}")
     if dry_run:
         for name in job.outputs:
             print(f"  -> {outdir / name}")
-            print(f"  -> {outdir / (Path(name).stem + '.eps')}")
         return
 
     outdir.mkdir(parents=True, exist_ok=True)
@@ -280,11 +259,9 @@ def run_figure_job(job: FigureJob, outdir: Path, *, dry_run: bool = False) -> No
         print(errtext, file=sys.stderr)
 
     for name in job.outputs:
-        png_path = outdir / name
-        if not png_path.exists():
-            raise FileNotFoundError(f"Expected figure not created: {png_path}")
-        eps_path = outdir / f"{png_path.stem}.eps"
-        convert_png_to_eps(png_path, eps_path)
+        output_path = outdir / name
+        if not output_path.exists():
+            raise FileNotFoundError(f"Expected figure not created: {output_path}")
 
 
 def generate_figures(

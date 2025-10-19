@@ -44,7 +44,6 @@
 \usepackage[margin=1in]{geometry}
 \usepackage{listings}
 \usepackage{graphicx}
-\usepackage{epstopdf}
 \newcommand{\passthrough}[1]{#1}
 \usepackage{longtable,booktabs,array}
 \usepackage{calc} % for calculating minipage widths
@@ -1019,8 +1018,8 @@ diagnostic contour diagrams and an overlay of a temperature-sensitive
 python examples/diagnostic_grid_plot.py
 \end{lstlisting}
 
-The script writes \texttt{diagnostic\_grid\_plot.png}
-and \texttt{diagnostic\_grid\_overlay.png}.
+The script writes \texttt{diagnostic\_grid\_plot.png}, \texttt{diagnostic\_grid\_plot.eps},
+\texttt{diagnostic\_grid\_overlay.png}, and \texttt{diagnostic\_grid\_overlay.eps}.
 
 \begin{center}
 \includegraphics[width=0.95\linewidth]{../generated/diagnostic_grid_plot.eps}
@@ -1648,7 +1647,7 @@ for the pyEQUIB SMC and LMC laws. The \texttt{FM} law supports
 python examples/extinction_law_plot.py
 \end{lstlisting}
 
-The script writes \texttt{extinction\_law\_plot.png}.
+The script writes \texttt{extinction\_law\_plot.png} and \texttt{extinction\_law\_plot.eps}.
 
 \begin{center}
 \includegraphics[width=0.82\linewidth]{../generated/extinction_law_plot.eps}
