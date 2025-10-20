@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.2.65 — 2025-10-21
+
+- Added Sphinx HTML logo and favicon assets under `docs/sphinx/_static/`.
+- Updated `docs/sphinx/conf.py` to set `html_static_path`, `html_logo`, and `html_favicon` for the `chianti-tools` documentation site.
+- Kept `logo_only = False` so the RTD sidebar shows both the project title and the compact `ct` spectral-line logo.
+
 ## v0.2.64 — 2025-10-20
 
 - Updated `docs/sphinx/Makefile` so the default `make html` target no longer regenerates documentation outputs automatically.

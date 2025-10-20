@@ -1,6 +1,6 @@
 project = "chianti-tools"
 author = "Ashkbiz Danehkar"
-release = "0.2.64"
+release = "0.2.65"
 
 extensions = [
     "myst_parser",
@@ -13,6 +13,12 @@ exclude_patterns = []
 
 html_theme = "sphinx_rtd_theme"
 
+# Static assets for the HTML documentation.
+html_static_path = ["_static"]
+html_logo = "_static/chianti-tools-logo.png"
+html_favicon = "_static/favicon.ico"
+
+
 import os
 import sys
 sys.path.insert(0, os.path.abspath("../../src"))
@@ -21,6 +27,7 @@ sys.path.insert(0, os.path.abspath("../../src"))
 html_theme_options = {
     "collapse_navigation": False,
     "navigation_depth": 4,
+    "logo_only": False,
 }
 
 # Number figures/tables/listings for MyST {numref} references.
