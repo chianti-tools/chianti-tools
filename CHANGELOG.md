@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v0.2.63 - 2025-10-19
+
+- Fixed duplicated Sphinx figure-reference text such as `Fig. Fig. 1` by removing the extra literal `Fig.` before MyST `{numref}` roles.
+- Added/kept Sphinx `numfig` settings in `docs/sphinx/conf.py` so numbered figure references render as `Fig. N`.
+
+## v0.2.62 — 2025-10-19
+
+- Added numbered/captioned figure environments for generated diagnostic and extinction-law plots in the LaTeX guide.
+- Added in-text figure references such as ``see Fig.~\ref{...}`` for generated plotting outputs.
+- Added captioned MyST/Sphinx figure directives with labels for generated PNG figures.
+
+
 ## v0.2.61 — 2025-10-19
 
 - Updated plotting examples to save EPS files directly from Matplotlib, avoiding large raster-PNG-to-EPS conversions.

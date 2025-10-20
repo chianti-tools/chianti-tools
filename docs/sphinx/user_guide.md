@@ -786,7 +786,7 @@ python examples/diagnostic_grid_plot.py
 ```
 
 The script writes `diagnostic_grid_plot.png`, `diagnostic_grid_plot.eps`, `diagnostic_grid_overlay.png`, and `diagnostic_grid_overlay.eps`
-(see Fig. {numref}`fig-diagnostic-grid-plot` and Fig. {numref}`fig-diagnostic-grid-overlay`).
+(see {numref}`fig-diagnostic-grid-plot` and {numref}`fig-diagnostic-grid-overlay`).
 
 ```{figure} ../generated/diagnostic_grid_plot.png
 :name: fig-diagnostic-grid-plot
@@ -1353,7 +1353,7 @@ python examples/extinction_law_plot.py
 ```
 
 The script writes `extinction_law_plot.png` and `extinction_law_plot.eps`
-(see Fig. {numref}`fig-extinction-law-plot`).
+(see {numref}`fig-extinction-law-plot`).
 
 ```{figure} ../generated/extinction_law_plot.png
 :name: fig-extinction-law-plot

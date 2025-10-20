@@ -22,3 +22,12 @@ html_theme_options = {
     "collapse_navigation": False,
     "navigation_depth": 4,
 }
+
+# Number figures/tables/listings for MyST {numref} references.
+numfig = True
+
+numfig_format = {
+    "figure": "Fig. %s",
+    "table": "Table %s",
+    "code-block": "Listing %s",
+}
