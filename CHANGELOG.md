@@ -1,6 +1,13 @@
 # CHANGELOG
 
-## v0.2.63 - 2025-10-19
+## v0.2.64 — 2025-10-20
+
+- Updated `docs/sphinx/Makefile` so the default `make html` target no longer regenerates documentation outputs automatically.
+- Kept `make doc-outputs` as the explicit target for regenerating captured text outputs and PNG/EPS example figures.
+- Added `make html-with-outputs` as a convenience target for a full reproducible rebuild when generated outputs should be refreshed before Sphinx runs.
+- Updated the Sphinx `release` metadata to `0.2.64`.
+
+## v0.2.63 — 2025-10-19
 
 - Fixed duplicated Sphinx figure-reference text such as `Fig. Fig. 1` by removing the extra literal `Fig.` before MyST `{numref}` roles.
 - Added/kept Sphinx `numfig` settings in `docs/sphinx/conf.py` so numbered figure references render as `Fig. N`.
