@@ -8,6 +8,8 @@ The script writes ``extinction_law_plot.png`` and ``extinction_law_plot.eps`` in
 """
 
 import numpy as np
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 import chianti_tools as ct

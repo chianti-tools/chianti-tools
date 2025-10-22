@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.67 — 2025-10-22
+
+- Forced Matplotlib's non-interactive `Agg` backend in plotting examples used by documentation generation.
+- Removed alpha transparency from EPS-producing diagnostic-plot annotations to avoid PostScript transparency warnings.
+- Closed Matplotlib figures after saving PNG/EPS outputs in `examples/diagnostic_grid_plot.py`.
+- Updated package, Sphinx, and LaTeX version metadata to v0.2.67.
+
 ## v0.2.66 — 2025-10-21
 
 - Adopted the updated LaTeX user guide with the `ct` spectral-line logo on the title page.

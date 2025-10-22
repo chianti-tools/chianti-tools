@@ -40,6 +40,8 @@ def _safe_log10(values: np.ndarray) -> np.ma.MaskedArray:
 
 def main() -> None:
     try:
+        import matplotlib
+        matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError as exc:  # pragma: no cover - optional example dependency
         raise SystemExit(
@@ -93,6 +95,7 @@ def main() -> None:
     output_eps = "diagnostic_grid_plot.eps"
     fig.savefig(output, dpi=200)
     fig.savefig(output_eps, format="eps")
+    plt.close(fig)
     print(f"Wrote {output}")
     print(f"Wrote {output_eps}")
 
@@ -143,7 +146,7 @@ def main() -> None:
         xytext=(0.05, 0.05),
         textcoords="axes fraction",
         fontsize=9,
-        bbox={"boxstyle": "round", "fc": "white", "alpha": 0.8},
+        bbox={"boxstyle": "round", "fc": "white", "alpha": 1.0},
     )
     ax.set_xlim(log_densities.min(), log_densities.max())
     ax.set_ylim(temperatures.min(), temperatures.max())
@@ -155,6 +158,7 @@ def main() -> None:
     overlay_output_eps = "diagnostic_grid_overlay.eps"
     fig2.savefig(overlay_output, dpi=200)
     fig2.savefig(overlay_output_eps, format="eps")
+    plt.close(fig2)
     print(f"Wrote {overlay_output}")
     print(f"Wrote {overlay_output_eps}")
 
