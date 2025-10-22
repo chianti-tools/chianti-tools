@@ -1,6 +1,12 @@
 # CHANGELOG
 
-## v0.2.65 — 2025-10-21
+## v0.2.66 — 2025-10-21
+
+- Adopted the updated LaTeX user guide with the `ct` spectral-line logo on the title page.
+- Added `docs/latex/chianti-tools-logo.eps` for the LaTeX `latex -> dvips -> ps2pdf` workflow.
+- Updated the LaTeX guide version string to v0.2.66 and included EPS/PNG/ICO documentation assets in the source manifest.
+
+## v0.2.65 — 2025-10-20
 
 - Added Sphinx HTML logo and favicon assets under `docs/sphinx/_static/`.
 - Updated `docs/sphinx/conf.py` to set `html_static_path`, `html_logo`, and `html_favicon` for the `chianti-tools` documentation site.

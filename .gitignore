@@ -12,6 +12,7 @@ chianti_tools.egg-info/
 *.out
 *.pdf
 *.ps
+*.eps
 *.synctex.gz
 *.toc
 
