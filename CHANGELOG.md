@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.68 — 2025-10-23
+
+- Added a documentation-build checklist in `docs/README.md` covering quick Sphinx builds, explicit output regeneration, one-step full rebuilds, and LaTeX `latex -> dvips -> ps2pdf` builds.
+- Expanded `docs/sphinx/Makefile` with `help` and `checklist` targets.
+- Documented that `make html` uses existing generated assets, while `make doc-outputs` and `make html-with-outputs` explicitly regenerate text outputs and PNG/EPS figures.
+- Updated package, Sphinx, and LaTeX version metadata to v0.2.68.
+
+
 ## v0.2.67 — 2025-10-22
 
 - Forced Matplotlib's non-interactive `Agg` backend in plotting examples used by documentation generation.
@@ -7,17 +15,20 @@
 - Closed Matplotlib figures after saving PNG/EPS outputs in `examples/diagnostic_grid_plot.py`.
 - Updated package, Sphinx, and LaTeX version metadata to v0.2.67.
 
+
 ## v0.2.66 — 2025-10-21
 
 - Adopted the updated LaTeX user guide with the `ct` spectral-line logo on the title page.
 - Added `docs/latex/chianti-tools-logo.eps` for the LaTeX `latex -> dvips -> ps2pdf` workflow.
 - Updated the LaTeX guide version string to v0.2.66 and included EPS/PNG/ICO documentation assets in the source manifest.
 
+
 ## v0.2.65 — 2025-10-20
 
 - Added Sphinx HTML logo and favicon assets under `docs/sphinx/_static/`.
 - Updated `docs/sphinx/conf.py` to set `html_static_path`, `html_logo`, and `html_favicon` for the `chianti-tools` documentation site.
 - Kept `logo_only = False` so the RTD sidebar shows both the project title and the compact `ct` spectral-line logo.
+
 
 ## v0.2.64 — 2025-10-20
 
@@ -26,10 +37,12 @@
 - Added `make html-with-outputs` as a convenience target for a full reproducible rebuild when generated outputs should be refreshed before Sphinx runs.
 - Updated the Sphinx `release` metadata to `0.2.64`.
 
+
 ## v0.2.63 — 2025-10-19
 
 - Fixed duplicated Sphinx figure-reference text such as `Fig. Fig. 1` by removing the extra literal `Fig.` before MyST `{numref}` roles.
 - Added/kept Sphinx `numfig` settings in `docs/sphinx/conf.py` so numbered figure references render as `Fig. N`.
+
 
 ## v0.2.62 — 2025-10-19
 
