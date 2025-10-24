@@ -105,13 +105,24 @@ def _line_number(text: str, offset: int) -> int:
 
 
 def _nearest_marker(prefix: str, max_lines: int = 8) -> str | None:
-    tail = "\n".join(prefix.splitlines()[-max_lines:])
-    if _SKIP_RE.search(tail):
+    """Return the marker immediately associated with the following listing.
+
+    The marker is intentionally local to the next listing.  This prevents a
+    marker from being reused accidentally by a later Python listing and keeps
+    ``chianti-tools-doc-skip`` local to the one listing it annotates.
+    """
+    for line in reversed(prefix.splitlines()[-max_lines:]):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if _SKIP_RE.match(stripped):
+            return None
+        marker = _MARKER_RE.match(stripped)
+        if marker:
+            return marker.group("name")
+        # Any other non-empty line separates the marker from this listing.
         return None
-    matches = list(_MARKER_RE.finditer(tail))
-    if not matches:
-        return None
-    return matches[-1].group("name")
+    return None
 
 
 def discover_blocks(tex_files: Iterable[Path]) -> list[DocOutputBlock]:

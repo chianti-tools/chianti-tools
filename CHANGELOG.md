@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.2.69 — 2025-10-23
+
+- Added lightweight pytest coverage for `docs/generate_doc_outputs.py`.
+- Tests now cover discovery of tagged Python `lstlisting` blocks, ignored untagged/non-Python/skipped listings, safe output-path validation, snippet execution/captured stdout, dry-run output generation, and `--list` reporting of text blocks plus figure jobs.
+- Updated package, Sphinx, and LaTeX version metadata to v0.2.69.
+
 ## v0.2.68 — 2025-10-23
 
 - Added a documentation-build checklist in `docs/README.md` covering quick Sphinx builds, explicit output regeneration, one-step full rebuilds, and LaTeX `latex -> dvips -> ps2pdf` builds.
