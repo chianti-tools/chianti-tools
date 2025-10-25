@@ -1,10 +1,22 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 import chianti_tools as ct
 from chianti_tools import obs
 from test_readers import make_scups_tree
+
+
+
+def _backend_usable(name: str) -> bool:
+    status = ct.compiled_backend_status().get(name, {})
+    return bool(status.get("usable", False))
+
+
+def _skip_if_backend_unusable(name: str) -> None:
+    if not _backend_usable(name):
+        pytest.skip(f"optional {name} CEL backend is not available")
 
 
 def _hbeta_grid():
@@ -33,6 +45,7 @@ def test_calc_abundance_mc_accepts_flux_and_diagnostic_results(tmp_path):
         nsample=20,
         random_seed=1,
         keep_samples=True,
+        pop_solver="numpy",
     )
     assert isinstance(out, ct.DiagnosticResult)
     assert out.samples is not None
@@ -68,6 +81,7 @@ def test_obs_calc_cel_ionic_abundance_from_table(tmp_path):
         nsample=10,
         random_seed=2,
         keep_samples=False,
+        pop_solver="numpy",
     )
     assert isinstance(out, ct.DiagnosticResult)
     assert out.samples is None
@@ -89,7 +103,8 @@ def test_calc_abundance_scalar_cpp_f90_backends_match_numpy(tmp_path):
         root=root,
         return_info=True,
     )
-    for pop_solver in ("cpp", "f90"):
+    for pop_solver, backend_key in (("cpp", "cpp"), ("f90", "f90")):
+        _skip_if_backend_unusable(backend_key)
         compiled_info = ct.calc_abundance(
             "o_iii",
             temperature=10000.0,
@@ -109,6 +124,7 @@ def test_calc_abundance_scalar_cpp_f90_backends_match_numpy(tmp_path):
 
 
 def test_obs_calc_cel_ionic_abundance_accepts_pop_solver(tmp_path):
+    _skip_if_backend_unusable("cpp")
     root = make_scups_tree(tmp_path)
     table = obs.LineTable([
         {
@@ -155,7 +171,8 @@ def test_calc_abundance_mc_cpp_fast_f90_fast_match_numpy(tmp_path):
         keep_samples=True,
     )
     ref = ct.calc_abundance(**kwargs, pop_solver="numpy")
-    for solver in ("cpp_fast", "f90_fast"):
+    for solver, backend_key in (("cpp_fast", "cpp"), ("f90_fast", "f90")):
+        _skip_if_backend_unusable(backend_key)
         out = ct.calc_abundance(**kwargs, pop_solver=solver)
         assert isinstance(out, ct.DiagnosticResult)
         assert out.info["pop_solver"] == solver
@@ -185,7 +202,8 @@ def test_calc_abundance_mc_accepts_temperature_density_uncertainty_tuples(tmp_pa
     assert isinstance(ref, ct.DiagnosticResult)
     assert ref.samples is not None
     assert len(ref.samples) == 25
-    for solver in ("cpp", "f90", "cpp_fast", "f90_fast"):
+    for solver, backend_key in (("cpp", "cpp"), ("f90", "f90"), ("cpp_fast", "cpp"), ("f90_fast", "f90")):
+        _skip_if_backend_unusable(backend_key)
         out = ct.calc_abundance(**kwargs, pop_solver=solver)
         assert isinstance(out, ct.DiagnosticResult)
         assert out.samples is not None

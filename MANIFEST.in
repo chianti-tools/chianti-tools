@@ -3,7 +3,7 @@ include CHANGELOG.md
 include LICENSE
 include pyproject.toml
 include setup.py
-recursive-include docs *.md *.rst *.py *.tex *.csv *.txt *.in Makefile make.bat
+recursive-include docs *.md *.rst *.py *.tex *.csv *.txt *.in *.png *.eps *.ico Makefile make.bat
 recursive-include examples *.py *.md
 recursive-include tests *.py
 global-exclude __pycache__ *.py[cod] .DS_Store

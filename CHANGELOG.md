@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.2.70 — 2025-10-24
+
+- Fixed the full pytest suite after the documentation-generator test addition.
+- Made the version smoke test future-proof instead of using a historical hard-coded whitelist.
+- Re-synchronized the root Markdown user guide with the Sphinx Markdown guide.
+- Made abundance-Monte-Carlo tests explicitly use the NumPy backend unless they are intentionally testing optional compiled CEL backends.
+- Marked compiled C++/Fortran backend comparison tests as optional and skipped when the corresponding shared libraries are not available.
+
+
 ## v0.2.69 — 2025-10-23
 
 - Added lightweight pytest coverage for `docs/generate_doc_outputs.py`.

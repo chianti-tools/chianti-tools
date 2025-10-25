@@ -213,6 +213,11 @@ j5007 = ct.calc_emissivity(
     wave="5007",
     level_num=5,
 )
+print("[O III] 5007 emissivity:", j5007)
+```
+
+```{literalinclude} ../generated/quickstart_cel_emissivity_oiii_5007.txt
+:language: text
 ```
 
 ### 2.3 Compute a recombination-line emissivity
@@ -222,6 +227,12 @@ Recombination-line helpers live in `chianti_tools.rc` and use the installed `rc_
 ```python
 hbeta = rc.calc_emiss_h_i_rl(10000.0, 1000.0, wavelength=4861.33)
 heii4686 = rc.calc_emiss_he_ii_rl(10000.0, 1000.0, wavelength=4686.0)
+print("H-beta emissivity:", hbeta)
+print("He II 4686 emissivity:", heii4686)
+```
+
+```{literalinclude} ../generated/quickstart_rl_emissivities_hbeta_heii4686.txt
+:language: text
 ```
 
 ### 2.4 Compute Te, ne, and abundance from common diagnostics
@@ -249,6 +260,13 @@ opp = ct.calc_abundance(
     wave="5007",
     level_num=5,
 )
+print("Te([O III]):", Te)
+print("ne([S II]):", ne)
+print("O++/H+:", opp)
+```
+
+```{literalinclude} ../generated/quickstart_diagnostics_abundance.txt
+:language: text
 ```
 
 ## 3. Collisionally Excited Lines: CELs
@@ -306,9 +324,8 @@ The printed ionic summary is generated from the tagged LaTeX listing by `docs/ge
 ct.print_ionic("o_iii", 10000.0, 1000.0, level_num=5)
 ```
 
-```{literalinclude} generated/print_ionic_oiii.txt
+```{literalinclude} ../generated/print_ionic_oiii.txt
 :language: text
-:caption: Generated output from `ct.print_ionic` for O III.
 ```
 
 ### 3.3 CEL emissivities
@@ -323,12 +340,22 @@ j5007 = ct.calc_emissivity(
     atomic_levels="3,4/",
     level_num=5,
 )
+print("[O III] 5007 emissivity from level string:", j5007)
+```
+
+```{literalinclude} ../generated/cel_emissivity_oiii_5007_level_string.txt
+:language: text
 ```
 
 The wavelength form is usually simpler:
 
 ```python
 j5007 = ct.calc_emissivity("o_iii", 10000.0, 5000.0, wave="5007", level_num=5)
+print("[O III] 5007 emissivity from wavelength:", j5007)
+```
+
+```{literalinclude} ../generated/cel_emissivity_oiii_5007_wavelength.txt
+:language: text
 ```
 
 ### 3.4 Wavelength and energy helpers
@@ -367,9 +394,8 @@ The printable transition report is generated from the tagged LaTeX listing by `d
 ct.print_transition("o_iii", "5007+4959", level_num=5)
 ```
 
-```{literalinclude} generated/print_transition_oiii_5007_4959.txt
+```{literalinclude} ../generated/print_transition_oiii_5007_4959.txt
 :language: text
-:caption: Generated transition report for the [O III] 5007+4959 selection.
 ```
 
 For wavelength-based calculations, `return_info=True` returns both the value and
@@ -395,9 +421,8 @@ The printable line-list report is generated from the tagged LaTeX listing by `do
 ct.print_line_list("o_iii")       # readable table for interactive use
 ```
 
-```{literalinclude} generated/print_line_list_oiii.txt
+```{literalinclude} ../generated/print_line_list_oiii.txt
 :language: text
-:caption: Generated built-in line-list report for O III.
 ```
 
 ### 3.7 Built-in CEL diagnostic definitions
@@ -813,17 +838,31 @@ hi = rc.read_h_i_aeff()          # default SH95 case B
 hi_a = rc.read_h_i_aeff(case="a")
 
 j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0)
-j_hbeta = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=4861.33)
-j_halpha = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=6562.77)
+j_hbeta_wave = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=4861.33)
+j_halpha_wave = rc.calc_emiss_h_i_rl(10000.0, 5000.0, wavelength=6562.77)
 
-j_hbeta = rc.calc_emiss_h_beta(10000.0, 5000.0)
-j_halpha = rc.calc_emiss_h_alpha(10000.0, 5000.0)
+j_hbeta_named = rc.calc_emiss_h_beta(10000.0, 5000.0)
+j_halpha_named = rc.calc_emiss_h_alpha(10000.0, 5000.0)
+print("H-beta emissivity:", j_hbeta)
+print("H-beta emissivity from wavelength:", j_hbeta_wave)
+print("H-alpha emissivity from wavelength:", j_halpha_wave)
+print("H-beta emissivity from named helper:", j_hbeta_named)
+print("H-alpha emissivity from named helper:", j_halpha_named)
+```
+
+```{literalinclude} ../generated/h_i_basic_emissivities.txt
+:language: text
 ```
 
 The generic dispatcher is useful when writing ion-agnostic recombination workflows:
 
 ```python
 j_hbeta = rc.calc_emiss_rl("h_i", 10000.0, 5000.0, 4861.33)
+print("H-beta emissivity from generic dispatcher:", j_hbeta)
+```
+
+```{literalinclude} ../generated/h_i_generic_dispatcher_emissivity.txt
+:language: text
 ```
 
 Other hydrogenic lines in the SH95 grid can be selected by wavelength.  The helper maps the wavelength to the nearest supported transition:
@@ -841,9 +880,8 @@ for label, wave in [
     print(label, upper, lower, emiss)
 ```
 
-```{literalinclude} generated/h_i_transition_emissivity_examples.txt
+```{literalinclude} ../generated/h_i_transition_emissivity_examples.txt
 :language: text
-:caption: Generated H I transition and emissivity examples.
 ```
 
 PPB91 H I rows can also be used when the `rc_PPB91/h_ii_aeff.dat` table is available:
@@ -852,6 +890,11 @@ PPB91 H I rows can also be used when the `rc_PPB91/h_ii_aeff.dat` table is avail
 j_hbeta_ppb91 = rc.calc_emiss_h_i_rl(
     10000.0, 5000.0, wavelength=4861.33, h_i_source="PPB91"
 )
+print("H-beta PPB91 emissivity:", j_hbeta_ppb91)
+```
+
+```{literalinclude} ../generated/h_i_ppb91_hbeta_emissivity.txt
+:language: text
 ```
 
 ### 4.2 He I recombination lines
@@ -878,6 +921,12 @@ abund_he_i = rc.calc_abund_he_i_rl(
     line_flux=2.104,
     he_i_source="PFSD13",
 )
+print("He I 4471 emissivity:", emiss_he_i)
+print("He+/H+ from He I 4471:", abund_he_i)
+```
+
+```{literalinclude} ../generated/he_i_emissivity_abundance.txt
+:language: text
 ```
 
 The third positional argument may also be a wavelength, while legacy PFSD line numbers remain supported:
@@ -907,8 +956,16 @@ abund_he_ii = rc.calc_abund_he_ii_rl(
     he_ii_source="SH95",
 )
 
-rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=5412.0, he_ii_source="SH95")
-rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=3203.17, he_ii_source="PPB91")
+emiss_he_ii_5412 = rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=5412.0, he_ii_source="SH95")
+emiss_he_ii_3203 = rc.calc_emiss_he_ii_rl(10000.0, 5000.0, wavelength=3203.17, he_ii_source="PPB91")
+print("He II 4686 emissivity:", emiss_he_ii)
+print("He++/H+ from He II 4686:", abund_he_ii)
+print("He II 5412 emissivity:", emiss_he_ii_5412)
+print("He II 3203.17 PPB91 emissivity:", emiss_he_ii_3203)
+```
+
+```{literalinclude} ../generated/he_ii_emissivity_abundance.txt
+:language: text
 ```
 
 ### 4.4 Heavy-element recombination lines
@@ -1177,9 +1234,8 @@ print(N_H.value, N_H.icf, N_H.formula)
 print(S_H.value, S_H.icf, S_H.note)
 ```
 
-```{literalinclude} generated/icf_classic_abundance_examples.txt
+```{literalinclude} ../generated/icf_classic_abundance_examples.txt
 :language: text
-:caption: Generated classical ICF abundance examples.
 ```
 
 The main classical formulas include the common optical oxygen correction `O/H = (O+ + O++) * (1 + He++/He+)^(2/3)`, `N/H = N+ * (O/O+)`, `Ne/H = Ne++ * (O/O++)`, the classical sulphur correction, argon branches, carbon branches, and `Cl/H = Cl++ * (S/S++)`.  The returned `ICFResult` records the selected formula and note so the applied branch is transparent.
@@ -1197,9 +1253,8 @@ print(icf.calc_ne_over_o(ions=ions).value)
 print(icf.calc_c_over_o(ions=ions).value)
 ```
 
-```{literalinclude} generated/icf_result_details.txt
+```{literalinclude} ../generated/icf_result_details.txt
 :language: text
-:caption: Generated details from an `ICFResult`.
 ```
 
 Top-level convenience aliases are available as `ct.calc_element_abundance(...)`, `ct.calc_total_abundances(...)`, `ct.calc_adf(...)`, and `ct.calc_log_adf(...)`.  See `examples/pn_icf_abundance_workflow.py`.
@@ -1214,9 +1269,8 @@ for element, result in totals.items():
     print(element, result.value, result.icf, result.note)
 ```
 
-```{literalinclude} generated/icf_total_abundances.txt
+```{literalinclude} ../generated/icf_total_abundances.txt
 :language: text
-:caption: Generated total-abundance ICF summary.
 ```
 
 ### 5.5 Abundance discrepancy factors
