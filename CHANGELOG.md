@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v0.2.72 — 2025-10-25
+
+- Updated the wavelength-ratio regression test to use a physically recognizable [O III] optical diagnostic, `4363/(5007+4959)`, instead of the synthetic non-nebular wavelength pair used by the minimal reader fixture.
+- Kept the synthetic far-infrared wavelengths only in lower-level wavelength-matching tests where they are part of the compact test fixture.
+
+
+## v0.2.71 — 2025-10-25
+
+- Fixed the synthetic wave-ratio regression test so it uses a temporary CHIANTI fixture with collisions populating both numerator and denominator diagnostic levels.
+- This removes NumPy/linear-algebra dependent `nan` behavior in `test_wave_ratio_expression_and_return_info` while preserving the intended wavelength-expression versus explicit-wavelength comparison.
+
+
 ## v0.2.70 — 2025-10-24
 
 - Fixed the full pytest suite after the documentation-generator test addition.
