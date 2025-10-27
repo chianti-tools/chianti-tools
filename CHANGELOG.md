@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.73 — 2025-10-26
+
+- Reworked `tests/test_v0194_diagnostic_solvers.py` to use self-contained compact O III and S II diagnostic fixtures instead of depending on local CHIANTI O III/S II data.
+- The O III temperature solver test now uses the physically recognizable `[O III] 4363/(5007+4959)` ratio with a fixture whose root lies inside the test-data range.
+- The S II density solver-alias test now uses a compact `[S II] 6731/6716` fixture, avoiding skips caused by missing local S II data.
+- The optional C++ density-solver comparison now skips only when the compiled C++ backend is genuinely unavailable; when it is available, it runs against the same compact S II fixture.
+
+
 ## v0.2.72 — 2025-10-25
 
 - Updated the wavelength-ratio regression test to use a physically recognizable [O III] optical diagnostic, `4363/(5007+4959)`, instead of the synthetic non-nebular wavelength pair used by the minimal reader fixture.
