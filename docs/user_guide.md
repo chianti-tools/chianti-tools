@@ -1907,6 +1907,7 @@ These examples combine reddening corrections with abundance post-processing. Use
 python examples/reddening_extinction.py
 python examples/extinction_law_values.py
 python examples/ic4997_mcmc_balmer_extinction.py tablea1.dat table3.dat --nsample 10000 --ci 90
+python examples/ic4997_iterative_balmer_extinction.py tablea1.dat --nsample 10000 --ci 90
 python examples/pn_icf_abundance_workflow.py
 ```
 

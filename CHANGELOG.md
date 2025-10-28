@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.75 — 2025-10-28
+
+- Added `examples/ic4997_iterative_balmer_extinction.py`, a full IC 4997-style iterative Balmer-extinction example.
+- The new example reads the IC 4997 `tablea1.dat` line table, estimates multi-Balmer `c(Hbeta)`, dereddens the table, recomputes `Te([N II])` and `Ne([O II])`, and repeats until convergence.
+- The example demonstrates `ext.iterate_balmer_extinction_conditions(...)` with configurable diagnostic ions, wavelength-ratio expressions, initial conditions, damping, convergence tolerances, and final Balmer-line Monte Carlo error propagation.
+
+
 ## v0.2.74 — 2025-10-27
 
 - Added a generic iterative multi-Balmer extinction/physical-condition workflow via `ext.iterate_balmer_extinction_conditions(...)`.
