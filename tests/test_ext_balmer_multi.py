@@ -79,3 +79,27 @@ def test_filter_balmer_lines_selected_wavelengths():
     assert sel[0]["label"] == "B5"
     full_noha = ext.filter_balmer_lines(rows, line_set="full", include_halpha=False)
     assert {r["label"] for r in full_noha} == {"B5", "B6"}
+
+
+def test_balmer_lines_from_table_normalizes_to_hbeta():
+    table = [
+        {"ion": "h_i", "wavelength_lab": 4861.33, "flux_obs": 100.0, "flux_err_low_percent": 2.0},
+        {"ion": "h_i", "wavelength_lab": 4340.47, "flux_obs": 45.0, "flux_err_low_percent": 10.0},
+        {"ion": "h_i", "wavelength_lab": 4101.74, "flux_obs": 25.0, "flux_err_low_percent": 8.0},
+    ]
+    lines = ext.balmer_lines_from_table(table, balmer_set="full", tolerance=1.0)
+    # selected with no wavelength filter falls back to all matched non-Hbeta rows
+    labels = {row["label"] for row in lines}
+    assert "B5" in labels
+    b5 = [row for row in lines if row["label"] == "B5"][0]
+    assert np.isclose(b5["observed"], 45.0)
+    assert np.isclose(b5["err"], 4.5)
+
+
+def test_deredden_line_table_adds_output_column():
+    table = [{"wavelength_lab": 4340.47, "flux_obs": 40.0}]
+    out = ext.deredden_line_table(table, 0.5, value_col="flux_obs", output_col="I")
+    assert out is not table
+    assert "I" in out[0]
+    assert out[0]["I"] > 40.0
+    assert "I" not in table[0]

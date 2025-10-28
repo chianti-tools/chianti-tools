@@ -45,6 +45,10 @@ __all__ = [
     "h_i_balmer_emissivity",
     "h_i_balmer_intrinsic_ratio",
     "c_hbeta_from_balmer_multi",
+    "IterativeExtinctionResult",
+    "deredden_line_table",
+    "balmer_lines_from_table",
+    "iterate_balmer_extinction_conditions",
     "balmer_line_list",
     "filter_balmer_lines",
     "c_hbeta_from_radio_hbeta",
@@ -1164,6 +1168,402 @@ def c_hbeta_from_balmer(
     return np.log10(float(intrinsic_ratio) / float(observed_ratio)) / (float(f_num) - float(f_den))
 
 
+
+
+@dataclass
+class IterativeExtinctionResult:
+    """Result from an iterative Balmer-extinction/physical-condition solve.
+
+    The workflow estimates ``c(Hbeta)`` from Balmer lines at the current
+    physical conditions, dereddens an observed line table, recomputes one
+    temperature and one density diagnostic from the dereddened table, and
+    repeats until ``c(Hbeta)``, ``Te``, and ``ne`` stop changing.
+    """
+
+    value: float
+    temperature: float
+    density: float
+    converged: bool
+    iterations: int
+    history: list[dict[str, Any]]
+    extinction_result: ExtinctionResult | None = None
+    dereddened_table: list[dict[str, Any]] | None = None
+    note: str | None = None
+
+
+def _row_wavelength(row: Mapping[str, Any]) -> float | None:
+    for key in ("wavelength_lab", "wavelength", "lambda", "lambdaLab", "wave"):
+        if key in row and row.get(key) is not None:
+            try:
+                val = float(row.get(key))
+            except Exception:
+                continue
+            if np.isfinite(val):
+                return val
+    return None
+
+
+def _row_numeric_value(row: Mapping[str, Any], value_col: str) -> float | None:
+    val = row.get(value_col)
+    if val is None:
+        return None
+    try:
+        out = float(val)
+    except Exception:
+        return None
+    if not np.isfinite(out):
+        return None
+    return out
+
+
+def _matching_line_value(
+    table: Sequence[Mapping[str, Any]],
+    wavelength: float,
+    *,
+    value_col: str,
+    tolerance: float,
+    ion: str | None = None,
+) -> tuple[Mapping[str, Any], float] | None:
+    candidates: list[tuple[float, Mapping[str, Any], float]] = []
+    ion_norm = None if ion is None else str(ion).lower().replace(" ", "_").replace("-", "_")
+    for row in table:
+        if ion_norm is not None:
+            row_ion = row.get("ion")
+            if row_ion is not None and str(row_ion).lower() != ion_norm:
+                continue
+        wave = _row_wavelength(row)
+        if wave is None:
+            continue
+        delta = abs(wave - float(wavelength))
+        if delta > float(tolerance):
+            continue
+        val = _row_numeric_value(row, value_col)
+        if val is None or val <= 0:
+            continue
+        candidates.append((delta, row, val))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0])
+    _, row, val = candidates[0]
+    return row, val
+
+
+def _row_percent_error(row: Mapping[str, Any], low_col: str | None, high_col: str | None) -> float:
+    vals = []
+    for col in (low_col, high_col):
+        if col is None:
+            continue
+        raw = row.get(col)
+        if raw is None:
+            continue
+        try:
+            vals.append(abs(float(raw)))
+        except Exception:
+            continue
+    if not vals:
+        return 0.0
+    return float(np.mean(vals))
+
+
+def balmer_lines_from_table(
+    table: Sequence[Mapping[str, Any]],
+    *,
+    value_col: str = "flux_obs",
+    err_low_col: str | None = "flux_err_low_percent",
+    err_high_col: str | None = "flux_err_high_percent",
+    balmer_set: str = "ic4997",
+    tolerance: float = 2.0,
+    include_halpha: bool = False,
+    hbeta_wavelength: float = 4861.33,
+) -> list[dict[str, Any]]:
+    """Extract Balmer-line inputs for :func:`c_hbeta_from_balmer_multi`.
+
+    Returned ``observed`` values are normalized to ``F(Hbeta)=100``.  ``err``
+    is an absolute uncertainty on the same scale when percent-error columns are
+    available.  The helper accepts the normalized dictionaries returned by
+    ``chianti_tools.obs.read_line_table`` and similar user tables.
+    """
+
+    rows = list(table)
+    hbeta = _matching_line_value(rows, hbeta_wavelength, value_col=value_col, tolerance=tolerance, ion="h_i")
+    if hbeta is None:
+        hbeta = _matching_line_value(rows, hbeta_wavelength, value_col=value_col, tolerance=tolerance, ion=None)
+    if hbeta is None:
+        raise KeyError(f"Could not find Hbeta near {hbeta_wavelength} A in column {value_col!r}.")
+    _hbeta_row, hbeta_value = hbeta
+    if hbeta_value <= 0:
+        raise ValueError("Hbeta value must be positive for Balmer normalization.")
+
+    selected = filter_balmer_lines(
+        balmer_line_list("full"),
+        line_set=balmer_set,
+        include_halpha=include_halpha,
+        tolerance=tolerance,
+    )
+    out: list[dict[str, Any]] = []
+    for meta in selected:
+        wave = float(meta["wavelength"])
+        match = _matching_line_value(rows, wave, value_col=value_col, tolerance=tolerance, ion="h_i")
+        if match is None:
+            match = _matching_line_value(rows, wave, value_col=value_col, tolerance=tolerance, ion=None)
+        if match is None:
+            continue
+        row, val = match
+        observed = 100.0 * float(val) / float(hbeta_value)
+        pct = _row_percent_error(row, err_low_col, err_high_col)
+        err = observed * pct / 100.0 if pct > 0 else 0.0
+        item = dict(meta)
+        item.update({"observed": observed, "err": err, "source_row": dict(row)})
+        out.append(item)
+    return out
+
+
+def deredden_line_table(
+    table: Sequence[Mapping[str, Any]],
+    c_hbeta: float,
+    *,
+    value_col: str = "flux_obs",
+    output_col: str = "intensity_dered_iter",
+    relative: bool = True,
+    ext_law: str | None = "GAL",
+    law: str | None = None,
+    rv: float | None = None,
+    fmlaw: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return a copy of a line table with a dereddened intensity column."""
+
+    out: list[dict[str, Any]] = []
+    for row in table:
+        new_row = dict(row)
+        wave = _row_wavelength(row)
+        val = _row_numeric_value(row, value_col)
+        if wave is not None and val is not None:
+            new_row[output_col] = float(apply_extinction_correction(
+                wave,
+                val,
+                c_hbeta,
+                relative=relative,
+                ext_law=ext_law,
+                law=law,
+                rv=rv,
+                fmlaw=fmlaw,
+            ))
+        else:
+            new_row[output_col] = None
+        out.append(new_row)
+    return out
+
+
+def iterate_balmer_extinction_conditions(
+    table: Sequence[Mapping[str, Any]],
+    *,
+    balmer_lines: Sequence[Mapping[str, Any]] | None = None,
+    balmer_set: str = "ic4997",
+    value_col: str = "flux_obs",
+    dereddened_col: str = "intensity_dered_iter",
+    temp_ion: str = "n_ii",
+    temp_wave_ratio: str = "5755/(6548+6584)",
+    dens_ion: str = "o_ii",
+    dens_wave_ratio: str = "3726/3729",
+    temp_level_num: int | None = 5,
+    dens_level_num: int | None = 5,
+    initial_temperature: float = 10000.0,
+    initial_density: float = 1000.0,
+    max_iter: int = 20,
+    c_tol: float = 1.0e-4,
+    temperature_rtol: float = 1.0e-3,
+    density_rtol: float = 1.0e-3,
+    damping: float = 1.0,
+    tolerance: float = 2.0,
+    include_halpha: bool = False,
+    h_i_aeff_data: Any = None,
+    case: str = "b",
+    ext_law: str | None = "GAL",
+    law: str | None = None,
+    rv: float | None = None,
+    fmlaw: str | None = None,
+    error_method: str | None = None,
+    nsample: int = 1000,
+    sample_distribution: str = "normal",
+    ci: float = 68.0,
+    random_seed: int | None = None,
+    keep_samples: bool = False,
+    diag_solver: str | None = None,
+    pop_solver: str | None = None,
+    root: str | None = None,
+) -> IterativeExtinctionResult:
+    """Iterate multi-Balmer ``c(Hbeta)`` with one Te and one ne diagnostic.
+
+    The routine estimates ``c(Hbeta)`` from Balmer lines, dereddens the line
+    table, recomputes a chosen temperature diagnostic and density diagnostic,
+    and repeats until ``c(Hbeta)``, ``Te``, and ``ne`` converge.  It is generic
+    enough for IC 4997-style analyses without hard-wiring [N II] or [O II].
+
+    Balmer-line flux errors can be propagated into the final extinction result
+    with ``error_method='mc'``.  Physical-condition uncertainties are not
+    Monte-Carlo sampled.
+    """
+
+    from . import obs
+    from .diagnostics import calc_temperature, calc_density
+
+    if not (0.0 < float(damping) <= 1.0):
+        raise ValueError("damping must be in the interval (0, 1].")
+
+    current_t = float(initial_temperature)
+    current_n = float(initial_density)
+    current_c = np.nan
+    history: list[dict[str, Any]] = []
+    last_ext: ExtinctionResult | None = None
+    current_table = [dict(row) for row in table]
+    converged = False
+
+    if h_i_aeff_data is None:
+        from . import rc
+        h_i_aeff_data = rc.read_h_i_aeff(case=case, atomneb_compatible=True)
+
+    base_balmer = None if balmer_lines is None else [dict(row) for row in balmer_lines]
+    if base_balmer is None:
+        base_balmer = balmer_lines_from_table(
+            table,
+            value_col=value_col,
+            line_set=balmer_set,
+            tolerance=tolerance,
+            include_halpha=include_halpha,
+        )
+
+    for iteration in range(1, int(max_iter) + 1):
+        ext_result = c_hbeta_from_balmer_multi(
+            base_balmer,
+            temperature=current_t,
+            density=current_n,
+            h_i_aeff_data=h_i_aeff_data,
+            case=case,
+            ext_law=ext_law,
+            law=law,
+            rv=rv,
+            fmlaw=fmlaw,
+            error_method=None,
+            nsample=nsample,
+            sample_distribution=sample_distribution,
+            ci=ci,
+            random_seed=random_seed,
+            keep_samples=False,
+        )
+        new_c = float(ext_result.value)
+        dered = deredden_line_table(
+            table,
+            new_c,
+            value_col=value_col,
+            output_col=dereddened_col,
+            relative=True,
+            ext_law=ext_law,
+            law=law,
+            rv=rv,
+            fmlaw=fmlaw,
+        )
+        temp_ratio = obs.calc_line_ratio_from_table(
+            dered,
+            ion=temp_ion,
+            wave_ratio=temp_wave_ratio,
+            value_col=dereddened_col,
+            tolerance=tolerance,
+        )
+        new_t_raw = float(calc_temperature(
+            temp_ion,
+            line_flux_ratio=temp_ratio,
+            density=current_n,
+            wave_ratio=temp_wave_ratio,
+            level_num=temp_level_num,
+            diag_solver=diag_solver,
+            pop_solver=pop_solver,
+            root=root,
+        ))
+        dens_ratio = obs.calc_line_ratio_from_table(
+            dered,
+            ion=dens_ion,
+            wave_ratio=dens_wave_ratio,
+            value_col=dereddened_col,
+            tolerance=tolerance,
+        )
+        new_n_raw = float(calc_density(
+            dens_ion,
+            line_flux_ratio=dens_ratio,
+            temperature=new_t_raw,
+            wave_ratio=dens_wave_ratio,
+            level_num=dens_level_num,
+            diag_solver=diag_solver,
+            pop_solver=pop_solver,
+            root=root,
+        ))
+
+        new_t = current_t + float(damping) * (new_t_raw - current_t)
+        new_n = current_n + float(damping) * (new_n_raw - current_n)
+        dc = np.inf if not np.isfinite(current_c) else abs(new_c - current_c)
+        dt = abs(new_t - current_t) / max(abs(current_t), 1.0)
+        dn = abs(new_n - current_n) / max(abs(current_n), 1.0)
+        history.append({
+            "iteration": iteration,
+            "c_hbeta": new_c,
+            "temperature": float(new_t),
+            "density": float(new_n),
+            "temperature_raw": float(new_t_raw),
+            "density_raw": float(new_n_raw),
+            "temperature_ratio": float(temp_ratio),
+            "density_ratio": float(dens_ratio),
+            "delta_c": float(dc),
+            "delta_temperature_rel": float(dt),
+            "delta_density_rel": float(dn),
+        })
+        current_c, current_t, current_n = new_c, new_t, new_n
+        current_table = dered
+        last_ext = ext_result
+        if dc <= float(c_tol) and dt <= float(temperature_rtol) and dn <= float(density_rtol):
+            converged = True
+            break
+
+    if error_method is not None:
+        last_ext = c_hbeta_from_balmer_multi(
+            base_balmer,
+            temperature=current_t,
+            density=current_n,
+            h_i_aeff_data=h_i_aeff_data,
+            case=case,
+            ext_law=ext_law,
+            law=law,
+            rv=rv,
+            fmlaw=fmlaw,
+            error_method=error_method,
+            nsample=nsample,
+            sample_distribution=sample_distribution,
+            ci=ci,
+            random_seed=random_seed,
+            keep_samples=keep_samples,
+        )
+        current_c = float(last_ext.value)
+        current_table = deredden_line_table(
+            table,
+            current_c,
+            value_col=value_col,
+            output_col=dereddened_col,
+            relative=True,
+            ext_law=ext_law,
+            law=law,
+            rv=rv,
+            fmlaw=fmlaw,
+        )
+
+    return IterativeExtinctionResult(
+        value=float(current_c),
+        temperature=float(current_t),
+        density=float(current_n),
+        converged=bool(converged),
+        iterations=len(history),
+        history=history,
+        extinction_result=last_ext,
+        dereddened_table=current_table,
+        note="Balmer flux errors only; Te/ne uncertainties are not Monte Carlo propagated.",
+    )
 
 def c_hbeta_from_radio_hbeta(
     s_5ghz_jy,

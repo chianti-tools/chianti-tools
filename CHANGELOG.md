@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.2.74 — 2025-10-27
+
+- Added a generic iterative multi-Balmer extinction/physical-condition workflow via `ext.iterate_balmer_extinction_conditions(...)`.
+- Added `ext.balmer_lines_from_table(...)` to extract Balmer lines from normalized observational tables on the `F(Hbeta)=100` scale.
+- Added `ext.deredden_line_table(...)` to create dereddened working columns for table-based diagnostics.
+- Added `ext.IterativeExtinctionResult` with convergence history, final `c(Hbeta)`, final `Te`, final `ne`, and final dereddened table.
+- The iterative workflow supports IC 4997-style analyses where Balmer flux uncertainties are propagated into extinction estimates while physical-condition uncertainties are not sampled.
+
+
 ## v0.2.73 — 2025-10-26
 
 - Reworked `tests/test_v0194_diagnostic_solvers.py` to use self-contained compact O III and S II diagnostic fixtures instead of depending on local CHIANTI O III/S II data.
