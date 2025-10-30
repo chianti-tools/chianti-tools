@@ -103,3 +103,49 @@ def test_deredden_line_table_adds_output_column():
     assert "I" in out[0]
     assert out[0]["I"] > 40.0
     assert "I" not in table[0]
+
+
+
+def test_iterative_balmer_extinction_uses_balmer_set_keyword(monkeypatch):
+    """Regression test for the balmer_set/line_set keyword mismatch."""
+    from chianti_tools import ext
+    import chianti_tools.obs as obs
+    import chianti_tools.diagnostics as diagnostics
+
+    table = [
+        {"ion": "h_i", "wavelength": 4861.33, "flux_obs": 100.0},
+        {"ion": "h_i", "wavelength": 4340.47, "flux_obs": 45.0},
+        {"ion": "h_i", "wavelength": 4101.74, "flux_obs": 25.0},
+        {"ion": "n_ii", "wavelength": 5755.0, "flux_obs": 1.0},
+        {"ion": "n_ii", "wavelength": 6548.0, "flux_obs": 10.0},
+        {"ion": "n_ii", "wavelength": 6584.0, "flux_obs": 30.0},
+        {"ion": "o_ii", "wavelength": 3726.0, "flux_obs": 20.0},
+        {"ion": "o_ii", "wavelength": 3729.0, "flux_obs": 25.0},
+    ]
+
+    def fake_extinction_result(lines, **kwargs):
+        return ext.ExtinctionResult(value=0.5, lines=list(lines))
+
+    monkeypatch.setattr(ext, "c_hbeta_from_balmer_multi", fake_extinction_result)
+    monkeypatch.setattr(obs, "calc_line_ratio_from_table", lambda *args, **kwargs: 1.0)
+    monkeypatch.setattr(diagnostics, "calc_temperature", lambda *args, **kwargs: 10000.0)
+    monkeypatch.setattr(diagnostics, "calc_density", lambda *args, **kwargs: 1000.0)
+
+    result = ext.iterate_balmer_extinction_conditions(
+        table,
+        value_col="flux_obs",
+        balmer_set="short",
+        temp_ion="n_ii",
+        temp_wave_ratio="5755/(6548+6584)",
+        dens_ion="o_ii",
+        dens_wave_ratio="3726/3729",
+        initial_temperature=10000.0,
+        initial_density=1000.0,
+        max_iter=2,
+        error_method=None,
+        h_i_aeff_data=object(),
+    )
+
+    assert result.value == 0.5
+    assert result.iterations >= 1
+    assert result.dereddened_table

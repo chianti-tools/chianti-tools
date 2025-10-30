@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.2.76 — 2025-10-29
+
+- Fixed `ext.iterate_balmer_extinction_conditions(...)` to pass `balmer_set=` to `balmer_lines_from_table(...)` instead of the obsolete/internal `line_set=` keyword.
+- Added a regression test covering the iterative Balmer-extinction table-extraction path so the keyword mismatch is caught by pytest.
+
+
 ## v0.2.75 — 2025-10-28
 
 - Added `examples/ic4997_iterative_balmer_extinction.py`, a full IC 4997-style iterative Balmer-extinction example.

@@ -1427,7 +1427,7 @@ def iterate_balmer_extinction_conditions(
         base_balmer = balmer_lines_from_table(
             table,
             value_col=value_col,
-            line_set=balmer_set,
+            balmer_set=balmer_set,
             tolerance=tolerance,
             include_halpha=include_halpha,
         )
