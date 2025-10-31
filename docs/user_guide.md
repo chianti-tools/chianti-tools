@@ -577,6 +577,66 @@ Te = ct.calc_temperature(
 ```
 
 
+Auroral recombination excitation can add a non-CEL contribution to some
+commonly used temperature lines.  `calc_temperature` can subtract the
+Liu et al. (2000)-style recombination contribution before solving the CEL
+temperature by using `recombination_correction="liu2000"`.  The supported
+auroral corrections are:
+
+- `[N II] 5755`, using an ORL `N2+/H+` abundance;
+- `[O II] 7320+7330`, using an ORL `O2+/H+` abundance;
+- `[O III] 4363`, using an ORL `O3+/H+` abundance when available.
+
+The correction formula uses an ORL temperature through `t = Te(ORL)/10000` and
+returns the recombination contribution on the same scale as `I(Hbeta)`.  The
+most robust interface is to pass individual `line_fluxes`, because the auroral
+flux can then be corrected before the diagnostic ratio is formed:
+
+```python
+Te_nii_rc = ct.calc_temperature(
+    "n_ii",
+    line_fluxes={"5755": 8.0, "6548": 120.0, "6584": 360.0},
+    density=5000.0,
+    wave_ratio="5755/(6548+6584)",
+    level_num=5,
+    recombination_correction="liu2000",
+    recombination_temperature=8000.0,
+    recombination_abundance=1.0e-4,  # N2+/H+ from N II ORLs
+    recombination_hbeta_flux=100.0,
+)
+
+Te_oii_rc = ct.calc_temperature(
+    "o_ii",
+    line_fluxes={"7320": 4.0, "7330": 3.0, "3726": 80.0, "3729": 60.0},
+    density=5000.0,
+    wave_ratio="(7320+7330)/(3726+3729)",
+    level_num=5,
+    recombination_correction="liu2000",
+    recombination_temperature=8000.0,
+    recombination_abundance=3.0e-4,  # O2+/H+ from O II ORLs
+    recombination_hbeta_flux=100.0,
+)
+
+Te_oiii_rc = ct.calc_temperature(
+    "o_iii",
+    line_fluxes={"4363": 12.0, "5007": 900.0, "4959": 300.0},
+    density=5000.0,
+    wave_ratio="4363/(5007+4959)",
+    level_num=5,
+    recombination_correction="liu2000",
+    recombination_temperature=8000.0,
+    recombination_abundance=1.0e-4,  # O3+/H+ if available
+    recombination_hbeta_flux=100.0,
+)
+```
+
+A runnable example covering all three corrections is provided in:
+
+```bash
+python examples/auroral_recombination_temperature_corrections.py
+```
+
+
 ### 3.8.1 He I recombination temperature diagnostics
 
 He I recombination-line ratios can be used as an electron-temperature diagnostic independent of the CEL statistical-equilibrium solver.  The helper follows the proEQUIB-style fitted He I ratio formulae and supports the optical ratios `5876/4471`, `6678/4471`, `6678/5876`, `7281/4471`, `7281/5876`, and `7281/6678`.

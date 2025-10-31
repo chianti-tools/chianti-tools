@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.2.79 — 2025-10-31
+
+- Added `examples/auroral_recombination_temperature_corrections.py`, demonstrating Liu et al. (2000)-style recombination corrections for [N II] 5755, [O II] 7320+7330, and [O III] 4363 temperature diagnostics.
+- Expanded the CEL temperature-diagnostics documentation in LaTeX and Markdown to describe `recombination_correction="liu2000"`, the required ORL temperature/abundance inputs, and example calls for the three supported auroral corrections.
+
+
 ## v0.2.78 — 2025-10-30
 
 - Extended the Liu et al. (2000) auroral recombination-correction helper to include the [O II] λλ7320+7330 contribution, `I_R(7320+7330)/I(Hbeta) = 9.36 t^0.44 (O2+/H+)`.

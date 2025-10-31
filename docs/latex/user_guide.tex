@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.2.78}
+\date{v0.2.79}
 
 \begin{document}
 \maketitle
@@ -791,6 +791,56 @@ Te = ct.calc_temperature(
     lower_levels="1,5/",
     level_num=5,
 )
+\end{lstlisting}
+
+
+
+Auroral recombination excitation can add a non-CEL contribution to some commonly used temperature lines.  \texttt{calc\textunderscore temperature} can subtract the Liu et al. (2000)-style recombination contribution before solving the CEL temperature by using \texttt{recombination\textunderscore correction="liu2000"}.  The supported auroral corrections are [N II] 5755 using an ORL \texttt{N2+/H+} abundance, [O II] 7320+7330 using an ORL \texttt{O2+/H+} abundance, and [O III] 4363 using an ORL \texttt{O3+/H+} abundance when available.
+
+The correction formula uses an ORL temperature through \texttt{t = Te(ORL)/10000} and returns the recombination contribution on the same scale as \texttt{I(Hbeta)}.  The most robust interface is to pass individual \texttt{line\textunderscore fluxes}, because the auroral flux can then be corrected before the diagnostic ratio is formed:
+
+\begin{lstlisting}[language=Python]
+Te_nii_rc = ct.calc_temperature(
+    "n_ii",
+    line_fluxes={"5755": 8.0, "6548": 120.0, "6584": 360.0},
+    density=5000.0,
+    wave_ratio="5755/(6548+6584)",
+    level_num=5,
+    recombination_correction="liu2000",
+    recombination_temperature=8000.0,
+    recombination_abundance=1.0e-4,  # N2+/H+ from N II ORLs
+    recombination_hbeta_flux=100.0,
+)
+
+Te_oii_rc = ct.calc_temperature(
+    "o_ii",
+    line_fluxes={"7320": 4.0, "7330": 3.0, "3726": 80.0, "3729": 60.0},
+    density=5000.0,
+    wave_ratio="(7320+7330)/(3726+3729)",
+    level_num=5,
+    recombination_correction="liu2000",
+    recombination_temperature=8000.0,
+    recombination_abundance=3.0e-4,  # O2+/H+ from O II ORLs
+    recombination_hbeta_flux=100.0,
+)
+
+Te_oiii_rc = ct.calc_temperature(
+    "o_iii",
+    line_fluxes={"4363": 12.0, "5007": 900.0, "4959": 300.0},
+    density=5000.0,
+    wave_ratio="4363/(5007+4959)",
+    level_num=5,
+    recombination_correction="liu2000",
+    recombination_temperature=8000.0,
+    recombination_abundance=1.0e-4,  # O3+/H+ if available
+    recombination_hbeta_flux=100.0,
+)
+\end{lstlisting}
+
+A runnable example covering all three corrections is provided in:
+
+\begin{lstlisting}[language=bash]
+python examples/auroral_recombination_temperature_corrections.py
 \end{lstlisting}
 
 
@@ -2330,6 +2380,7 @@ small PyNeb-style nebular-analysis workflow.
 python examples/diagnostics_o3.py
 python examples/equib_like_diagnostics.py
 python examples/temperature_density_abundance_examples.py
+python examples/auroral_recombination_temperature_corrections.py
 python examples/builtin_diagnostics.py
 python examples/diagnostic_monte_carlo.py
 python examples/benchmark_diagnostic_monte_carlo.py

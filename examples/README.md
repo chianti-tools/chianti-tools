@@ -38,6 +38,7 @@ These examples demonstrate H I, He I, He II, and heavy-element RL emissivities a
 python examples/diagnostics_o3.py
 python examples/equib_like_diagnostics.py
 python examples/temperature_density_abundance_examples.py
+python examples/auroral_recombination_temperature_corrections.py
 python examples/builtin_diagnostics.py
 python examples/diagnostic_monte_carlo.py
 python examples/benchmark_diagnostic_monte_carlo.py
