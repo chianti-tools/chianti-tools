@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v0.2.78 — 2025-10-30
+
+- Extended the Liu et al. (2000) auroral recombination-correction helper to include the [O II] λλ7320+7330 contribution, `I_R(7320+7330)/I(Hbeta) = 9.36 t^0.44 (O2+/H+)`.
+- Updated `calc_temperature(..., recombination_correction="liu2000")` so [O II] λλ7320+7330 temperature diagnostics can subtract the summed recombination contribution before solving `Te([O II])`.
+- Added tests for the [O II] λλ7320+7330 formula, correction from line-flux dictionaries, correction from precomputed ratios, and `return_info=True` reporting.
+
+
+## v0.2.77 — 2025-10-30
+
+- Added Liu et al. (2000) auroral-line recombination correction support for `calc_temperature`.
+- Added `recombination_auroral_contribution(...)` for [N II] 5755 and [O III] 4363 corrections using the formulas quoted by Danehkar (2021), Eq. (3) and Eq. (4).
+- `calc_temperature(...)` can now subtract recombination contributions from [N II] 5755 or [O III] 4363 before solving the CEL temperature, either from supplied `line_fluxes` or from a precomputed ratio plus the needed numerator/denominator flux scale.
+- Added tests for [N II] and [O III] auroral recombination corrections.
+
+
 ## v0.2.76 — 2025-10-29
 
 - Fixed `ext.iterate_balmer_extinction_conditions(...)` to pass `balmer_set=` to `balmer_lines_from_table(...)` instead of the obsolete/internal `line_set=` keyword.

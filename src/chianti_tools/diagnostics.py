@@ -129,6 +129,291 @@ def _line_flux_ratio_from_fluxes(wave_ratio: str, line_fluxes: dict[str, Any]) -
     return float(num / den)
 
 
+def recombination_auroral_contribution(
+    ion: str,
+    temperature: float,
+    abundance: float,
+    *,
+    hbeta_flux: float = 1.0,
+) -> float:
+    """Return the recombination contribution to selected auroral CELs.
+
+    The returned contribution is in the same units as ``hbeta_flux``.  The
+    formulas are the Liu et al. (2000) empirical prescriptions commonly used
+    to correct auroral CEL diagnostics for recombination excitation:
+
+    ``I_R([N II] 5755) / I(Hbeta) = 3.19 t**0.30 (N2+/H+)``
+
+    ``I_R([O II] 7320+7330) / I(Hbeta) = 9.36 t**0.44 (O2+/H+)``
+
+    ``I_R([O III] 4363) / I(Hbeta) = 12.4 t**0.79 (O3+/H+)``
+
+    where ``t = Te(ORL) / 1e4``.  The abundance should be the appropriate
+    ORL abundance ratio: N2+/H+ for [N II] 5755, O2+/H+ for
+    [O II] 7320+7330, or O3+/H+ for [O III] 4363.
+    """
+
+    name = str(ion).strip().lower().replace(" ", "_").replace("-", "_")
+    t = float(temperature) / 1.0e4
+    if t <= 0.0:
+        raise ValueError("recombination correction temperature must be positive.")
+    abundance_value = float(abundance)
+    hbeta = float(hbeta_flux)
+    if abundance_value < 0.0:
+        raise ValueError("recombination correction abundance must be non-negative.")
+    if hbeta <= 0.0:
+        raise ValueError("hbeta_flux must be positive.")
+
+    if name in {"n_ii", "nii", "n2", "n+", "n_2"}:
+        return float(hbeta * 3.19 * t**0.30 * abundance_value)
+    if name in {"o_ii", "oii", "o2", "o+", "o_2"}:
+        return float(hbeta * 9.36 * t**0.44 * abundance_value)
+    if name in {"o_iii", "oiii", "o3", "o++", "o_3"}:
+        return float(hbeta * 12.4 * t**0.79 * abundance_value)
+    raise ValueError("recombination auroral correction is implemented only for 'n_ii', 'o_ii', and 'o_iii'.")
+
+
+def _as_wave_list(wave: float | Sequence[float]) -> list[float]:
+    if isinstance(wave, (str, bytes)):
+        return [float(wave)]
+    try:
+        return [float(w) for w in wave]  # type: ignore[arg-type]
+    except TypeError:
+        return [float(wave)]  # type: ignore[arg-type]
+
+
+def _term_matches_wave(term: str, wave: float | Sequence[float], tolerance: float = 5.0) -> bool:
+    try:
+        term_value = float(_normalize_flux_key(term))
+    except Exception:
+        return False
+    for w in _as_wave_list(wave):
+        if abs(term_value - float(w)) <= float(tolerance):
+            return True
+    return False
+
+
+def _apply_recombination_correction_to_fluxes(
+    wave_ratio: str,
+    line_fluxes: dict[str, Any],
+    correction_flux: float,
+    *,
+    auroral_wave: float | Sequence[float],
+    wave_tolerance: float = 5.0,
+) -> dict[str, Any]:
+    """Return a copy of line_fluxes with auroral recombination removed.
+
+    For [O II] the correction is for the summed 7320+7330 auroral blend.  If
+    both lines are present separately, the total recombination contribution is
+    distributed over the matching terms in proportion to their observed fluxes.
+    """
+
+    num_terms, den_terms = _split_ratio_terms(wave_ratio)
+    if not any(_term_matches_wave(t, auroral_wave, wave_tolerance) for t in num_terms + den_terms):
+        raise ValueError(
+            f"auroral_wave={auroral_wave!r} is not present in wave_ratio={wave_ratio!r}; "
+            "cannot apply recombination correction."
+        )
+    corrected = dict(line_fluxes)
+    auroral_terms = [t for t in num_terms + den_terms if _term_matches_wave(t, auroral_wave, wave_tolerance)]
+    if not auroral_terms:
+        raise ValueError("no auroral term found in wave_ratio.")
+
+    matched: list[tuple[Any, Any, float]] = []
+    seen_keys: set[Any] = set()
+    for token in auroral_terms:
+        token_norm = _normalize_flux_key(token)
+        spec_key = None
+        spec_value = None
+        for key, val in line_fluxes.items():
+            key_norm = _normalize_flux_key(key)
+            if key_norm == token_norm:
+                spec_key, spec_value = key, val
+                break
+            try:
+                if abs(float(key_norm) - float(token_norm)) <= wave_tolerance:
+                    spec_key, spec_value = key, val
+                    break
+            except Exception:
+                pass
+        if spec_key is None:
+            spec_value = _find_flux_spec(line_fluxes, token)
+            spec_key = token
+        if spec_key in seen_keys:
+            continue
+        value, _err_m, _err_p = _parse_flux_spec(spec_value)
+        matched.append((spec_key, spec_value, value))
+        seen_keys.add(spec_key)
+
+    total_auroral_flux = sum(value for _key, _spec, value in matched)
+    if total_auroral_flux <= 0.0:
+        raise ValueError("auroral-line flux must be positive before recombination correction.")
+    corr = float(correction_flux)
+    if corr >= total_auroral_flux:
+        raise ValueError(
+            "recombination correction is larger than or equal to the auroral-line flux; "
+            f"auroral flux={total_auroral_flux:g}, correction={corr:g}."
+        )
+
+    for spec_key, spec_value, value in matched:
+        share = corr * value / total_auroral_flux
+        new_value = value - share
+        if new_value <= 0.0:
+            raise ValueError(
+                "recombination correction is larger than or equal to an auroral-line flux; "
+                f"auroral flux={value:g}, correction share={share:g}."
+            )
+        if isinstance(spec_value, dict):
+            new_spec = dict(spec_value)
+            if "value" in new_spec:
+                new_spec["value"] = new_value
+            elif "flux" in new_spec:
+                new_spec["flux"] = new_value
+            elif "intensity" in new_spec:
+                new_spec["intensity"] = new_value
+            else:
+                new_spec["value"] = new_value
+        elif isinstance(spec_value, (tuple, list, np.ndarray)):
+            vals = list(spec_value)
+            vals[0] = new_value
+            new_spec = tuple(vals) if isinstance(spec_value, tuple) else vals
+        else:
+            new_spec = new_value
+        corrected[spec_key] = new_spec
+    return corrected
+
+
+def _apply_recombination_correction_to_ratio(
+    wave_ratio: str,
+    line_flux_ratio: float,
+    correction_flux: float,
+    *,
+    auroral_wave: float | Sequence[float],
+    numerator_flux: float | None = None,
+    denominator_flux: float | None = None,
+    wave_tolerance: float = 5.0,
+) -> float:
+    """Apply an auroral-line correction to a precomputed line ratio.
+
+    If the auroral line is in the numerator, ``denominator_flux`` is required
+    and the corrected ratio is ``ratio - correction/denominator_flux``.  If the
+    auroral line is in the denominator, ``numerator_flux`` is required and the
+    corrected ratio is ``numerator_flux / (denominator_flux - correction)``;
+    ``denominator_flux`` is inferred from ``numerator_flux / ratio`` when not
+    supplied.
+    """
+
+    num_terms, den_terms = _split_ratio_terms(wave_ratio)
+    in_num = any(_term_matches_wave(t, auroral_wave, wave_tolerance) for t in num_terms)
+    in_den = any(_term_matches_wave(t, auroral_wave, wave_tolerance) for t in den_terms)
+    if in_num and in_den:
+        raise ValueError("auroral line appears in both numerator and denominator.")
+    if not in_num and not in_den:
+        raise ValueError(
+            f"auroral_wave={auroral_wave!r} is not present in wave_ratio={wave_ratio!r}; "
+            "cannot apply recombination correction."
+        )
+    ratio = float(line_flux_ratio)
+    corr = float(correction_flux)
+    if in_num:
+        if denominator_flux is None:
+            raise ValueError("denominator_flux is required when correcting an auroral line in the ratio numerator.")
+        den = float(denominator_flux)
+        if den <= 0.0:
+            raise ValueError("denominator_flux must be positive.")
+        corrected = ratio - corr / den
+    else:
+        if numerator_flux is None and denominator_flux is None:
+            raise ValueError("numerator_flux or denominator_flux is required when correcting an auroral line in the ratio denominator.")
+        if denominator_flux is None:
+            num = float(numerator_flux)
+            if ratio <= 0.0:
+                raise ValueError("line_flux_ratio must be positive to infer denominator_flux.")
+            den = num / ratio
+        else:
+            den = float(denominator_flux)
+            num = ratio * den if numerator_flux is None else float(numerator_flux)
+        corrected_den = den - corr
+        if corrected_den <= 0.0:
+            raise ValueError(
+                "recombination correction is larger than or equal to the auroral-line denominator flux; "
+                f"auroral flux={den:g}, correction={corr:g}."
+            )
+        corrected = num / corrected_den
+    if corrected <= 0.0 or not np.isfinite(corrected):
+        raise ValueError(f"recombination-corrected line ratio is invalid: {corrected!r}.")
+    return float(corrected)
+
+
+def _normalize_recombination_correction(
+    recombination_correction: str | dict[str, Any] | None,
+    ion_name: str | None,
+) -> dict[str, Any] | None:
+    if recombination_correction is None or recombination_correction is False:
+        return None
+    if isinstance(recombination_correction, str):
+        name = recombination_correction.strip().lower()
+        if name in {"none", "false", "off", "no"}:
+            return None
+        if name not in {"liu2000", "auto", "auroral"}:
+            raise ValueError("recombination_correction must be None, 'liu2000', 'auto', or a mapping.")
+        return {"ion": ion_name, "method": "liu2000"}
+    if isinstance(recombination_correction, dict):
+        out = dict(recombination_correction)
+        out.setdefault("ion", ion_name)
+        out.setdefault("method", "liu2000")
+        return out
+    raise TypeError("recombination_correction must be None, a string, or a mapping.")
+
+
+def _recombination_correction_flux_from_config(config: dict[str, Any]) -> tuple[float, float, dict[str, Any]]:
+    method = str(config.get("method", "liu2000")).strip().lower()
+    if method not in {"liu2000", "auto", "auroral"}:
+        raise ValueError("only the Liu et al. (2000) auroral recombination correction is currently supported.")
+    ion = config.get("ion")
+    if ion is None:
+        raise ValueError("recombination_correction requires an ion name ('n_ii', 'o_ii', or 'o_iii').")
+    ion_norm = str(ion).strip().lower().replace(" ", "_").replace("-", "_")
+    if "temperature" in config:
+        temperature = float(config["temperature"])
+    elif "te" in config:
+        temperature = float(config["te"])
+    elif "orl_temperature" in config:
+        temperature = float(config["orl_temperature"])
+    else:
+        raise ValueError("recombination_correction requires 'temperature' or 'orl_temperature' in K.")
+    abundance = config.get("abundance", config.get("ion_abundance", config.get("orl_abundance")))
+    if abundance is None:
+        abundance = config.get("n2_abundance", config.get("o2_abundance", config.get("o3_abundance")))
+    if abundance is None:
+        raise ValueError("recombination_correction requires an ORL abundance ratio via 'abundance'.")
+    hbeta_flux = float(config.get("hbeta_flux", config.get("hbeta", 1.0)))
+    correction = recombination_auroral_contribution(ion_norm, temperature, float(abundance), hbeta_flux=hbeta_flux)
+    if "auroral_wave" in config:
+        raw_wave = config["auroral_wave"]
+        auroral_wave = _as_wave_list(raw_wave) if isinstance(raw_wave, (list, tuple, np.ndarray)) else float(raw_wave)
+    elif "auroral_waves" in config:
+        auroral_wave = _as_wave_list(config["auroral_waves"])
+    elif ion_norm in {"n_ii", "nii", "n2", "n+", "n_2"}:
+        auroral_wave = 5755.0
+    elif ion_norm in {"o_ii", "oii", "o2", "o+", "o_2"}:
+        auroral_wave = [7320.0, 7330.0]
+    elif ion_norm in {"o_iii", "oiii", "o3", "o++", "o_3"}:
+        auroral_wave = 4363.0
+    else:
+        raise ValueError("auroral_wave is required for this recombination correction ion.")
+    info = {
+        "method": "liu2000",
+        "ion": ion_norm,
+        "temperature": temperature,
+        "abundance": float(abundance),
+        "hbeta_flux": hbeta_flux,
+        "auroral_wave": auroral_wave,
+        "correction_flux": correction,
+    }
+    return correction, auroral_wave, info
+
+
 def _normalize_sample_distribution(sample_distribution: str | None) -> str:
     """Normalize Monte Carlo line-flux sampling distribution names."""
 
@@ -1414,12 +1699,27 @@ def calc_temperature(
     diag_solver: str | None = None,
     solver: str | None = None,
     pop_solver: str | None = None,
+    recombination_correction: str | dict[str, Any] | None = None,
+    recombination_temperature: float | None = None,
+    recombination_abundance: float | None = None,
+    recombination_hbeta_flux: float = 1.0,
+    recombination_numerator_flux: float | None = None,
+    recombination_denominator_flux: float | None = None,
+    recombination_auroral_wave: float | None = None,
+    recombination_wave_tolerance: float = 5.0,
     return_info: bool = False,
 ) -> float | DiagnosticResult | dict[str, Any]:
     """Solve electron temperature from a line-ratio diagnostic.
 
     Wavelength ratios may be supplied either with ``upper_wave``/``lower_wave``
     or with a compact expression such as ``wave_ratio="4363/(5007+4959)"``.
+
+    For temperature diagnostics based on auroral [N II] 5755, [O II] 7320+7330, or [O III] 4363,
+    ``recombination_correction`` may be used to subtract the Liu et al. (2000)
+    recombination contribution before solving the CEL temperature.  The most
+    robust mode is to pass ``line_fluxes``; for precomputed ratios also pass
+    the numerator or denominator flux needed to put the correction on the same
+    scale as the ratio.
     """
 
     if nlevels is None:
@@ -1453,6 +1753,41 @@ def calc_temperature(
         upper_levels = levels_from_wavelengths(upper_wave, aij_data, nlevels=nlevels)
     if aij_data is not None and lower_levels is None and lower_wave is not None:
         lower_levels = levels_from_wavelengths(lower_wave, aij_data, nlevels=nlevels)
+    recomb_info: dict[str, Any] | None = None
+    recomb_config = _normalize_recombination_correction(recombination_correction, ion_name if isinstance(ion_or_line_flux_ratio, str) else None)
+    if recomb_config is not None:
+        if recombination_temperature is not None:
+            recomb_config["temperature"] = recombination_temperature
+        if recombination_abundance is not None:
+            recomb_config["abundance"] = recombination_abundance
+        if recombination_hbeta_flux is not None:
+            recomb_config.setdefault("hbeta_flux", recombination_hbeta_flux)
+        if recombination_auroral_wave is not None:
+            recomb_config["auroral_wave"] = recombination_auroral_wave
+        correction_flux, auroral_wave, recomb_info = _recombination_correction_flux_from_config(recomb_config)
+        if wave_ratio is None:
+            raise ValueError("wave_ratio is required when recombination_correction is supplied.")
+        if line_fluxes is not None:
+            line_fluxes = _apply_recombination_correction_to_fluxes(
+                wave_ratio,
+                line_fluxes,
+                correction_flux,
+                auroral_wave=auroral_wave,
+                wave_tolerance=recombination_wave_tolerance,
+            )
+            # Force recomputation from corrected fluxes.
+            line_flux_ratio = None
+        elif line_flux_ratio is not None:
+            line_flux_ratio = _apply_recombination_correction_to_ratio(
+                wave_ratio,
+                float(line_flux_ratio),
+                correction_flux,
+                auroral_wave=auroral_wave,
+                numerator_flux=recombination_numerator_flux,
+                denominator_flux=recombination_denominator_flux,
+                wave_tolerance=recombination_wave_tolerance,
+            )
+
     if line_flux_ratio is None and line_fluxes is not None:
         if wave_ratio is None:
             raise ValueError("wave_ratio is required when line_fluxes are supplied.")
@@ -1522,7 +1857,7 @@ def calc_temperature(
             unit="K",
             ratio=float(nominal_ratio),
             ratio_samples=ratio_samples if keep_samples else None,
-            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": wave_ratio, "sample_distribution": _normalize_sample_distribution(sample_distribution), "ci": float(ci)},
+            info={"diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy", "nsample": int(nsample), "wave_ratio": wave_ratio, "sample_distribution": _normalize_sample_distribution(sample_distribution), "ci": float(ci), **({"recombination_correction": recomb_info} if recomb_info is not None else {})},
             ci=ci,
         )
         if not keep_samples:
@@ -1574,6 +1909,8 @@ def calc_temperature(
         value = _solve_diagnostic(f, temp_min, temp_max, float(line_flux_ratio), guess=temperature_guess, diag_solver=diag_solver_name)
     if return_info:
         info: dict[str, Any] = {"value": value, "upper_levels": upper_levels, "lower_levels": lower_levels, "diag_solver": diag_solver_name, "pop_solver": pop_solver or "numpy"}
+        if recomb_info is not None:
+            info["recombination_correction"] = recomb_info
         if wave_ratio is not None:
             info["wave_ratio"] = wavelength_ratio_match_report(wave_ratio, aij_data, nlevels=nlevels)
         elif upper_wave is not None or lower_wave is not None:
