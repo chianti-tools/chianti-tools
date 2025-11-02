@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.2.80 — 2025-11-01
+
+- Fixed `examples/auroral_recombination_temperature_corrections.py` to handle the current `calc_temperature(..., return_info=True)` dictionary shape, where recombination-correction metadata is returned at the top level rather than under an `info` sub-dictionary.
+- Added a regression test for the auroral recombination-correction example help path and return-info metadata shape.
+
+
 ## v0.2.79 — 2025-10-31
 
 - Added `examples/auroral_recombination_temperature_corrections.py`, demonstrating Liu et al. (2000)-style recombination corrections for [N II] 5755, [O II] 7320+7330, and [O III] 4363 temperature diagnostics.

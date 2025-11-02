@@ -56,7 +56,17 @@ def _solve_case(
         return_info=True,
     )
 
-    info = corrected["info"]["recombination_correction"]
+    # calc_temperature(..., return_info=True) returns a dictionary whose
+    # top-level keys include "value" and, when requested,
+    # "recombination_correction".  Older drafts of this example expected an
+    # extra nested "info" dictionary, so keep a small compatibility fallback
+    # to make the example robust if users run it against nearby development
+    # versions.
+    info = corrected.get("recombination_correction")
+    if info is None and isinstance(corrected.get("info"), dict):
+        info = corrected["info"].get("recombination_correction")
+    if info is None:
+        raise RuntimeError("calc_temperature did not report recombination-correction metadata.")
     print(label)
     print("-" * len(label))
     print(f"ion                  : {ion}")

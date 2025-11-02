@@ -224,3 +224,39 @@ def test_calc_temperature_oii_7320_7330_return_info(tmp_path):
     assert rc["ion"] == "o_ii"
     assert rc["auroral_wave"] == [7320.0, 7330.0]
     assert np.isclose(rc["correction_flux"], 0.5)
+
+
+def test_return_info_has_top_level_recombination_metadata(tmp_path):
+    root = make_o3_optical_diagnostic_tree(tmp_path)
+    info = ct.calc_temperature(
+        "o_iii",
+        line_fluxes={"4363": 1.0, "5007": 75.0, "4959": 25.0},
+        density=1000.0,
+        wave_ratio="4363/(5007+4959)",
+        level_num=5,
+        root=root,
+        recombination_correction="liu2000",
+        recombination_temperature=10000.0,
+        recombination_abundance=0.1 / (12.4 * 100.0),
+        recombination_hbeta_flux=100.0,
+        return_info=True,
+    )
+    assert "value" in info
+    assert "recombination_correction" in info
+    assert info["recombination_correction"]["correction_flux"] > 0.0
+
+
+def test_auroral_example_help_runs():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = Path("examples/auroral_recombination_temperature_corrections.py")
+    result = subprocess.run(
+        [sys.executable, str(script), "--help"],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    assert "recombination_correction" in result.stdout
