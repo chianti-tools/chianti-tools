@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.81 — 2025-11-02
+
+- Added optional fixed auroral recombination-correction inputs to `ext.iterate_balmer_extinction_conditions(...)` for the temperature diagnostic.
+- The iterative Balmer-extinction workflow now accepts `temp_recombination_correction="liu2000"` with fixed `temp_recombination_temperature` and `temp_recombination_abundance`, plus aliases `recombination_temperature` and `recombination_abundance`.
+- Updated `examples/ic4997_iterative_balmer_extinction.py` with CLI options for fixed auroral recombination correction of the temperature diagnostic.
+
+
 ## v0.2.80 — 2025-11-01
 
 - Fixed `examples/auroral_recombination_temperature_corrections.py` to handle the current `calc_temperature(..., return_info=True)` dictionary shape, where recombination-correction metadata is returned at the top level rather than under an `info` sub-dictionary.

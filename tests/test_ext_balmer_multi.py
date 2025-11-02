@@ -30,7 +30,7 @@ def test_c_hbeta_from_balmer_multi_recovers_known_value():
     intrinsic = ext.h_i_balmer_intrinsic_ratio(5, 10000.0, 1000.0, h_i_aeff_data=h)
     observed = 100.0 * intrinsic / (10.0 ** (c_true * f))
     out = ext.c_hbeta_from_balmer_multi(
-        [{"label": "B5", "wavelength": 4340.47, "observed": observed, "err": 0.0}],
+        [{"label": "B5", "wavelength": 4340.47, "wavelength_lab": 4340.47, "observed": observed, "err": 0.0}],
         temperature=10000.0,
         density=1000.0,
         h_i_aeff_data=h,
@@ -41,7 +41,7 @@ def test_c_hbeta_from_balmer_multi_recovers_known_value():
 def test_c_hbeta_from_balmer_multi_mc_keeps_samples():
     h = _toy_h_i_data()
     out = ext.c_hbeta_from_balmer_multi(
-        [{"label": "B5", "wavelength": 4340.47, "observed": 40.0, "err": 1.0}],
+        [{"label": "B5", "wavelength": 4340.47, "wavelength_lab": 4340.47, "observed": 40.0, "err": 1.0}],
         temperature=10000.0,
         density=1000.0,
         h_i_aeff_data=h,
@@ -70,8 +70,8 @@ def test_balmer_line_list_full_and_short():
 
 def test_filter_balmer_lines_selected_wavelengths():
     rows = [
-        {"label": "B5", "wavelength": 4340.47, "observed": 40.0},
-        {"label": "B6", "wavelength": 4101.74, "observed": 20.0},
+        {"label": "B5", "wavelength": 4340.47, "wavelength_lab": 4340.47, "observed": 40.0},
+        {"label": "B6", "wavelength": 4101.74, "wavelength_lab": 4101.74, "observed": 20.0},
         {"label": "B3", "wavelength": 6562.77, "observed": 300.0},
     ]
     sel = ext.filter_balmer_lines(rows, wavelengths=[4340.5], tolerance=1.0)
@@ -113,14 +113,14 @@ def test_iterative_balmer_extinction_uses_balmer_set_keyword(monkeypatch):
     import chianti_tools.diagnostics as diagnostics
 
     table = [
-        {"ion": "h_i", "wavelength": 4861.33, "flux_obs": 100.0},
-        {"ion": "h_i", "wavelength": 4340.47, "flux_obs": 45.0},
-        {"ion": "h_i", "wavelength": 4101.74, "flux_obs": 25.0},
-        {"ion": "n_ii", "wavelength": 5755.0, "flux_obs": 1.0},
-        {"ion": "n_ii", "wavelength": 6548.0, "flux_obs": 10.0},
-        {"ion": "n_ii", "wavelength": 6584.0, "flux_obs": 30.0},
-        {"ion": "o_ii", "wavelength": 3726.0, "flux_obs": 20.0},
-        {"ion": "o_ii", "wavelength": 3729.0, "flux_obs": 25.0},
+        {"ion": "h_i", "wavelength": 4861.33, "wavelength_lab": 4861.33, "flux_obs": 100.0},
+        {"ion": "h_i", "wavelength": 4340.47, "wavelength_lab": 4340.47, "flux_obs": 45.0},
+        {"ion": "h_i", "wavelength": 4101.74, "wavelength_lab": 4101.74, "flux_obs": 25.0},
+        {"ion": "n_ii", "wavelength": 5755.0, "wavelength_lab": 5755.0, "flux_obs": 1.0},
+        {"ion": "n_ii", "wavelength": 6548.0, "wavelength_lab": 6548.0, "flux_obs": 10.0},
+        {"ion": "n_ii", "wavelength": 6584.0, "wavelength_lab": 6584.0, "flux_obs": 30.0},
+        {"ion": "o_ii", "wavelength": 3726.0, "wavelength_lab": 3726.0, "flux_obs": 20.0},
+        {"ion": "o_ii", "wavelength": 3729.0, "wavelength_lab": 3729.0, "flux_obs": 25.0},
     ]
 
     def fake_extinction_result(lines, **kwargs):
@@ -149,3 +149,61 @@ def test_iterative_balmer_extinction_uses_balmer_set_keyword(monkeypatch):
     assert result.value == 0.5
     assert result.iterations >= 1
     assert result.dereddened_table
+
+
+def test_iterative_balmer_extinction_passes_fixed_recombination_inputs(monkeypatch):
+    """Temperature diagnostic receives fixed ORL recombination-correction inputs."""
+    from chianti_tools import ext
+    import chianti_tools.obs as obs
+    import chianti_tools.diagnostics as diagnostics
+
+    table = [
+        {"ion": "h_i", "wavelength": 4861.33, "wavelength_lab": 4861.33, "flux_obs": 100.0},
+        {"ion": "h_i", "wavelength": 4340.47, "wavelength_lab": 4340.47, "flux_obs": 45.0},
+        {"ion": "h_i", "wavelength": 4101.74, "wavelength_lab": 4101.74, "flux_obs": 25.0},
+        {"ion": "n_ii", "wavelength": 5755.0, "wavelength_lab": 5755.0, "flux_obs": 2.0},
+        {"ion": "n_ii", "wavelength": 6548.0, "wavelength_lab": 6548.0, "flux_obs": 10.0},
+        {"ion": "n_ii", "wavelength": 6584.0, "wavelength_lab": 6584.0, "flux_obs": 30.0},
+        {"ion": "o_ii", "wavelength": 3726.0, "wavelength_lab": 3726.0, "flux_obs": 20.0},
+        {"ion": "o_ii", "wavelength": 3729.0, "wavelength_lab": 3729.0, "flux_obs": 25.0},
+    ]
+
+    captured = {}
+
+    def fake_extinction_result(lines, **kwargs):
+        return ext.ExtinctionResult(value=0.5, lines=list(lines))
+
+    def fake_temperature(*args, **kwargs):
+        captured.update(kwargs)
+        return 10000.0
+
+    monkeypatch.setattr(ext, "c_hbeta_from_balmer_multi", fake_extinction_result)
+    monkeypatch.setattr(obs, "calc_line_ratio_from_table", lambda *args, **kwargs: 1.0)
+    monkeypatch.setattr(diagnostics, "calc_temperature", fake_temperature)
+    monkeypatch.setattr(diagnostics, "calc_density", lambda *args, **kwargs: 1000.0)
+
+    result = ext.iterate_balmer_extinction_conditions(
+        table,
+        value_col="flux_obs",
+        balmer_set="short",
+        temp_ion="n_ii",
+        temp_wave_ratio="5755/(6548+6584)",
+        dens_ion="o_ii",
+        dens_wave_ratio="3726/3729",
+        initial_temperature=10000.0,
+        initial_density=1000.0,
+        max_iter=1,
+        error_method=None,
+        h_i_aeff_data=object(),
+        recombination_correction="liu2000",
+        recombination_temperature=8000.0,
+        recombination_abundance=1.0e-4,
+    )
+
+    assert result.value == 0.5
+    assert captured["recombination_correction"] == "liu2000"
+    assert captured["recombination_temperature"] == 8000.0
+    assert captured["recombination_abundance"] == 1.0e-4
+    assert captured["recombination_hbeta_flux"] == 100.0
+    assert captured["line_flux_ratio"] is None
+    assert set(captured["line_fluxes"]) == {"5755", "6548", "6584"}

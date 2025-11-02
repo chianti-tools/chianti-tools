@@ -12,7 +12,9 @@ Parthasarathy (2022, MNRAS, 514, 1217):
 
 The final c(Hbeta) uncertainty can include Balmer-line flux-error propagation;
 physical-condition uncertainties are not Monte-Carlo sampled, matching the
-assumption used in the IC 4997 extinction analysis.
+assumption used in the IC 4997 extinction analysis.  A fixed ORL temperature
+and ionic abundance can optionally be supplied to correct the selected auroral
+temperature line for recombination contamination.
 
 Example command::
 
@@ -149,6 +151,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--include-halpha", action="store_true", help="include Halpha/B3; disabled by default because Halpha was saturated in IC 4997")
     p.add_argument("--temp-ion", default="n_ii", help="temperature diagnostic ion")
     p.add_argument("--temp-wave-ratio", default="5755/(6548+6584)", help="temperature diagnostic wavelength ratio")
+    p.add_argument("--temp-recombination-correction", default=None, choices=("liu2000", "auto", "auroral"), help="subtract auroral recombination contribution from the temperature diagnostic")
+    p.add_argument("--recombination-temperature", type=float, default=None, help="fixed ORL temperature in K for the auroral recombination correction")
+    p.add_argument("--recombination-abundance", type=float, default=None, help="fixed ORL ionic abundance/H+ for the auroral recombination correction")
+    p.add_argument("--recombination-hbeta-flux", type=float, default=100.0, help="Hbeta flux scale used by the line table; IC 4997 tablea1 uses F(Hbeta)=100")
     p.add_argument("--dens-ion", default="o_ii", help="density diagnostic ion")
     p.add_argument("--dens-wave-ratio", default="3726/3729", help="density diagnostic wavelength ratio")
     p.add_argument("--temp-level-num", type=int, default=5)
@@ -197,6 +203,10 @@ def main(argv: list[str] | None = None) -> int:
         tolerance=args.line_match_tolerance,
         include_halpha=args.include_halpha,
         law=args.law,
+        temp_recombination_correction=args.temp_recombination_correction,
+        recombination_temperature=args.recombination_temperature,
+        recombination_abundance=args.recombination_abundance,
+        temp_recombination_hbeta_flux=args.recombination_hbeta_flux,
         error_method="mc",
         nsample=args.nsample,
         sample_distribution=args.sample_distribution,
@@ -215,6 +225,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"object       : {args.name}")
     print(f"Balmer set   : {args.balmer_set}")
     print(f"temperature  : {args.temp_ion} {args.temp_wave_ratio}")
+    if args.temp_recombination_correction:
+        print(f"Te recomb corr: {args.temp_recombination_correction} at Te(ORL)={args.recombination_temperature:g} K, abundance={args.recombination_abundance:g}")
     print(f"density      : {args.dens_ion} {args.dens_wave_ratio}")
     print(f"law          : {args.law}")
     print(f"converged    : {result.converged}")

@@ -21,6 +21,7 @@ workflows.  Use ``redlaw_x`` when the desired quantity is explicitly
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Any, Mapping, Sequence
 
 import numpy as np
@@ -1354,6 +1355,34 @@ def deredden_line_table(
     return out
 
 
+def _line_fluxes_from_ratio_table(
+    table: Sequence[Mapping[str, Any]],
+    *,
+    ion: str,
+    wave_ratio: str,
+    value_col: str,
+    tolerance: float,
+) -> dict[str, float]:
+    """Return a wavelength->flux dictionary for all terms in a ratio expression."""
+
+    from . import obs
+
+    text = str(wave_ratio).replace(" ", "")
+    tokens = re.findall(r"\d+(?:\.\d+)?", text)
+    if not tokens:
+        raise ValueError(f"No wavelengths found in wave_ratio={wave_ratio!r}.")
+    out: dict[str, float] = {}
+    for token in tokens:
+        out[token] = float(obs.get_line_intensity(
+            table,
+            ion=ion,
+            wavelength=float(token),
+            value_col=value_col,
+            tolerance=tolerance,
+        ))
+    return out
+
+
 def iterate_balmer_extinction_conditions(
     table: Sequence[Mapping[str, Any]],
     *,
@@ -1388,6 +1417,15 @@ def iterate_balmer_extinction_conditions(
     ci: float = 68.0,
     random_seed: int | None = None,
     keep_samples: bool = False,
+    temp_recombination_correction: str | dict[str, Any] | None = None,
+    temp_recombination_temperature: float | None = None,
+    temp_recombination_abundance: float | None = None,
+    temp_recombination_hbeta_flux: float = 100.0,
+    temp_recombination_auroral_wave: float | Sequence[float] | None = None,
+    temp_recombination_wave_tolerance: float = 5.0,
+    recombination_correction: str | dict[str, Any] | None = None,
+    recombination_temperature: float | None = None,
+    recombination_abundance: float | None = None,
     diag_solver: str | None = None,
     pop_solver: str | None = None,
     root: str | None = None,
@@ -1402,6 +1440,14 @@ def iterate_balmer_extinction_conditions(
     Balmer-line flux errors can be propagated into the final extinction result
     with ``error_method='mc'``.  Physical-condition uncertainties are not
     Monte-Carlo sampled.
+
+    The temperature diagnostic can optionally subtract an auroral-line
+    recombination contribution before solving ``Te``.  Use
+    ``temp_recombination_correction='liu2000'`` together with fixed
+    ``temp_recombination_temperature`` and ``temp_recombination_abundance``.
+    The shorter aliases ``recombination_correction``,
+    ``recombination_temperature``, and ``recombination_abundance`` are accepted
+    for the temperature diagnostic.
     """
 
     from . import obs
@@ -1409,6 +1455,18 @@ def iterate_balmer_extinction_conditions(
 
     if not (0.0 < float(damping) <= 1.0):
         raise ValueError("damping must be in the interval (0, 1].")
+
+    if temp_recombination_correction is None and recombination_correction is not None:
+        temp_recombination_correction = recombination_correction
+    if temp_recombination_temperature is None and recombination_temperature is not None:
+        temp_recombination_temperature = recombination_temperature
+    if temp_recombination_abundance is None and recombination_abundance is not None:
+        temp_recombination_abundance = recombination_abundance
+    if temp_recombination_correction is not None:
+        if temp_recombination_temperature is None:
+            raise ValueError("temp_recombination_temperature is required when temp_recombination_correction is supplied.")
+        if temp_recombination_abundance is None:
+            raise ValueError("temp_recombination_abundance is required when temp_recombination_correction is supplied.")
 
     current_t = float(initial_temperature)
     current_n = float(initial_density)
@@ -1469,15 +1527,31 @@ def iterate_balmer_extinction_conditions(
             value_col=dereddened_col,
             tolerance=tolerance,
         )
+        temp_line_fluxes = None
+        if temp_recombination_correction is not None:
+            temp_line_fluxes = _line_fluxes_from_ratio_table(
+                dered,
+                ion=temp_ion,
+                wave_ratio=temp_wave_ratio,
+                value_col=dereddened_col,
+                tolerance=tolerance,
+            )
         new_t_raw = float(calc_temperature(
             temp_ion,
-            line_flux_ratio=temp_ratio,
+            line_flux_ratio=None if temp_line_fluxes is not None else temp_ratio,
+            line_fluxes=temp_line_fluxes,
             density=current_n,
             wave_ratio=temp_wave_ratio,
             level_num=temp_level_num,
             diag_solver=diag_solver,
             pop_solver=pop_solver,
             root=root,
+            recombination_correction=temp_recombination_correction,
+            recombination_temperature=temp_recombination_temperature,
+            recombination_abundance=temp_recombination_abundance,
+            recombination_hbeta_flux=temp_recombination_hbeta_flux,
+            recombination_auroral_wave=temp_recombination_auroral_wave,
+            recombination_wave_tolerance=temp_recombination_wave_tolerance,
         ))
         dens_ratio = obs.calc_line_ratio_from_table(
             dered,
@@ -1511,6 +1585,9 @@ def iterate_balmer_extinction_conditions(
             "density_raw": float(new_n_raw),
             "temperature_ratio": float(temp_ratio),
             "density_ratio": float(dens_ratio),
+            "temperature_recombination_correction": temp_recombination_correction,
+            "temperature_recombination_temperature": None if temp_recombination_temperature is None else float(temp_recombination_temperature),
+            "temperature_recombination_abundance": None if temp_recombination_abundance is None else float(temp_recombination_abundance),
             "delta_c": float(dc),
             "delta_temperature_rel": float(dt),
             "delta_density_rel": float(dn),
