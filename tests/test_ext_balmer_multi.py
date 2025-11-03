@@ -207,3 +207,54 @@ def test_iterative_balmer_extinction_passes_fixed_recombination_inputs(monkeypat
     assert captured["recombination_hbeta_flux"] == 100.0
     assert captured["line_flux_ratio"] is None
     assert set(captured["line_fluxes"]) == {"5755", "6548", "6584"}
+
+
+def test_iterative_balmer_extinction_can_use_observed_density_diagnostic(monkeypatch):
+    """Close-line density diagnostics can use the original observed flux column."""
+    from chianti_tools import ext
+    import chianti_tools.obs as obs
+    import chianti_tools.diagnostics as diagnostics
+
+    table = [
+        {"ion": "h_i", "wavelength": 4861.33, "wavelength_lab": 4861.33, "flux_obs": 100.0},
+        {"ion": "h_i", "wavelength": 4340.47, "wavelength_lab": 4340.47, "flux_obs": 45.0},
+        {"ion": "h_i", "wavelength": 4101.74, "wavelength_lab": 4101.74, "flux_obs": 25.0},
+        {"ion": "n_ii", "wavelength": 5755.0, "wavelength_lab": 5755.0, "flux_obs": 2.0},
+        {"ion": "n_ii", "wavelength": 6548.0, "wavelength_lab": 6548.0, "flux_obs": 10.0},
+        {"ion": "n_ii", "wavelength": 6584.0, "wavelength_lab": 6584.0, "flux_obs": 30.0},
+        {"ion": "o_ii", "wavelength": 3726.0, "wavelength_lab": 3726.0, "flux_obs": 20.0},
+        {"ion": "o_ii", "wavelength": 3729.0, "wavelength_lab": 3729.0, "flux_obs": 25.0},
+    ]
+    calls = []
+
+    def fake_extinction_result(lines, **kwargs):
+        return ext.ExtinctionResult(value=0.5, lines=list(lines))
+
+    def fake_ratio(rows, **kwargs):
+        calls.append((kwargs.get("ion"), kwargs.get("value_col"), rows is table))
+        return 1.0
+
+    monkeypatch.setattr(ext, "c_hbeta_from_balmer_multi", fake_extinction_result)
+    monkeypatch.setattr(obs, "calc_line_ratio_from_table", fake_ratio)
+    monkeypatch.setattr(diagnostics, "calc_temperature", lambda *args, **kwargs: 10000.0)
+    monkeypatch.setattr(diagnostics, "calc_density", lambda *args, **kwargs: 1000.0)
+
+    result = ext.iterate_balmer_extinction_conditions(
+        table,
+        value_col="flux_obs",
+        balmer_set="short",
+        temp_ion="n_ii",
+        temp_wave_ratio="5755/(6548+6584)",
+        dens_ion="o_ii",
+        dens_wave_ratio="3726/3729",
+        dens_diagnostic_value_col="observed",
+        initial_temperature=10000.0,
+        initial_density=1000.0,
+        max_iter=1,
+        error_method=None,
+        h_i_aeff_data=object(),
+    )
+
+    assert result.history[0]["density_diagnostic_source"] == "observed"
+    assert result.history[0]["density_diagnostic_value_col"] == "flux_obs"
+    assert ("o_ii", "flux_obs", True) in calls

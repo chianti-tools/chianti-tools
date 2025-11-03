@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.2.82 — 2025-11-02
+
+- Added optional observed/reddened diagnostic-ratio support to `ext.iterate_balmer_extinction_conditions(...)` through `temp_diagnostic_value_col` and `dens_diagnostic_value_col`.
+- Updated the IC 4997 iterative Balmer-extinction example so the close-wavelength `[O II] 3726/3729` density diagnostic uses observed fluxes by default, while wider temperature diagnostics continue to use dereddened intensities.
+- Recorded the diagnostic-ratio source and value column in the iteration history for easier debugging and reproducibility.
+
 ## v0.2.81 — 2025-11-02
 
 - Added optional fixed auroral recombination-correction inputs to `ext.iterate_balmer_extinction_conditions(...)` for the temperature diagnostic.

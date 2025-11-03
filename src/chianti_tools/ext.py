@@ -1390,6 +1390,8 @@ def iterate_balmer_extinction_conditions(
     balmer_set: str = "ic4997",
     value_col: str = "flux_obs",
     dereddened_col: str = "intensity_dered_iter",
+    temp_diagnostic_value_col: str = "dereddened",
+    dens_diagnostic_value_col: str = "dereddened",
     temp_ion: str = "n_ii",
     temp_wave_ratio: str = "5755/(6548+6584)",
     dens_ion: str = "o_ii",
@@ -1448,6 +1450,12 @@ def iterate_balmer_extinction_conditions(
     The shorter aliases ``recombination_correction``,
     ``recombination_temperature``, and ``recombination_abundance`` are accepted
     for the temperature diagnostic.
+
+    Diagnostic ratios are normally computed from the iteratively dereddened
+    line table.  For close wavelength diagnostics where reddening has a
+    negligible effect, set ``temp_diagnostic_value_col='observed'`` or
+    ``dens_diagnostic_value_col='observed'`` to use the original flux column.
+    A literal column name can also be supplied for advanced workflows.
     """
 
     from . import obs
@@ -1479,6 +1487,14 @@ def iterate_balmer_extinction_conditions(
     if h_i_aeff_data is None:
         from . import rc
         h_i_aeff_data = rc.read_h_i_aeff(case=case, atomneb_compatible=True)
+
+    def _diagnostic_table_and_column(selector: str, dered_table: Sequence[Mapping[str, Any]]) -> tuple[Sequence[Mapping[str, Any]], str, str]:
+        key = str(selector).strip().lower()
+        if key in {"dereddened", "dered", "corrected", "intensity"}:
+            return dered_table, dereddened_col, "dereddened"
+        if key in {"observed", "reddened", "raw", "flux"}:
+            return table, value_col, "observed"
+        return table, str(selector), str(selector)
 
     base_balmer = None if balmer_lines is None else [dict(row) for row in balmer_lines]
     if base_balmer is None:
@@ -1520,20 +1536,23 @@ def iterate_balmer_extinction_conditions(
             rv=rv,
             fmlaw=fmlaw,
         )
+        temp_diag_table, temp_diag_col, temp_diag_source = _diagnostic_table_and_column(
+            temp_diagnostic_value_col, dered
+        )
         temp_ratio = obs.calc_line_ratio_from_table(
-            dered,
+            temp_diag_table,
             ion=temp_ion,
             wave_ratio=temp_wave_ratio,
-            value_col=dereddened_col,
+            value_col=temp_diag_col,
             tolerance=tolerance,
         )
         temp_line_fluxes = None
         if temp_recombination_correction is not None:
             temp_line_fluxes = _line_fluxes_from_ratio_table(
-                dered,
+                temp_diag_table,
                 ion=temp_ion,
                 wave_ratio=temp_wave_ratio,
-                value_col=dereddened_col,
+                value_col=temp_diag_col,
                 tolerance=tolerance,
             )
         new_t_raw = float(calc_temperature(
@@ -1553,11 +1572,14 @@ def iterate_balmer_extinction_conditions(
             recombination_auroral_wave=temp_recombination_auroral_wave,
             recombination_wave_tolerance=temp_recombination_wave_tolerance,
         ))
+        dens_diag_table, dens_diag_col, dens_diag_source = _diagnostic_table_and_column(
+            dens_diagnostic_value_col, dered
+        )
         dens_ratio = obs.calc_line_ratio_from_table(
-            dered,
+            dens_diag_table,
             ion=dens_ion,
             wave_ratio=dens_wave_ratio,
-            value_col=dereddened_col,
+            value_col=dens_diag_col,
             tolerance=tolerance,
         )
         new_n_raw = float(calc_density(
@@ -1585,6 +1607,10 @@ def iterate_balmer_extinction_conditions(
             "density_raw": float(new_n_raw),
             "temperature_ratio": float(temp_ratio),
             "density_ratio": float(dens_ratio),
+            "temperature_diagnostic_source": temp_diag_source,
+            "temperature_diagnostic_value_col": temp_diag_col,
+            "density_diagnostic_source": dens_diag_source,
+            "density_diagnostic_value_col": dens_diag_col,
             "temperature_recombination_correction": temp_recombination_correction,
             "temperature_recombination_temperature": None if temp_recombination_temperature is None else float(temp_recombination_temperature),
             "temperature_recombination_abundance": None if temp_recombination_abundance is None else float(temp_recombination_abundance),

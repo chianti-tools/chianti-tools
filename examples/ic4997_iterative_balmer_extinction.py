@@ -6,7 +6,7 @@ Parthasarathy (2022, MNRAS, 514, 1217):
 
 1. estimate c(Hbeta) from multiple Balmer lines,
 2. deredden the observed line table,
-3. recompute Te([N II]) and Ne([O II]) from the dereddened table,
+3. recompute Te([N II]) and Ne([O II]) from diagnostic line ratios,
 4. recompute c(Hbeta), and
 5. repeat until c(Hbeta), Te, and Ne converge.
 
@@ -155,8 +155,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--recombination-temperature", type=float, default=None, help="fixed ORL temperature in K for the auroral recombination correction")
     p.add_argument("--recombination-abundance", type=float, default=None, help="fixed ORL ionic abundance/H+ for the auroral recombination correction")
     p.add_argument("--recombination-hbeta-flux", type=float, default=100.0, help="Hbeta flux scale used by the line table; IC 4997 tablea1 uses F(Hbeta)=100")
+    p.add_argument("--temp-diagnostic-value-col", default="dereddened", choices=("dereddened", "observed"), help="use dereddened or observed fluxes for the temperature diagnostic")
     p.add_argument("--dens-ion", default="o_ii", help="density diagnostic ion")
     p.add_argument("--dens-wave-ratio", default="3726/3729", help="density diagnostic wavelength ratio")
+    p.add_argument("--dens-diagnostic-value-col", default="observed", choices=("dereddened", "observed"), help="use observed fluxes by default because [O II] 3726/3729 is a close-line density diagnostic")
     p.add_argument("--temp-level-num", type=int, default=5)
     p.add_argument("--dens-level-num", type=int, default=5)
     p.add_argument("--initial-temperature", type=float, default=10000.0)
@@ -189,8 +191,10 @@ def main(argv: list[str] | None = None) -> int:
         balmer_set=args.balmer_set,
         temp_ion=args.temp_ion,
         temp_wave_ratio=args.temp_wave_ratio,
+        temp_diagnostic_value_col=args.temp_diagnostic_value_col,
         dens_ion=args.dens_ion,
         dens_wave_ratio=args.dens_wave_ratio,
+        dens_diagnostic_value_col=args.dens_diagnostic_value_col,
         temp_level_num=args.temp_level_num,
         dens_level_num=args.dens_level_num,
         initial_temperature=args.initial_temperature,
@@ -224,10 +228,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"tablea1      : {args.tablea1}")
     print(f"object       : {args.name}")
     print(f"Balmer set   : {args.balmer_set}")
-    print(f"temperature  : {args.temp_ion} {args.temp_wave_ratio}")
+    print(f"temperature  : {args.temp_ion} {args.temp_wave_ratio} ({args.temp_diagnostic_value_col} fluxes)")
     if args.temp_recombination_correction:
         print(f"Te recomb corr: {args.temp_recombination_correction} at Te(ORL)={args.recombination_temperature:g} K, abundance={args.recombination_abundance:g}")
-    print(f"density      : {args.dens_ion} {args.dens_wave_ratio}")
+    print(f"density      : {args.dens_ion} {args.dens_wave_ratio} ({args.dens_diagnostic_value_col} fluxes)")
     print(f"law          : {args.law}")
     print(f"converged    : {result.converged}")
     print(f"iterations   : {result.iterations}")
