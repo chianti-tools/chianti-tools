@@ -157,8 +157,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--recombination-hbeta-flux", type=float, default=100.0, help="Hbeta flux scale used by the line table; IC 4997 tablea1 uses F(Hbeta)=100")
     p.add_argument("--temp-diagnostic-value-col", default="dereddened", choices=("dereddened", "observed"), help="use dereddened or observed fluxes for the temperature diagnostic")
     p.add_argument("--dens-ion", default="o_ii", help="density diagnostic ion")
-    p.add_argument("--dens-wave-ratio", default="3726/3729", help="density diagnostic wavelength ratio")
-    p.add_argument("--dens-diagnostic-value-col", default="observed", choices=("dereddened", "observed"), help="use observed fluxes by default because [O II] 3726/3729 is a close-line density diagnostic")
+    p.add_argument("--dens-wave-ratio", default="3729/3726", help="density diagnostic wavelength ratio; IC 4997 Table 5 uses [O II] 3728.82/3726.03")
+    p.add_argument("--dens-diagnostic-value-col", default="observed", choices=("dereddened", "observed"), help="use observed fluxes by default because [O II] 3729/3726 is a close-line density diagnostic")
     p.add_argument("--temp-level-num", type=int, default=5)
     p.add_argument("--dens-level-num", type=int, default=5)
     p.add_argument("--initial-temperature", type=float, default=10000.0)
@@ -168,6 +168,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--temperature-rtol", type=float, default=1.0e-3)
     p.add_argument("--density-rtol", type=float, default=1.0e-3)
     p.add_argument("--damping", type=float, default=1.0, help="iteration damping factor in (0, 1]")
+    p.add_argument("--use-cross-temden", action=argparse.BooleanOptionalAction, default=True,
+                   help="solve the Te/ne diagnostic pair with ct.calc_cross_temden (default: true)")
+    p.add_argument("--cross-max-iter", type=int, default=20,
+                   help="maximum inner iterations for ct.calc_cross_temden")
+    p.add_argument("--cross-tol", type=float, default=1.0e-3,
+                   help="relative convergence tolerance for ct.calc_cross_temden")
     p.add_argument("--line-match-tolerance", type=float, default=2.0, help="wavelength matching tolerance [Angstrom]")
     p.add_argument("--law", default="GAL", help="reddening law; GAL is Seaton/Howarth")
     p.add_argument("--nsample", type=int, default=10000, help="final Balmer MC sample count")
@@ -203,6 +209,9 @@ def main(argv: list[str] | None = None) -> int:
         c_tol=args.c_tol,
         temperature_rtol=args.temperature_rtol,
         density_rtol=args.density_rtol,
+        use_cross_temden=args.use_cross_temden,
+        cross_max_iter=args.cross_max_iter,
+        cross_tol=args.cross_tol,
         damping=args.damping,
         tolerance=args.line_match_tolerance,
         include_halpha=args.include_halpha,
@@ -232,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.temp_recombination_correction:
         print(f"Te recomb corr: {args.temp_recombination_correction} at Te(ORL)={args.recombination_temperature:g} K, abundance={args.recombination_abundance:g}")
     print(f"density      : {args.dens_ion} {args.dens_wave_ratio} ({args.dens_diagnostic_value_col} fluxes)")
+    print(f"Te-ne solver : {'cross_temden' if args.use_cross_temden else 'sequential'}")
     print(f"law          : {args.law}")
     print(f"converged    : {result.converged}")
     print(f"iterations   : {result.iterations}")

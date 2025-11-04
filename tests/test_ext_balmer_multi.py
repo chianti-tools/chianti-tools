@@ -142,6 +142,7 @@ def test_iterative_balmer_extinction_uses_balmer_set_keyword(monkeypatch):
         initial_temperature=10000.0,
         initial_density=1000.0,
         max_iter=2,
+        use_cross_temden=False,
         error_method=None,
         h_i_aeff_data=object(),
     )
@@ -193,6 +194,7 @@ def test_iterative_balmer_extinction_passes_fixed_recombination_inputs(monkeypat
         initial_temperature=10000.0,
         initial_density=1000.0,
         max_iter=1,
+        use_cross_temden=False,
         error_method=None,
         h_i_aeff_data=object(),
         recombination_correction="liu2000",
@@ -201,12 +203,13 @@ def test_iterative_balmer_extinction_passes_fixed_recombination_inputs(monkeypat
     )
 
     assert result.value == 0.5
-    assert captured["recombination_correction"] == "liu2000"
-    assert captured["recombination_temperature"] == 8000.0
-    assert captured["recombination_abundance"] == 1.0e-4
-    assert captured["recombination_hbeta_flux"] == 100.0
-    assert captured["line_flux_ratio"] is None
-    assert set(captured["line_fluxes"]) == {"5755", "6548", "6584"}
+    info = result.history[0]["temperature_recombination_info"]
+    assert info is not None
+    assert info["ion"] == "n_ii"
+    assert info["temperature"] == 8000.0
+    assert info["abundance"] == 1.0e-4
+    assert info["hbeta_flux"] == 100.0
+    assert "corrected_ratio" in info
 
 
 def test_iterative_balmer_extinction_can_use_observed_density_diagnostic(monkeypatch):
@@ -251,6 +254,7 @@ def test_iterative_balmer_extinction_can_use_observed_density_diagnostic(monkeyp
         initial_temperature=10000.0,
         initial_density=1000.0,
         max_iter=1,
+        use_cross_temden=False,
         error_method=None,
         h_i_aeff_data=object(),
     )
@@ -258,3 +262,59 @@ def test_iterative_balmer_extinction_can_use_observed_density_diagnostic(monkeyp
     assert result.history[0]["density_diagnostic_source"] == "observed"
     assert result.history[0]["density_diagnostic_value_col"] == "flux_obs"
     assert ("o_ii", "flux_obs", True) in calls
+
+
+def test_iterative_balmer_extinction_uses_cross_temden_by_default(monkeypatch):
+    """The IC 4997-style loop solves Te/ne with the coupled cross-diagnostic solver."""
+    from chianti_tools import ext
+    import chianti_tools.obs as obs
+    import chianti_tools.diagnostics as diagnostics
+
+    table = [
+        {"ion": "h_i", "wavelength": 4861.33, "wavelength_lab": 4861.33, "flux_obs": 100.0},
+        {"ion": "h_i", "wavelength": 4340.47, "wavelength_lab": 4340.47, "flux_obs": 45.0},
+        {"ion": "h_i", "wavelength": 4101.74, "wavelength_lab": 4101.74, "flux_obs": 25.0},
+        {"ion": "n_ii", "wavelength": 5755.0, "wavelength_lab": 5755.0, "flux_obs": 2.0},
+        {"ion": "n_ii", "wavelength": 6548.0, "wavelength_lab": 6548.0, "flux_obs": 10.0},
+        {"ion": "n_ii", "wavelength": 6584.0, "wavelength_lab": 6584.0, "flux_obs": 30.0},
+        {"ion": "o_ii", "wavelength": 3726.0, "wavelength_lab": 3726.0, "flux_obs": 20.0},
+        {"ion": "o_ii", "wavelength": 3729.0, "wavelength_lab": 3729.0, "flux_obs": 25.0},
+    ]
+    captured = {}
+
+    def fake_extinction_result(lines, **kwargs):
+        return ext.ExtinctionResult(value=0.5, lines=list(lines))
+
+    def fake_cross_temden(**kwargs):
+        captured.update(kwargs)
+        return {
+            "temperature": 18000.0,
+            "density": 30000.0,
+            "converged": True,
+            "iterations": 3,
+        }
+
+    monkeypatch.setattr(ext, "c_hbeta_from_balmer_multi", fake_extinction_result)
+    monkeypatch.setattr(obs, "calc_line_ratio_from_table", lambda *args, **kwargs: 1.0)
+    monkeypatch.setattr(diagnostics, "calc_cross_temden", fake_cross_temden)
+
+    result = ext.iterate_balmer_extinction_conditions(
+        table,
+        value_col="flux_obs",
+        balmer_set="short",
+        temp_ion="n_ii",
+        temp_wave_ratio="5755/(6548+6584)",
+        dens_ion="o_ii",
+        dens_wave_ratio="3729/3726",
+        initial_temperature=10000.0,
+        initial_density=1000.0,
+        max_iter=1,
+        error_method=None,
+        h_i_aeff_data=object(),
+    )
+
+    assert result.temperature == 18000.0
+    assert result.density == 30000.0
+    assert result.history[0]["cross_temden"] is True
+    assert captured["temp_wave_ratio"] == "5755/(6548+6584)"
+    assert captured["dens_wave_ratio"] == "3729/3726"

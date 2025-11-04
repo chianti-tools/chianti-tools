@@ -1395,7 +1395,7 @@ def iterate_balmer_extinction_conditions(
     temp_ion: str = "n_ii",
     temp_wave_ratio: str = "5755/(6548+6584)",
     dens_ion: str = "o_ii",
-    dens_wave_ratio: str = "3726/3729",
+    dens_wave_ratio: str = "3729/3726",
     temp_level_num: int | None = 5,
     dens_level_num: int | None = 5,
     initial_temperature: float = 10000.0,
@@ -1404,6 +1404,9 @@ def iterate_balmer_extinction_conditions(
     c_tol: float = 1.0e-4,
     temperature_rtol: float = 1.0e-3,
     density_rtol: float = 1.0e-3,
+    use_cross_temden: bool = True,
+    cross_max_iter: int = 20,
+    cross_tol: float = 1.0e-3,
     damping: float = 1.0,
     tolerance: float = 2.0,
     include_halpha: bool = False,
@@ -1435,9 +1438,12 @@ def iterate_balmer_extinction_conditions(
     """Iterate multi-Balmer ``c(Hbeta)`` with one Te and one ne diagnostic.
 
     The routine estimates ``c(Hbeta)`` from Balmer lines, dereddens the line
-    table, recomputes a chosen temperature diagnostic and density diagnostic,
-    and repeats until ``c(Hbeta)``, ``Te``, and ``ne`` converge.  It is generic
-    enough for IC 4997-style analyses without hard-wiring [N II] or [O II].
+    table, forms the chosen temperature and density diagnostic ratios, solves
+    the coupled ``Te``--``ne`` cross diagnostic with ``calc_cross_temden`` by
+    default, and repeats until ``c(Hbeta)``, ``Te``, and ``ne`` converge.  It is
+    generic enough for IC 4997-style analyses without hard-wiring [N II] or
+    [O II].  Set ``use_cross_temden=False`` to recover the older sequential
+    update in which temperature is solved first and density second.
 
     Balmer-line flux errors can be propagated into the final extinction result
     with ``error_method='mc'``.  Physical-condition uncertainties are not
@@ -1459,7 +1465,15 @@ def iterate_balmer_extinction_conditions(
     """
 
     from . import obs
-    from .diagnostics import calc_temperature, calc_density
+    from .diagnostics import (
+        calc_temperature,
+        calc_density,
+        calc_cross_temden,
+        _normalize_recombination_correction,
+        _recombination_correction_flux_from_config,
+        _apply_recombination_correction_to_fluxes,
+        _line_flux_ratio_from_fluxes,
+    )
 
     if not (0.0 < float(damping) <= 1.0):
         raise ValueError("damping must be in the interval (0, 1].")
@@ -1495,6 +1509,47 @@ def iterate_balmer_extinction_conditions(
         if key in {"observed", "reddened", "raw", "flux"}:
             return table, value_col, "observed"
         return table, str(selector), str(selector)
+
+    def _temperature_ratio_for_solver(
+        ratio: float,
+        line_fluxes: dict[str, float] | None,
+    ) -> tuple[float, dict[str, Any] | None]:
+        """Return the temperature ratio to pass into calc_cross_temden.
+
+        When an auroral recombination correction is requested, apply it to the
+        diagnostic numerator line(s) before forming the ratio.  This keeps the
+        cross-diagnostic solve self-consistent while still allowing the Balmer
+        loop to use a fixed ORL temperature and abundance for the correction.
+        """
+
+        if temp_recombination_correction is None:
+            return float(ratio), None
+        if line_fluxes is None:
+            return float(ratio), None
+
+        recomb_config = _normalize_recombination_correction(
+            temp_recombination_correction,
+            temp_ion,
+        )
+        if recomb_config is None:
+            return float(ratio), None
+        recomb_config["temperature"] = float(temp_recombination_temperature)
+        recomb_config["abundance"] = float(temp_recombination_abundance)
+        recomb_config.setdefault("hbeta_flux", float(temp_recombination_hbeta_flux))
+        if temp_recombination_auroral_wave is not None:
+            recomb_config["auroral_wave"] = temp_recombination_auroral_wave
+        correction_flux, auroral_wave, recomb_info = _recombination_correction_flux_from_config(recomb_config)
+        corrected_fluxes = _apply_recombination_correction_to_fluxes(
+            temp_wave_ratio,
+            line_fluxes,
+            correction_flux,
+            auroral_wave=auroral_wave,
+            wave_tolerance=temp_recombination_wave_tolerance,
+        )
+        corrected_ratio = _line_flux_ratio_from_fluxes(temp_wave_ratio, corrected_fluxes)
+        recomb_info["raw_ratio"] = float(ratio)
+        recomb_info["corrected_ratio"] = float(corrected_ratio)
+        return float(corrected_ratio), recomb_info
 
     base_balmer = None if balmer_lines is None else [dict(row) for row in balmer_lines]
     if base_balmer is None:
@@ -1555,23 +1610,10 @@ def iterate_balmer_extinction_conditions(
                 value_col=temp_diag_col,
                 tolerance=tolerance,
             )
-        new_t_raw = float(calc_temperature(
-            temp_ion,
-            line_flux_ratio=None if temp_line_fluxes is not None else temp_ratio,
-            line_fluxes=temp_line_fluxes,
-            density=current_n,
-            wave_ratio=temp_wave_ratio,
-            level_num=temp_level_num,
-            diag_solver=diag_solver,
-            pop_solver=pop_solver,
-            root=root,
-            recombination_correction=temp_recombination_correction,
-            recombination_temperature=temp_recombination_temperature,
-            recombination_abundance=temp_recombination_abundance,
-            recombination_hbeta_flux=temp_recombination_hbeta_flux,
-            recombination_auroral_wave=temp_recombination_auroral_wave,
-            recombination_wave_tolerance=temp_recombination_wave_tolerance,
-        ))
+        temp_solver_ratio, temp_recomb_info = _temperature_ratio_for_solver(
+            float(temp_ratio),
+            temp_line_fluxes,
+        )
         dens_diag_table, dens_diag_col, dens_diag_source = _diagnostic_table_and_column(
             dens_diagnostic_value_col, dered
         )
@@ -1582,16 +1624,53 @@ def iterate_balmer_extinction_conditions(
             value_col=dens_diag_col,
             tolerance=tolerance,
         )
-        new_n_raw = float(calc_density(
-            dens_ion,
-            line_flux_ratio=dens_ratio,
-            temperature=new_t_raw,
-            wave_ratio=dens_wave_ratio,
-            level_num=dens_level_num,
-            diag_solver=diag_solver,
-            pop_solver=pop_solver,
-            root=root,
-        ))
+
+        if use_cross_temden:
+            cross_info = calc_cross_temden(
+                temp_ion=temp_ion,
+                temp_ratio=temp_solver_ratio,
+                temp_wave_ratio=temp_wave_ratio,
+                dens_ion=dens_ion,
+                dens_ratio=float(dens_ratio),
+                dens_wave_ratio=dens_wave_ratio,
+                temperature_init=current_t,
+                density_init=current_n,
+                temp_level_num=temp_level_num,
+                dens_level_num=dens_level_num,
+                root=root,
+                max_iter=cross_max_iter,
+                tol=cross_tol,
+                diag_solver=diag_solver,
+                pop_solver=pop_solver,
+                return_info=True,
+            )
+            new_t_raw = float(cross_info["temperature"])
+            new_n_raw = float(cross_info["density"])
+            cross_converged = bool(cross_info.get("converged", False))
+            cross_iterations = int(cross_info.get("iterations", 0))
+        else:
+            new_t_raw = float(calc_temperature(
+                temp_ion,
+                line_flux_ratio=temp_solver_ratio,
+                density=current_n,
+                wave_ratio=temp_wave_ratio,
+                level_num=temp_level_num,
+                diag_solver=diag_solver,
+                pop_solver=pop_solver,
+                root=root,
+            ))
+            new_n_raw = float(calc_density(
+                dens_ion,
+                line_flux_ratio=dens_ratio,
+                temperature=new_t_raw,
+                wave_ratio=dens_wave_ratio,
+                level_num=dens_level_num,
+                diag_solver=diag_solver,
+                pop_solver=pop_solver,
+                root=root,
+            ))
+            cross_converged = False
+            cross_iterations = 0
 
         new_t = current_t + float(damping) * (new_t_raw - current_t)
         new_n = current_n + float(damping) * (new_n_raw - current_n)
@@ -1605,7 +1684,8 @@ def iterate_balmer_extinction_conditions(
             "density": float(new_n),
             "temperature_raw": float(new_t_raw),
             "density_raw": float(new_n_raw),
-            "temperature_ratio": float(temp_ratio),
+            "temperature_ratio": float(temp_solver_ratio),
+            "temperature_ratio_raw": float(temp_ratio),
             "density_ratio": float(dens_ratio),
             "temperature_diagnostic_source": temp_diag_source,
             "temperature_diagnostic_value_col": temp_diag_col,
@@ -1614,6 +1694,10 @@ def iterate_balmer_extinction_conditions(
             "temperature_recombination_correction": temp_recombination_correction,
             "temperature_recombination_temperature": None if temp_recombination_temperature is None else float(temp_recombination_temperature),
             "temperature_recombination_abundance": None if temp_recombination_abundance is None else float(temp_recombination_abundance),
+            "temperature_recombination_info": temp_recomb_info,
+            "cross_temden": bool(use_cross_temden),
+            "cross_converged": bool(cross_converged),
+            "cross_iterations": int(cross_iterations),
             "delta_c": float(dc),
             "delta_temperature_rel": float(dt),
             "delta_density_rel": float(dn),

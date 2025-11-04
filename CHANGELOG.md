@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.83 — 2025-11-03
+
+- Updated the iterative Balmer-extinction/physical-condition workflow to solve the coupled temperature-density diagnostic pair with `calc_cross_temden` by default.
+- Changed the IC 4997 iterative example default low-ionization density diagnostic to `[O II] 3729/3726`, matching the ratio convention used in the IC 4997 paper.
+- Added `--use-cross-temden/--no-use-cross-temden`, `--cross-max-iter`, and `--cross-tol` options to the IC 4997 iterative example.
+- When auroral recombination correction is requested, the iterative workflow now applies it before passing the temperature ratio into the coupled cross-diagnostic solver.
+
 ## v0.2.82 — 2025-11-02
 
 - Added optional observed/reddened diagnostic-ratio support to `ext.iterate_balmer_extinction_conditions(...)` through `temp_diagnostic_value_col` and `dens_diagnostic_value_col`.
