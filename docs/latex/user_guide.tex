@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.2.83}
+\date{v0.2.87}
 
 \begin{document}
 \maketitle
@@ -1066,12 +1066,17 @@ rgrid = ct.calc_ratio_grid(
 \subsection{Diagnostic plotting
 examples}\label{diagnostic-plotting-examples}
 
-The plotting example uses the grid helpers with Matplotlib to make
-diagnostic contour diagrams and an overlay of a temperature-sensitive
-[O III] ratio and a density-sensitive [S II] ratio.
+The plotting examples use the grid helpers with Matplotlib to make
+diagnostic contour diagrams.  \texttt{diagnostic\_grid\_plot.py} shows a
+generic [O III]--[S II] overlay, while
+\texttt{ic4997\_cross\_diagnostic\_plot.py} makes a faster IC 4997-style
+[N II]--[Cl III] contour overlay.  The documentation figure is not based on
+[O II], because the IC 4997 [O II] diagnostic curve is strongly dependent on
+the CHIANTI version.
 
 \begin{lstlisting}[language=bash]
 python examples/diagnostic_grid_plot.py
+python examples/ic4997_cross_diagnostic_plot.py tablea1.dat --c-hbeta 0.65
 \end{lstlisting}
 
 The script writes \texttt{diagnostic\_grid\_plot.png}, \texttt{diagnostic\_grid\_plot.eps},
@@ -2416,6 +2421,15 @@ python examples/reddening_extinction.py
 python examples/pn_icf_abundance_workflow.py
 \end{lstlisting}
 
+For the IC 4997 iterative Balmer-extinction benchmark, the first command uses
+uncorrected 	exttt{Te([N II])}, while the second command applies the Liu et
+al. auroral recombination correction to [N II] 5755 using fixed ORL inputs. To
+reproduce the Danehkar \\& Parthasarathy (2022) low-ionization-zone solution
+with 	exttt{Ne([O II])} close to 	exttt{3.0e4 cm	extasciicircum -3}, use CHIANTI
+7.1.4-style [O II] atomic data. Later CHIANTI versions can give different
+[O II] diagnostic curves and may not reproduce the published [O II]
+intersection.
+
 \subsection{Plotting examples}\label{plotting-examples}
 
 The plotting examples require the optional plotting dependency. They
@@ -2424,6 +2438,7 @@ extinction-law shapes.
 
 \begin{lstlisting}[language=bash]
 python examples/diagnostic_grid_plot.py
+python examples/ic4997_cross_diagnostic_plot.py tablea1.dat --c-hbeta 0.65
 python examples/extinction_law_plot.py
 \end{lstlisting}
 

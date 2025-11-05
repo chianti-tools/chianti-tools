@@ -837,12 +837,16 @@ rgrid = ct.calc_ratio_grid(
 
 ### 3.13 Diagnostic plotting examples
 
-The plotting example uses the grid helpers with Matplotlib to make diagnostic
-contour diagrams and an overlay of a temperature-sensitive [O III] ratio and a
-density-sensitive [S II] ratio.
+The plotting examples use the grid helpers with Matplotlib to make diagnostic
+contour diagrams. `diagnostic_grid_plot.py` shows a generic [O III]--[S II]
+overlay, while `ic4997_cross_diagnostic_plot.py` makes a faster IC 4997-style
+[N II]--[Cl III] contour overlay. The documentation figure is not based on
+[O II], because the IC 4997 [O II] diagnostic curve is strongly dependent on
+the CHIANTI version.
 
 ```bash
 python examples/diagnostic_grid_plot.py
+python examples/ic4997_cross_diagnostic_plot.py tablea1.dat --c-hbeta 0.65
 ```
 
 The script writes `diagnostic_grid_plot.png`, `diagnostic_grid_plot.eps`, `diagnostic_grid_overlay.png`, and `diagnostic_grid_overlay.eps`
@@ -1968,8 +1972,22 @@ python examples/reddening_extinction.py
 python examples/extinction_law_values.py
 python examples/ic4997_mcmc_balmer_extinction.py tablea1.dat table3.dat --nsample 10000 --ci 90
 python examples/ic4997_iterative_balmer_extinction.py tablea1.dat --nsample 10000 --ci 90
+python examples/ic4997_iterative_balmer_extinction.py tablea1.dat \
+    --nsample 10000 --ci 90 \
+    --temp-recombination-correction liu2000 \
+    --recombination-temperature 7400 \
+    --recombination-abundance 9.938e-5
 python examples/pn_icf_abundance_workflow.py
 ```
+
+For the IC 4997 iterative Balmer-extinction benchmark, the first command uses
+uncorrected `Te([N II])`, while the second command applies the Liu et al.
+auroral recombination correction to [N II] 5755 using fixed ORL inputs. To
+reproduce the Danehkar & Parthasarathy (2022) low-ionization-zone solution with
+`Ne([O II])` close to `3.0e4 cm^-3`, use CHIANTI 7.1.4-style [O II] atomic data.
+Later CHIANTI versions can give different [O II] diagnostic curves and may not
+reproduce the published [O II] intersection.
+
 
 ### 10.5 Plotting examples
 
@@ -1977,10 +1995,11 @@ The plotting examples require the optional plotting dependency.  They are useful
 
 ```bash
 python examples/diagnostic_grid_plot.py
+python examples/ic4997_cross_diagnostic_plot.py tablea1.dat --c-hbeta 0.65
 python examples/extinction_law_plot.py
 ```
 
-`diagnostic_grid_plot.py` builds diagnostic grids and produces contour plots for common line ratios.  `extinction_law_plot.py` plots selected available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `ext.redlaw_x(...)`.
+`diagnostic_grid_plot.py` builds diagnostic grids and produces contour plots for common line ratios. `ic4997_cross_diagnostic_plot.py` defaults to a fast [N II]--[Cl III] grid-contour overlay; the [O II] version is useful for CHIANTI-7 validation but is not used as a bundled documentation image because later CHIANTI versions can move the [O II] curve. `extinction_law_plot.py` plots selected available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `ext.redlaw_x(...)`.
 
 ### 10.6 Benchmark examples
 

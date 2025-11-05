@@ -1,5 +1,36 @@
 # CHANGELOG
 
+## v0.2.87 — 2025-11-04
+
+- Added both IC 4997 iterative Balmer-extinction command lines to the example script comments and documentation: the uncorrected [N II] run and the [N II] 5755 recombination-corrected run using fixed ORL inputs.
+- Documented that reproducing the Danehkar & Parthasarathy (2022) IC 4997 low-ionization [O II] density intersection requires CHIANTI 7.1.4-style [O II] atomic data; later CHIANTI versions can give different [O II] diagnostic curves.
+- Changed `examples/ic4997_cross_diagnostic_plot.py` defaults from [O II] to a faster documentation-friendly [Cl III] density diagnostic (`5538/5518`) paired with [N II] temperature.
+- Reduced the default IC 4997 cross-diagnostic plot grid size and set `--pop-solver auto` by default for faster plotting where a compiled population backend is available.
+
+
+## v0.2.86 — 2025-11-04
+
+- Updated `examples/ic4997_cross_diagnostic_plot.py` to default to a fast `diagnostic_grid_plot.py`-style contour overlay instead of slow point-by-point curve solves.
+- The IC 4997 plot now computes Te--ne ratio grids once and contours the measured [N II] and [O II] ratios on a log-density x-axis.
+- Kept the slower direct-solve curve mode available with `--curve-mode solve` for debugging.
+- Reduced the default grid size for faster interactive plotting while keeping `--ntemp` and `--ndens` user-configurable.
+
+
+## v0.2.85 — 2025-11-04
+
+- Improved `examples/ic4997_cross_diagnostic_plot.py` so diagnostic curves are plotted by direct one-dimensional solves by default rather than only by contour extraction from a two-dimensional grid.
+- This makes the [N II] temperature curve visible over the low-density side whenever the diagnostic solution lies inside the requested plot range.
+- Added `--curve-mode solve|contour` and visibility diagnostics reporting how many sampled points of the [N II] and [O II] curves fall inside the plot range.
+- Added clearer warnings when the requested [O II] density ratio lies outside the model/plot range, instead of silently producing a missing contour.
+
+
+## v0.2.84 — 2025-11-04
+
+- Added `examples/ic4997_cross_diagnostic_plot.py`, a Fig. 2-style Ne--Te diagnostic plot for IC 4997 using the coupled `[N II] 5755/(6548+6584)` temperature diagnostic and `[O II] 3729/3726` density diagnostic.
+- The example reads `tablea1.dat`, prints the matched diagnostic lines and fluxes, plots the two diagnostic contours, marks the cross-diagnostic solution, and optionally marks a reference solution such as `Te=18480 K`, `ne=30400 cm^-3`.
+- The example supports optional dereddening with `--c-hbeta` and optional Liu-style auroral recombination correction for the [N II] temperature diagnostic.
+
+
 ## v0.2.83 — 2025-11-03
 
 - Updated the iterative Balmer-extinction/physical-condition workflow to solve the coupled temperature-density diagnostic pair with `calc_cross_temden` by default.

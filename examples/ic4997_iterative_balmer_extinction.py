@@ -16,10 +16,21 @@ assumption used in the IC 4997 extinction analysis.  A fixed ORL temperature
 and ionic abundance can optionally be supplied to correct the selected auroral
 temperature line for recombination contamination.
 
-Example command::
+Example commands::
 
     python examples/ic4997_iterative_balmer_extinction.py tablea1.dat \
         --nsample 10000 --ci 90
+
+    python examples/ic4997_iterative_balmer_extinction.py tablea1.dat \
+        --nsample 10000 --ci 90 \
+        --temp-recombination-correction liu2000 \
+        --recombination-temperature 7400 \
+        --recombination-abundance 9.938e-5
+
+For reproducing the IC 4997 low-ionization-zone solution reported by
+Danehkar & Parthasarathy (2022), use CHIANTI 7.1.4-style [O II] atomic
+data. Later CHIANTI versions can give different [O II] diagnostic curves
+and may not reproduce the published Ne([O II]) intersection.
 
 CDS/VizieR data:
 
