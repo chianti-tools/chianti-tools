@@ -1261,9 +1261,35 @@ def _row_percent_error(row: Mapping[str, Any], low_col: str | None, high_col: st
             vals.append(abs(float(raw)))
         except Exception:
             continue
-    if not vals:
-        return 0.0
-    return float(np.mean(vals))
+    if vals:
+        return float(np.mean(vals))
+
+    # Common single-column percentage-error names used by CDS/VizieR-style
+    # tables and by the IC 4997 examples.  These are percentages, not absolute
+    # flux errors.
+    for col in (
+        "flux_obs_err_percent",
+        "flux_err_percent",
+        "err_percent",
+        "e_flux_percent",
+        "e_flux_obs_percent",
+    ):
+        raw = row.get(col)
+        if raw is None:
+            continue
+        try:
+            return abs(float(raw))
+        except Exception:
+            continue
+
+    # Backward-compatible fallback for rows that explicitly mark ``err`` as a
+    # percent error.
+    if bool(row.get("err_is_percent", False)) and row.get("err") is not None:
+        try:
+            return abs(float(row.get("err")))
+        except Exception:
+            pass
+    return 0.0
 
 
 def balmer_lines_from_table(
@@ -1410,6 +1436,8 @@ def iterate_balmer_extinction_conditions(
     damping: float = 1.0,
     tolerance: float = 2.0,
     include_halpha: bool = False,
+    balmer_err_low_col: str | None = "flux_err_low_percent",
+    balmer_err_high_col: str | None = "flux_err_high_percent",
     h_i_aeff_data: Any = None,
     case: str = "b",
     ext_law: str | None = "GAL",
@@ -1446,8 +1474,10 @@ def iterate_balmer_extinction_conditions(
     update in which temperature is solved first and density second.
 
     Balmer-line flux errors can be propagated into the final extinction result
-    with ``error_method='mc'``.  Physical-condition uncertainties are not
-    Monte-Carlo sampled.
+    with ``error_method='mc'``.  Percent-error columns are passed through
+    ``balmer_err_low_col`` and ``balmer_err_high_col``; if those columns are not
+    present, common names such as ``flux_obs_err_percent`` are auto-detected.
+    Physical-condition uncertainties are not Monte-Carlo sampled.
 
     The temperature diagnostic can optionally subtract an auroral-line
     recombination contribution before solving ``Te``.  Use
@@ -1559,6 +1589,8 @@ def iterate_balmer_extinction_conditions(
             balmer_set=balmer_set,
             tolerance=tolerance,
             include_halpha=include_halpha,
+            err_low_col=balmer_err_low_col,
+            err_high_col=balmer_err_high_col,
         )
 
     for iteration in range(1, int(max_iter) + 1):

@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.2.88 — 2025-11-05
+
+- Replaced `docs/latex/user_guide.tex` with the user-corrected LaTeX guide and updated the version string.
+- Added the IC 4997 [N II]--[Cl III] cross-diagnostic plot to generated documentation assets and included it in the LaTeX and Sphinx user guides.
+- Added `--balmer-err-col` to `examples/ic4997_iterative_balmer_extinction.py`; the IC 4997 reader now uses `flux_obs_err_percent` for final Balmer Monte-Carlo uncertainty propagation by default.
+- Improved Balmer percent-error auto-detection in `ext.balmer_lines_from_table`, including `flux_obs_err_percent` and rows marked with `err_is_percent=True`.
+- Added a warning in the IC 4997 iterative example when the printed `c(Hbeta)` confidence interval collapses to zero because the Balmer error column is missing or zero.
+- Reduced the default grid size in `examples/ic4997_cross_diagnostic_plot.py` and removed the transparent annotation box to avoid EPS/PostScript transparency warnings.
+
+
 ## v0.2.87 — 2025-11-04
 
 - Added both IC 4997 iterative Balmer-extinction command lines to the example script comments and documentation: the uncorrected [N II] run and the [N II] 5755 recombination-corrected run using fixed ORL inputs.

@@ -12,9 +12,12 @@ Parthasarathy (2022, MNRAS, 514, 1217):
 
 The final c(Hbeta) uncertainty can include Balmer-line flux-error propagation;
 physical-condition uncertainties are not Monte-Carlo sampled, matching the
-assumption used in the IC 4997 extinction analysis.  A fixed ORL temperature
-and ionic abundance can optionally be supplied to correct the selected auroral
-temperature line for recombination contamination.
+assumption used in the IC 4997 extinction analysis.  The CDS tablea1 flux-error
+percentages are used through ``--balmer-err-col flux_obs_err_percent`` by
+default; without a valid error column the Monte-Carlo confidence limits collapse
+to zero.  A fixed ORL temperature and ionic abundance can optionally be supplied
+to correct the selected auroral temperature line for recombination
+contamination.
 
 Example commands::
 
@@ -158,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("tablea1", help="CDS tablea1.dat observed/dereddened line list")
     p.add_argument("--name", default="IC 4997", help="object name to select")
     p.add_argument("--value-col", default="flux_obs", help="observed flux column to deredden")
+    p.add_argument("--balmer-err-col", default="flux_obs_err_percent", help="Balmer flux percentage-error column used for final c(Hbeta) Monte-Carlo propagation; use none/off to disable")
     p.add_argument("--balmer-set", choices=("short", "full", "strong", "ic4997", "selected"), default="ic4997")
     p.add_argument("--include-halpha", action="store_true", help="include Halpha/B3; disabled by default because Halpha was saturated in IC 4997")
     p.add_argument("--temp-ion", default="n_ii", help="temperature diagnostic ion")
@@ -202,6 +206,10 @@ def main(argv: list[str] | None = None) -> int:
     if not table:
         raise SystemExit(f"No usable rows found for object {args.name!r} in {args.tablea1}")
 
+    balmer_err_col = args.balmer_err_col
+    if balmer_err_col is not None and str(balmer_err_col).strip().lower() in {"", "none", "off", "no"}:
+        balmer_err_col = None
+
     result = ext.iterate_balmer_extinction_conditions(
         table,
         value_col=args.value_col,
@@ -226,6 +234,8 @@ def main(argv: list[str] | None = None) -> int:
         damping=args.damping,
         tolerance=args.line_match_tolerance,
         include_halpha=args.include_halpha,
+        balmer_err_low_col=balmer_err_col,
+        balmer_err_high_col=balmer_err_col,
         law=args.law,
         temp_recombination_correction=args.temp_recombination_correction,
         recombination_temperature=args.recombination_temperature,
@@ -254,13 +264,18 @@ def main(argv: list[str] | None = None) -> int:
     print(f"density      : {args.dens_ion} {args.dens_wave_ratio} ({args.dens_diagnostic_value_col} fluxes)")
     print(f"Te-ne solver : {'cross_temden' if args.use_cross_temden else 'sequential'}")
     print(f"law          : {args.law}")
+    print(f"Balmer errors: {balmer_err_col if balmer_err_col is not None else 'disabled'}")
     print(f"converged    : {result.converged}")
     print(f"iterations   : {result.iterations}")
     print()
     print("Final solution")
     print("--------------")
     if ext_result is not None:
-        print(f"c(Hbeta)     : {result.value:.5f} -{ext_result.err_minus:.5f} +{ext_result.err_plus:.5f}")
+        err_minus = 0.0 if ext_result.err_minus is None else float(ext_result.err_minus)
+        err_plus = 0.0 if ext_result.err_plus is None else float(ext_result.err_plus)
+        print(f"c(Hbeta)     : {result.value:.5f} -{err_minus:.5f} +{err_plus:.5f}")
+        if err_minus == 0.0 and err_plus == 0.0:
+            print("c(Hbeta) err : zero; check that --balmer-err-col matches a nonzero percentage-error column")
     else:
         print(f"c(Hbeta)     : {result.value:.5f}")
     print(f"Te           : {result.temperature:.2f} K")

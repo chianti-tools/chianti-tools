@@ -333,8 +333,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--temp-max", type=float, default=30000.0)
     p.add_argument("--dens-min", type=float, default=1.0e4)
     p.add_argument("--dens-max", type=float, default=1.0e6)
-    p.add_argument("--ntemp", type=int, default=80)
-    p.add_argument("--ndens", type=int, default=90)
+    p.add_argument("--ntemp", type=int, default=70)
+    p.add_argument("--ndens", type=int, default=80)
     p.add_argument("--curve-mode", choices=("contour", "solve"), default="contour",
                    help="plot diagnostic curves by fast 2-D contour grids or by slower direct 1-D solves")
     p.add_argument("--diag-solver", default=None)
@@ -524,7 +524,7 @@ def main(argv: list[str] | None = None) -> int:
         xytext=(0.04, 0.06),
         textcoords="axes fraction",
         fontsize=9,
-        bbox={"boxstyle": "round", "fc": "white", "alpha": 1.0},
+        bbox={"boxstyle": "round", "fc": "white"},
     )
     if args.expected_temperature is not None and args.expected_density is not None:
         ax.plot(np.log10(args.expected_density), args.expected_temperature, marker="*", ms=12, color="tab:red", label="reference")

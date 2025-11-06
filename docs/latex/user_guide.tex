@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.2.87}
+\date{v0.2.88}
 
 \begin{document}
 \maketitle
@@ -1076,12 +1076,20 @@ the CHIANTI version.
 
 \begin{lstlisting}[language=bash]
 python examples/diagnostic_grid_plot.py
-python examples/ic4997_cross_diagnostic_plot.py tablea1.dat --c-hbeta 0.65
+python examples/ic4997_cross_diagnostic_plot.py tablea1.dat \
+    --c-hbeta 0.65 \
+    --temp-recombination-correction liu2000 \
+    --recombination-temperature 8000 \
+    --recombination-abundance 1e-4
 \end{lstlisting}
 
-The script writes \texttt{diagnostic\_grid\_plot.png}, \texttt{diagnostic\_grid\_plot.eps},
-\texttt{diagnostic\_grid\_overlay.png}, and \texttt{diagnostic\_grid\_overlay.eps}
-(see Figs.~\ref{fig:diagnostic-grid-plot} and~\ref{fig:diagnostic-grid-overlay}).
+The generic script writes \texttt{diagnostic\_grid\_plot.png},
+\texttt{diagnostic\_grid\_plot.eps}, \texttt{diagnostic\_grid\_overlay.png}, and
+\texttt{diagnostic\_grid\_overlay.eps} (see
+Figs.~\ref{fig:diagnostic-grid-plot} and~\ref{fig:diagnostic-grid-overlay}).
+The IC 4997 script writes \texttt{ic4997\_cross\_diagnostic\_plot.png} and
+\texttt{ic4997\_cross\_diagnostic\_plot.eps}
+(see Fig.~\ref{fig:ic4997-cross-diagnostic-plot}).
 
 \begin{figure}[htbp]
 \centering
@@ -1621,7 +1629,7 @@ abundances. These helpers are pure NumPy sample-array operations;
 C++/Fortran population solvers are not used because the CEL/RL ionic
 abundances have already been computed.
 
-\begin{verbatim}
+\begin{lstlisting}[language=Python]
 from chianti_tools import icf
 
 adf_o2 = icf.calc_adf_mc(
@@ -1643,7 +1651,7 @@ totals = icf.calc_total_abundances_mc(
     ci=90,
     keep_samples=True,
 )
-\end{verbatim}
+\end{lstlisting}
 
 Use \texttt{keep\_samples=True} when the derived ADF/ICF/total-abundance samples are needed for later plotting or combined analyses such as \texttt{examples/pb6\_mcmc\_abundance\_analysis.py}.
 
@@ -1721,7 +1729,7 @@ The script writes \texttt{extinction\_law\_plot.png} and \texttt{extinction\_law
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.82\linewidth]{../generated/extinction_law_plot.eps}
-\caption{Selected extinction laws plotted as \texttt{X(lambda) = A(lambda) / E(B-V)} by \texttt{examples/extinction\_law\_plot.py}.}
+\caption{Selected extinction laws plotted as $X(\lambda) = A(\lambda) / E(B-V)$ with \texttt{examples/extinction\_law\_plot.py}.}
 \label{fig:extinction-law-plot}
 \end{figure}
 
@@ -1851,7 +1859,7 @@ c_radio = ext.c_hbeta_from_radio_hbeta(
 \end{lstlisting}
 
 Here \texttt{s\_5ghz\_jy} is in Jy,
-\texttt{hbeta\_flux} is in erg cm\^{}-2 s\^{}-1,
+\texttt{hbeta\_flux} is in erg cm$^{-2}$ s$^{-1}$,
 \texttt{temperature} is in K,
 \texttt{he\_abund = N(He)/N(H)}, and
 \texttt{he2\_fraction = N(He++)/N(He)}. The shorter
@@ -2415,17 +2423,35 @@ python examples/he_wavelength_sources.py
 These examples combine reddening corrections with abundance
 post-processing. Use them as templates for dereddening observed line
 intensities before computing ionic and elemental abundances.
+\texttt{extinction\_law\_values.py} prints numerical $f(\lambda)$ and $X(\lambda)$ 
+tables at common nebular wavelengths for quick validation and comparison.
+
 
 \begin{lstlisting}[language=bash]
 python examples/reddening_extinction.py
+python examples/extinction_law_values.py
+python examples/ic4997_mcmc_balmer_extinction.py tablea1.dat table3.dat --nsample 10000 --ci 90
+python examples/ic4997_iterative_balmer_extinction.py tablea1.dat --nsample 10000 --ci 90
+python examples/ic4997_iterative_balmer_extinction.py tablea1.dat \
+    --nsample 10000 --ci 90 \
+    --temp-recombination-correction liu2000 \
+    --recombination-temperature 7400 \
+    --recombination-abundance 9.938e-5
 python examples/pn_icf_abundance_workflow.py
 \end{lstlisting}
 
+The final \texttt{c(Hbeta)} confidence interval uses the Balmer flux
+percentage-error column. For the IC 4997 reader this is
+\texttt{flux\_obs\_err\_percent}; if the printed uncertainty is
+\texttt{-0.00000 +0.00000}, check that \texttt{--balmer-err-col} points to a
+nonzero error column.
+
+
 For the IC 4997 iterative Balmer-extinction benchmark, the first command uses
-uncorrected 	exttt{Te([N II])}, while the second command applies the Liu et
+uncorrected \texttt{Te([N II])}, while the second command applies the Liu et
 al. auroral recombination correction to [N II] 5755 using fixed ORL inputs. To
-reproduce the Danehkar \\& Parthasarathy (2022) low-ionization-zone solution
-with 	exttt{Ne([O II])} close to 	exttt{3.0e4 cm	extasciicircum -3}, use CHIANTI
+reproduce the Danehkar \& Parthasarathy (2022) low-ionization-zone solution
+with $N_{\rm e}$([O II]) close to  $3 \times 10^4$ cm$^-3$, use CHIANTI
 7.1.4-style [O II] atomic data. Later CHIANTI versions can give different
 [O II] diagnostic curves and may not reproduce the published [O II]
 intersection.
@@ -2445,7 +2471,7 @@ python examples/extinction_law_plot.py
 \texttt{diagnostic\_grid\_plot.py} builds diagnostic grids and produces
 contour plots for common line ratios. \texttt{extinction\_law\_plot.py}
 plots selected available extinction laws in the form
-\texttt{X(lambda) = A(lambda) / E(B-V)} using
+$X(\lambda) = A(\lambda) / E(B-V)$ using
 \texttt{ext.redlaw\_x(...)}.
 
 \subsection{Benchmark examples}\label{benchmark-examples}
@@ -2716,9 +2742,9 @@ By default, the SSB17 O II implementation reads the compact \texttt{rc\_o\_iii\_
 
 \subsection{ORL abundance Monte Carlo}
 
-\begin{verbatim}
+\begin{lstlisting}[language=bash]
 python examples/orl_abundance_monte_carlo.py
-\end{verbatim}
+\end{lstlisting}
 
 This synthetic example is the recombination-line counterpart of
 \texttt{cel\_abundance\_monte\_carlo.py}.  It samples electron temperature,
@@ -2731,20 +2757,21 @@ SSB17; N$^{2+}$ uses N~II recombination lines and defaults to FSL13.
 Alternative O~II/N~II sources can be selected with \texttt{--o-ii-source} and
 \texttt{--n-ii-source}.
 
-\begin{verbatim}
-python examples/orl_abundance_monte_carlo.py --sample-distribution uniform --ci 90 --list-sources
-\end{verbatim}
+\begin{lstlisting}[language=bash]
+python examples/orl_abundance_monte_carlo.py --sample-distribution uniform \
+    --ci 90 --list-sources
+\end{lstlisting}
 
 
 \subsection{PB 6 ORL ionic-abundance benchmark}
 
 The example \texttt{examples/pb6\_mcmc\_orl\_ionic\_abundances.py} is the real-data ORL counterpart of \texttt{pb6\_mcmc\_cel\_ionic\_abundances.py}.  It reads PB~6 dereddened line intensities from Danehkar (2021) \texttt{table4.dat} and compares line-by-line ORL ionic abundances with \texttt{table12.dat}.  By default, \texttt{--condition-mode table10} uses the paper-style PB~6 ORL assumptions, \texttt{Te(He I)=5580+/-1110 K} and \texttt{Ne([S II])=1800+/-400 cm\textasciicircum{}-3}, for both He and heavy-element recombination lines.  Use \texttt{--condition-mode table7-table8} to test the table7/table8 ORL diagnostic temperature/density values.
 
-\begin{verbatim}
+\begin{lstlisting}[language=bash]
 python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat \
     table7.dat table8.dat --nsample 10000 --sample-distribution uniform --ci 90 \
     --condition-mode table10
-\end{verbatim}
+\end{lstlisting}
 
 The ORL and CEL benchmarks are intentionally kept separate.  The combined \texttt{pb6\_mcmc\_abundance\_analysis.py} example combines their retained samples to compute ADFs, ICFs, and total elemental abundances.
 
@@ -2752,7 +2779,7 @@ The ORL and CEL benchmarks are intentionally kept separate.  The combined \textt
 
 The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels. For heavy-element ORLs, the label names the recombining ion abundance: \texttt{O++} is measured from O II lines, \texttt{N2+} from N II lines, \texttt{C++} from C II lines, \texttt{C3+} from C III lines, and \texttt{N3+} from N III lines. Helium aliases are also supported: \texttt{He+} uses He I lines and \texttt{He++} uses He II lines.
 
-\begin{verbatim}
+\begin{lstlisting}[language=Python]
 from chianti_tools import rc
 
 he1 = rc.calc_abund_rl("He+", 10000.0, 5000.0, 4471.50, line_flux=2.10)
@@ -2762,7 +2789,7 @@ c3  = rc.calc_abund_rl("C3+", 10000.0, 5000.0, 4647.42, line_flux=0.030)
 n3  = rc.calc_abund_rl("N3+", 10000.0, 5000.0, 4640.64, line_flux=0.040)
 o2  = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4649.13, line_flux=1.20)
 n2  = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 5679.56, line_flux=0.35)
-\end{verbatim}
+\end{lstlisting}
 
 The default heavy-element ORL sources are O II \texttt{SSB17} and N II \texttt{FSL13}. Older AtomNeb/pyEQUIB-style collection data remain available explicitly with \texttt{source="rc\_collection"}. Use \texttt{rc.available\_rl\_sources("O++")} or \texttt{rc.available\_rl\_sources()} to inspect supported sources.
 

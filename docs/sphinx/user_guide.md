@@ -846,11 +846,18 @@ the CHIANTI version.
 
 ```bash
 python examples/diagnostic_grid_plot.py
-python examples/ic4997_cross_diagnostic_plot.py tablea1.dat --c-hbeta 0.65
+python examples/ic4997_cross_diagnostic_plot.py tablea1.dat \
+    --c-hbeta 0.65 \
+    --temp-recombination-correction liu2000 \
+    --recombination-temperature 8000 \
+    --recombination-abundance 1e-4
 ```
 
-The script writes `diagnostic_grid_plot.png`, `diagnostic_grid_plot.eps`, `diagnostic_grid_overlay.png`, and `diagnostic_grid_overlay.eps`
-(see {numref}`fig-diagnostic-grid-plot` and {numref}`fig-diagnostic-grid-overlay`).
+The generic script writes `diagnostic_grid_plot.png`, `diagnostic_grid_plot.eps`,
+`diagnostic_grid_overlay.png`, and `diagnostic_grid_overlay.eps` (see
+{numref}`fig-diagnostic-grid-plot` and {numref}`fig-diagnostic-grid-overlay`).
+The IC 4997 script writes `ic4997_cross_diagnostic_plot.png` and
+`ic4997_cross_diagnostic_plot.eps` (see {numref}`fig-ic4997-cross-diagnostic-plot`).
 
 ```{figure} ../generated/diagnostic_grid_plot.png
 :name: fig-diagnostic-grid-plot
@@ -1993,7 +2000,13 @@ reproduce the published [O II] intersection.
 
 The plotting examples require the optional plotting dependency.  They are useful for visually checking common diagnostics and for comparing extinction-law shapes.
 
-```bash
+```
+
+The final `c(Hbeta)` confidence interval uses the Balmer flux percentage-error
+column. For the IC 4997 reader this is `flux_obs_err_percent`; if the printed
+uncertainty is `-0.00000 +0.00000`, check that `--balmer-err-col` points to a
+nonzero error column.
+bash
 python examples/diagnostic_grid_plot.py
 python examples/ic4997_cross_diagnostic_plot.py tablea1.dat --c-hbeta 0.65
 python examples/extinction_law_plot.py
