@@ -70,6 +70,7 @@ class DocOutputBlock:
 class FigureJob:
     script: Path
     outputs: tuple[str, ...]
+    argv: tuple[str, ...] = ()
 
 
 FIGURE_JOBS: tuple[FigureJob, ...] = (
@@ -80,6 +81,22 @@ FIGURE_JOBS: tuple[FigureJob, ...] = (
             "diagnostic_grid_plot.eps",
             "diagnostic_grid_overlay.png",
             "diagnostic_grid_overlay.eps",
+        ),
+    ),
+    FigureJob(
+        script=Path("examples/ic4997_cross_diagnostic_plot.py"),
+        outputs=(
+            "ic4997_cross_diagnostic_plot.png",
+            "ic4997_cross_diagnostic_plot.eps",
+        ),
+        argv=(
+            "__TABLEA1__",
+            "--c-hbeta", "0.65",
+            "--temp-recombination-correction", "liu2000",
+            "--recombination-temperature", "8000",
+            "--recombination-abundance", "1e-4",
+            "--ntemp", "70",
+            "--ndens", "80",
         ),
     ),
     FigureJob(
@@ -252,6 +269,8 @@ def run_figure_job(job: FigureJob, outdir: Path, *, dry_run: bool = False) -> No
     script_path = job.script.resolve()
     print(f"Generating figures from {job.script}")
     if dry_run:
+        if job.argv:
+            print("  argv:", " ".join(job.argv))
         for name in job.outputs:
             print(f"  -> {outdir / name}")
         return
@@ -259,8 +278,35 @@ def run_figure_job(job: FigureJob, outdir: Path, *, dry_run: bool = False) -> No
     outdir.mkdir(parents=True, exist_ok=True)
     stdout = io.StringIO()
     stderr = io.StringIO()
-    with _pushd(outdir), contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-        runpy.run_path(str(script_path), run_name="__main__")
+    argv = list(job.argv)
+    if "__TABLEA1__" in argv:
+        package_root = script_path.parents[1]
+        candidates = []
+        env_table = os.environ.get("CT_DOC_TABLEA1")
+        if env_table:
+            candidates.append(Path(env_table))
+        candidates.extend([
+            package_root / "tablea1.dat",
+            package_root / "examples" / "tablea1.dat",
+            package_root / "docs" / "tablea1.dat",
+            outdir / "tablea1.dat",
+        ])
+        table_path = next((p for p in candidates if p.exists()), None)
+        if table_path is None:
+            print(
+                "  skipping: tablea1.dat not found; set CT_DOC_TABLEA1=/path/to/tablea1.dat "
+                "to generate the IC 4997 documentation figure."
+            )
+            return
+        argv = [str(table_path.resolve()) if x == "__TABLEA1__" else x for x in argv]
+
+    old_argv = sys.argv[:]
+    try:
+        sys.argv = [str(script_path), *argv]
+        with _pushd(outdir), contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            runpy.run_path(str(script_path), run_name="__main__")
+    finally:
+        sys.argv = old_argv
 
     text = stdout.getvalue().strip()
     if text:
@@ -346,7 +392,9 @@ def main(argv: list[str] | None = None) -> int:
         for block in blocks:
             print(f"TXT\t{block.output_name}\t{block.tex_file}:{block.line}")
         for job in FIGURE_JOBS:
-            print(f"FIG\t{job.script}\t{', '.join(job.outputs)}")
+            argv = " ".join(job.argv)
+            suffix = f"\targv: {argv}" if argv else ""
+            print(f"FIG\t{job.script}\t{', '.join(job.outputs)}{suffix}")
         return 0
 
     namespace = build_namespace(args.setup_file)

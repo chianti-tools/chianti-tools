@@ -840,9 +840,12 @@ rgrid = ct.calc_ratio_grid(
 The plotting examples use the grid helpers with Matplotlib to make diagnostic
 contour diagrams. `diagnostic_grid_plot.py` shows a generic [O III]--[S II]
 overlay, while `ic4997_cross_diagnostic_plot.py` makes a faster IC 4997-style
-[N II]--[Cl III] contour overlay. The documentation figure is not based on
-[O II], because the IC 4997 [O II] diagnostic curve is strongly dependent on
-the CHIANTI version.
+[N II]--[Cl III] contour overlay. Danehkar & Parthasarathy (2022) reported
+their low-ionization solution using Ne([O II]), but reproducing that
+intersection requires CHIANTI 7.1.4-style [O II] atomic data. Later CHIANTI
+versions can give different [O II] diagnostic curves and may not reproduce the
+published Ne([O II]) intersection, so the documentation plot is shifted from
+[O II] to [Cl III].
 
 ```bash
 python examples/diagnostic_grid_plot.py

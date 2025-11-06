@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.2.88}
+\date{v0.2.89}
 
 \begin{document}
 \maketitle
@@ -1070,9 +1070,7 @@ The plotting examples use the grid helpers with Matplotlib to make
 diagnostic contour diagrams.  \texttt{diagnostic\_grid\_plot.py} shows a
 generic [O III]--[S II] overlay, while
 \texttt{ic4997\_cross\_diagnostic\_plot.py} makes a faster IC 4997-style
-[N II]--[Cl III] contour overlay.  The documentation figure is not based on
-[O II], because the IC 4997 [O II] diagnostic curve is strongly dependent on
-the CHIANTI version.
+[N II]--[Cl III] contour overlay.  Danehkar \& Parthasarathy (2022) reported their low-ionization solution using \texttt{Ne([O II])}, but reproducing that intersection requires CHIANTI 7.1.4-style [O~II] atomic data. Later CHIANTI versions can give different [O~II] diagnostic curves, so the documentation plot is shifted from [O~II] to [Cl~III].
 
 \begin{lstlisting}[language=bash]
 python examples/diagnostic_grid_plot.py

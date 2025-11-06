@@ -6,7 +6,7 @@ Parthasarathy (2022, MNRAS, 514, 1217):
 
 1. estimate c(Hbeta) from multiple Balmer lines,
 2. deredden the observed line table,
-3. recompute Te([N II]) and Ne([O II]) from diagnostic line ratios,
+3. recompute Te([N II]) and Ne([Cl III]) from diagnostic line ratios,
 4. recompute c(Hbeta), and
 5. repeat until c(Hbeta), Te, and Ne converge.
 
@@ -30,10 +30,13 @@ Example commands::
         --recombination-temperature 7400 \
         --recombination-abundance 9.938e-5
 
-For reproducing the IC 4997 low-ionization-zone solution reported by
-Danehkar & Parthasarathy (2022), use CHIANTI 7.1.4-style [O II] atomic
-data. Later CHIANTI versions can give different [O II] diagnostic curves
-and may not reproduce the published Ne([O II]) intersection.
+Danehkar & Parthasarathy (2022) reported their low-ionization-zone
+cross solution using Ne([O II]). Reproducing their Ne([O II]) intersection
+requires CHIANTI 7.1.4-style [O II] atomic data. Later CHIANTI versions can
+give different [O II] diagnostic curves and may not reproduce the published
+Ne([O II]) intersection. Therefore this example now defaults to the more
+portable [Cl III] density diagnostic; the [O II] validation can still be run
+explicitly with --dens-ion o_ii --dens-wave-ratio 3729/3726 and CHIANTI 7.1.4.
 
 CDS/VizieR data:
 
@@ -171,9 +174,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--recombination-abundance", type=float, default=None, help="fixed ORL ionic abundance/H+ for the auroral recombination correction")
     p.add_argument("--recombination-hbeta-flux", type=float, default=100.0, help="Hbeta flux scale used by the line table; IC 4997 tablea1 uses F(Hbeta)=100")
     p.add_argument("--temp-diagnostic-value-col", default="dereddened", choices=("dereddened", "observed"), help="use dereddened or observed fluxes for the temperature diagnostic")
-    p.add_argument("--dens-ion", default="o_ii", help="density diagnostic ion")
-    p.add_argument("--dens-wave-ratio", default="3729/3726", help="density diagnostic wavelength ratio; IC 4997 Table 5 uses [O II] 3728.82/3726.03")
-    p.add_argument("--dens-diagnostic-value-col", default="observed", choices=("dereddened", "observed"), help="use observed fluxes by default because [O II] 3729/3726 is a close-line density diagnostic")
+    p.add_argument("--dens-ion", default="cl_iii", help="density diagnostic ion")
+    p.add_argument("--dens-wave-ratio", default="5538/5518", help="density diagnostic wavelength ratio; default uses [Cl III] for CHIANTI-version portability")
+    p.add_argument("--dens-diagnostic-value-col", default="observed", choices=("dereddened", "observed"), help="use observed fluxes by default because [Cl III] 5538/5518 is a close-line density diagnostic")
     p.add_argument("--temp-level-num", type=int, default=5)
     p.add_argument("--dens-level-num", type=int, default=5)
     p.add_argument("--initial-temperature", type=float, default=10000.0)
