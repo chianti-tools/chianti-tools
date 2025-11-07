@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.2.90 — 2025-11-07
+
+- Removed `examples/ic4997_cross_diagnostic_plot.py` from the curated `docs/generate_doc_outputs.py` figure jobs.
+- Removed `ic4997_cross_diagnostic_plot.png` and `.eps` from generated documentation assets and from LaTeX/Sphinx/Markdown figure inclusion.
+- Kept `examples/ic4997_cross_diagnostic_plot.py` as a standalone example, but the documentation now uses only the generic `diagnostic_grid_plot.py` outputs: `diagnostic_grid_plot.png`, `diagnostic_grid_plot.eps`, `diagnostic_grid_overlay.png`, and `diagnostic_grid_overlay.eps`.
+- Removed the `CT_DOC_TABLEA1` generator requirement, since the IC 4997 plot is no longer generated during doc-output builds.
+- Kept the IC 4997 iterative Balmer workflow defaulting to the portable `[Cl III]` density diagnostic, with notes that the published `[O II]` result requires CHIANTI 7.1.4-style `[O II]` atomic data.
+
+
 ## v0.2.89 — 2025-11-06
 
 - Changed `examples/ic4997_iterative_balmer_extinction.py` default density diagnostic from `[O II] 3729/3726` to `[Cl III] 5538/5518` for CHIANTI-version-portable examples.

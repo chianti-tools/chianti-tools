@@ -84,22 +84,6 @@ FIGURE_JOBS: tuple[FigureJob, ...] = (
         ),
     ),
     FigureJob(
-        script=Path("examples/ic4997_cross_diagnostic_plot.py"),
-        outputs=(
-            "ic4997_cross_diagnostic_plot.png",
-            "ic4997_cross_diagnostic_plot.eps",
-        ),
-        argv=(
-            "__TABLEA1__",
-            "--c-hbeta", "0.65",
-            "--temp-recombination-correction", "liu2000",
-            "--recombination-temperature", "8000",
-            "--recombination-abundance", "1e-4",
-            "--ntemp", "70",
-            "--ndens", "80",
-        ),
-    ),
-    FigureJob(
         script=Path("examples/extinction_law_plot.py"),
         outputs=("extinction_law_plot.png", "extinction_law_plot.eps"),
     ),
@@ -278,31 +262,9 @@ def run_figure_job(job: FigureJob, outdir: Path, *, dry_run: bool = False) -> No
     outdir.mkdir(parents=True, exist_ok=True)
     stdout = io.StringIO()
     stderr = io.StringIO()
-    argv = list(job.argv)
-    if "__TABLEA1__" in argv:
-        package_root = script_path.parents[1]
-        candidates = []
-        env_table = os.environ.get("CT_DOC_TABLEA1")
-        if env_table:
-            candidates.append(Path(env_table))
-        candidates.extend([
-            package_root / "tablea1.dat",
-            package_root / "examples" / "tablea1.dat",
-            package_root / "docs" / "tablea1.dat",
-            outdir / "tablea1.dat",
-        ])
-        table_path = next((p for p in candidates if p.exists()), None)
-        if table_path is None:
-            print(
-                "  skipping: tablea1.dat not found; set CT_DOC_TABLEA1=/path/to/tablea1.dat "
-                "to generate the IC 4997 documentation figure."
-            )
-            return
-        argv = [str(table_path.resolve()) if x == "__TABLEA1__" else x for x in argv]
-
     old_argv = sys.argv[:]
     try:
-        sys.argv = [str(script_path), *argv]
+        sys.argv = [str(script_path), *job.argv]
         with _pushd(outdir), contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             runpy.run_path(str(script_path), run_name="__main__")
     finally:
