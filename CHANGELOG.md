@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.91 — 2025-11-08
+
+- Moved the `He I recombination temperature diagnostics` subsection out of the CEL `Temperature diagnostics` section.
+- Added a new `RL Plasma Diagnostics` subsection under `Recombination Lines: RLs`, after `RL emissivities and abundances`.
+- Added a documentation roadmap for future heavy-element ORL plasma diagnostics for N II and O II, based on weighted least-squares fitting of dereddened ORL intensities to effective recombination-coefficient predictions.
+- Updated LaTeX, Sphinx, and Markdown user guides consistently; no new N II/O II ORL diagnostic API is exposed yet.
+
+
 ## v0.2.90 — 2025-11-07
 
 - Removed `examples/ic4997_cross_diagnostic_plot.py` from the curated `docs/generate_doc_outputs.py` figure jobs.

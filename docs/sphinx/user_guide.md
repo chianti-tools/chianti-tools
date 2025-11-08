@@ -637,38 +637,6 @@ python examples/auroral_recombination_temperature_corrections.py
 ```
 
 
-### 3.8.1 He I recombination temperature diagnostics
-
-He I recombination-line ratios can be used as an electron-temperature diagnostic independent of the CEL statistical-equilibrium solver.  The helper follows the proEQUIB-style fitted He I ratio formulae and supports the optical ratios `5876/4471`, `6678/4471`, `6678/5876`, `7281/4471`, `7281/5876`, and `7281/6678`.
-
-```python
-Te_he = ct.calc_he_i_temperature(
-    (2.92, 0.05),
-    density=(1800.0, 400.0),
-    ratio="5876/4471",
-    error_method="mc",
-    nsample=10000,
-    sample_distribution="uniform",
-    ci=90,
-    keep_samples=True,
-)
-```
-
-The same diagnostic can be driven from line-flux dictionaries:
-
-```python
-Te_he = ct.calc_he_i_temperature(
-    density=(1800.0, 400.0),
-    line_fluxes={"5876": (120.0, 5.0), "4471": (41.0, 2.0)},
-    ratio="5876/4471",
-    error_method="mc",
-    nsample=10000,
-    ci=90,
-)
-```
-
-This is a recombination-line fitted-ratio calculation and does not use the C++/Fortran CEL population backends.  The default coefficient branch is the one used by the proEQUIB-style IDL helper.  The `coeff_set="benjamin"` option follows the Benjamin et al. (1999, ApJ, 514, 307) analytic He I emissivity approach with Zhang et al. (2005, MNRAS, 358, 457) fitting-parameter style; the low-temperature extension is based on the Smits (1996, MNRAS, 278, 683) He I recombination model.
-
 ### 3.9 Density diagnostics
 
 Density diagnostics solve for `ne` at a fixed temperature. The [S II] doublet is a
@@ -1131,6 +1099,79 @@ rc.calc_emiss_rl("o_ii", 10000.0, 5000.0, 4613.68)
 rc.calc_abund_rl("he_i", 10000.0, 5000.0, 4471.50, line_flux=2.104)
 rc.calc_abund_rl("c_ii", 10000.0, 5000.0, 6151.43, line_flux=0.028)
 ```
+
+### 4.7 RL Plasma Diagnostics
+
+This section collects recombination-line plasma diagnostics.  These diagnostics
+are separate from CEL statistical-equilibrium diagnostics because they are based
+on recombination-line emissivity ratios or on least-squares fitting of ORL
+emissivities.
+
+### 4.7.1 He I recombination temperature diagnostics
+
+He I recombination-line ratios can be used as an electron-temperature diagnostic independent of the CEL statistical-equilibrium solver.  The helper follows the proEQUIB-style fitted He I ratio formulae and supports the optical ratios `5876/4471`, `6678/4471`, `6678/5876`, `7281/4471`, `7281/5876`, and `7281/6678`.
+
+```python
+Te_he = ct.calc_he_i_temperature(
+    (2.92, 0.05),
+    density=(1800.0, 400.0),
+    ratio="5876/4471",
+    error_method="mc",
+    nsample=10000,
+    sample_distribution="uniform",
+    ci=90,
+    keep_samples=True,
+)
+```
+
+The same diagnostic can be driven from line-flux dictionaries:
+
+```python
+Te_he = ct.calc_he_i_temperature(
+    density=(1800.0, 400.0),
+    line_fluxes={"5876": (120.0, 5.0), "4471": (41.0, 2.0)},
+    ratio="5876/4471",
+    error_method="mc",
+    nsample=10000,
+    ci=90,
+)
+```
+
+This is a recombination-line fitted-ratio calculation and does not use the C++/Fortran CEL population backends.  The default coefficient branch is the one used by the proEQUIB-style IDL helper.  The `coeff_set="benjamin"` option follows the Benjamin et al. (1999, ApJ, 514, 307) analytic He I emissivity approach with Zhang et al. (2005, MNRAS, 358, 457) fitting-parameter style; the low-temperature extension is based on the Smits (1996, MNRAS, 278, 683) He I recombination model.
+
+### 4.7.2 Heavy-element ORL plasma diagnostics: planned N II and O II support
+
+Heavy-element ORL plasma diagnostics will be implemented after the existing RL
+emissivity/abundance layer.  The method follows the self-consistent ORL approach
+used for C II, N II, and O II lines: compute theoretical recombination-line
+intensities from effective recombination coefficients, compare them with
+dereddened observed ORL intensities, and minimize a weighted least-squares
+statistic over temperature and, where the recombination data are density
+dependent, density.
+
+For N II and O II, the target implementation should use the density-dependent
+effective recombination coefficients over the published temperature and density
+ranges, fit Te and Ne from a selected set of ORLs, and then feed the derived ORL
+physical conditions back into ORL ionic-abundance calculations.  C II can be
+treated as a temperature-only ORL diagnostic when only temperature-dependent
+coefficients are available.  A future API could look like:
+
+```python
+result = rc.calc_orl_plasma_diagnostic(
+    "o_ii",
+    line_fluxes={4089.29: (0.12, 0.02), 4649.13: (0.30, 0.03)},
+    hbeta_flux=100.0,
+    temperature_grid=(100.0, 25000.0),
+    density_grid=(1e2, 1e5),
+    case="b",
+    method="least_squares",
+)
+print(result.temperature, result.density, result.abundance)
+```
+
+The result should report the best-fitting Te/Ne, ionic abundance, chi-square
+surface, confidence intervals, and the lines used in the fit.
+
 
 ## 5. Ionic and Elemental Abundances
 
