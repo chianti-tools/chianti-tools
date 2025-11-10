@@ -3398,6 +3398,270 @@ def _normalize_rl_ion(ion: str) -> str:
     raise ValueError(f"Unsupported recombination-line ion {ion!r}. Supported ions: he_i, he_ii, c_ii, c_iii, n_ii, n_iii, o_ii, ne_ii.")
 
 
+
+# ---------------------------------------------------------------------------
+# RL plasma diagnostics from heavy-element ORLs
+# ---------------------------------------------------------------------------
+
+class RLPlasmaDiagnosticResult(dict):
+    """Dictionary-like result for weighted least-squares ORL diagnostics.
+
+    The object exposes keys as attributes for convenient interactive use, e.g.
+    ``result.temperature`` and ``result.abundance``.
+    """
+
+    def __getattr__(self, name):
+        try:
+            return self[name]
+        except KeyError as exc:  # pragma: no cover - normal attribute protocol
+            raise AttributeError(name) from exc
+
+
+def _parse_orl_flux_item(item):
+    """Return ``(flux, err)`` from a scalar, tuple/list, or mapping."""
+
+    if isinstance(item, dict):
+        flux = item.get("flux", item.get("line_flux", item.get("intensity", item.get("value"))))
+        err = item.get("err", item.get("error", item.get("sigma", item.get("uncertainty", 0.0))))
+        return float(flux), float(0.0 if err is None else err)
+    if isinstance(item, (tuple, list, np.ndarray)) and len(item) >= 2:
+        return float(item[0]), float(item[1])
+    return float(item), 0.0
+
+
+def _normalize_orl_line_fluxes(line_fluxes) -> list[dict[str, float]]:
+    """Normalize ORL line flux inputs into wavelength/flux/error dictionaries."""
+
+    rows: list[dict[str, float]] = []
+    if isinstance(line_fluxes, dict):
+        iterable = line_fluxes.items()
+        for wave, item in iterable:
+            flux, err = _parse_orl_flux_item(item)
+            rows.append({"wavelength": float(wave), "flux": flux, "err": err})
+    else:
+        for item in line_fluxes:
+            if not isinstance(item, dict):
+                raise TypeError("Sequence line_fluxes entries must be mappings with wavelength and flux.")
+            wave = item.get("wavelength", item.get("wave", item.get("lambda")))
+            flux, err = _parse_orl_flux_item(item)
+            rows.append({"wavelength": float(wave), "flux": flux, "err": err})
+    out = []
+    for row in rows:
+        if np.isfinite(row["wavelength"]) and np.isfinite(row["flux"]) and row["flux"] > 0:
+            if not np.isfinite(row["err"]) or row["err"] < 0:
+                row["err"] = 0.0
+            out.append(row)
+    if len(out) < 2:
+        raise ValueError("At least two positive ORL line fluxes are required for a plasma diagnostic.")
+    return out
+
+
+def _grid_from_spec(spec, default):
+    """Return a 1-D float grid from an explicit array or (min, max[, n]) tuple."""
+
+    if spec is None:
+        spec = default
+    if isinstance(spec, (tuple, list)) and len(spec) in {2, 3} and not isinstance(spec[0], (tuple, list, np.ndarray)):
+        lo = float(spec[0])
+        hi = float(spec[1])
+        n = int(spec[2]) if len(spec) == 3 else int(default[2] if isinstance(default, tuple) and len(default) == 3 else 50)
+        if lo <= 0 or hi <= 0 or hi <= lo:
+            raise ValueError("Grid bounds must be positive and increasing.")
+        return np.linspace(lo, hi, n)
+    arr = np.asarray(spec, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    if arr.size == 0:
+        raise ValueError("Grid is empty.")
+    return np.unique(arr)
+
+
+def _weighted_scale_factor(y, model, sigma):
+    """Best weighted scale ``a`` for y ~= a model."""
+
+    valid = np.isfinite(y) & np.isfinite(model) & (model > 0) & np.isfinite(sigma) & (sigma > 0)
+    if not np.any(valid):
+        return np.nan
+    w = 1.0 / sigma[valid] ** 2
+    den = np.sum(w * model[valid] ** 2)
+    if den <= 0:
+        return np.nan
+    return float(np.sum(w * y[valid] * model[valid]) / den)
+
+
+def _confidence_interval_from_chi2(grid_values, chi2_values, best_chi2, delta=1.0):
+    """Return min/max grid values within best_chi2 + delta."""
+
+    vals = np.asarray(grid_values, dtype=float)
+    chi = np.asarray(chi2_values, dtype=float)
+    mask = np.isfinite(vals) & np.isfinite(chi) & (chi <= float(best_chi2) + float(delta))
+    if not np.any(mask):
+        return (np.nan, np.nan)
+    return (float(np.nanmin(vals[mask])), float(np.nanmax(vals[mask])))
+
+
+def calc_orl_plasma_diagnostic(
+    ion: str,
+    line_fluxes,
+    *,
+    hbeta_flux: float = 100.0,
+    temperature_grid=None,
+    density_grid=None,
+    density: float | None = None,
+    source: str | None = None,
+    case: str = "b",
+    h_i_aeff_data=None,
+    line_error_floor: float = 0.0,
+    min_error_fraction: float = 0.0,
+    return_chi2_grid: bool = True,
+) -> RLPlasmaDiagnosticResult:
+    """Fit heavy-element ORL plasma conditions with weighted least squares.
+
+    Parameters
+    ----------
+    ion:
+        Recombination-line ion, e.g. ``"c_ii"``, ``"n_ii"``, or ``"o_ii"``.
+    line_fluxes:
+        Mapping from wavelength to dereddened line intensity.  Values may be
+        scalars, ``(flux, error)`` pairs, or mappings with ``flux`` and ``err``.
+        Intensities are assumed to be on the same scale as ``hbeta_flux``.
+    hbeta_flux:
+        H beta intensity scale, usually 100.
+    temperature_grid, density_grid:
+        Trial grids.  C II is treated as a temperature diagnostic at fixed
+        density because its current coefficients are temperature-dependent in
+        this package.  N II and O II use the supplied density grid when their
+        emissivities are density sensitive.
+    density:
+        Fixed density for temperature-only diagnostics or to force a 1-D
+        temperature fit for any ion.
+
+    Notes
+    -----
+    The fitted scale factor is the ionic abundance, because model line
+    intensities are computed as ``abundance * hbeta_flux * emiss_line/emiss_Hb``.
+    """
+
+    ion_key = _normalize_rl_ion(ion)
+    if ion_key not in {"c_ii", "n_ii", "o_ii"}:
+        raise ValueError("calc_orl_plasma_diagnostic currently supports c_ii, n_ii, and o_ii.")
+    rows = _normalize_orl_line_fluxes(line_fluxes)
+    waves = np.array([r["wavelength"] for r in rows], dtype=float)
+    observed = np.array([r["flux"] for r in rows], dtype=float)
+    sigma = np.array([r["err"] for r in rows], dtype=float)
+    floor = np.maximum(float(line_error_floor), float(min_error_fraction) * np.abs(observed))
+    sigma = np.where(sigma > 0, sigma, floor)
+    sigma = np.where(sigma > 0, sigma, np.maximum(1.0e-12, 0.05 * np.abs(observed)))
+
+    temps = _grid_from_spec(temperature_grid, (500.0, 25000.0, 80))
+    if density is not None:
+        densities = np.array([float(density)], dtype=float)
+    elif ion_key == "c_ii":
+        densities = np.array([1000.0], dtype=float)
+    else:
+        densities = _grid_from_spec(density_grid, (1.0e2, 1.0e5, 60))
+
+    if h_i_aeff_data is None:
+        h_i_aeff_data = read_h_i_aeff(case=case)
+
+    chi2 = np.full((temps.size, densities.size), np.nan, dtype=float)
+    abundance_grid = np.full_like(chi2, np.nan)
+    model_grid = np.full((temps.size, densities.size, waves.size), np.nan, dtype=float)
+
+    emiss_kwargs = {}
+    if source is not None:
+        emiss_kwargs["source"] = source
+
+    for it, te in enumerate(temps):
+        for in_, ne in enumerate(densities):
+            hb = calc_emiss_h_i_rl(float(te), float(ne), wavelength=4861.33, h_i_aeff_data=h_i_aeff_data, case=case)
+            if not np.isfinite(hb) or hb <= 0:
+                continue
+            model_unit = []
+            for wave in waves:
+                try:
+                    emiss = calc_emiss_rl(ion_key, float(te), float(ne), float(wave), **emiss_kwargs)
+                except TypeError:
+                    emiss = calc_emiss_rl(ion_key, float(te), float(ne), float(wave))
+                except Exception:
+                    emiss = np.nan
+                if np.isfinite(emiss) and emiss > 0:
+                    model_unit.append(float(hbeta_flux) * float(emiss) / float(hb))
+                else:
+                    model_unit.append(np.nan)
+            model_unit = np.asarray(model_unit, dtype=float)
+            abundance = _weighted_scale_factor(observed, model_unit, sigma)
+            if not np.isfinite(abundance) or abundance <= 0:
+                continue
+            model = abundance * model_unit
+            valid = np.isfinite(model)
+            if np.count_nonzero(valid) < 2:
+                continue
+            chi2[it, in_] = float(np.sum(((observed[valid] - model[valid]) / sigma[valid]) ** 2))
+            abundance_grid[it, in_] = abundance
+            model_grid[it, in_, :] = model
+
+    if not np.any(np.isfinite(chi2)):
+        raise RuntimeError("No finite ORL plasma-diagnostic solution found on the supplied grid.")
+
+    best_flat = int(np.nanargmin(chi2))
+    best_i, best_j = np.unravel_index(best_flat, chi2.shape)
+    best_te = float(temps[best_i])
+    best_ne = float(densities[best_j])
+    best_abundance = float(abundance_grid[best_i, best_j])
+    best_chi2 = float(chi2[best_i, best_j])
+    dof = max(0, int(waves.size) - 1 - (1 if densities.size > 1 else 0))
+    red_chi2 = best_chi2 / dof if dof > 0 else np.nan
+
+    # Profile confidence intervals using Delta chi-square = 1 by default.
+    temp_profile = np.nanmin(chi2, axis=1)
+    dens_profile = np.nanmin(chi2, axis=0)
+    temp_ci = _confidence_interval_from_chi2(temps, temp_profile, best_chi2, delta=1.0)
+    dens_ci = _confidence_interval_from_chi2(densities, dens_profile, best_chi2, delta=1.0)
+
+    result = RLPlasmaDiagnosticResult({
+        "ion": ion_key,
+        "temperature": best_te,
+        "density": best_ne,
+        "abundance": best_abundance,
+        "chi2": best_chi2,
+        "reduced_chi2": float(red_chi2) if np.isfinite(red_chi2) else np.nan,
+        "dof": dof,
+        "temperature_ci": temp_ci,
+        "density_ci": dens_ci,
+        "wavelengths": waves,
+        "observed": observed,
+        "errors": sigma,
+        "model": model_grid[best_i, best_j, :],
+        "residuals": observed - model_grid[best_i, best_j, :],
+        "temperature_grid": temps,
+        "density_grid": densities,
+        "line_set": [
+            {
+                "wavelength": float(w),
+                "observed": float(o),
+                "error": float(e),
+                "model": float(m),
+                "residual": float(o - m),
+            }
+            for w, o, e, m in zip(waves, observed, sigma, model_grid[best_i, best_j, :])
+        ],
+        "method": "weighted_least_squares",
+        "source": source,
+        "case": case,
+    })
+    if return_chi2_grid:
+        result["chi2_grid"] = chi2
+        result["abundance_grid"] = abundance_grid
+    return result
+
+
+def calc_orl_temperature_diagnostic(ion: str, line_fluxes, **kwargs) -> RLPlasmaDiagnosticResult:
+    """Convenience wrapper for a 1-D ORL temperature diagnostic."""
+
+    kwargs.setdefault("density", kwargs.pop("density", 1000.0))
+    return calc_orl_plasma_diagnostic(ion, line_fluxes, **kwargs)
+
+
 def calc_emiss_rl(ion: str, temperature: float, density: float, wavelength=None, *args, **kwargs):
     """Generic recombination-line emissivity dispatcher.
 

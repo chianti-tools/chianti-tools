@@ -44,7 +44,7 @@ from .rc import calc_emiss_he_i_rl, calc_abund_he_i_rl, calc_emiss_he_i_ppb91_rl
 from .rc import calc_emiss_c_ii_rl, calc_abund_c_ii_rl, calc_emiss_c_iii_rl, calc_abund_c_iii_rl
 from .rc import calc_emiss_n_ii_rl, calc_abund_n_ii_rl, calc_emiss_n_iii_rl, calc_abund_n_iii_rl
 from .rc import calc_emiss_o_ii_rl, calc_abund_o_ii_rl, calc_emiss_ne_ii_rl, calc_abund_ne_ii_rl
-from .rc import calc_emiss_rl, calc_abund_rl, available_rl_sources, list_rl_sources, get_rl_wavelengths, get_rel_wavelengths, available_rl_wavelengths, get_rl_energies, available_rl_energies
+from .rc import calc_emiss_rl, calc_abund_rl, calc_orl_plasma_diagnostic, calc_orl_temperature_diagnostic, RLPlasmaDiagnosticResult, available_rl_sources, list_rl_sources, get_rl_wavelengths, get_rel_wavelengths, available_rl_wavelengths, get_rl_energies, available_rl_energies
 from .cel import list_diagnostics, get_diagnostic, list_lines, get_line, get_line_label, print_line_list
 from .icf import (
     ICFResult,
@@ -75,7 +75,7 @@ from .icf import (
 from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_jbk, redlaw_fm, redlaw_smc, redlaw_lmc, list_ext_laws, deredden_flux, deredden_relflux, h_i_balmer_emissivity, h_i_balmer_intrinsic_ratio, c_hbeta_from_balmer_multi, iterate_balmer_extinction_conditions, deredden_line_table, balmer_lines_from_table, IterativeExtinctionResult
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
-__version__ = "0.2.91"
+__version__ = "0.2.92"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with

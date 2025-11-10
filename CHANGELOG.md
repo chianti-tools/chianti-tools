@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v0.2.92 — 2025-11-09
+
+- Added first-pass weighted least-squares heavy-element ORL plasma diagnostics.
+- Added `rc.calc_orl_plasma_diagnostic(...)` for C II, N II, and O II recombination-line diagnostics.
+- Added `rc.calc_orl_temperature_diagnostic(...)` as a convenience wrapper for 1-D temperature-only ORL fits, currently useful for C II at fixed density.
+- Added `RLPlasmaDiagnosticResult`, a dictionary-like result object reporting best-fitting Te, Ne, ORL ionic abundance, chi-square, reduced chi-square, profile confidence intervals, fitted line set, and optional chi-square/abundance grids.
+- Added `examples/orl_plasma_diagnostics.py` demonstrating C II temperature-only and N II/O II Te--Ne ORL weighted least-squares fits.
+- Updated LaTeX, Sphinx, and Markdown documentation under `Recombination Lines: RLs -> RL Plasma Diagnostics`.
+- Added tests for C II temperature fitting, O II Te--Ne fitting, and input validation using monkeypatched emissivity functions.
+
+
 ## v0.2.91 — 2025-11-08
 
 - Moved the `He I recombination temperature diagnostics` subsection out of the CEL `Temperature diagnostics` section.

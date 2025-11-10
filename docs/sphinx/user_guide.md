@@ -1139,38 +1139,55 @@ Te_he = ct.calc_he_i_temperature(
 
 This is a recombination-line fitted-ratio calculation and does not use the C++/Fortran CEL population backends.  The default coefficient branch is the one used by the proEQUIB-style IDL helper.  The `coeff_set="benjamin"` option follows the Benjamin et al. (1999, ApJ, 514, 307) analytic He I emissivity approach with Zhang et al. (2005, MNRAS, 358, 457) fitting-parameter style; the low-temperature extension is based on the Smits (1996, MNRAS, 278, 683) He I recombination model.
 
-### 4.7.2 Heavy-element ORL plasma diagnostics: planned N II and O II support
+### 4.7.2 Heavy-element ORL plasma diagnostics: C II, N II, and O II
 
-Heavy-element ORL plasma diagnostics will be implemented after the existing RL
-emissivity/abundance layer.  The method follows the self-consistent ORL approach
-used for C II, N II, and O II lines: compute theoretical recombination-line
-intensities from effective recombination coefficients, compare them with
-dereddened observed ORL intensities, and minimize a weighted least-squares
-statistic over temperature and, where the recombination data are density
-dependent, density.
+Heavy-element ORL plasma diagnostics use dereddened recombination-line
+intensities and compare them with theoretical ORL intensities computed from
+effective recombination coefficients.  The first implementation uses weighted
+least squares over a temperature grid and, when density-sensitive ORL
+coefficients are available, a density grid.
 
-For N II and O II, the target implementation should use the density-dependent
-effective recombination coefficients over the published temperature and density
-ranges, fit Te and Ne from a selected set of ORLs, and then feed the derived ORL
-physical conditions back into ORL ionic-abundance calculations.  C II can be
-treated as a temperature-only ORL diagnostic when only temperature-dependent
-coefficients are available.  A future API could look like:
+C II is treated as a temperature diagnostic at fixed density in the current
+layer.  N II and O II can be fitted over Te--Ne grids.  The fitted scale factor
+is the ORL ionic abundance because the model is
+
+```text
+I(lambda) = abundance * I(Hbeta) * emiss(lambda, Te, Ne) / emiss(Hbeta, Te, Ne).
+```
 
 ```python
 result = rc.calc_orl_plasma_diagnostic(
     "o_ii",
-    line_fluxes={4089.29: (0.12, 0.02), 4649.13: (0.30, 0.03)},
-    hbeta_flux=100.0,
-    temperature_grid=(100.0, 25000.0),
-    density_grid=(1e2, 1e5),
-    case="b",
-    method="least_squares",
+    line_fluxes={
+        4089.29: (0.060, 0.008),
+        4649.13: (0.220, 0.020),
+        4661.63: (0.070, 0.010),
+    },
+    temperature_grid=(500.0, 20000.0, 70),
+    density_grid=(1e2, 1e5, 60),
+    min_error_fraction=0.05,
 )
 print(result.temperature, result.density, result.abundance)
 ```
 
-The result should report the best-fitting Te/Ne, ionic abundance, chi-square
-surface, confidence intervals, and the lines used in the fit.
+A temperature-only C II fit can be run with:
+
+```python
+result = rc.calc_orl_temperature_diagnostic(
+    "c_ii",
+    line_fluxes={6151.43: (0.028, 0.004), 6461.95: (0.019, 0.004)},
+    density=5000.0,
+    temperature_grid=(500.0, 15000.0, 80),
+)
+```
+
+The result object reports the best-fitting Te, Ne, abundance, chi-square,
+reduced chi-square, profile confidence intervals, the fitted line set, and
+optionally the chi-square and abundance grids.
+
+```bash
+python examples/orl_plasma_diagnostics.py
+```
 
 
 ## 5. Ionic and Elemental Abundances
