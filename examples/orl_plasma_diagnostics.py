@@ -12,6 +12,8 @@ Examples::
 """
 from __future__ import annotations
 
+import time
+
 import numpy as np
 
 import chianti_tools as ct
@@ -54,6 +56,7 @@ def main() -> int:
     # C II is currently treated as a temperature diagnostic at a fixed density
     # because the default C II coefficients in chianti-tools are
     # temperature-dependent in this layer.
+    t_block = time.perf_counter()
     cii = rc.calc_orl_temperature_diagnostic(
         "c_ii",
         {
@@ -61,14 +64,17 @@ def main() -> int:
             6461.95: (0.019, 0.004),
         },
         density=5000.0,
-        temperature_grid=np.linspace(500.0, 15000.0, 80),
+        temperature_grid=np.linspace(500.0, 15000.0, 50),
         min_error_fraction=0.05,
     )
     _print_result("C II temperature-only ORL diagnostic", cii)
+    print(f"C II elapsed : {time.perf_counter() - t_block:.3f} s\n")
 
     # O II and N II can be run over Te-Ne grids.  The example line sets below
     # are illustrative; use object-specific dereddened ORL intensities for
-    # science runs.
+    # science runs.  The default grids are intentionally modest for an example;
+    # increase them for final publication-quality fitting.
+    t_block = time.perf_counter()
     oii = rc.calc_orl_plasma_diagnostic(
         "o_ii",
         {
@@ -76,12 +82,14 @@ def main() -> int:
             4649.13: (0.220, 0.020),
             4661.63: (0.070, 0.010),
         },
-        temperature_grid=np.linspace(500.0, 20000.0, 70),
-        density_grid=np.logspace(2.0, 5.0, 60),
+        temperature_grid=np.linspace(500.0, 20000.0, 45),
+        density_grid=np.logspace(2.0, 5.0, 35),
         min_error_fraction=0.05,
     )
     _print_result("O II Te-Ne ORL diagnostic", oii)
+    print(f"O II elapsed : {time.perf_counter() - t_block:.3f} s\n")
 
+    t_block = time.perf_counter()
     nii = rc.calc_orl_plasma_diagnostic(
         "n_ii",
         {
@@ -89,11 +97,12 @@ def main() -> int:
             5666.63: (0.025, 0.005),
             5710.77: (0.014, 0.004),
         },
-        temperature_grid=np.linspace(500.0, 20000.0, 70),
-        density_grid=np.logspace(2.0, 5.0, 60),
+        temperature_grid=np.linspace(500.0, 20000.0, 45),
+        density_grid=np.logspace(2.0, 5.0, 35),
         min_error_fraction=0.05,
     )
     _print_result("N II Te-Ne ORL diagnostic", nii)
+    print(f"N II elapsed : {time.perf_counter() - t_block:.3f} s\n")
     return 0
 
 

@@ -3567,23 +3567,57 @@ def calc_orl_plasma_diagnostic(
     abundance_grid = np.full_like(chi2, np.nan)
     model_grid = np.full((temps.size, densities.size, waves.size), np.nan, dtype=float)
 
-    emiss_kwargs = {}
-    if source is not None:
-        emiss_kwargs["source"] = source
+    # Avoid re-reading recombination data inside every Te-Ne grid point.
+    ion_data = None
+    ion_br = None
+    if ion_key == "c_ii":
+        try:
+            ion_data = read_c_ii_rc_data()
+        except Exception:
+            ion_data = None
+    elif ion_key == "n_ii":
+        try:
+            ion_data, ion_br = read_n_ii_rc_data()
+        except Exception:
+            ion_data = ion_br = None
+    elif ion_key == "o_ii":
+        try:
+            ion_data, ion_br = read_o_ii_rc_data()
+        except Exception:
+            ion_data = ion_br = None
+
+    def _emiss_cached(te_value: float, ne_value: float, wave_value: float) -> float:
+        if ion_key == "c_ii" and ion_data is not None:
+            return calc_emiss_c_ii_rl(te_value, ne_value, wave_value, c_ii_rc_data=ion_data)
+        if ion_key == "n_ii" and ion_data is not None and ion_br is not None:
+            return calc_emiss_n_ii_rl(te_value, ne_value, wave_value, n_ii_rc_data=ion_data, n_ii_rc_br=ion_br)
+        if ion_key == "o_ii" and ion_data is not None and ion_br is not None:
+            return calc_emiss_o_ii_rl(te_value, ne_value, wave_value, o_ii_rc_data=ion_data, o_ii_rc_br=ion_br)
+        try:
+            if source is None:
+                return calc_emiss_rl(ion_key, te_value, ne_value, wave_value)
+            return calc_emiss_rl(ion_key, te_value, ne_value, wave_value, source=source)
+        except TypeError:
+            return calc_emiss_rl(ion_key, te_value, ne_value, wave_value)
+        except Exception:
+            return np.nan
+
+    hb_cache: dict[tuple[float, float], float] = {}
 
     for it, te in enumerate(temps):
+        te_value = float(te)
         for in_, ne in enumerate(densities):
-            hb = calc_emiss_h_i_rl(float(te), float(ne), wavelength=4861.33, h_i_aeff_data=h_i_aeff_data, case=case)
+            ne_value = float(ne)
+            key = (te_value, ne_value)
+            hb = hb_cache.get(key)
+            if hb is None:
+                hb = calc_emiss_h_i_rl(te_value, ne_value, wavelength=4861.33, h_i_aeff_data=h_i_aeff_data, case=case)
+                hb_cache[key] = hb
             if not np.isfinite(hb) or hb <= 0:
                 continue
             model_unit = []
             for wave in waves:
-                try:
-                    emiss = calc_emiss_rl(ion_key, float(te), float(ne), float(wave), **emiss_kwargs)
-                except TypeError:
-                    emiss = calc_emiss_rl(ion_key, float(te), float(ne), float(wave))
-                except Exception:
-                    emiss = np.nan
+                emiss = _emiss_cached(te_value, ne_value, float(wave))
                 if np.isfinite(emiss) and emiss > 0:
                     model_unit.append(float(hbeta_flux) * float(emiss) / float(hb))
                 else:

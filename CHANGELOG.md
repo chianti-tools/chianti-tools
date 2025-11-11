@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.2.93 — 2025-11-10
+
+- Optimized `rc.calc_orl_plasma_diagnostic(...)` by pre-reading C II/N II/O II recombination data once per fit instead of reloading data inside every Te--Ne grid point.
+- Cached H beta emissivities across the ORL diagnostic grid.
+- Reduced the default grid sizes in `examples/orl_plasma_diagnostics.py` for faster demonstration runs.
+- Added per-ion elapsed-time reporting to `examples/orl_plasma_diagnostics.py`.
+- Updated LaTeX, Sphinx, and Markdown documentation to recommend modest first-pass ORL diagnostic grids followed by refinement around the minimum.
+
+
 ## v0.2.92 — 2025-11-09
 
 - Added first-pass weighted least-squares heavy-element ORL plasma diagnostics.

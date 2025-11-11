@@ -1148,7 +1148,7 @@ least squares over a temperature grid and, when density-sensitive ORL
 coefficients are available, a density grid.
 
 C II is treated as a temperature diagnostic at fixed density in the current
-layer.  N II and O II can be fitted over Te--Ne grids.  The fitted scale factor
+layer.  N II and O II can be fitted over Te--Ne grids.  Keep the first grid modest (for example 40--50 temperatures by 30--40 densities) and refine around the minimum for final work.  The fitted scale factor
 is the ORL ionic abundance because the model is
 
 ```text
@@ -1163,8 +1163,8 @@ result = rc.calc_orl_plasma_diagnostic(
         4649.13: (0.220, 0.020),
         4661.63: (0.070, 0.010),
     },
-    temperature_grid=(500.0, 20000.0, 70),
-    density_grid=(1e2, 1e5, 60),
+    temperature_grid=(500.0, 20000.0, 45),
+    density_grid=(1e2, 1e5, 35),
     min_error_fraction=0.05,
 )
 print(result.temperature, result.density, result.abundance)
@@ -1177,7 +1177,7 @@ result = rc.calc_orl_temperature_diagnostic(
     "c_ii",
     line_fluxes={6151.43: (0.028, 0.004), 6461.95: (0.019, 0.004)},
     density=5000.0,
-    temperature_grid=(500.0, 15000.0, 80),
+    temperature_grid=(500.0, 15000.0, 50),
 )
 ```
 
