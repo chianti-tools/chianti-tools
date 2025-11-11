@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.2.94 — 2025-11-11
+
+- Updated `examples/orl_plasma_diagnostics.py` so the C II temperature diagnostic uses the IC 1297 D21 C II 6151.43 and 6461.95 dereddened intensities from Danehkar (2021), corresponding to the published Te(C II) diagnostic pair.
+- Added the published reference value comment for IC 1297: Te(C II) = 7500 K with asymmetric uncertainties -2100/+5800 K.
+- Made the O II and N II example diagnostic blocks fail gracefully when the selected lines are unavailable in the installed `rc_data` tree, instead of stopping the whole script with `RuntimeError`.
+- Updated LaTeX, Sphinx, and Markdown documentation to use the IC 1297 C II example values and to mention optional graceful skipping for O II/N II example blocks.
+
+
 ## v0.2.93 — 2025-11-10
 
 - Optimized `rc.calc_orl_plasma_diagnostic(...)` by pre-reading C II/N II/O II recombination data once per fit instead of reloading data inside every Te--Ne grid point.

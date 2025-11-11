@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Heavy-element ORL plasma diagnostics with weighted least squares.
 
-This example demonstrates the new first-pass ORL plasma-diagnostic API.  It uses
-small illustrative dereddened line intensities on an I(Hbeta)=100 scale.  For
-real analyses, replace these values with dereddened C II, N II, or O II ORL
-intensities and their 1-sigma uncertainties.
+This example demonstrates the new first-pass ORL plasma-diagnostic API.  The
+C II example uses the IC 1297 D21 line intensities from Danehkar (2021), where
+C II 6151.43 and 6461.95 give Te(C II) close to the published value of about
+7500 K.  The O II and N II examples are illustrative and are skipped gracefully
+if the selected lines are not available in the installed rc_data.
 
 Examples::
 
@@ -39,6 +40,25 @@ def _print_result(title: str, result) -> None:
     print()
 
 
+def _run_optional(title: str, func):
+    """Run an optional diagnostic block without stopping the whole example."""
+
+    t_block = time.perf_counter()
+    try:
+        result = func()
+    except Exception as exc:
+        print(title)
+        print("-" * len(title))
+        print("skipped      : no finite solution for the selected lines/grid")
+        print(f"reason       : {exc}")
+        print(f"elapsed      : {time.perf_counter() - t_block:.3f} s")
+        print()
+        return None
+    _print_result(title, result)
+    print(f"elapsed      : {time.perf_counter() - t_block:.3f} s\n")
+    return result
+
+
 def main() -> int:
     print("Heavy-element ORL plasma diagnostics")
     print("====================================")
@@ -56,53 +76,57 @@ def main() -> int:
     # C II is currently treated as a temperature diagnostic at a fixed density
     # because the default C II coefficients in chianti-tools are
     # temperature-dependent in this layer.
-    t_block = time.perf_counter()
-    cii = rc.calc_orl_temperature_diagnostic(
-        "c_ii",
-        {
-            6151.43: (0.028, 0.004),
-            6461.95: (0.019, 0.004),
-        },
-        density=5000.0,
-        temperature_grid=np.linspace(500.0, 15000.0, 50),
-        min_error_fraction=0.05,
+    # IC 1297 D21 dereddened intensities from Danehkar (2021), table 4:
+    # C II 6151.43: I(lambda)=0.036, percent error ~= 24.8
+    # C II 6461.95: I(lambda)=0.081, percent error ~= 24.1
+    # Published table 7 value: Te(C II) = 7500 K, -2100/+5800 K.
+    _run_optional(
+        "C II temperature-only ORL diagnostic",
+        lambda: rc.calc_orl_temperature_diagnostic(
+            "c_ii",
+            {
+                6151.43: (0.036, 0.036 * 0.248),
+                6461.95: (0.081, 0.081 * 0.241),
+            },
+            density=5000.0,
+            temperature_grid=np.linspace(500.0, 20000.0, 120),
+            min_error_fraction=0.05,
+        ),
     )
-    _print_result("C II temperature-only ORL diagnostic", cii)
-    print(f"C II elapsed : {time.perf_counter() - t_block:.3f} s\n")
 
     # O II and N II can be run over Te-Ne grids.  The example line sets below
     # are illustrative; use object-specific dereddened ORL intensities for
     # science runs.  The default grids are intentionally modest for an example;
     # increase them for final publication-quality fitting.
-    t_block = time.perf_counter()
-    oii = rc.calc_orl_plasma_diagnostic(
-        "o_ii",
-        {
-            4089.29: (0.060, 0.008),
-            4649.13: (0.220, 0.020),
-            4661.63: (0.070, 0.010),
-        },
-        temperature_grid=np.linspace(500.0, 20000.0, 45),
-        density_grid=np.logspace(2.0, 5.0, 35),
-        min_error_fraction=0.05,
+    _run_optional(
+        "O II Te-Ne ORL diagnostic",
+        lambda: rc.calc_orl_plasma_diagnostic(
+            "o_ii",
+            {
+                4089.29: (0.060, 0.008),
+                4649.13: (0.220, 0.020),
+                4661.63: (0.070, 0.010),
+            },
+            temperature_grid=np.linspace(500.0, 20000.0, 45),
+            density_grid=np.logspace(2.0, 5.0, 35),
+            min_error_fraction=0.05,
+        ),
     )
-    _print_result("O II Te-Ne ORL diagnostic", oii)
-    print(f"O II elapsed : {time.perf_counter() - t_block:.3f} s\n")
 
-    t_block = time.perf_counter()
-    nii = rc.calc_orl_plasma_diagnostic(
-        "n_ii",
-        {
-            5679.56: (0.050, 0.006),
-            5666.63: (0.025, 0.005),
-            5710.77: (0.014, 0.004),
-        },
-        temperature_grid=np.linspace(500.0, 20000.0, 45),
-        density_grid=np.logspace(2.0, 5.0, 35),
-        min_error_fraction=0.05,
+    _run_optional(
+        "N II Te-Ne ORL diagnostic",
+        lambda: rc.calc_orl_plasma_diagnostic(
+            "n_ii",
+            {
+                5679.56: (0.050, 0.006),
+                5666.63: (0.025, 0.005),
+                5710.77: (0.014, 0.004),
+            },
+            temperature_grid=np.linspace(500.0, 20000.0, 45),
+            density_grid=np.logspace(2.0, 5.0, 35),
+            min_error_fraction=0.05,
+        ),
     )
-    _print_result("N II Te-Ne ORL diagnostic", nii)
-    print(f"N II elapsed : {time.perf_counter() - t_block:.3f} s\n")
     return 0
 
 
