@@ -62,7 +62,9 @@ def _run_optional(title: str, func):
     return result
 
 
-def _plot_cii(result, title, output, reference_temperature=None):
+def _plot_cii(result, title, output, reference_temperature=None, ylim=(-2.0, 4.0)):
+    """Paper-style C II log chi-square curve."""
+
     try:
         import matplotlib.pyplot as plt
     except Exception:
@@ -76,9 +78,14 @@ def _plot_cii(result, title, output, reference_temperature=None):
         return
     fig, ax = plt.subplots(figsize=(4.8, 4.0), constrained_layout=True)
     ax.plot(np.log10(temps[mask]), np.log10(chi[mask]), color="black", lw=1.3)
-    ax.axvline(np.log10(result.temperature), color="0.75", lw=1.0)
     if reference_temperature is not None and reference_temperature > 0:
-        ax.axvline(np.log10(reference_temperature), color="0.5", lw=1.0, ls="--")
+        ax.axvline(np.log10(reference_temperature), color="0.75", lw=1.0)
+    if np.isfinite(result.temperature) and result.temperature > 0:
+        ax.axvline(np.log10(result.temperature), color="0.45", lw=1.0, ls="--")
+    ax.set_xlim(2.0, 4.5)
+    ax.set_ylim(*ylim)
+    ax.tick_params(direction="in", top=True, right=True, which="both")
+    ax.minorticks_on()
     ax.set_xlabel(r"log $T_e$")
     ax.set_ylabel(r"log $\chi^2$")
     ax.set_title(title)
@@ -86,7 +93,23 @@ def _plot_cii(result, title, output, reference_temperature=None):
     plt.close(fig)
 
 
+def _relative_log_chi2(chi):
+    """Return a paper-style relative log chi-square image."""
+
+    chi = np.asarray(chi, dtype=float)
+    finite = np.isfinite(chi)
+    if not np.any(finite):
+        return chi
+    cmax = float(np.nanmax(chi[finite]))
+    if cmax <= 0:
+        cmax = 1.0
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.log10(chi / cmax)
+
+
 def _plot_ngc6578(results):
+    """Paper-style NGC 6578 C II/O II/N II ORL diagnostic plots."""
+
     try:
         import matplotlib.pyplot as plt
     except Exception:
@@ -100,27 +123,43 @@ def _plot_ngc6578(results):
         mask = np.isfinite(temps) & np.isfinite(chi) & (chi > 0)
         if np.any(mask):
             axes[0].plot(np.log10(temps[mask]), np.log10(chi[mask]), color="black", lw=1.2)
-            axes[0].axvline(np.log10(cii.temperature), color="0.75", lw=1.0)
+            axes[0].axvline(np.log10(1300.0), color="0.75", lw=1.0)
+            axes[0].axvline(np.log10(cii.temperature), color="0.45", lw=1.0, ls="--")
     axes[0].set_title("NGC 6578: C II ORLs")
+    axes[0].set_xlim(2.0, 4.5)
+    axes[0].set_ylim(-2.0, 6.0)
     axes[0].set_xlabel(r"log $T_e$")
     axes[0].set_ylabel(r"log $\chi^2$")
+    axes[0].tick_params(direction="in", top=True, right=True, which="both")
+    axes[0].minorticks_on()
 
+    references = {
+        "O II": (2100.0, 80600.0),
+        "N II": (6600.0, 80600.0),
+    }
     for ax, result, ion_label in [(axes[1], oii, "O II"), (axes[2], nii, "N II")]:
-        ax.set_title(f"NGC 6578: log $\\chi^2$ ({ion_label} ORLs)")
+        ax.set_title(f"NGC 6578: relative log $\\chi^2$ ({ion_label} ORLs)")
         if result is not None and "chi2_grid" in result:
             temps = np.asarray(result["temperature_grid"], dtype=float)
             dens = np.asarray(result["density_grid"], dtype=float)
             chi = np.asarray(result["chi2_grid"], dtype=float)
-            with np.errstate(invalid="ignore", divide="ignore"):
-                z = np.log10(chi)
+            z = _relative_log_chi2(chi)
             x = np.log10(dens)
             y = np.log10(temps)
             im = ax.pcolormesh(x, y, z, shading="auto")
-            ax.axhline(np.log10(result.temperature), color="white", lw=1.0)
-            ax.axvline(np.log10(result.density), color="white", lw=1.0)
+            ref_te, ref_ne = references[ion_label]
+            ax.axhline(np.log10(ref_te), color="white", lw=1.0)
+            ax.axvline(np.log10(ref_ne), color="white", lw=1.0)
+            if np.isfinite(result.temperature) and np.isfinite(result.density):
+                ax.axhline(np.log10(result.temperature), color="0.8", lw=0.8, ls="--")
+                ax.axvline(np.log10(result.density), color="0.8", lw=0.8, ls="--")
             fig.colorbar(im, ax=ax, fraction=0.046, pad=0.02)
+        ax.set_xlim(2.0, 5.0)
+        ax.set_ylim(2.0, 4.4)
         ax.set_xlabel(r"log $N_e$")
         ax.set_ylabel(r"log $T_e$")
+        ax.tick_params(direction="in", top=True, right=True, which="both")
+        ax.minorticks_on()
 
     fig.savefig("orl_diagnostic_ngc6578_cii_oii_nii.png", dpi=160)
     plt.close(fig)
@@ -130,6 +169,9 @@ def main() -> int:
     print("Heavy-element ORL plasma diagnostics")
     print("====================================")
     print("Dereddened ORL intensities are on an I(Hbeta)=100 scale.")
+    print("Gray/white reference lines in the plots mark the published Danehkar (2021)")
+    print("Table 8 values; dashed gray lines mark the minima from the current")
+    print("chianti-tools coefficient/fitting layer, which may differ.")
     print()
     try:
         rc.read_h_i_aeff()
@@ -179,6 +221,8 @@ def main() -> int:
     )
 
     # NGC 6578 O II line set from Danehkar (2021), tables 4 and 8:
+    # 4477.90 I=0.133; 4491.23 I=0.106; 4602.13 I=0.039;
+    # 4661.63 I=0.381; 4890.86 I=0.108.
     # Reference: Te=2100 K (-900/+17300), Ne=80600 cm^-3 (-78000/+0).
     ngc6578_oii = _run_optional(
         "NGC 6578 O II Te-Ne ORL diagnostic",
@@ -199,6 +243,8 @@ def main() -> int:
     )
 
     # NGC 6578 N II line set from Danehkar (2021), tables 4 and 8:
+    # 4432.73 I=0.108; 4788.13 I=0.055; 5676.02 I=0.040;
+    # 5686.21 I=0.059; 5927.81 I=0.026; 5941.65 I=0.024.
     # Reference: Te=6600 K (-3200/+12800), Ne=80600 cm^-3 (-80100/+0).
     ngc6578_nii = _run_optional(
         "NGC 6578 N II Te-Ne ORL diagnostic",

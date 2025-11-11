@@ -1,6 +1,15 @@
 # CHANGELOG
 
-## v0.2.96 — 2025-11-12
+## v0.2.97 — 2025-11-12
+
+- Updated `examples/orl_plasma_diagnostics.py` plot styling to more closely follow the Danehkar (2021) ORL diagnostic figures.
+- C II plots now use fixed paper-style axis limits and draw the published reference temperature as a solid gray line; the current chianti-tools minimum is shown as a dashed gray line.
+- NGC 6578 O II and N II maps now plot relative log chi-square surfaces so the map morphology is visible even when the absolute chi-square normalization differs from the paper's original implementation.
+- NGC 6578 O II and N II maps now draw published Table 8 reference Te/Ne values as white lines and current chianti-tools minima as dashed gray lines.
+- Added explicit example/runtime notes that exact numerical agreement with Danehkar (2021) still depends on reproducing the same recombination coefficients and fitting prescription used in the paper.
+
+
+## v0.2.96 — 2025-11-11
 
 - Updated `examples/orl_plasma_diagnostics.py` to include both IC 1297 and NGC 6578 C II 6151.43/6461.95 temperature diagnostics from Danehkar (2021) table 4/table 8.
 - Added NGC 6578 C II table values: 6151.43 with I=0.030 and 6461.95 with I=0.127, corresponding to the published Te(C II)=1300 K reference.

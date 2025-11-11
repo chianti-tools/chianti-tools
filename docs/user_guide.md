@@ -1189,7 +1189,7 @@ optionally the chi-square and abundance grids. The O II and N II example blocks 
 python examples/orl_plasma_diagnostics.py
 ```
 
-The example writes `orl_diagnostic_ic1297_cii.png` and `orl_diagnostic_ngc6578_cii_oii_nii.png`, reproducing the style of the C II one-dimensional and O II/N II two-dimensional ORL chi-square diagnostic plots.
+The example writes `orl_diagnostic_ic1297_cii.png` and `orl_diagnostic_ngc6578_cii_oii_nii.png`, reproducing the style of the C II one-dimensional and O II/N II two-dimensional ORL chi-square diagnostic plots. The published reference values are drawn as gray/white lines, while dashed lines mark minima from the current chianti-tools coefficient/fitting layer. Exact numerical agreement with the paper still depends on using the same recombination coefficients and fitting prescription.
 
 
 ## 5. Ionic and Elemental Abundances
