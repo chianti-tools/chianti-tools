@@ -1170,20 +1170,20 @@ result = rc.calc_orl_plasma_diagnostic(
 print(result.temperature, result.density, result.abundance)
 ```
 
-A temperature-only C II fit can be run with the IC 1297 D21 C II 6151.43 and 6461.95 dereddened intensities. These correspond to the Danehkar (2021) table value Te(C II) = 7500 K with asymmetric uncertainties:
+A temperature-only C II fit can be run with the IC 1297 D21 C II 6151.43 and 6461.95 dereddened intensities, adopting Ne([S II]) = 2400 cm^-3. These correspond to the Danehkar (2021) table value Te(C II) = 7500 K with asymmetric uncertainties:
 
 ```python
 result = rc.calc_orl_temperature_diagnostic(
     "c_ii",
     line_fluxes={6151.43: (0.036, 0.0089), 6461.95: (0.081, 0.0195)},
-    density=5000.0,
+    density=2400.0,
     temperature_grid=(500.0, 15000.0, 50),
 )
 ```
 
 The result object reports the best-fitting Te, Ne, abundance, chi-square,
 reduced chi-square, profile confidence intervals, the fitted line set, and
-optionally the chi-square and abundance grids. The O II and N II example blocks are skipped gracefully if the selected lines are not available in the installed recombination-data tree.
+optionally the chi-square and abundance grids. The O II and N II example blocks use the NGC 6578 line sets from Danehkar (2021) Tables 4 and 8 and are skipped gracefully if the selected lines are not available in the installed recombination-data tree.
 
 ```bash
 python examples/orl_plasma_diagnostics.py

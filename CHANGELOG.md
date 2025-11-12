@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.2.95 - 2026-05-28
+
+- Updated `examples/orl_plasma_diagnostics.py` to use the same adopted IC 1297 density for the C II temperature diagnostic, `Ne([S II]) = 2400 cm^-3`.
+- Updated the O II and N II example line sets to use NGC 6578 ORLs from Danehkar (2021) Tables 4 and 8: O II `(4477.90,4491.23,4602.13,4661.63,4890.86)` and N II `(4432.73,4788.13,5676.02,5686.21,5927.81,5941.65)`.
+- Added comments in the example with the published NGC 6578 ORL diagnostic reference values from Table 8.
+- Updated LaTeX, Sphinx, and Markdown documentation to mention the IC 1297 density choice and NGC 6578 O II/N II example line sets.
+
 ## v0.2.94 — 2025-11-11
 
 - Updated `examples/orl_plasma_diagnostics.py` so the C II temperature diagnostic uses the IC 1297 D21 C II 6151.43 and 6461.95 dereddened intensities from Danehkar (2021), corresponding to the published Te(C II) diagnostic pair.

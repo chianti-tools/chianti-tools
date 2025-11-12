@@ -4,8 +4,9 @@
 This example demonstrates the new first-pass ORL plasma-diagnostic API.  The
 C II example uses the IC 1297 D21 line intensities from Danehkar (2021), where
 C II 6151.43 and 6461.95 give Te(C II) close to the published value of about
-7500 K.  The O II and N II examples are illustrative and are skipped gracefully
-if the selected lines are not available in the installed rc_data.
+7500 K.  The O II and N II examples use the NGC 6578 line sets tabulated in
+Danehkar (2021), Table 8, and are skipped gracefully if the selected lines are
+not available in the installed rc_data.
 
 Examples::
 
@@ -79,7 +80,8 @@ def main() -> int:
     # IC 1297 D21 dereddened intensities from Danehkar (2021), table 4:
     # C II 6151.43: I(lambda)=0.036, percent error ~= 24.8
     # C II 6461.95: I(lambda)=0.081, percent error ~= 24.1
-    # Published table 7 value: Te(C II) = 7500 K, -2100/+5800 K.
+    # Published table 8 value: Te(C II) = 7500 K, -2100/+5800 K.
+    # Use the same adopted CEL density for IC 1297: Ne([S II]) = 2400 cm^-3.
     _run_optional(
         "C II temperature-only ORL diagnostic",
         lambda: rc.calc_orl_temperature_diagnostic(
@@ -88,7 +90,7 @@ def main() -> int:
                 6151.43: (0.036, 0.036 * 0.248),
                 6461.95: (0.081, 0.081 * 0.241),
             },
-            density=5000.0,
+            density=2400.0,
             temperature_grid=np.linspace(500.0, 20000.0, 120),
             min_error_fraction=0.05,
         ),
@@ -98,14 +100,19 @@ def main() -> int:
     # are illustrative; use object-specific dereddened ORL intensities for
     # science runs.  The default grids are intentionally modest for an example;
     # increase them for final publication-quality fitting.
+    # NGC 6578 ORL line sets from Danehkar (2021), Tables 4 and 8.
+    # Published O II values: Te = 2100 K (-900/+17300),
+    # Ne = 80600 cm^-3 (-78000/+0).
     _run_optional(
         "O II Te-Ne ORL diagnostic",
         lambda: rc.calc_orl_plasma_diagnostic(
             "o_ii",
             {
-                4089.29: (0.060, 0.008),
-                4649.13: (0.220, 0.020),
-                4661.63: (0.070, 0.010),
+                4477.90: (0.133, 0.133 * 0.339),
+                4491.23: (0.106, 0.106 * 0.713),
+                4602.13: (0.039, 0.039 * 0.750),
+                4661.63: (0.381, 0.381 * 0.110),
+                4890.86: (0.108, 0.108 * 0.234),
             },
             temperature_grid=np.linspace(500.0, 20000.0, 45),
             density_grid=np.logspace(2.0, 5.0, 35),
@@ -113,14 +120,19 @@ def main() -> int:
         ),
     )
 
+    # Published N II values: Te = 6600 K (-3200/+12800),
+    # Ne = 80600 cm^-3 (-80100/+0).
     _run_optional(
         "N II Te-Ne ORL diagnostic",
         lambda: rc.calc_orl_plasma_diagnostic(
             "n_ii",
             {
-                5679.56: (0.050, 0.006),
-                5666.63: (0.025, 0.005),
-                5710.77: (0.014, 0.004),
+                4432.73: (0.108, 0.108 * 0.486),
+                4788.13: (0.055, 0.055 * 0.445),
+                5676.02: (0.040, 0.040 * 0.336),
+                5686.21: (0.059, 0.059 * 0.230),
+                5927.81: (0.026, 0.026 * 0.406),
+                5941.65: (0.024, 0.024 * 0.175),
             },
             temperature_grid=np.linspace(500.0, 20000.0, 45),
             density_grid=np.logspace(2.0, 5.0, 35),
