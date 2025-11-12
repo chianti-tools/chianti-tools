@@ -3513,6 +3513,7 @@ def calc_orl_plasma_diagnostic(
     line_error_floor: float = 0.0,
     min_error_fraction: float = 0.0,
     return_chi2_grid: bool = True,
+    wavelength_tolerance: float = 1.5,
 ) -> RLPlasmaDiagnosticResult:
     """Fit heavy-element ORL plasma conditions with weighted least squares.
 
@@ -3534,6 +3535,9 @@ def calc_orl_plasma_diagnostic(
     density:
         Fixed density for temperature-only diagnostics or to force a 1-D
         temperature fit for any ion.
+    wavelength_tolerance:
+        Maximum Angstrom difference allowed when mapping observed wavelengths
+        to the nearest recombination-data wavelength.
 
     Notes
     -----
@@ -3551,6 +3555,8 @@ def calc_orl_plasma_diagnostic(
     floor = np.maximum(float(line_error_floor), float(min_error_fraction) * np.abs(observed))
     sigma = np.where(sigma > 0, sigma, floor)
     sigma = np.where(sigma > 0, sigma, np.maximum(1.0e-12, 0.05 * np.abs(observed)))
+
+    model_waves = np.array(waves, dtype=float)
 
     temps = _grid_from_spec(temperature_grid, (500.0, 25000.0, 80))
     if density is not None:
@@ -3586,6 +3592,26 @@ def calc_orl_plasma_diagnostic(
         except Exception:
             ion_data = ion_br = None
 
+    # Resolve observed wavelengths to the nearest available recombination-data
+    # wavelength.  Some CDS line-list wavelengths differ from the coefficient
+    # table by a few hundredths to ~1 Angstrom; using the nearest available
+    # model wavelength avoids spurious NaN model points.
+    try:
+        if ion_key == "c_ii" and ion_data is not None:
+            available_waves = np.asarray(_get_wavelengths(ion_data), dtype=float)
+        elif ion_key in {"n_ii", "o_ii"} and ion_br is not None:
+            available_waves = np.asarray(_get_wavelengths(ion_br), dtype=float)
+        else:
+            available_waves = np.asarray(get_rl_wavelengths(ion_key), dtype=float)
+        if available_waves.size:
+            for iw, w in enumerate(waves):
+                diff = np.abs(available_waves - float(w))
+                j = int(np.nanargmin(diff))
+                if np.isfinite(diff[j]) and diff[j] <= float(wavelength_tolerance):
+                    model_waves[iw] = float(available_waves[j])
+    except Exception:
+        pass
+
     def _emiss_cached(te_value: float, ne_value: float, wave_value: float) -> float:
         if ion_key == "c_ii" and ion_data is not None:
             return calc_emiss_c_ii_rl(te_value, ne_value, wave_value, c_ii_rc_data=ion_data)
@@ -3616,7 +3642,7 @@ def calc_orl_plasma_diagnostic(
             if not np.isfinite(hb) or hb <= 0:
                 continue
             model_unit = []
-            for wave in waves:
+            for wave in model_waves:
                 emiss = _emiss_cached(te_value, ne_value, float(wave))
                 if np.isfinite(emiss) and emiss > 0:
                     model_unit.append(float(hbeta_flux) * float(emiss) / float(hb))
@@ -3663,6 +3689,7 @@ def calc_orl_plasma_diagnostic(
         "temperature_ci": temp_ci,
         "density_ci": dens_ci,
         "wavelengths": waves,
+        "model_wavelengths": model_waves,
         "observed": observed,
         "errors": sigma,
         "model": model_grid[best_i, best_j, :],
@@ -3672,12 +3699,13 @@ def calc_orl_plasma_diagnostic(
         "line_set": [
             {
                 "wavelength": float(w),
+                "model_wavelength": float(mw),
                 "observed": float(o),
                 "error": float(e),
                 "model": float(m),
                 "residual": float(o - m),
             }
-            for w, o, e, m in zip(waves, observed, sigma, model_grid[best_i, best_j, :])
+            for w, mw, o, e, m in zip(waves, model_waves, observed, sigma, model_grid[best_i, best_j, :])
         ],
         "method": "weighted_least_squares",
         "source": source,

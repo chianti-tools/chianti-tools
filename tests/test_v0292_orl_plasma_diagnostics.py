@@ -89,3 +89,34 @@ def test_calc_orl_plasma_diagnostic_rejects_single_line():
         assert "At least two" in str(exc)
     else:
         raise AssertionError("single-line diagnostic should fail")
+
+
+def test_calc_orl_plasma_diagnostic_records_model_wavelength(monkeypatch):
+    def fake_hb(temperature, density, wavelength=4861.33, **kwargs):
+        return 1.0
+
+    def fake_get_waves(ion):
+        return np.array([4661.64, 4890.86])
+
+    def fake_emiss(ion, temperature, density, wavelength, **kwargs):
+        if abs(float(wavelength) - 4661.64) < 1e-6:
+            return 2.0e-3
+        if abs(float(wavelength) - 4890.86) < 1e-6:
+            return 1.0e-3
+        return np.nan
+
+    monkeypatch.setattr(rc, "calc_emiss_h_i_rl", fake_hb)
+    monkeypatch.setattr(rc, "calc_emiss_rl", fake_emiss)
+    monkeypatch.setattr(rc, "get_rl_wavelengths", fake_get_waves)
+    monkeypatch.setattr(rc, "read_o_ii_rc_data", lambda: (_ for _ in ()).throw(RuntimeError("no data")))
+
+    result = rc.calc_orl_plasma_diagnostic(
+        "o_ii",
+        {4661.63: (0.2, 0.01), 4890.86: (0.1, 0.01)},
+        temperature_grid=[1000.0, 2000.0],
+        density_grid=[1000.0],
+        h_i_aeff_data=object(),
+        wavelength_tolerance=1.5,
+    )
+    assert np.allclose(result.model_wavelengths, [4661.64, 4890.86])
+    assert result.line_set[0]["model_wavelength"] == 4661.64

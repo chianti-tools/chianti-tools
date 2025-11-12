@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Heavy-element ORL plasma diagnostics with weighted least squares.
 
-This example demonstrates the new first-pass ORL plasma-diagnostic API.  The
-C II example uses the IC 1297 D21 line intensities from Danehkar (2021), where
-C II 6151.43 and 6461.95 give Te(C II) close to the published value of about
-7500 K.  The O II and N II examples use the NGC 6578 line sets tabulated in
-Danehkar (2021), Table 8, and are skipped gracefully if the selected lines are
-not available in the installed rc_data.
+This example demonstrates the first-pass ORL plasma-diagnostic API using
+Danehkar (2021) CDS/VizieR table values.
 
 Examples::
 
     python examples/orl_plasma_diagnostics.py
+
+It writes two diagnostic plots when Matplotlib is available::
+
+    orl_diagnostic_ic1297_cii.png
+    orl_diagnostic_ngc6578_cii_oii_nii.png
 """
 from __future__ import annotations
 
@@ -18,7 +19,6 @@ import time
 
 import numpy as np
 
-import chianti_tools as ct
 from chianti_tools import rc
 
 
@@ -33,8 +33,10 @@ def _print_result(title: str, result) -> None:
     print(f"reduced chi2 : {result.reduced_chi2:.5g}")
     print("lines:")
     for row in result.line_set:
+        model_wave = row.get("model_wavelength", row["wavelength"])
+        wave_note = "" if abs(model_wave - row["wavelength"]) < 1.0e-6 else f" model_wave={model_wave:.2f}"
         print(
-            f"  {row['wavelength']:8.2f} A  "
+            f"  {row['wavelength']:8.2f} A{wave_note:18s} "
             f"obs={row['observed']:10.4g}  model={row['model']:10.4g}  "
             f"resid={row['residual']: .3g}"
         )
@@ -60,10 +62,74 @@ def _run_optional(title: str, func):
     return result
 
 
+def _plot_cii(result, title, output, reference_temperature=None):
+    try:
+        import matplotlib.pyplot as plt
+    except Exception:
+        return
+    if result is None or "chi2_grid" not in result:
+        return
+    temps = np.asarray(result["temperature_grid"], dtype=float)
+    chi = np.asarray(result["chi2_grid"], dtype=float)[:, 0]
+    mask = np.isfinite(temps) & np.isfinite(chi) & (chi > 0)
+    if not np.any(mask):
+        return
+    fig, ax = plt.subplots(figsize=(4.8, 4.0), constrained_layout=True)
+    ax.plot(np.log10(temps[mask]), np.log10(chi[mask]), color="black", lw=1.3)
+    ax.axvline(np.log10(result.temperature), color="0.75", lw=1.0)
+    if reference_temperature is not None and reference_temperature > 0:
+        ax.axvline(np.log10(reference_temperature), color="0.5", lw=1.0, ls="--")
+    ax.set_xlabel(r"log $T_e$")
+    ax.set_ylabel(r"log $\chi^2$")
+    ax.set_title(title)
+    fig.savefig(output, dpi=160)
+    plt.close(fig)
+
+
+def _plot_ngc6578(results):
+    try:
+        import matplotlib.pyplot as plt
+    except Exception:
+        return
+    cii, oii, nii = results
+    fig, axes = plt.subplots(1, 3, figsize=(10.8, 3.6), constrained_layout=True)
+
+    if cii is not None and "chi2_grid" in cii:
+        temps = np.asarray(cii["temperature_grid"], dtype=float)
+        chi = np.asarray(cii["chi2_grid"], dtype=float)[:, 0]
+        mask = np.isfinite(temps) & np.isfinite(chi) & (chi > 0)
+        if np.any(mask):
+            axes[0].plot(np.log10(temps[mask]), np.log10(chi[mask]), color="black", lw=1.2)
+            axes[0].axvline(np.log10(cii.temperature), color="0.75", lw=1.0)
+    axes[0].set_title("NGC 6578: C II ORLs")
+    axes[0].set_xlabel(r"log $T_e$")
+    axes[0].set_ylabel(r"log $\chi^2$")
+
+    for ax, result, ion_label in [(axes[1], oii, "O II"), (axes[2], nii, "N II")]:
+        ax.set_title(f"NGC 6578: log $\\chi^2$ ({ion_label} ORLs)")
+        if result is not None and "chi2_grid" in result:
+            temps = np.asarray(result["temperature_grid"], dtype=float)
+            dens = np.asarray(result["density_grid"], dtype=float)
+            chi = np.asarray(result["chi2_grid"], dtype=float)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                z = np.log10(chi)
+            x = np.log10(dens)
+            y = np.log10(temps)
+            im = ax.pcolormesh(x, y, z, shading="auto")
+            ax.axhline(np.log10(result.temperature), color="white", lw=1.0)
+            ax.axvline(np.log10(result.density), color="white", lw=1.0)
+            fig.colorbar(im, ax=ax, fraction=0.046, pad=0.02)
+        ax.set_xlabel(r"log $N_e$")
+        ax.set_ylabel(r"log $T_e$")
+
+    fig.savefig("orl_diagnostic_ngc6578_cii_oii_nii.png", dpi=160)
+    plt.close(fig)
+
+
 def main() -> int:
     print("Heavy-element ORL plasma diagnostics")
     print("====================================")
-    print("Illustrative dereddened ORL intensities are on an I(Hbeta)=100 scale.")
+    print("Dereddened ORL intensities are on an I(Hbeta)=100 scale.")
     print()
     try:
         rc.read_h_i_aeff()
@@ -74,16 +140,13 @@ def main() -> int:
         print(f"Reason: {exc}")
         return 1
 
-    # C II is currently treated as a temperature diagnostic at a fixed density
-    # because the default C II coefficients in chianti-tools are
-    # temperature-dependent in this layer.
-    # IC 1297 D21 dereddened intensities from Danehkar (2021), table 4:
-    # C II 6151.43: I(lambda)=0.036, percent error ~= 24.8
-    # C II 6461.95: I(lambda)=0.081, percent error ~= 24.1
-    # Published table 8 value: Te(C II) = 7500 K, -2100/+5800 K.
-    # Use the same adopted CEL density for IC 1297: Ne([S II]) = 2400 cm^-3.
-    _run_optional(
-        "C II temperature-only ORL diagnostic",
+    # IC 1297 D21 C II values from Danehkar (2021), table 4:
+    # 6151.43: I=0.036, +24.8/-21.6 percent
+    # 6461.95: I=0.081, +24.1/-22.8 percent
+    # Table 8 reference: Te(C II)=7500 K, -2100/+5800 K.
+    # Use the adopted CEL density Ne([S II])=2400 cm^-3.
+    ic1297_cii = _run_optional(
+        "IC 1297 C II temperature-only ORL diagnostic",
         lambda: rc.calc_orl_temperature_diagnostic(
             "c_ii",
             {
@@ -91,20 +154,34 @@ def main() -> int:
                 6461.95: (0.081, 0.081 * 0.241),
             },
             density=2400.0,
-            temperature_grid=np.linspace(500.0, 20000.0, 120),
+            temperature_grid=np.logspace(2.0, 4.4, 180),
+            min_error_fraction=0.05,
+        ),
+    )
+    _plot_cii(ic1297_cii, "IC 1297: C II ORLs", "orl_diagnostic_ic1297_cii.png", reference_temperature=7500.0)
+
+    # NGC 6578 D21 C II values from Danehkar (2021), tables 4 and 8:
+    # 6151.43: I=0.030, +39.3/-41.8 percent
+    # 6461.95: I=0.127, +7.6/-7.9 percent
+    # Table 8 reference: Te(C II)=1300 K.
+    ngc6578_cii = _run_optional(
+        "NGC 6578 C II temperature-only ORL diagnostic",
+        lambda: rc.calc_orl_temperature_diagnostic(
+            "c_ii",
+            {
+                6151.43: (0.030, 0.030 * 0.393),
+                6461.95: (0.127, 0.127 * 0.076),
+            },
+            density=2400.0,
+            temperature_grid=np.logspace(2.0, 4.4, 180),
             min_error_fraction=0.05,
         ),
     )
 
-    # O II and N II can be run over Te-Ne grids.  The example line sets below
-    # are illustrative; use object-specific dereddened ORL intensities for
-    # science runs.  The default grids are intentionally modest for an example;
-    # increase them for final publication-quality fitting.
-    # NGC 6578 ORL line sets from Danehkar (2021), Tables 4 and 8.
-    # Published O II values: Te = 2100 K (-900/+17300),
-    # Ne = 80600 cm^-3 (-78000/+0).
-    _run_optional(
-        "O II Te-Ne ORL diagnostic",
+    # NGC 6578 O II line set from Danehkar (2021), tables 4 and 8:
+    # Reference: Te=2100 K (-900/+17300), Ne=80600 cm^-3 (-78000/+0).
+    ngc6578_oii = _run_optional(
+        "NGC 6578 O II Te-Ne ORL diagnostic",
         lambda: rc.calc_orl_plasma_diagnostic(
             "o_ii",
             {
@@ -114,16 +191,17 @@ def main() -> int:
                 4661.63: (0.381, 0.381 * 0.110),
                 4890.86: (0.108, 0.108 * 0.234),
             },
-            temperature_grid=np.linspace(500.0, 20000.0, 45),
-            density_grid=np.logspace(2.0, 5.0, 35),
+            temperature_grid=np.logspace(2.0, 4.4, 80),
+            density_grid=np.logspace(2.0, 5.0, 70),
             min_error_fraction=0.05,
+            wavelength_tolerance=1.5,
         ),
     )
 
-    # Published N II values: Te = 6600 K (-3200/+12800),
-    # Ne = 80600 cm^-3 (-80100/+0).
-    _run_optional(
-        "N II Te-Ne ORL diagnostic",
+    # NGC 6578 N II line set from Danehkar (2021), tables 4 and 8:
+    # Reference: Te=6600 K (-3200/+12800), Ne=80600 cm^-3 (-80100/+0).
+    ngc6578_nii = _run_optional(
+        "NGC 6578 N II Te-Ne ORL diagnostic",
         lambda: rc.calc_orl_plasma_diagnostic(
             "n_ii",
             {
@@ -134,11 +212,16 @@ def main() -> int:
                 5927.81: (0.026, 0.026 * 0.406),
                 5941.65: (0.024, 0.024 * 0.175),
             },
-            temperature_grid=np.linspace(500.0, 20000.0, 45),
-            density_grid=np.logspace(2.0, 5.0, 35),
+            temperature_grid=np.logspace(2.0, 4.4, 80),
+            density_grid=np.logspace(2.0, 5.0, 70),
             min_error_fraction=0.05,
+            wavelength_tolerance=1.5,
         ),
     )
+
+    _plot_ngc6578((ngc6578_cii, ngc6578_oii, ngc6578_nii))
+    print("wrote        : orl_diagnostic_ic1297_cii.png")
+    print("wrote        : orl_diagnostic_ngc6578_cii_oii_nii.png")
     return 0
 
 
