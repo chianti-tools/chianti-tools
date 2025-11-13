@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.2.99 — 2025-11-13
+
+- Renamed the IDL-style ORL abundance/chi-square mode from `idl_iterative` to `iterative` and made it the default for `rc.calc_orl_plasma_diagnostic(...)` and `rc.calc_orl_temperature_diagnostic(...)`. The older aliases `idl`, `idl_iterative`, and `fixed_abundance` remain accepted for backward compatibility but results report `abundance_mode='iterative'`.
+- Documented both ORL plasma-diagnostic approaches: `iterative`, which follows the `run_abund_v3.pro` abundance loop, and `best_fit`, which solves the best abundance scale independently at every Te--Ne grid point.
+- Renamed the documentation subsection from `RL Plasma Diagnostics` to `RL plasma diagnostics` in LaTeX and Markdown/Sphinx.
+- Moved the He I recombination temperature implementation from `diagnostics.py` to `rc.py`; `diagnostics.py` now keeps thin backward-compatible wrappers.
+- Updated He I examples, tests, and documentation to call `rc.he_i_temperature_ratio(...)` and `rc.calc_he_i_temperature(...)`.
+
+
 ## v0.2.98 — 2025-11-12
 
 - Added `abundance_mode='idl_iterative'` to `rc.calc_orl_plasma_diagnostic(...)`, following the key abundance/chi-square loop in the attached `run_abund_v3.pro` workflow more closely than the default per-grid best-fit abundance scale.

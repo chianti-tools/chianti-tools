@@ -318,7 +318,7 @@ Note: the ORL Monte Carlo example checks cached and direct scalar abundance path
 
 ## He I recombination temperature diagnostic
 
-`he_i_temperature_diagnostic.py` demonstrates `ct.calc_he_i_temperature(...)` for proEQUIB-style He I optical recombination-line ratios such as `5876/4471`, with optional Monte Carlo propagation of line-ratio and density uncertainties.
+`he_i_temperature_diagnostic.py` demonstrates `rc.calc_he_i_temperature(...)` for proEQUIB-style He I optical recombination-line ratios such as `5876/4471`, with optional Monte Carlo propagation of line-ratio and density uncertainties.
 
 ```bash
 python examples/he_i_temperature_diagnostic.py --ratio 5876/4471 --nsample 10000 --sample-distribution uniform --ci 90

@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.2.98}
+\date{v0.2.99}
 
 \begin{document}
 \maketitle
@@ -1347,7 +1347,7 @@ rc.calc_abund_rl("c_ii", 10000.0, 5000.0, 6151.43, line_flux=0.028)
 \end{lstlisting}
 
 
-\subsection{RL Plasma Diagnostics}\label{rl-plasma-diagnostics}
+\subsection{RL plasma diagnostics}\label{rl-plasma-diagnostics}
 
 This section collects recombination-line plasma diagnostics. These diagnostics
 are separate from CEL statistical-equilibrium diagnostics because they are based
@@ -1359,7 +1359,7 @@ emissivities.
 He I recombination-line ratios can be used as an electron-temperature diagnostic independent of the CEL statistical-equilibrium solver.  The helper follows proEQUIB-style fitted He I ratio formulae and supports the optical ratios \texttt{5876/4471}, \texttt{6678/4471}, \texttt{6678/5876}, \texttt{7281/4471}, \texttt{7281/5876}, and \texttt{7281/6678}.
 
 \begin{lstlisting}[language=Python]
-Te_he = ct.calc_he_i_temperature(
+Te_he = rc.calc_he_i_temperature(
     (2.92, 0.05),
     density=(1800.0, 400.0),
     ratio="5876/4471",
@@ -1374,7 +1374,7 @@ Te_he = ct.calc_he_i_temperature(
 The same diagnostic can be driven from line-flux dictionaries:
 
 \begin{lstlisting}[language=Python]
-Te_he = ct.calc_he_i_temperature(
+Te_he = rc.calc_he_i_temperature(
     density=(1800.0, 400.0),
     line_fluxes={"5876": (120.0, 5.0), "4471": (41.0, 2.0)},
     ratio="5876/4471",
@@ -1439,13 +1439,20 @@ result = rc.calc_orl_temperature_diagnostic(
 
 The result object reports the best-fitting \(T_e\), \(N_e\), abundance,
 chi-square, reduced chi-square, profile confidence intervals, the fitted line
-set, and optionally the chi-square and abundance grids. The O~II and N~II example blocks use the NGC~6578 line sets from Danehkar (2021) Tables~4 and~8 and are skipped gracefully if the selected lines are not available in the installed recombination-data tree.
+set, and optionally the chi-square and abundance grids.
+
+The ORL plasma diagnostic supports two abundance/chi-square modes:
+\begin{itemize}
+\item \texttt{abundance\_mode="iterative"} (default) follows the IDL-style workflow used by \texttt{run\_abund\_v3.pro}: start from an initial \(T_e\)/\(N_e\), compute line-by-line ionic abundances, compute a weighted mean abundance, hold that abundance fixed while scanning the \(T_e\)--\(N_e\) grid, choose the grid minimum, and iterate until \(T_e\)/\(N_e\) stop changing.
+\item \texttt{abundance\_mode="best\_fit"} solves the best abundance scale analytically at every \(T_e\)--\(N_e\) grid point, then minimizes the conventional weighted residuals. This is useful as a generic least-squares fit but does not reproduce the IDL abundance-loop prescription.
+\end{itemize}
+ The O~II and N~II example blocks use the NGC~6578 line sets from Danehkar (2021) Tables~4 and~8 and are skipped gracefully if the selected lines are not available in the installed recombination-data tree.
 
 \begin{lstlisting}[language=bash]
 python examples/orl_plasma_diagnostics.py
 \end{lstlisting}
 
-The example writes \texttt{orl\_diagnostic\_ic1297\_cii.png} and \texttt{orl\_diagnostic\_ngc6578\_cii\_oii\_nii.png}, reproducing the style of the C~II one-dimensional and O~II/N~II two-dimensional ORL chi-square diagnostic plots. The published reference values are drawn as gray/white lines, while dashed lines mark minima from the current \texttt{chianti-tools} coefficient/fitting layer. Exact numerical agreement with the paper still depends on using the same recombination coefficients and fitting prescription. The example uses \texttt{abundance\_mode='idl\_iterative'}, which follows the \texttt{run\_abund\_v3.pro} approach more closely than the default per-grid best-fit abundance scale.
+The example writes \texttt{orl\_diagnostic\_ic1297\_cii.png} and \texttt{orl\_diagnostic\_ngc6578\_cii\_oii\_nii.png}, reproducing the style of the C~II one-dimensional and O~II/N~II two-dimensional ORL chi-square diagnostic plots. The published reference values are drawn as gray/white lines, while dashed lines mark minima from the current \texttt{chianti-tools} coefficient/fitting layer. Exact numerical agreement with the paper still depends on using the same recombination coefficients and fitting prescription. The example uses the default \texttt{abundance\_mode='iterative'}, which follows the \texttt{run\_abund\_v3.pro} abundance/chi-square loop.
 
 
 \section{Ionic and Elemental

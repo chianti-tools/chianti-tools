@@ -170,8 +170,8 @@ def main() -> int:
     print("Gray/white reference lines in the plots mark the published Danehkar (2021)")
     print("Table 8 values; dashed gray lines mark the minima from the current")
     print("chianti-tools coefficient/fitting layer, which may differ.")
-    print("The example uses abundance_mode='idl_iterative' to follow the IDL")
-    print("run_abund_v3.pro algorithm more closely than the default best-fit scale.")
+    print("The example uses the default abundance_mode='iterative', which follows")
+    print("the run_abund_v3.pro abundance/chi-square loop.")
     print()
     try:
         rc.read_h_i_aeff()
@@ -198,8 +198,7 @@ def main() -> int:
             density=2400.0,
             temperature_grid=np.logspace(2.0, 4.4, 180),
             min_error_fraction=0.05,
-            abundance_mode="idl_iterative",
-            initial_temperature=7500.0,
+                        initial_temperature=7500.0,
             initial_density=2400.0,
         ),
     )
@@ -220,8 +219,7 @@ def main() -> int:
             density=2400.0,
             temperature_grid=np.logspace(2.0, 4.4, 180),
             min_error_fraction=0.05,
-            abundance_mode="idl_iterative",
-            initial_temperature=1300.0,
+                        initial_temperature=1300.0,
             initial_density=2400.0,
         ),
     )
@@ -245,8 +243,7 @@ def main() -> int:
             density_grid=np.logspace(2.0, 5.0, 70),
             min_error_fraction=0.05,
             wavelength_tolerance=1.5,
-            abundance_mode="idl_iterative",
-            initial_temperature=2100.0,
+                        initial_temperature=2100.0,
             initial_density=80600.0,
         ),
     )
@@ -271,8 +268,7 @@ def main() -> int:
             density_grid=np.logspace(2.0, 5.0, 70),
             min_error_fraction=0.05,
             wavelength_tolerance=1.5,
-            abundance_mode="idl_iterative",
-            initial_temperature=6600.0,
+                        initial_temperature=6600.0,
             initial_density=80600.0,
         ),
     )

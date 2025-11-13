@@ -1100,7 +1100,7 @@ rc.calc_abund_rl("he_i", 10000.0, 5000.0, 4471.50, line_flux=2.104)
 rc.calc_abund_rl("c_ii", 10000.0, 5000.0, 6151.43, line_flux=0.028)
 ```
 
-### 4.7 RL Plasma Diagnostics
+### 4.7 RL plasma diagnostics
 
 This section collects recombination-line plasma diagnostics.  These diagnostics
 are separate from CEL statistical-equilibrium diagnostics because they are based
@@ -1112,7 +1112,7 @@ emissivities.
 He I recombination-line ratios can be used as an electron-temperature diagnostic independent of the CEL statistical-equilibrium solver.  The helper follows the proEQUIB-style fitted He I ratio formulae and supports the optical ratios `5876/4471`, `6678/4471`, `6678/5876`, `7281/4471`, `7281/5876`, and `7281/6678`.
 
 ```python
-Te_he = ct.calc_he_i_temperature(
+Te_he = rc.calc_he_i_temperature(
     (2.92, 0.05),
     density=(1800.0, 400.0),
     ratio="5876/4471",
@@ -1127,7 +1127,7 @@ Te_he = ct.calc_he_i_temperature(
 The same diagnostic can be driven from line-flux dictionaries:
 
 ```python
-Te_he = ct.calc_he_i_temperature(
+Te_he = rc.calc_he_i_temperature(
     density=(1800.0, 400.0),
     line_fluxes={"5876": (120.0, 5.0), "4471": (41.0, 2.0)},
     ratio="5876/4471",
@@ -1183,13 +1183,18 @@ result = rc.calc_orl_temperature_diagnostic(
 
 The result object reports the best-fitting Te, Ne, abundance, chi-square,
 reduced chi-square, profile confidence intervals, the fitted line set, and
-optionally the chi-square and abundance grids. The O II and N II example blocks use the NGC 6578 line sets from Danehkar (2021) Tables 4 and 8 and are skipped gracefully if the selected lines are not available in the installed recombination-data tree.
+optionally the chi-square and abundance grids.
+The ORL plasma diagnostic supports two abundance/chi-square modes:
+
+- `abundance_mode="iterative"` (default) follows the IDL-style workflow used by `run_abund_v3.pro`: start from an initial Te/Ne, compute line-by-line ionic abundances, compute a weighted mean abundance, hold that abundance fixed while scanning the Te/Ne grid, choose the grid minimum, and iterate until Te/Ne stop changing.
+- `abundance_mode="best_fit"` solves the best abundance scale analytically at every Te/Ne grid point, then minimizes the conventional weighted residuals. This is useful as a generic least-squares fit but does not reproduce the IDL abundance-loop prescription.
+ The O II and N II example blocks use the NGC 6578 line sets from Danehkar (2021) Tables 4 and 8 and are skipped gracefully if the selected lines are not available in the installed recombination-data tree.
 
 ```bash
 python examples/orl_plasma_diagnostics.py
 ```
 
-The example writes `orl_diagnostic_ic1297_cii.png` and `orl_diagnostic_ngc6578_cii_oii_nii.png`, reproducing the style of the C II one-dimensional and O II/N II two-dimensional ORL chi-square diagnostic plots. The published reference values are drawn as gray/white lines, while dashed lines mark minima from the current chianti-tools coefficient/fitting layer. Exact numerical agreement with the paper still depends on using the same recombination coefficients and fitting prescription. The example uses `abundance_mode='idl_iterative'`, which follows the `run_abund_v3.pro` approach more closely than the default per-grid best-fit abundance scale.
+The example writes `orl_diagnostic_ic1297_cii.png` and `orl_diagnostic_ngc6578_cii_oii_nii.png`, reproducing the style of the C II one-dimensional and O II/N II two-dimensional ORL chi-square diagnostic plots. The published reference values are drawn as gray/white lines, while dashed lines mark minima from the current chianti-tools coefficient/fitting layer. Exact numerical agreement with the paper still depends on using the same recombination coefficients and fitting prescription. The example uses the default `abundance_mode='iterative'`, which follows the `run_abund_v3.pro` abundance/chi-square loop.
 
 
 ## 5. Ionic and Elemental Abundances

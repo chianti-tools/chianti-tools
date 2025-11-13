@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 
 import chianti_tools as ct
+from chianti_tools import rc
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -34,7 +35,7 @@ def main() -> None:
     args = _build_parser().parse_args()
     observed = args.observed_ratio
     if observed is None:
-        observed = ct.he_i_temperature_ratio(
+        observed = rc.he_i_temperature_ratio(
             args.true_temperature,
             args.density,
             ratio=args.ratio,
@@ -59,7 +60,7 @@ def main() -> None:
     print()
 
     if args.error_method == "mc":
-        result = ct.calc_he_i_temperature(
+        result = rc.calc_he_i_temperature(
             (observed, args.ratio_err),
             (args.density, args.density_err),
             ratio=args.ratio,
@@ -77,7 +78,7 @@ def main() -> None:
         print(f"Te(He I)           : {result.value:10.0f} -{result.err_minus:.0f} +{result.err_plus:.0f} K")
         print(f"samples            : {n_samples}")
     else:
-        value = ct.calc_he_i_temperature(observed, args.density, ratio=args.ratio, coeff_set=args.coeff_set)
+        value = rc.calc_he_i_temperature(observed, args.density, ratio=args.ratio, coeff_set=args.coeff_set)
         print("Result")
         print("------")
         print(f"Te(He I)           : {value:10.0f} K")

@@ -29,6 +29,7 @@ from typing import Any
 import numpy as np
 
 import chianti_tools as ct
+from chianti_tools import rc
 from chianti_tools import obs
 
 
@@ -182,7 +183,7 @@ def main() -> None:
     print("-" * 104)
     for ratio, waves, table7_key in RATIOS:
         line_fluxes = _line_fluxes_from_table(obj, ion="he_i", wavelengths=waves)
-        result = ct.calc_he_i_temperature(
+        result = rc.calc_he_i_temperature(
             density=(args.density, args.density_err),
             line_fluxes=line_fluxes,
             ratio=ratio,
@@ -217,7 +218,7 @@ def main() -> None:
             tmp_samples = []
             for i, (ratio, waves, _key) in enumerate(RATIOS):
                 line_fluxes = _line_fluxes_from_table(obj, ion="he_i", wavelengths=waves)
-                tmp = ct.calc_he_i_temperature(
+                tmp = rc.calc_he_i_temperature(
                     density=(args.density, args.density_err),
                     line_fluxes=line_fluxes,
                     ratio=ratio,
