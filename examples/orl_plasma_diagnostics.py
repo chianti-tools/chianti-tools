@@ -62,7 +62,7 @@ def _run_optional(title: str, func):
     return result
 
 
-def _plot_cii(result, title, output, reference_temperature=None, ylim=(-2.0, 4.0)):
+def _plot_cii(result, title, output, reference_temperature=None):
     """Paper-style C II log chi-square curve."""
 
     try:
@@ -83,7 +83,6 @@ def _plot_cii(result, title, output, reference_temperature=None, ylim=(-2.0, 4.0
     if np.isfinite(result.temperature) and result.temperature > 0:
         ax.axvline(np.log10(result.temperature), color="0.45", lw=1.0, ls="--")
     ax.set_xlim(2.0, 4.5)
-    ax.set_ylim(*ylim)
     ax.tick_params(direction="in", top=True, right=True, which="both")
     ax.minorticks_on()
     ax.set_xlabel(r"log $T_e$")
@@ -127,7 +126,6 @@ def _plot_ngc6578(results):
             axes[0].axvline(np.log10(cii.temperature), color="0.45", lw=1.0, ls="--")
     axes[0].set_title("NGC 6578: C II ORLs")
     axes[0].set_xlim(2.0, 4.5)
-    axes[0].set_ylim(-2.0, 6.0)
     axes[0].set_xlabel(r"log $T_e$")
     axes[0].set_ylabel(r"log $\chi^2$")
     axes[0].tick_params(direction="in", top=True, right=True, which="both")
@@ -172,6 +170,8 @@ def main() -> int:
     print("Gray/white reference lines in the plots mark the published Danehkar (2021)")
     print("Table 8 values; dashed gray lines mark the minima from the current")
     print("chianti-tools coefficient/fitting layer, which may differ.")
+    print("The example uses abundance_mode='idl_iterative' to follow the IDL")
+    print("run_abund_v3.pro algorithm more closely than the default best-fit scale.")
     print()
     try:
         rc.read_h_i_aeff()
@@ -198,6 +198,9 @@ def main() -> int:
             density=2400.0,
             temperature_grid=np.logspace(2.0, 4.4, 180),
             min_error_fraction=0.05,
+            abundance_mode="idl_iterative",
+            initial_temperature=7500.0,
+            initial_density=2400.0,
         ),
     )
     _plot_cii(ic1297_cii, "IC 1297: C II ORLs", "orl_diagnostic_ic1297_cii.png", reference_temperature=7500.0)
@@ -217,6 +220,9 @@ def main() -> int:
             density=2400.0,
             temperature_grid=np.logspace(2.0, 4.4, 180),
             min_error_fraction=0.05,
+            abundance_mode="idl_iterative",
+            initial_temperature=1300.0,
+            initial_density=2400.0,
         ),
     )
 
@@ -239,6 +245,9 @@ def main() -> int:
             density_grid=np.logspace(2.0, 5.0, 70),
             min_error_fraction=0.05,
             wavelength_tolerance=1.5,
+            abundance_mode="idl_iterative",
+            initial_temperature=2100.0,
+            initial_density=80600.0,
         ),
     )
 
@@ -262,6 +271,9 @@ def main() -> int:
             density_grid=np.logspace(2.0, 5.0, 70),
             min_error_fraction=0.05,
             wavelength_tolerance=1.5,
+            abundance_mode="idl_iterative",
+            initial_temperature=6600.0,
+            initial_density=80600.0,
         ),
     )
 

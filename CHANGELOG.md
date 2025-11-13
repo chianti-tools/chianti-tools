@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.2.98 — 2025-11-12
+
+- Added `abundance_mode='idl_iterative'` to `rc.calc_orl_plasma_diagnostic(...)`, following the key abundance/chi-square loop in the attached `run_abund_v3.pro` workflow more closely than the default per-grid best-fit abundance scale.
+- The IDL-style mode derives an abundance at the current Te/Ne, holds that abundance fixed while scanning the diagnostic grid, minimizes the weighted mean square residuals, then iterates Te/Ne and abundance.
+- Updated `examples/orl_plasma_diagnostics.py` to use `abundance_mode='idl_iterative'` for the IC 1297 and NGC 6578 examples, with the published Table 8 values as initial/reference Te/Ne.
+- Restored automatic y-axis scaling for the C II chi-square curves instead of forcing fixed y ranges.
+- Documented that `abundance_mode='idl_iterative'` is closer to the original IDL fitting prescription, while exact agreement still depends on matching the same effective recombination coefficients and wavelength selections.
+
+
 ## v0.2.97 — 2025-11-12
 
 - Updated `examples/orl_plasma_diagnostics.py` plot styling to more closely follow the Danehkar (2021) ORL diagnostic figures.

@@ -3514,35 +3514,18 @@ def calc_orl_plasma_diagnostic(
     min_error_fraction: float = 0.0,
     return_chi2_grid: bool = True,
     wavelength_tolerance: float = 1.5,
+    abundance_mode: str = "best_fit",
+    initial_temperature: float | None = None,
+    initial_density: float | None = None,
+    max_iter: int = 10,
 ) -> RLPlasmaDiagnosticResult:
     """Fit heavy-element ORL plasma conditions with weighted least squares.
 
-    Parameters
-    ----------
-    ion:
-        Recombination-line ion, e.g. ``"c_ii"``, ``"n_ii"``, or ``"o_ii"``.
-    line_fluxes:
-        Mapping from wavelength to dereddened line intensity.  Values may be
-        scalars, ``(flux, error)`` pairs, or mappings with ``flux`` and ``err``.
-        Intensities are assumed to be on the same scale as ``hbeta_flux``.
-    hbeta_flux:
-        H beta intensity scale, usually 100.
-    temperature_grid, density_grid:
-        Trial grids.  C II is treated as a temperature diagnostic at fixed
-        density because its current coefficients are temperature-dependent in
-        this package.  N II and O II use the supplied density grid when their
-        emissivities are density sensitive.
-    density:
-        Fixed density for temperature-only diagnostics or to force a 1-D
-        temperature fit for any ion.
-    wavelength_tolerance:
-        Maximum Angstrom difference allowed when mapping observed wavelengths
-        to the nearest recombination-data wavelength.
-
-    Notes
-    -----
-    The fitted scale factor is the ionic abundance, because model line
-    intensities are computed as ``abundance * hbeta_flux * emiss_line/emiss_Hb``.
+    ``abundance_mode='best_fit'`` analytically solves the best abundance scale
+    at every grid point.  ``abundance_mode='idl_iterative'`` follows the
+    Danehkar (2021) IDL workflow more closely: it derives an abundance from the
+    current Te/Ne, holds that abundance fixed while scanning the diagnostic grid,
+    then iterates the Te/Ne minimum and abundance.
     """
 
     ion_key = _normalize_rl_ion(ion)
@@ -3555,9 +3538,10 @@ def calc_orl_plasma_diagnostic(
     floor = np.maximum(float(line_error_floor), float(min_error_fraction) * np.abs(observed))
     sigma = np.where(sigma > 0, sigma, floor)
     sigma = np.where(sigma > 0, sigma, np.maximum(1.0e-12, 0.05 * np.abs(observed)))
+    invvar = np.where(sigma > 0, 1.0 / sigma ** 2, 0.0)
+    invvar_sum = float(np.sum(invvar[invvar > 0]))
 
     model_waves = np.array(waves, dtype=float)
-
     temps = _grid_from_spec(temperature_grid, (500.0, 25000.0, 80))
     if density is not None:
         densities = np.array([float(density)], dtype=float)
@@ -3568,10 +3552,6 @@ def calc_orl_plasma_diagnostic(
 
     if h_i_aeff_data is None:
         h_i_aeff_data = read_h_i_aeff(case=case)
-
-    chi2 = np.full((temps.size, densities.size), np.nan, dtype=float)
-    abundance_grid = np.full_like(chi2, np.nan)
-    model_grid = np.full((temps.size, densities.size, waves.size), np.nan, dtype=float)
 
     # Avoid re-reading recombination data inside every Te-Ne grid point.
     ion_data = None
@@ -3592,10 +3572,6 @@ def calc_orl_plasma_diagnostic(
         except Exception:
             ion_data = ion_br = None
 
-    # Resolve observed wavelengths to the nearest available recombination-data
-    # wavelength.  Some CDS line-list wavelengths differ from the coefficient
-    # table by a few hundredths to ~1 Angstrom; using the nearest available
-    # model wavelength avoids spurious NaN model points.
     try:
         if ion_key == "c_ii" and ion_data is not None:
             available_waves = np.asarray(_get_wavelengths(ion_data), dtype=float)
@@ -3629,39 +3605,96 @@ def calc_orl_plasma_diagnostic(
             return np.nan
 
     hb_cache: dict[tuple[float, float], float] = {}
+    unit_cache: dict[tuple[float, float], np.ndarray] = {}
 
-    for it, te in enumerate(temps):
-        te_value = float(te)
-        for in_, ne in enumerate(densities):
-            ne_value = float(ne)
-            key = (te_value, ne_value)
-            hb = hb_cache.get(key)
-            if hb is None:
-                hb = calc_emiss_h_i_rl(te_value, ne_value, wavelength=4861.33, h_i_aeff_data=h_i_aeff_data, case=case)
-                hb_cache[key] = hb
-            if not np.isfinite(hb) or hb <= 0:
-                continue
-            model_unit = []
-            for wave in model_waves:
-                emiss = _emiss_cached(te_value, ne_value, float(wave))
-                if np.isfinite(emiss) and emiss > 0:
-                    model_unit.append(float(hbeta_flux) * float(emiss) / float(hb))
+    def _model_unit(te_value: float, ne_value: float) -> np.ndarray:
+        key = (float(te_value), float(ne_value))
+        cached = unit_cache.get(key)
+        if cached is not None:
+            return cached
+        hb = hb_cache.get(key)
+        if hb is None:
+            hb = calc_emiss_h_i_rl(float(te_value), float(ne_value), wavelength=4861.33, h_i_aeff_data=h_i_aeff_data, case=case)
+            hb_cache[key] = hb
+        out = []
+        for wave in model_waves:
+            emiss = _emiss_cached(float(te_value), float(ne_value), float(wave))
+            if np.isfinite(hb) and hb > 0 and np.isfinite(emiss) and emiss > 0:
+                out.append(float(hbeta_flux) * float(emiss) / float(hb))
+            else:
+                out.append(np.nan)
+        arr = np.asarray(out, dtype=float)
+        unit_cache[key] = arr
+        return arr
+
+    def _abundance_from_current(te_value: float, ne_value: float) -> float:
+        unit = _model_unit(te_value, ne_value)
+        valid = np.isfinite(unit) & (unit > 0) & np.isfinite(observed)
+        if not np.any(valid):
+            return np.nan
+        line_abund = observed[valid] / unit[valid]
+        # IDL used weights proportional to 1/abund(line_flux=1), i.e. model
+        # flux per unit abundance.  It rounded relative weights after normalizing
+        # by the minimum positive weight.
+        weights = unit[valid].copy()
+        good = np.isfinite(weights) & (weights > 0)
+        if not np.any(good):
+            return float(np.nanmean(line_abund))
+        wmin = float(np.nanmin(weights[good]))
+        if wmin > 0:
+            weights = np.rint(weights / wmin)
+            weights = np.where(weights > 0, weights, 1.0)
+        return float(np.nansum(line_abund * weights) / np.nansum(weights))
+
+    def _fill_grid(abundance_fixed: float | None):
+        chi2 = np.full((temps.size, densities.size), np.nan, dtype=float)
+        abundance_grid = np.full_like(chi2, np.nan)
+        model_grid = np.full((temps.size, densities.size, waves.size), np.nan, dtype=float)
+        for it, te in enumerate(temps):
+            for jn, ne in enumerate(densities):
+                unit = _model_unit(float(te), float(ne))
+                if abundance_fixed is None:
+                    abundance = _weighted_scale_factor(observed, unit, sigma)
                 else:
-                    model_unit.append(np.nan)
-            model_unit = np.asarray(model_unit, dtype=float)
-            abundance = _weighted_scale_factor(observed, model_unit, sigma)
-            if not np.isfinite(abundance) or abundance <= 0:
-                continue
-            model = abundance * model_unit
-            valid = np.isfinite(model)
-            if np.count_nonzero(valid) < 2:
-                continue
-            chi2[it, in_] = float(np.sum(((observed[valid] - model[valid]) / sigma[valid]) ** 2))
-            abundance_grid[it, in_] = abundance
-            model_grid[it, in_, :] = model
+                    abundance = float(abundance_fixed)
+                if not np.isfinite(abundance) or abundance <= 0:
+                    continue
+                model = abundance * unit
+                valid = np.isfinite(model) & np.isfinite(observed) & np.isfinite(invvar) & (invvar > 0)
+                if np.count_nonzero(valid) < 2:
+                    continue
+                if abundance_fixed is None:
+                    # Conventional weighted least squares.
+                    chi2[it, jn] = float(np.sum(((observed[valid] - model[valid]) / sigma[valid]) ** 2))
+                else:
+                    # Danehkar (2021) IDL-style normalization: weighted mean of
+                    # squared residuals, divided by total inverse-variance weight.
+                    chi2[it, jn] = float(np.sum((observed[valid] - model[valid]) ** 2 * invvar[valid]) / invvar_sum)
+                abundance_grid[it, jn] = abundance
+                model_grid[it, jn, :] = model
+        return chi2, abundance_grid, model_grid
 
-    if not np.any(np.isfinite(chi2)):
-        raise RuntimeError("No finite ORL plasma-diagnostic solution found on the supplied grid.")
+    mode = str(abundance_mode).lower().strip()
+    if mode in {"idl", "idl_iterative", "iterative", "fixed_abundance"}:
+        te_cur = float(initial_temperature) if initial_temperature is not None else float(temps[len(temps)//2])
+        ne_cur = float(initial_density) if initial_density is not None else float(densities[len(densities)//2])
+        chi2 = abundance_grid = model_grid = None
+        abundance_fixed = np.nan
+        for _ in range(max(1, int(max_iter))):
+            abundance_fixed = _abundance_from_current(te_cur, ne_cur)
+            chi2, abundance_grid, model_grid = _fill_grid(abundance_fixed)
+            if not np.any(np.isfinite(chi2)):
+                raise RuntimeError("No finite ORL plasma-diagnostic solution found on the supplied grid.")
+            best_i, best_j = np.unravel_index(int(np.nanargmin(chi2)), chi2.shape)
+            new_te = float(temps[best_i])
+            new_ne = float(densities[best_j])
+            if new_te == te_cur and new_ne == ne_cur:
+                break
+            te_cur, ne_cur = new_te, new_ne
+    else:
+        chi2, abundance_grid, model_grid = _fill_grid(None)
+        if not np.any(np.isfinite(chi2)):
+            raise RuntimeError("No finite ORL plasma-diagnostic solution found on the supplied grid.")
 
     best_flat = int(np.nanargmin(chi2))
     best_i, best_j = np.unravel_index(best_flat, chi2.shape)
@@ -3672,7 +3705,6 @@ def calc_orl_plasma_diagnostic(
     dof = max(0, int(waves.size) - 1 - (1 if densities.size > 1 else 0))
     red_chi2 = best_chi2 / dof if dof > 0 else np.nan
 
-    # Profile confidence intervals using Delta chi-square = 1 by default.
     temp_profile = np.nanmin(chi2, axis=1)
     dens_profile = np.nanmin(chi2, axis=0)
     temp_ci = _confidence_interval_from_chi2(temps, temp_profile, best_chi2, delta=1.0)
@@ -3708,6 +3740,7 @@ def calc_orl_plasma_diagnostic(
             for w, mw, o, e, m in zip(waves, model_waves, observed, sigma, model_grid[best_i, best_j, :])
         ],
         "method": "weighted_least_squares",
+        "abundance_mode": mode,
         "source": source,
         "case": case,
     })
