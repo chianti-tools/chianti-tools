@@ -4746,6 +4746,8 @@ def calc_orl_plasma_diagnostic(
     if return_chi2_grid:
         result["chi2_grid"] = chi2
         result["abundance_grid"] = abundance_grid
+        with np.errstate(invalid="ignore", divide="ignore"):
+            result["model_unit_grid"] = model_grid / abundance_grid[:, :, None]
     return result
 
 

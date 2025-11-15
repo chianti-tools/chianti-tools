@@ -199,6 +199,113 @@ def _fmt_pub(pub):
     return f"{value:9.0f} {err_low:7.0f} +{err_high:7.0f}"
 
 
+
+def _normalise_flux_dict(line_fluxes, *, min_error_fraction: float):
+    waves = np.array(list(line_fluxes.keys()), dtype=float)
+    observed = []
+    sigma = []
+    for wave in waves:
+        value, err_low, err_high = line_fluxes[float(wave)]
+        value = float(value)
+        sig = max(0.5 * (abs(float(err_low)) + abs(float(err_high))), float(min_error_fraction) * abs(value), 1.0e-12)
+        observed.append(value)
+        sigma.append(sig)
+    return waves, np.asarray(observed, dtype=float), np.asarray(sigma, dtype=float)
+
+
+def _diagnostic_from_precomputed_grid(
+    nominal,
+    line_fluxes,
+    *,
+    abundance_mode: str,
+    min_error_fraction: float,
+    max_iter: int,
+):
+    """Fast ORL diagnostic solve using a precomputed model-unit grid.
+
+    This avoids recomputing recombination emissivities for every Monte Carlo
+    sample.  It reproduces the same grid-scanning algebra used by
+    rc.calc_orl_plasma_diagnostic for the fixed line set and grid.
+    """
+
+    if "model_unit_grid" not in nominal:
+        raise RuntimeError("nominal result does not contain model_unit_grid; run with return_chi2_grid=True")
+
+    _, observed, sigma = _normalise_flux_dict(line_fluxes, min_error_fraction=min_error_fraction)
+    unit = np.asarray(nominal["model_unit_grid"], dtype=float)
+    temps = np.asarray(nominal["temperature_grid"], dtype=float)
+    densities = np.asarray(nominal["density_grid"], dtype=float)
+    invvar = np.where(sigma > 0, 1.0 / sigma**2, 0.0)
+    invvar_sum = float(np.sum(invvar[invvar > 0]))
+
+    def _valid_count(model):
+        return np.sum(np.isfinite(model) & np.isfinite(observed)[None, None, :] & (invvar[None, None, :] > 0), axis=2)
+
+    def _abundance_best_fit():
+        valid = np.isfinite(unit) & (unit > 0) & np.isfinite(observed)[None, None, :] & (invvar[None, None, :] > 0)
+        w = invvar[None, None, :]
+        num = np.nansum(np.where(valid, w * observed[None, None, :] * unit, 0.0), axis=2)
+        den = np.nansum(np.where(valid, w * unit * unit, 0.0), axis=2)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            abund = num / den
+        abund = np.where((den > 0) & np.isfinite(abund) & (abund > 0), abund, np.nan)
+        return abund
+
+    def _abundance_from_index(it, jn):
+        u = unit[int(it), int(jn), :]
+        valid = np.isfinite(u) & (u > 0) & np.isfinite(observed)
+        if not np.any(valid):
+            return np.nan
+        line_abund = observed[valid] / u[valid]
+        weights = u[valid].copy()
+        good = np.isfinite(weights) & (weights > 0)
+        if not np.any(good):
+            return float(np.nanmean(line_abund))
+        wmin = float(np.nanmin(weights[good]))
+        if wmin > 0:
+            weights = np.rint(weights / wmin)
+            weights = np.where(weights > 0, weights, 1.0)
+        return float(np.nansum(line_abund * weights) / np.nansum(weights))
+
+    def _chi_for_abundance(abund):
+        model = abund[:, :, None] * unit if np.ndim(abund) == 2 else float(abund) * unit
+        valid = np.isfinite(model) & np.isfinite(observed)[None, None, :] & (invvar[None, None, :] > 0)
+        resid = observed[None, None, :] - model
+        if np.ndim(abund) == 2:
+            chi = np.nansum(np.where(valid, (resid / sigma[None, None, :]) ** 2, 0.0), axis=2)
+        else:
+            chi = np.nansum(np.where(valid, resid * resid * invvar[None, None, :], 0.0), axis=2) / max(invvar_sum, 1.0e-300)
+        chi = np.where(np.sum(valid, axis=2) >= 2, chi, np.nan)
+        return chi, model
+
+    mode = str(abundance_mode).lower().strip()
+    if mode in {"iterative", "idl", "idl_iterative", "fixed_abundance"}:
+        it = len(temps) // 2
+        jn = len(densities) // 2
+        abundance = np.nan
+        chi = model = None
+        for _ in range(max(1, int(max_iter))):
+            abundance = _abundance_from_index(it, jn)
+            if not np.isfinite(abundance) or abundance <= 0:
+                raise RuntimeError("No finite ORL abundance found for MC sample")
+            chi, model = _chi_for_abundance(abundance)
+            if not np.any(np.isfinite(chi)):
+                raise RuntimeError("No finite ORL chi-square grid found for MC sample")
+            new_it, new_jn = np.unravel_index(int(np.nanargmin(chi)), chi.shape)
+            if new_it == it and new_jn == jn:
+                break
+            it, jn = int(new_it), int(new_jn)
+        abundance_grid = np.full_like(chi, float(abundance), dtype=float)
+    else:
+        abundance_grid = _abundance_best_fit()
+        chi, model = _chi_for_abundance(abundance_grid)
+        if not np.any(np.isfinite(chi)):
+            raise RuntimeError("No finite ORL chi-square grid found for MC sample")
+
+    best_i, best_j = np.unravel_index(int(np.nanargmin(chi)), chi.shape)
+    best_abund = float(abundance_grid[best_i, best_j])
+    return float(temps[best_i]), float(densities[best_j]), best_abund, float(chi[best_i, best_j])
+
 def _run_one(spec, line_fluxes, *, args, rng, h_i_aeff_data):
     kwargs = dict(
         hbeta_flux=100.0,
@@ -227,13 +334,26 @@ def _run_one(spec, line_fluxes, *, args, rng, h_i_aeff_data):
 
 
 def _mc_diagnostic(spec, line_fluxes, *, args, rng, h_i_aeff_data):
-    """Nominal + MC samples for one ORL diagnostic."""
+    """Nominal + fast MC samples for one ORL diagnostic.
+
+    The expensive recombination emissivity grid is computed once for the
+    nominal line set.  Each MC sample then reuses the precomputed model-unit
+    grid and only repeats the algebraic abundance/chi-square scan.
+    """
 
     nominal_fluxes = {
         wave: (value, max(0.5 * (abs(lo) + abs(hi)), 1.0e-12))
         for wave, (value, lo, hi) in line_fluxes.items()
     }
-    nominal = _run_one(spec, nominal_fluxes, args=args, rng=rng, h_i_aeff_data=h_i_aeff_data)
+
+    # Force return_chi2_grid=True for the nominal solve so MC samples can reuse
+    # the precomputed model_unit_grid.  This is the key speed improvement.
+    old_return = args.return_chi2_grid
+    args.return_chi2_grid = True
+    try:
+        nominal = _run_one(spec, nominal_fluxes, args=args, rng=rng, h_i_aeff_data=h_i_aeff_data)
+    finally:
+        args.return_chi2_grid = old_return
 
     temps = []
     dens = []
@@ -242,13 +362,25 @@ def _mc_diagnostic(spec, line_fluxes, *, args, rng, h_i_aeff_data):
     for _ in range(int(args.nsample)):
         sampled = _sample_line_fluxes(line_fluxes, rng, args.sample_distribution)
         try:
-            result = _run_one(spec, sampled, args=args, rng=rng, h_i_aeff_data=h_i_aeff_data)
+            te, ne, abundance, _chi = _diagnostic_from_precomputed_grid(
+                nominal,
+                sampled,
+                abundance_mode=args.abundance_mode,
+                min_error_fraction=args.min_error_fraction,
+                max_iter=args.max_iter,
+            )
         except Exception:
             failures += 1
             continue
-        temps.append(result.temperature)
-        dens.append(result.density)
-        abunds.append(result.abundance)
+        temps.append(te)
+        dens.append(ne)
+        abunds.append(abundance)
+
+    # Drop heavy grids unless explicitly requested.
+    if not old_return:
+        nominal.pop("chi2_grid", None)
+        nominal.pop("abundance_grid", None)
+        nominal.pop("model_unit_grid", None)
 
     return nominal, _summarize(temps, ci=args.ci), _summarize(dens, ci=args.ci), _summarize(abunds, ci=args.ci), failures
 

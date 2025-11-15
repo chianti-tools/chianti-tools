@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.3.01 — 2025-11-15
+
+- Greatly accelerated `examples/ngc6578_mcmc_orl_plasma_diagnostics.py` Monte Carlo sampling.
+- The NGC 6578 MCMC example now computes the expensive ORL emissivity/model-unit grid once for each diagnostic and reuses it for all Monte Carlo samples.
+- Added a fast algebraic MC grid solver inside the example for both `abundance_mode="iterative"` and `abundance_mode="best_fit"`.
+- Added `model_unit_grid` to `RLPlasmaDiagnosticResult` when `return_chi2_grid=True`, enabling reuse of precomputed ORL emissivity grids.
+- The example drops heavy grids from nominal results unless `--return-chi2-grid` is explicitly requested.
+- Updated LaTeX, Sphinx, and Markdown documentation to mention the precomputed-grid MC acceleration.
+
+
 ## v0.3.00 — 2025-11-14
 
 - Added `examples/ngc6578_mcmc_orl_plasma_diagnostics.py`, a Danehkar (2021) NGC 6578 heavy-element ORL plasma-diagnostic Monte Carlo benchmark.
