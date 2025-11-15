@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.00 — 2025-11-14
+
+- Added `examples/ngc6578_mcmc_orl_plasma_diagnostics.py`, a Danehkar (2021) NGC 6578 heavy-element ORL plasma-diagnostic Monte Carlo benchmark.
+- The new example reads CDS/VizieR `table4.dat` and optional `table8.dat`, selects the published C II, O II, and N II table8 line sets, propagates table4 dereddened-intensity uncertainties, and compares MC Te/Ne summaries with published table8 values.
+- The example uses the default `abundance_mode="iterative"` ORL workflow and reports nominal solution, MC median/confidence interval, published value, delta, and failed MC samples.
+- Added documentation entries in LaTeX, Sphinx, and Markdown user guides.
+- Added an import/smoke test for the new example and its NGC 6578 C II/O II/N II line-set definitions.
+
+
 ## v0.2.99 — 2025-11-13
 
 - Renamed the IDL-style ORL abundance/chi-square mode from `idl_iterative` to `iterative` and made it the default for `rc.calc_orl_plasma_diagnostic(...)` and `rc.calc_orl_temperature_diagnostic(...)`. The older aliases `idl`, `idl_iterative`, and `fixed_abundance` remain accepted for backward compatibility but results report `abundance_mode='iterative'`.

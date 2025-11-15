@@ -1194,6 +1194,19 @@ The ORL plasma diagnostic supports two abundance/chi-square modes:
 python examples/orl_plasma_diagnostics.py
 ```
 
+For a Monte Carlo benchmark against the published Danehkar (2021) table8
+NGC 6578 ORL plasma diagnostics, use:
+
+```bash
+python examples/ngc6578_mcmc_orl_plasma_diagnostics.py table4.dat table8.dat     --nsample 100 --ci 68
+```
+
+This example selects the table8 line sets for C II, O II, and N II, samples the
+table4 dereddened-intensity uncertainties, solves the ORL diagnostics with the
+default iterative abundance mode, and prints a direct comparison with the
+published table8 Te and Ne values.
+
+
 The example writes `orl_diagnostic_ic1297_cii.png` and `orl_diagnostic_ngc6578_cii_oii_nii.png`, reproducing the style of the C II one-dimensional and O II/N II two-dimensional ORL chi-square diagnostic plots. The published reference values are drawn as gray/white lines, while dashed lines mark minima from the current chianti-tools coefficient/fitting layer. Exact numerical agreement with the paper still depends on using the same recombination coefficients and fitting prescription. The example uses the default `abundance_mode='iterative'`, which follows the `run_abund_v3.pro` abundance/chi-square loop.
 
 
