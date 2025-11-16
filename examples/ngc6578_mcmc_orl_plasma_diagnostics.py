@@ -201,13 +201,30 @@ def _fmt_pub(pub):
 
 
 def _normalise_flux_dict(line_fluxes, *, min_error_fraction: float):
+    """Normalize original or sampled line-flux dictionaries.
+
+    Original table4 inputs use ``(value, err_low, err_high)`` triples, while
+    Monte Carlo samples use faster ``(sampled_value, sigma)`` pairs.  The fast
+    MC path must accept both; otherwise every MC sample is rejected and the
+    printed confidence limits become NaN.
+    """
+
     waves = np.array(list(line_fluxes.keys()), dtype=float)
     observed = []
     sigma = []
     for wave in waves:
-        value, err_low, err_high = line_fluxes[float(wave)]
+        item = line_fluxes[float(wave)]
+        if len(item) >= 3:
+            value, err_low, err_high = item[:3]
+            sig = 0.5 * (abs(float(err_low)) + abs(float(err_high)))
+        elif len(item) == 2:
+            value, sig = item
+            sig = abs(float(sig))
+        else:
+            value = item[0]
+            sig = 0.0
         value = float(value)
-        sig = max(0.5 * (abs(float(err_low)) + abs(float(err_high))), float(min_error_fraction) * abs(value), 1.0e-12)
+        sig = max(float(sig), float(min_error_fraction) * abs(value), 1.0e-12)
         observed.append(value)
         sigma.append(sig)
     return waves, np.asarray(observed, dtype=float), np.asarray(sigma, dtype=float)
@@ -360,6 +377,9 @@ def _mc_diagnostic(spec, line_fluxes, *, args, rng, h_i_aeff_data):
     abunds = []
     failures = 0
     for _ in range(int(args.nsample)):
+        # sampled values are compact (flux, sigma) pairs; the fast grid solver
+        # accepts both these pairs and the original (flux, err_low, err_high)
+        # table triples.
         sampled = _sample_line_fluxes(line_fluxes, rng, args.sample_distribution)
         try:
             te, ne, abundance, _chi = _diagnostic_from_precomputed_grid(
