@@ -33,3 +33,18 @@ def test_normalise_flux_dict_accepts_table_triples():
     )
     assert np.allclose(observed, [0.03, 0.127])
     assert np.allclose(sigma, [0.011, 0.0085])
+
+
+def test_profile_summary_from_chi2_uses_normalized_min_plus_one():
+    mod = _load_example()
+
+    result = {
+        "temperature": 200.0,
+        "density": 1000.0,
+        "temperature_grid": np.array([100.0, 200.0, 300.0, 400.0]),
+        "density_grid": np.array([1000.0]),
+        "chi2_grid": np.array([[3.0], [2.0], [3.9], [4.5]]),
+    }
+    summary = mod._profile_summary_from_chi2(result, quantity="Te", delta=1.0)
+    # chi2_min=2, normalized threshold=2, so chi2 <= 4 includes 100,200,300.
+    assert summary == (200.0, 100.0, 100.0, 3)

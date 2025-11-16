@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""NGC 6578 heavy-element ORL plasma-diagnostic Monte Carlo benchmark.
+"""NGC 6578 heavy-element ORL plasma-diagnostic benchmark.
 
 This example reads the CDS/VizieR machine-readable tables associated with
 Danehkar (2021, ApJS, 257, 58), selects the NGC 6578 ORL diagnostic line sets
-listed in table8, propagates table4 line-intensity uncertainties with Monte
-Carlo sampling, and compares the resulting C II, O II, and N II ORL plasma
+listed in table8, and compares the resulting C II, O II, and N II ORL plasma
 diagnostics with the published table8 values.
+
+By default the uncertainty limits are computed from the diagnostic chi-square
+surface, using the lower and upper grid limits where the least-squares surface
+normalized by its minimum reaches min+1.  This follows the prescription
+described by Storey & Sochi (2013) and Danehkar (2021).  A Monte Carlo mode is
+kept as an optional stress test, but it is not the method used for the published
+ORL Te-Ne uncertainties.
 
 The diagnostic implementation uses ``abundance_mode="iterative"`` by default,
 matching the IDL-style iterative abundance/Te/Ne workflow used by
@@ -15,7 +21,10 @@ Usage
 -----
 python examples/ngc6578_mcmc_orl_plasma_diagnostics.py table4.dat table8.dat
 python examples/ngc6578_mcmc_orl_plasma_diagnostics.py table4.dat table8.dat \
-    --nsample 200 --sample-distribution uniform --ci 90
+    --uncertainty-method chi2_profile
+
+python examples/ngc6578_mcmc_orl_plasma_diagnostics.py table4.dat table8.dat \
+    --uncertainty-method mc --nsample 200 --sample-distribution uniform --ci 90
 
 Data
 ----
@@ -350,6 +359,102 @@ def _run_one(spec, line_fluxes, *, args, rng, h_i_aeff_data):
     )
 
 
+
+def _profile_summary_from_chi2(result, *, quantity: str, delta: float = 1.0):
+    """Return best, -err, +err from normalized chi-square profile limits.
+
+    The paper prescription is applied to the least-squares surface normalized by
+    its minimum: accepted points satisfy chi2/chi2_min <= 1 + delta.  If the
+    minimum is numerically zero, the function falls back to chi2 <= chi2_min +
+    delta.
+    """
+
+    if "chi2_grid" not in result:
+        return (np.nan, np.nan, np.nan, 0)
+    chi = np.asarray(result["chi2_grid"], dtype=float)
+    finite = np.isfinite(chi)
+    if not np.any(finite):
+        return (np.nan, np.nan, np.nan, 0)
+    chi_min = float(np.nanmin(chi[finite]))
+    if chi_min > 0:
+        surface = chi / chi_min
+        threshold = 1.0 + float(delta)
+    else:
+        surface = chi
+        threshold = chi_min + float(delta)
+
+    if quantity == "Te":
+        values = np.asarray(result["temperature_grid"], dtype=float)
+        profile = np.nanmin(surface, axis=1)
+        best = float(result["temperature"] if isinstance(result, dict) else result.temperature)
+    elif quantity == "Ne":
+        values = np.asarray(result["density_grid"], dtype=float)
+        profile = np.nanmin(surface, axis=0)
+        best = float(result["density"] if isinstance(result, dict) else result.density)
+    else:
+        raise ValueError("quantity must be 'Te' or 'Ne'")
+
+    mask = np.isfinite(values) & np.isfinite(profile) & (profile <= threshold)
+    if not np.any(mask) or not np.isfinite(best):
+        return (best, np.nan, np.nan, 0)
+    low = float(np.nanmin(values[mask]))
+    high = float(np.nanmax(values[mask]))
+    return (best, max(0.0, best - low), max(0.0, high - best), int(np.count_nonzero(mask)))
+
+
+def _abundance_profile_summary_from_chi2(result, *, delta: float = 1.0):
+    """Return abundance limits over the same normalized chi-square region."""
+
+    if "chi2_grid" not in result or "abundance_grid" not in result:
+        return (np.nan, np.nan, np.nan, 0)
+    chi = np.asarray(result["chi2_grid"], dtype=float)
+    abund = np.asarray(result["abundance_grid"], dtype=float)
+    finite = np.isfinite(chi)
+    if not np.any(finite):
+        return (float(result.abundance), np.nan, np.nan, 0)
+    chi_min = float(np.nanmin(chi[finite]))
+    if chi_min > 0:
+        surface = chi / chi_min
+        threshold = 1.0 + float(delta)
+    else:
+        surface = chi
+        threshold = chi_min + float(delta)
+    mask = np.isfinite(surface) & (surface <= threshold) & np.isfinite(abund)
+    best = float(result["abundance"] if isinstance(result, dict) else result.abundance)
+    if not np.any(mask) or not np.isfinite(best):
+        return (best, np.nan, np.nan, 0)
+    low = float(np.nanmin(abund[mask]))
+    high = float(np.nanmax(abund[mask]))
+    return (best, max(0.0, best - low), max(0.0, high - best), int(np.count_nonzero(mask)))
+
+
+def _profile_diagnostic(spec, line_fluxes, *, args, rng, h_i_aeff_data):
+    """Nominal solve plus Storey--Sochi-style chi-square profile intervals."""
+
+    nominal_fluxes = {
+        wave: (value, max(0.5 * (abs(lo) + abs(hi)), 1.0e-12))
+        for wave, (value, lo, hi) in line_fluxes.items()
+    }
+
+    old_return = args.return_chi2_grid
+    args.return_chi2_grid = True
+    try:
+        nominal = _run_one(spec, nominal_fluxes, args=args, rng=rng, h_i_aeff_data=h_i_aeff_data)
+    finally:
+        args.return_chi2_grid = old_return
+
+    te_sum = _profile_summary_from_chi2(nominal, quantity="Te", delta=args.chi2_delta)
+    ne_sum = _profile_summary_from_chi2(nominal, quantity="Ne", delta=args.chi2_delta)
+    ab_sum = _abundance_profile_summary_from_chi2(nominal, delta=args.chi2_delta)
+
+    if not old_return:
+        nominal.pop("chi2_grid", None)
+        nominal.pop("abundance_grid", None)
+        nominal.pop("model_unit_grid", None)
+
+    return nominal, te_sum, ne_sum, ab_sum, 0
+
+
 def _mc_diagnostic(spec, line_fluxes, *, args, rng, h_i_aeff_data):
     """Nominal + fast MC samples for one ORL diagnostic.
 
@@ -406,15 +511,17 @@ def _mc_diagnostic(spec, line_fluxes, *, args, rng, h_i_aeff_data):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="NGC 6578 ORL plasma-diagnostic MC benchmark against Danehkar (2021) table8.dat")
+    parser = argparse.ArgumentParser(description="NGC 6578 ORL plasma-diagnostic benchmark against Danehkar (2021) table8.dat")
     parser.add_argument("table4", help="Path to Danehkar 2021 ApJS 257, 58 table4.dat")
     parser.add_argument("table8", nargs="?", default=None, help="Optional path to table8.dat with published ORL diagnostics")
     parser.add_argument("--name", default="NGC 6578", help="Object name, default: NGC 6578")
     parser.add_argument("--png", default="PNG010.8-01.8", help="PNG identifier, default: PNG010.8-01.8")
-    parser.add_argument("--nsample", type=int, default=100, help="Number of Monte Carlo samples, default: 100")
+    parser.add_argument("--uncertainty-method", default="chi2_profile", choices=["chi2_profile", "mc"], help="Uncertainty method: chi2_profile follows Storey & Sochi/Danehkar; mc is optional, default: chi2_profile")
+    parser.add_argument("--chi2-delta", type=float, default=1.0, help="Delta applied to normalized chi-square profile, default: 1")
+    parser.add_argument("--nsample", type=int, default=100, help="Number of Monte Carlo samples when --uncertainty-method mc, default: 100")
     parser.add_argument("--seed", type=int, default=12345, help="Random seed, default: 12345")
     parser.add_argument("--sample-distribution", default="normal", choices=["normal", "uniform"], help="Line-flux MC distribution, default: normal")
-    parser.add_argument("--ci", type=float, default=68.0, help="Central confidence interval in percent, default: 68")
+    parser.add_argument("--ci", type=float, default=68.0, help="Central MC confidence interval in percent, default: 68")
     parser.add_argument("--cii-density", type=float, default=2400.0, help="Fixed density for C II temperature diagnostic, default: 2400 cm^-3")
     parser.add_argument("--abundance-mode", default="iterative", choices=["iterative", "best_fit", "idl_iterative"], help="ORL abundance mode, default: iterative")
     parser.add_argument("--min-error-fraction", type=float, default=0.05, help="Minimum fractional line error used in fits, default: 0.05")
@@ -446,9 +553,13 @@ def main() -> int:
     print(f"table8       : {args.table8 if args.table8 else 'not supplied'}")
     print(f"object       : {args.name} ({args.png})")
     print(f"selected rows: {len(obj)}")
-    print(f"nsample      : {args.nsample}")
-    print(f"distribution : {args.sample_distribution}")
-    print(f"ci           : {args.ci:g}%")
+    print(f"uncertainty : {args.uncertainty_method}")
+    if args.uncertainty_method == "chi2_profile":
+        print(f"chi2 delta   : {args.chi2_delta:g} on normalized chi-square")
+    else:
+        print(f"nsample      : {args.nsample}")
+        print(f"distribution : {args.sample_distribution}")
+        print(f"ci           : {args.ci:g}%")
     print(f"abund. mode  : {args.abundance_mode}")
     print(f"C II density : {args.cii_density:g} cm^-3")
     print()
@@ -470,13 +581,17 @@ def main() -> int:
 
     print("Comparison with published table8 ORL diagnostics")
     print("------------------------------------------------")
-    print(f"{'Ion':<6} {'Quantity':<4} {'Nominal':>12} {'MC median -err +err n':<33} {'Published table8':<27} {'Delta':>10} {'fail':>6}")
+    interval_label = "Profile -err +err n" if args.uncertainty_method == "chi2_profile" else "MC median -err +err n"
+    print(f"{'Ion':<6} {'Quantity':<4} {'Nominal':>12} {interval_label:<33} {'Published table8':<27} {'Delta':>10} {'fail':>6}")
     print("-" * 108)
 
     for label, (spec, line_fluxes, _rows) in diagnostic_data.items():
         t_diag = time.perf_counter()
         try:
-            nominal, te_sum, ne_sum, ab_sum, failures = _mc_diagnostic(spec, line_fluxes, args=args, rng=rng, h_i_aeff_data=h_i_aeff_data)
+            if args.uncertainty_method == "mc":
+                nominal, te_sum, ne_sum, ab_sum, failures = _mc_diagnostic(spec, line_fluxes, args=args, rng=rng, h_i_aeff_data=h_i_aeff_data)
+            else:
+                nominal, te_sum, ne_sum, ab_sum, failures = _profile_diagnostic(spec, line_fluxes, args=args, rng=rng, h_i_aeff_data=h_i_aeff_data)
         except Exception as exc:
             print(f"{label:<6} {'...':<4} skipped: {exc}")
             continue

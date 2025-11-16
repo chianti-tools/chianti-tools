@@ -1204,8 +1204,12 @@ python examples/ngc6578_mcmc_orl_plasma_diagnostics.py table4.dat table8.dat    
 This example selects the table8 line sets for C II, O II, and N II, samples the
 table4 dereddened-intensity uncertainties, solves the ORL diagnostics with the
 default iterative abundance mode, and prints a direct comparison with the
-published table8 Te and Ne values. For speed, it precomputes the ORL emissivity
-grid once for each ion and reuses that grid for the Monte Carlo samples.
+published table8 Te and Ne values. The default uncertainty method follows the Storey--Sochi/Danehkar
+prescription: it uses the lower and upper limits where the least-squares
+surface normalized by its minimum reaches min+1. Monte Carlo sampling remains
+available with `--uncertainty-method mc`, but it is not the published ORL
+Te--Ne uncertainty method. For speed, the optional MC mode precomputes the ORL
+emissivity grid once for each ion and reuses that grid for all samples.
 
 
 The example writes `orl_diagnostic_ic1297_cii.png` and `orl_diagnostic_ngc6578_cii_oii_nii.png`, reproducing the style of the C II one-dimensional and O II/N II two-dimensional ORL chi-square diagnostic plots. The published reference values are drawn as gray/white lines, while dashed lines mark minima from the current chianti-tools coefficient/fitting layer. Exact numerical agreement with the paper still depends on using the same recombination coefficients and fitting prescription. The example uses the default `abundance_mode='iterative'`, which follows the `run_abund_v3.pro` abundance/chi-square loop.

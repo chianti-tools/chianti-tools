@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.3.02}
+\date{v0.3.03}
 
 \begin{document}
 \maketitle
@@ -1457,13 +1457,13 @@ NGC~6578 ORL plasma diagnostics, use:
 
 \begin{lstlisting}[language=bash]
 python examples/ngc6578_mcmc_orl_plasma_diagnostics.py table4.dat table8.dat \
-    --nsample 100 --ci 68
+    --uncertainty-method chi2_profile
 \end{lstlisting}
 
 This example selects the table8 line sets for C~II, O~II, and N~II, samples the
 table4 dereddened-intensity uncertainties, solves the ORL diagnostics with the
 default iterative abundance mode, and prints a direct comparison with the
-published table8 \(T_e\) and \(N_e\) values. For speed, it precomputes the ORL emissivity grid once for each ion and reuses that grid for the Monte Carlo samples.
+published table8 \(T_e\) and \(N_e\) values. The default uncertainty method follows the Storey--Sochi/Danehkar prescription: it uses the lower and upper limits where the least-squares surface normalized by its minimum reaches min+1. Monte Carlo sampling remains available with \texttt{--uncertainty-method mc}, but it is not the published ORL \(T_e\)--\(N_e\) uncertainty method. For speed, the optional MC mode precomputes the ORL emissivity grid once for each ion and reuses that grid for all samples.
 
 
 The example writes \texttt{orl\_diagnostic\_ic1297\_cii.png} and \texttt{orl\_diagnostic\_ngc6578\_cii\_oii\_nii.png}, reproducing the style of the C~II one-dimensional and O~II/N~II two-dimensional ORL chi-square diagnostic plots. The published reference values are drawn as gray/white lines, while dashed lines mark minima from the current \texttt{chianti-tools} coefficient/fitting layer. Exact numerical agreement with the paper still depends on using the same recombination coefficients and fitting prescription. The example uses the default \texttt{abundance\_mode='iterative'}, which follows the \texttt{run\_abund\_v3.pro} abundance/chi-square loop.

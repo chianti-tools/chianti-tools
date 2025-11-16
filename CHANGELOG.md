@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.3.03 — 2025-11-16
+
+- Changed `examples/ngc6578_mcmc_orl_plasma_diagnostics.py` to use a chi-square profile uncertainty method by default instead of Monte Carlo.
+- Added `--uncertainty-method chi2_profile|mc`; `chi2_profile` is the default and follows the Storey & Sochi / Danehkar prescription using lower/upper limits where the least-squares surface normalized by its minimum reaches min+1.
+- Added `--chi2-delta` for the normalized chi-square profile threshold, defaulting to 1.
+- Kept fast Monte Carlo as an optional stress-test mode with `--uncertainty-method mc`.
+- Updated LaTeX, Sphinx, and Markdown documentation to describe the published ORL Te-Ne uncertainty method.
+
+
+## v0.3.02 — 2025-11-15
+
+- Fixed `examples/ngc6578_mcmc_orl_plasma_diagnostics.py` fast Monte Carlo sampling.
+- The fast MC solver now accepts both original table4 `(flux, err_low, err_high)` triples and sampled `(flux, sigma)` pairs.
+- This fixes the regression where all MC samples failed and the output confidence intervals were printed as `nan`.
+- Added regression tests for the fast MC line-flux normalization helper.
+
+
 ## v0.3.01 — 2025-11-15
 
 - Greatly accelerated `examples/ngc6578_mcmc_orl_plasma_diagnostics.py` Monte Carlo sampling.
