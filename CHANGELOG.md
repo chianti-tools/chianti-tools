@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.04 — 2025-11-17
+
+- Expanded LaTeX, Sphinx, and Markdown documentation for the heavy-element ORL plasma-diagnostic examples.
+- Documented `examples/orl_plasma_diagnostics.py`, including the IC 1297 C II, NGC 6578 C II, NGC 6578 O II, and NGC 6578 N II diagnostic examples and their diagnostic plots.
+- Documented `examples/ngc6578_mcmc_orl_plasma_diagnostics.py table4.dat table8.dat --uncertainty-method chi2_profile` as the recommended table-based NGC 6578 benchmark against Danehkar (2021) Table 8.
+- Added a dedicated documentation subsection for RL uncertainty methods: `chi2_profile` for Storey--Sochi/Danehkar-style profile limits and `mc` as an optional line-flux sampling stress test.
+- Clarified that `chi2_profile` is the published ORL Te--Ne uncertainty method, while MC is not the method used for the published ORL diagnostics.
+
 ## v0.3.03 — 2025-11-16
 
 - Changed `examples/ngc6578_mcmc_orl_plasma_diagnostics.py` to use a chi-square profile uncertainty method by default instead of Monte Carlo.

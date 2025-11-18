@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.3.03}
+\date{v0.3.04}
 
 \begin{document}
 \maketitle
@@ -1398,17 +1398,17 @@ python examples/pb6_mcmc_he_i_temperature.py table4.dat table7.dat \
 
 Heavy-element ORL plasma diagnostics use dereddened recombination-line
 intensities and compare them with theoretical ORL intensities computed from
-effective recombination coefficients. The first implementation uses weighted
-least squares over a temperature grid and, when density-sensitive ORL
-coefficients are available, a density grid.
+effective recombination coefficients. C~II is treated as a temperature
+diagnostic at fixed density, while N~II and O~II can be fitted over
+\(T_e\)--\(N_e\) grids when density-sensitive coefficients are available.
 
-C~II is treated as a temperature diagnostic at fixed density in the current
-layer. N~II and O~II can be fitted over \(T_e\)--\(N_e\) grids. Keep the first grid modest (for example 40--50 temperatures by 30--40 densities) and refine around the minimum for final work. The fitted scale
-factor is the ORL ionic abundance because the model is
+The fitted scale factor is the ORL ionic abundance because the model is
 \[
 I(\lambda) = \left({X^{i+}\over H^+}\right) I({\rm H}\beta)
 {\epsilon(\lambda,T_e,N_e)\over \epsilon({\rm H}\beta,T_e,N_e)} .
 \]
+
+The low-level diagnostic API is:
 
 \begin{lstlisting}[language=Python]
 result = rc.calc_orl_plasma_diagnostic(
@@ -1425,8 +1425,10 @@ result = rc.calc_orl_plasma_diagnostic(
 print(result.temperature, result.density, result.abundance)
 \end{lstlisting}
 
-A temperature-only C~II fit can be run with the IC~1297 D21 C~II 6151.43 and 6461.95 dereddened intensities, adopting Ne([S~II]) = 2400~cm$^{-3}$. These correspond to the Danehkar (2021) table value \(T_e({
-m C~II}) = 7500\)~K with asymmetric uncertainties:
+A temperature-only C~II fit can be run with the IC~1297 D21 C~II 6151.43 and
+6461.95 dereddened intensities, adopting \(N_e([{\rm S~II}])=2400\)
+cm\(^{-3}\). These correspond to the Danehkar (2021) table value
+\(T_e({\rm C~II})=7500\)~K with asymmetric uncertainties:
 
 \begin{lstlisting}[language=Python]
 result = rc.calc_orl_temperature_diagnostic(
@@ -1439,34 +1441,66 @@ result = rc.calc_orl_temperature_diagnostic(
 
 The result object reports the best-fitting \(T_e\), \(N_e\), abundance,
 chi-square, reduced chi-square, profile confidence intervals, the fitted line
-set, and optionally the chi-square and abundance grids.
+set, and optionally the chi-square, abundance, and model-unit grids.
 
+\paragraph{Abundance/chi-square modes.}
 The ORL plasma diagnostic supports two abundance/chi-square modes:
 \begin{itemize}
 \item \texttt{abundance\_mode="iterative"} (default) follows the IDL-style workflow used by \texttt{run\_abund\_v3.pro}: start from an initial \(T_e\)/\(N_e\), compute line-by-line ionic abundances, compute a weighted mean abundance, hold that abundance fixed while scanning the \(T_e\)--\(N_e\) grid, choose the grid minimum, and iterate until \(T_e\)/\(N_e\) stop changing.
 \item \texttt{abundance\_mode="best\_fit"} solves the best abundance scale analytically at every \(T_e\)--\(N_e\) grid point, then minimizes the conventional weighted residuals. This is useful as a generic least-squares fit but does not reproduce the IDL abundance-loop prescription.
 \end{itemize}
- The O~II and N~II example blocks use the NGC~6578 line sets from Danehkar (2021) Tables~4 and~8 and are skipped gracefully if the selected lines are not available in the installed recombination-data tree.
 
+\paragraph{Uncertainty methods for RL diagnostics.}
+For heavy-element ORL \(T_e\)--\(N_e\) diagnostics, the recommended uncertainty
+method is \texttt{chi2\_profile}. This follows the Storey--Sochi/Danehkar
+prescription used in the published ORL diagnostics: form the least-squares
+surface, normalize it by its minimum, and take the lower and upper limits where
+the normalized surface reaches min+1:
+\[
+\chi^2_{\rm norm} = {\chi^2 \over \chi^2_{\rm min}}, \qquad
+\chi^2_{\rm norm} \le 1 + \Delta\chi^2 .
+\]
+The optional \texttt{mc} method samples the input line intensities and repeats
+the diagnostic calculation. This can be useful as a stress test, but it is not
+the published ORL \(T_e\)--\(N_e\) uncertainty method used for Danehkar (2021)
+or the IC~4997 follow-up paper.
+
+\paragraph{Examples.}
+The compact example
 \begin{lstlisting}[language=bash]
 python examples/orl_plasma_diagnostics.py
 \end{lstlisting}
+runs the IC~1297 C~II temperature diagnostic, the NGC~6578 C~II temperature
+diagnostic, and the NGC~6578 O~II and N~II \(T_e\)--\(N_e\) diagnostics using
+the Table~8 line sets. It also writes
+\texttt{orl\_diagnostic\_ic1297\_cii.png} and
+\texttt{orl\_diagnostic\_ngc6578\_cii\_oii\_nii.png}, with C~II
+one-dimensional and O~II/N~II two-dimensional chi-square diagnostic plots.
+Solid gray/white reference lines mark the published Danehkar (2021) Table~8
+values, while dashed lines mark the current \texttt{chianti-tools} minima.
 
-For a Monte Carlo benchmark against the published Danehkar (2021) table8
-NGC~6578 ORL plasma diagnostics, use:
-
+For the NGC~6578 table-based benchmark against the published Table~8 values,
+use:
 \begin{lstlisting}[language=bash]
 python examples/ngc6578_mcmc_orl_plasma_diagnostics.py table4.dat table8.dat \
     --uncertainty-method chi2_profile
 \end{lstlisting}
 
-This example selects the table8 line sets for C~II, O~II, and N~II, samples the
-table4 dereddened-intensity uncertainties, solves the ORL diagnostics with the
-default iterative abundance mode, and prints a direct comparison with the
-published table8 \(T_e\) and \(N_e\) values. The default uncertainty method follows the Storey--Sochi/Danehkar prescription: it uses the lower and upper limits where the least-squares surface normalized by its minimum reaches min+1. Monte Carlo sampling remains available with \texttt{--uncertainty-method mc}, but it is not the published ORL \(T_e\)--\(N_e\) uncertainty method. For speed, the optional MC mode precomputes the ORL emissivity grid once for each ion and reuses that grid for all samples.
+This example reads the CDS/VizieR \texttt{table4.dat} and \texttt{table8.dat},
+selects the published C~II, O~II, and N~II line sets for NGC~6578, solves the
+diagnostics with the default \texttt{abundance\_mode="iterative"}, and prints
+the nominal solution, the chi-square-profile confidence limits, the published
+Table~8 values, and the differences.
 
+The same script can still be run in optional Monte Carlo mode:
+\begin{lstlisting}[language=bash]
+python examples/ngc6578_mcmc_orl_plasma_diagnostics.py table4.dat table8.dat \
+    --uncertainty-method mc --nsample 200 --sample-distribution uniform --ci 90
+\end{lstlisting}
 
-The example writes \texttt{orl\_diagnostic\_ic1297\_cii.png} and \texttt{orl\_diagnostic\_ngc6578\_cii\_oii\_nii.png}, reproducing the style of the C~II one-dimensional and O~II/N~II two-dimensional ORL chi-square diagnostic plots. The published reference values are drawn as gray/white lines, while dashed lines mark minima from the current \texttt{chianti-tools} coefficient/fitting layer. Exact numerical agreement with the paper still depends on using the same recombination coefficients and fitting prescription. The example uses the default \texttt{abundance\_mode='iterative'}, which follows the \texttt{run\_abund\_v3.pro} abundance/chi-square loop.
+The MC mode precomputes the ORL emissivity grid once per ion and reuses it for
+all samples, so it is much faster than recomputing the emissivity grid for every
+sample.
 
 
 \section{Ionic and Elemental
