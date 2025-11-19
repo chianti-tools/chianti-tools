@@ -1413,6 +1413,59 @@ o2_orl = rc.calc_abund_rl("o_ii", 10000.0, 5000.0, 4613.68, line_flux=0.009)
 
 The implemented default scheme is `"classic"`, based on the classical Kingsburgh & Barlow (1994, MNRAS, 271, 257) optical PN set, plus the Liu et al. (2000, MNRAS, 312, 585) chlorine prescription.  Modern model-grid ICFs such as Delgado-Inglada et al. (2014) are intentionally not included in this classical module.
 
+Table: Classical ICF formulas implemented in `chianti_tools.icf`.
+
+| Element | Lines | Observed ions | Total abundance / ICF formula | Source |
+|---|---|---|---|---|
+| He | RL | He+, He++ | `He/H = He+ + He++` | classical sum |
+| C | ORL/CEL | C++ | `C/H = C++ × (O/O++)_CEL` | WL07 / D21 A1 |
+| C | ORL/CEL | C++, C3+ | `C/H = (C++ + C3+) × ((O+ + O++)/O++)_CEL` | WL07 / D21 A2 |
+| N | CEL | N+ | `N/H = N+ × (O/O+)_CEL` | KB94 / D21 A7 |
+| N | ORL | N++ | `N/H = N++ × (O/O++)_CEL` | WL07 / D21 A3 |
+| N | ORL | N++, N3+ | `N/H = (N++ + N3+) × [1 − (O+/O)_CEL]^-1` | WL07 / D21 A4 |
+| O | CEL | O+, O++ | `O/H = (O+ + O++) × (He/He+)^(2/3)` | KB94 / D21 A6 |
+| O | ORL | O++ | `O/H = O++_ORL × (He/He+)^(2/3) × [1 + (O+/O++)_CEL]` | Wesson+05 / WL07 / D21 A5 |
+| Ne | CEL/ORL | Ne++ | `Ne/H = Ne++ × (O/O++)` | KB94 / D21 A8 |
+| S | CEL | S+, S++ | `S/H = (S+ + S++) × [1 − (1 − O+/O)^3]^(-1/3)` | KB94 / D21 A9 |
+| S | CEL | S+ only | `S++ = S+ × [4.677 + (O++/O+)^0.433]`, then S ICF | KB94 / D21 A10 |
+| Ar | CEL | Ar++, Ar3+, Ar4+ | `Ar/H = (Ar++ + Ar3+ + Ar4+) × [1 − (N+/N)_CEL]^-1` | KB94 / D21 A11 |
+| Ar | CEL | Ar++ | `Ar/H = 1.87 × Ar++` | KB94 |
+| Cl | CEL | Cl++ | `Cl/H = Cl++ × (S/S++)_CEL` | Liu+00 / WL07 Table 13 |
+
+
+The table follows the style of Wang & Liu (2007, their Table 13) and the
+Danehkar (2021) Appendix A summary.  The CEL formulas are the classical
+Kingsburgh & Barlow (1994) prescriptions, with the chlorine companion
+prescription from Liu et al. (2000).  The explicit ORL C, N, and O helpers use
+the Wang & Liu (2007) / Danehkar (2021) formulas and require the CEL oxygen or
+helium ionization ratios that enter the correction.
+
+```python
+from chianti_tools import icf
+
+c_orl = icf.calc_c_orl_abundance(
+    c_plusplus=9.54e-5,
+    c_3plus=1.18e-4,
+    cel_ions={"O+": 1.0e-5, "O++": 3.0e-4},
+)
+
+n_orl = icf.calc_n_orl_abundance(
+    n_plusplus=6.77e-5,
+    n_3plus=1.28e-5,
+    cel_ions={"O+": 1.0e-5, "O++": 3.0e-4},
+)
+
+o_orl = icf.calc_o_orl_abundance(
+    o_plusplus=3.45e-4,
+    cel_ions={"O+": 1.0e-5, "O++": 3.0e-4},
+    he_plus=0.118,
+    he_plusplus=3.8e-5,
+)
+```
+
+The helper `icf.list_classical_icf_formulas()` returns the same formula metadata
+as dictionaries, so scripts can print or export the implemented ICF list.
+
 ```python
 import chianti_tools as ct
 from chianti_tools import icf
@@ -1449,7 +1502,7 @@ print(S_H.value, S_H.icf, S_H.note)
 :language: text
 ```
 
-The main classical formulas include the common optical oxygen correction `O/H = (O+ + O++) * (1 + He++/He+)^(2/3)`, `N/H = N+ * (O/O+)`, `Ne/H = Ne++ * (O/O++)`, the classical sulphur correction, argon branches, carbon branches, and `Cl/H = Cl++ * (S/S++)`.  The returned `ICFResult` records the selected formula and note so the applied branch is transparent.
+The returned `ICFResult` records the selected formula and note so the applied branch is transparent.
 
 ```python
 result = icf.calc_element_abundance("S", ions)

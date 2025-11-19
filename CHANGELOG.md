@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.05 — 2025-11-18
+
+- Added explicit ORL classical ICF helpers to `chianti_tools.icf`: `calc_c_orl_abundance`, `calc_n_orl_abundance`, and `calc_o_orl_abundance`.
+- Added `list_classical_icf_formulas()` metadata for the implemented classical CEL/RL ICF formulas.
+- Added support for `calc_element_abundance("C_ORL"|"N_ORL"|"O_ORL", ...)` aliases.
+- Added Markdown/Sphinx and LaTeX Table-style summaries of the classical ICF formulas under `Ionic and Elemental Abundances -> Classical ICFs`, following Wang & Liu (2007) Table 13 style and Danehkar (2021) Appendix A.
+- Added examples showing use of the explicit ORL C, N, and O ICF helpers with CEL oxygen/helium ionization ratios.
+- Added tests for the new ORL C/N/O ICF helpers and formula metadata.
+
 ## v0.3.04 — 2025-11-17
 
 - Expanded LaTeX, Sphinx, and Markdown documentation for the heavy-element ORL plasma-diagnostic examples.

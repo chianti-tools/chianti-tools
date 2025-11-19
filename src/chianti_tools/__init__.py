@@ -68,6 +68,10 @@ from .icf import (
     calc_ar_abundance,
     calc_cl_abundance,
     calc_c_abundance,
+    calc_c_orl_abundance,
+    calc_n_orl_abundance,
+    calc_o_orl_abundance,
+    list_classical_icf_formulas,
     calc_n_over_o,
     calc_ne_over_o,
     calc_c_over_o,
@@ -75,7 +79,7 @@ from .icf import (
 from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_jbk, redlaw_fm, redlaw_smc, redlaw_lmc, list_ext_laws, deredden_flux, deredden_relflux, h_i_balmer_emissivity, h_i_balmer_intrinsic_ratio, c_hbeta_from_balmer_multi, iterate_balmer_extinction_conditions, deredden_line_table, balmer_lines_from_table, IterativeExtinctionResult
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
-__version__ = "0.3.04"
+__version__ = "0.3.05"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with

@@ -98,7 +98,9 @@ def _norm_key(key: str) -> str:
         "he_p": "hep",
         "he_pp": "hepp",
         "heplus": "hep",
+        "he_plus": "hep",
         "heplusplus": "hepp",
+        "he_plusplus": "hepp",
         "hep": "hep",
         "hepp": "hepp",
         "o_i": "o0",
@@ -110,6 +112,7 @@ def _norm_key(key: str) -> str:
         "oppp": "oppp",
         "o_plus": "op",
         "o_plusplus": "opp",
+        "o_plus": "op",
         "o3p": "oppp",
         "n_ii": "np",
         "n_iii": "npp",
@@ -118,14 +121,17 @@ def _norm_key(key: str) -> str:
         "np": "np",
         "npp": "npp",
         "n3p": "n3p",
+        "n_3plus": "n3p",
         "n4p": "n4p",
         "n_plus": "np",
+        "n_plusplus": "npp",
         "nplus": "np",
         "ne_iii": "nepp",
         "ne_iv": "neppp",
         "ne_v": "ne4p",
         "nepp": "nepp",
         "ne_plusplus": "nepp",
+        "ne_plus": "nep",
         "neplusplus": "nepp",
         "s_ii": "sp",
         "s_iii": "spp",
@@ -687,6 +693,219 @@ def calc_c_abundance(
     return ICFResult("C", observed, 1.0, observed, "classic", "C/H = C+ + C++ + C3+", note, inputs=vals)
 
 
+
+def _merge_cel_ions(vals: dict[str, float], cel_ions: Mapping[str, Any] | None) -> dict[str, float]:
+    """Merge CEL ionic abundances into a normalized ion dictionary."""
+
+    out = dict(vals)
+    if cel_ions:
+        out.update(_normalize_ions(cel_ions))
+    return out
+
+
+def calc_c_orl_abundance(
+    c_plusplus: float | None = None,
+    c_3plus: float | None = None,
+    o_plus: float | None = None,
+    o_plusplus: float | None = None,
+    *,
+    ions: Mapping[str, Any] | None = None,
+    cel_ions: Mapping[str, Any] | None = None,
+    scheme: str = "classic",
+) -> ICFResult:
+    """Classical/Wang--Liu ORL carbon abundance.
+
+    Implements the ORL carbon ICFs summarized by Wang & Liu (2007) and used in
+    Danehkar (2021) Appendix A.  If only C++ is measured,
+
+    ``C/H(ORL) = (C++/H+) * (O/O++)_CEL``.
+
+    If C++ and C3+ are measured,
+
+    ``C/H(ORL) = (C++/H+ + C3+/H+) * ((O+ + O++)/O++)_CEL``.
+
+    Parameters
+    ----------
+    cel_ions:
+        Optional separate CEL ionic abundances used for the oxygen ionization
+        correction.  If omitted, the oxygen ions in ``ions`` are used.
+    """
+
+    _scheme_name(scheme)
+    vals = _normalize_ions(ions, c_plusplus=c_plusplus, c_3plus=c_3plus, o_plus=o_plus, o_plusplus=o_plusplus)
+    vals = _merge_cel_ions(vals, cel_ions)
+    cpp = _need(vals, "cpp", "C++")
+    cppp = vals.get("cppp", 0.0)
+    op = vals.get("op", 0.0)
+    opp = _need(vals, "opp", "O++ (CEL)")
+    if cppp > 0.0:
+        observed = cpp + cppp
+        icf = _safe_div(op + opp, opp, "ICF(C ORL)")
+        formula = "C/H(ORL) = (C++ + C3+) * ((O+ + O++)/O++)_CEL"
+        note = "Applied Wang & Liu (2007) / Danehkar (2021) Appendix A Eq. (A2) for ORL C++ + C3+."
+    else:
+        observed = cpp
+        o_total = vals.get("o_total_cel", 0.0)
+        if o_total <= 0.0:
+            # Use the classical CEL oxygen total if helium is supplied, otherwise
+            # the observed O+ + O++ sum.  This keeps the helper usable for the
+            # Wang & Liu (2007) table form where only O+ and O++ are tabulated.
+            try:
+                o_total = calc_o_abundance(ions=vals, scheme=scheme).value
+            except Exception:
+                o_total = op + opp
+        icf = _safe_div(o_total, opp, "ICF(C ORL)")
+        formula = "C/H(ORL) = C++ * (O/O++)_CEL"
+        note = "Applied Wang & Liu (2007) / Danehkar (2021) Appendix A Eq. (A1) for ORL C++ only."
+    return ICFResult("C", observed * icf, icf, observed, "classic", formula, note=note, inputs=vals)
+
+
+def calc_n_orl_abundance(
+    n_plusplus: float | None = None,
+    n_3plus: float | None = None,
+    n_plus: float | None = None,
+    o_plus: float | None = None,
+    o_plusplus: float | None = None,
+    *,
+    ions: Mapping[str, Any] | None = None,
+    cel_ions: Mapping[str, Any] | None = None,
+    scheme: str = "classic",
+) -> ICFResult:
+    """Classical/Wang--Liu ORL nitrogen abundance.
+
+    If only N++ is measured, the helper uses
+
+    ``N/H(ORL) = (N++/H+) * (O/O++)_CEL``.
+
+    If N++ and N3+ are measured, it uses the Wang & Liu (2007) / Danehkar
+    (2021) correction for unobserved N+,
+
+    ``N/H(ORL) = (N++ + N3+) * [1 - (O+/O)_CEL]^-1``.
+
+    When a CEL N+ abundance is supplied, the equivalent Table 13 form
+    ``(1 + N+/N++_CEL) * (N++ + N3+)`` is used for the ICF.
+    """
+
+    _scheme_name(scheme)
+    vals = _normalize_ions(ions, n_plusplus=n_plusplus, n_3plus=n_3plus, n_plus=n_plus, o_plus=o_plus, o_plusplus=o_plusplus)
+    vals = _merge_cel_ions(vals, cel_ions)
+    npp = _need(vals, "npp", "N++")
+    n3p = vals.get("n3p", 0.0)
+    op = vals.get("op", 0.0)
+    opp = _need(vals, "opp", "O++ (CEL)")
+
+    if n3p > 0.0:
+        observed = npp + n3p
+        if vals.get("np", 0.0) > 0.0:
+            icf = 1.0 + _safe_div(vals["np"], npp, "N+/N++")
+            formula = "N/H(ORL) = (N++ + N3+) * (1 + (N+/N++)_CEL)"
+            note = "Applied Wang & Liu (2007) Table 13 f2 = (N+/N++)_CEL form for ORL N++ + N3+."
+        else:
+            o_total = vals.get("o_total_cel", 0.0)
+            if o_total <= 0.0:
+                try:
+                    o_total = calc_o_abundance(ions=vals, scheme=scheme).value
+                except Exception:
+                    o_total = op + opp
+            frac = _safe_div(op, o_total, "O+/O")
+            icf = _safe_div(1.0, 1.0 - frac, "ICF(N ORL)")
+            formula = "N/H(ORL) = (N++ + N3+) * [1 - (O+/O)_CEL]^-1"
+            note = "Applied Wang & Liu (2007) / Danehkar (2021) Appendix A Eq. (A4) for ORL N++ + N3+."
+    else:
+        observed = npp
+        o_total = vals.get("o_total_cel", 0.0)
+        if o_total <= 0.0:
+            try:
+                o_total = calc_o_abundance(ions=vals, scheme=scheme).value
+            except Exception:
+                o_total = op + opp
+        icf = _safe_div(o_total, opp, "ICF(N ORL)")
+        formula = "N/H(ORL) = N++ * (O/O++)_CEL"
+        note = "Applied Wang & Liu (2007) / Danehkar (2021) Appendix A Eq. (A3) for ORL N++ only."
+    return ICFResult("N", observed * icf, icf, observed, "classic", formula, note=note, inputs=vals)
+
+
+def calc_o_orl_abundance(
+    o_plusplus: float | None = None,
+    o_plus_cel: float | None = None,
+    o_plusplus_cel: float | None = None,
+    he_plus: float | None = None,
+    he_plusplus: float | None = None,
+    *,
+    ions: Mapping[str, Any] | None = None,
+    cel_ions: Mapping[str, Any] | None = None,
+    scheme: str = "classic",
+) -> ICFResult:
+    """Classical/Wesson--Wang--Liu ORL oxygen abundance.
+
+    Implements the ORL oxygen formula used by Wesson et al. (2005),
+    Wang & Liu (2007), and Danehkar (2021) Appendix A:
+
+    ``O/H(ORL) = (O++/H+)_ORL * (He/He+)^(2/3) * [1 + (O+/O++)_CEL]``.
+    """
+
+    _scheme_name(scheme)
+    vals = _normalize_ions(
+        ions,
+        o_plusplus=o_plusplus,
+        o_plus_cel=o_plus_cel,
+        o_plusplus_cel=o_plusplus_cel,
+        he_plus=he_plus,
+        he_plusplus=he_plusplus,
+    )
+    # Explicit *_cel keyword names are not normalized by _norm_key; add them.
+    if o_plus_cel is not None:
+        vals["op_cel"] = _finite_float(o_plus_cel, "o_plus_cel")
+    if o_plusplus_cel is not None:
+        vals["opp_cel"] = _finite_float(o_plusplus_cel, "o_plusplus_cel")
+    if cel_ions:
+        cvals = _normalize_ions(cel_ions)
+        if "op" in cvals:
+            vals["op_cel"] = cvals["op"]
+        if "opp" in cvals:
+            vals["opp_cel"] = cvals["opp"]
+        vals.update({k: v for k, v in cvals.items() if k not in {"op", "opp"}})
+
+    opp_orl = _need(vals, "opp", "O++ (ORL)")
+    op_cel = vals.get("op_cel", vals.get("op", 0.0))
+    opp_cel = vals.get("opp_cel", vals.get("opp", 0.0))
+    if opp_cel <= 0.0:
+        raise KeyError("Missing required CEL O++ abundance for O+/O++ correction.")
+    hep = vals.get("hep", 0.0)
+    hepp = vals.get("hepp", 0.0)
+    he_factor = 1.0
+    if hepp > 0.0:
+        if hep <= 0.0:
+            raise KeyError("He+ is required when He++ is supplied for the ORL O ICF.")
+        he_factor = ((hep + hepp) / hep) ** (2.0 / 3.0)
+    ion_factor = 1.0 + _safe_div(op_cel, opp_cel, "O+/O++ (CEL)")
+    icf = he_factor * ion_factor
+    formula = "O/H(ORL) = O++(ORL) * (He/He+)^(2/3) * [1 + (O+/O++)_CEL]"
+    note = "Applied Wesson et al. (2005) / Wang & Liu (2007) / Danehkar (2021) Appendix A Eq. (A5)."
+    return ICFResult("O", opp_orl * icf, icf, opp_orl, "classic", formula, note=note, inputs=vals)
+
+
+def list_classical_icf_formulas() -> list[dict[str, str]]:
+    """Return metadata for the documented classical CEL/RL ICF formulas."""
+
+    return [
+        {"element": "He", "lines": "RLs", "ions": "He+, He++", "formula": "He/H = He+ + He++", "source": "KB94 / Danehkar 2021 App. A"},
+        {"element": "C", "lines": "ORLs/CELs", "ions": "C++", "formula": "C/H = C++ * (O/O++)_CEL", "source": "WL07; Danehkar 2021 A1; Wang & Liu 2007 Table 13"},
+        {"element": "C", "lines": "ORLs/CELs", "ions": "C++, C3+", "formula": "C/H = (C++ + C3+) * ((O+ + O++)/O++)_CEL", "source": "WL07; Danehkar 2021 A2; Wang & Liu 2007 Table 13"},
+        {"element": "N", "lines": "CELs", "ions": "N+", "formula": "N/H = N+ * (O/O+)_CEL", "source": "KB94; Danehkar 2021 A7; Wang & Liu 2007 Table 13"},
+        {"element": "N", "lines": "ORLs", "ions": "N++", "formula": "N/H = N++ * (O/O++)_CEL", "source": "WL07; Danehkar 2021 A3; Wang & Liu 2007 Table 13"},
+        {"element": "N", "lines": "ORLs", "ions": "N++, N3+", "formula": "N/H = (N++ + N3+) * [1 - (O+/O)_CEL]^-1", "source": "WL07; Danehkar 2021 A4; Wang & Liu 2007 Table 13"},
+        {"element": "O", "lines": "CELs", "ions": "O+, O++", "formula": "O/H = (O+ + O++) * (He/He+)^(2/3)", "source": "KB94; Danehkar 2021 A6; Wang & Liu 2007 Table 13"},
+        {"element": "O", "lines": "ORLs", "ions": "O++", "formula": "O/H = O++(ORL) * (He/He+)^(2/3) * [1 + (O+/O++)_CEL]", "source": "Wesson 2005; WL07; Danehkar 2021 A5"},
+        {"element": "Ne", "lines": "CELs/ORLs", "ions": "Ne++", "formula": "Ne/H = Ne++ * (O/O++)", "source": "KB94 / Danehkar 2021 A8 / Wang & Liu 2007 Table 13"},
+        {"element": "S", "lines": "CELs", "ions": "S+, S++", "formula": "S/H = (S+ + S++) * [1 - (1 - O+/O)^3]^(-1/3)", "source": "KB94 / Danehkar 2021 A9"},
+        {"element": "S", "lines": "CELs", "ions": "S+ only", "formula": "Infer S++ = S+ * [4.677 + (O++/O+)^0.433], then apply S ICF", "source": "KB94 / Danehkar 2021 A10"},
+        {"element": "Ar", "lines": "CELs", "ions": "Ar++, Ar3+, Ar4+", "formula": "Ar/H = (Ar++ + Ar3+ + Ar4+) * [1 - (N+/N)_CEL]^-1", "source": "KB94 / Danehkar 2021 A11 / Wang & Liu 2007 Table 13"},
+        {"element": "Ar", "lines": "CELs", "ions": "Ar++", "formula": "Ar/H = 1.87 * Ar++", "source": "KB94"},
+        {"element": "Cl", "lines": "CELs", "ions": "Cl++", "formula": "Cl/H = Cl++ * (S/S++)_CEL", "source": "Liu et al. 2000; Wang & Liu 2007 Table 13"},
+    ]
+
+
 def calc_element_abundance(
     element: str,
     ions: Mapping[str, Any],
@@ -700,7 +919,7 @@ def calc_element_abundance(
     ----------
     element:
         Element symbol or ratio name.  Supported symbols are ``He``, ``O``,
-        ``N``, ``Ne``, ``S``, ``Ar``, ``Cl``, and ``C``.  Supported ratios are
+        ``N``, ``Ne``, ``S``, ``Ar``, ``Cl``, ``C``, and explicit ``C_ORL``/``N_ORL``/``O_ORL`` helpers.  Supported ratios are
         ``N/O``, ``Ne/O``, and ``C/O``.
     ions:
         Mapping of ionic abundances relative to H+.  Keys may use spectroscopic
@@ -733,6 +952,12 @@ def calc_element_abundance(
         return calc_cl_abundance(ions=vals, scheme=scheme)
     if name in {"c", "carbon"}:
         return calc_c_abundance(ions=vals, scheme=scheme)
+    if name in {"c_orl", "corl", "c/horl", "carbon_orl"}:
+        return calc_c_orl_abundance(ions=vals, scheme=scheme)
+    if name in {"n_orl", "norl", "n/horl", "nitrogen_orl"}:
+        return calc_n_orl_abundance(ions=vals, scheme=scheme)
+    if name in {"o_orl", "oorl", "o/horl", "oxygen_orl"}:
+        return calc_o_orl_abundance(ions=vals, scheme=scheme)
     if name in {"n/o", "no"}:
         return calc_n_over_o(ions=vals)
     if name in {"ne/o", "neo"}:

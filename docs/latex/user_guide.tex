@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.3.04}
+\date{v0.3.05}
 
 \begin{document}
 \maketitle
@@ -1642,6 +1642,66 @@ optical PN set, plus the Liu et al.~(2000, MNRAS, 312, 585) chlorine
 prescription. Modern model-grid ICFs such as Delgado-Inglada et
 al.~(2014) are intentionally not included in this classical module.
 
+
+\begin{table}[htbp]
+\centering
+\caption{Classical ionization correction factor formulas implemented in \texttt{chianti\_tools.icf}.}
+\label{tab:classical-icfs}
+\small
+\begin{tabular}{lllll}
+\hline
+Element & Lines & Observed ions & Total abundance / ICF formula & Source\\
+\hline
+He & RL & He$^+$, He$^{2+}$ & $\mathrm{He/H}=\mathrm{He}^+ + \mathrm{He}^{2+}$ & classical\\ 
+C & ORL/CEL & C$^{2+}$ & $\mathrm{C/H}=\mathrm{C}^{2+}(\mathrm{O/O}^{2+})_{\rm CEL}$ & WL07/D21\\ 
+C & ORL/CEL & C$^{2+}$, C$^{3+}$ & $\mathrm{C/H}=(\mathrm{C}^{2+}+\mathrm{C}^{3+})[(\mathrm{O}^+ + \mathrm{O}^{2+})/\mathrm{O}^{2+}]_{\rm CEL}$ & WL07/D21\\ 
+N & CEL & N$^+$ & $\mathrm{N/H}=\mathrm{N}^+(\mathrm{O/O}^+)_{\rm CEL}$ & KB94/D21\\ 
+N & ORL & N$^{2+}$ & $\mathrm{N/H}=\mathrm{N}^{2+}(\mathrm{O/O}^{2+})_{\rm CEL}$ & WL07/D21\\ 
+N & ORL & N$^{2+}$, N$^{3+}$ & $\mathrm{N/H}=(\mathrm{N}^{2+}+\mathrm{N}^{3+})[1-(\mathrm{O}^+/\mathrm{O})_{\rm CEL}]^{-1}$ & WL07/D21\\ 
+O & CEL & O$^+$, O$^{2+}$ & $\mathrm{O/H}=(\mathrm{O}^+ + \mathrm{O}^{2+})(\mathrm{He/He}^+)^{2/3}$ & KB94/D21\\ 
+O & ORL & O$^{2+}$ & $\mathrm{O/H}=\mathrm{O}^{2+}_{\rm ORL}(\mathrm{He/He}^+)^{2/3}[1+(\mathrm{O}^+/\mathrm{O}^{2+})_{\rm CEL}]$ & W05/WL07/D21\\ 
+Ne & CEL/ORL & Ne$^{2+}$ & $\mathrm{Ne/H}=\mathrm{Ne}^{2+}(\mathrm{O/O}^{2+})$ & KB94/D21\\ 
+S & CEL & S$^+$, S$^{2+}$ & $\mathrm{S/H}=(\mathrm{S}^+ + \mathrm{S}^{2+})[1-(1-\mathrm{O}^+/\mathrm{O})^3]^{-1/3}$ & KB94/D21\\ 
+Ar & CEL & Ar$^{2+}$, Ar$^{3+}$, Ar$^{4+}$ & $\mathrm{Ar/H}=(\mathrm{Ar}^{2+}+\mathrm{Ar}^{3+}+\mathrm{Ar}^{4+})[1-(\mathrm{N}^+/\mathrm{N})]^{-1}$ & KB94/D21\\ 
+Cl & CEL & Cl$^{2+}$ & $\mathrm{Cl/H}=\mathrm{Cl}^{2+}(\mathrm{S/S}^{2+})_{\rm CEL}$ & L00/WL07\\ 
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:classical-icfs} follows the style of Wang \& Liu (2007, their
+Table~13) and the Danehkar (2021) Appendix~A summary. The CEL formulas are the
+classical Kingsburgh \& Barlow (1994) prescriptions, with the chlorine companion
+prescription from Liu et al.~(2000). The explicit ORL C, N, and O helpers use
+the Wang \& Liu (2007) / Danehkar (2021) formulas and require the CEL oxygen or
+helium ionization ratios that enter the correction.
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import icf
+
+c_orl = icf.calc_c_orl_abundance(
+    c_plusplus=9.54e-5,
+    c_3plus=1.18e-4,
+    cel_ions={"O+": 1.0e-5, "O++": 3.0e-4},
+)
+
+n_orl = icf.calc_n_orl_abundance(
+    n_plusplus=6.77e-5,
+    n_3plus=1.28e-5,
+    cel_ions={"O+": 1.0e-5, "O++": 3.0e-4},
+)
+
+o_orl = icf.calc_o_orl_abundance(
+    o_plusplus=3.45e-4,
+    cel_ions={"O+": 1.0e-5, "O++": 3.0e-4},
+    he_plus=0.118,
+    he_plusplus=3.8e-5,
+)
+\end{lstlisting}
+
+The helper \texttt{icf.list\_classical\_icf\_formulas()} returns the same
+formula metadata as dictionaries, so scripts can print or export the
+implemented ICF list.
+
 % chianti-tools-doc-output: icf_classic_abundance_examples.txt
 \begin{lstlisting}[language=Python]
 import chianti_tools as ct
@@ -1677,13 +1737,7 @@ print(S_H.value, S_H.icf, S_H.note)
 
 \lstinputlisting[style=ctterminal]{../generated/icf_classic_abundance_examples.txt}
 
-The main classical formulas include the common optical oxygen correction
-\texttt{O/H = (O+ + O++) * (1 + He++/He+)\^(2/3)},
-\texttt{N/H = N+ * (O/O+)},
-\texttt{Ne/H = Ne++ * (O/O++)}, the classical sulphur
-correction, argon branches, carbon branches, and
-\texttt{Cl/H = Cl++ * (S/S++)}. The returned
-\texttt{ICFResult} records the selected formula and
+The returned \texttt{ICFResult} records the selected formula and
 note so the applied branch is transparent.
 
 % chianti-tools-doc-output: icf_result_details.txt
