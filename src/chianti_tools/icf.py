@@ -220,6 +220,28 @@ def list_icf_schemes() -> list[str]:
     return ["classic"]
 
 
+
+def calc_ec(*args: Any, **kwargs: Any):
+    """Forward to :func:`chianti_tools.diagnostics.calc_ec`.
+
+    The function is defined here as a lightweight convenience wrapper so future
+    ICF workflows can access the excitation-class diagnostic without duplicating
+    the implementation in :mod:`chianti_tools.diagnostics`.
+    """
+
+    from .diagnostics import calc_ec as _calc_ec
+
+    return _calc_ec(*args, **kwargs)
+
+
+def calc_teff(*args: Any, **kwargs: Any):
+    """Forward to :func:`chianti_tools.diagnostics.calc_teff`."""
+
+    from .diagnostics import calc_teff as _calc_teff
+
+    return _calc_teff(*args, **kwargs)
+
+
 def calc_adf(orl_abundance: float, cel_abundance: float) -> float:
     """Return the abundance discrepancy factor, ``ORL / CEL``."""
 

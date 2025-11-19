@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v0.3.06 — 2025-11-19
+
+- Added `diagnostics.calc_ec(...)` for planetary-nebula excitation class estimates.
+- Added `diagnostics.calc_teff(...)` for central-star effective temperature estimates from excitation class.
+- Implemented the Dopita--Meatheringham DM90/DM91 excitation-class branches as the default method: low-excitation `[O III] 5007/Hbeta` and medium/high-excitation `He II 4686/Hbeta + 0.78`.
+- Implemented the Reid--Parker RP10 Ex-rho method using the combined `[O III] 4959+5007/Hbeta` term with `He II 4686/Hbeta`.
+- Added support for estimating `[O III] 5007 = 2.98 * [O III] 4959`, recovering the IC 4997-style `EC = 1.485 * I(4959)/I(Hbeta)` form when 5007 is saturated or missing.
+- Added lightweight `icf.calc_ec(...)` and `icf.calc_teff(...)` wrappers for future ICF workflows.
+- Exported `calc_ec` and `calc_teff` at the top-level `chianti_tools` namespace.
+- Added Markdown/Sphinx and LaTeX documentation for EC and Teff diagnostics.
+- Added tests for DM90/DM91, RP10, 4959 fallback, Teff conversion, top-level exports, and ICF wrappers.
+
 ## v0.3.05 — 2025-11-18
 
 - Added explicit ORL classical ICF helpers to `chianti_tools.icf`: `calc_c_orl_abundance`, `calc_n_orl_abundance`, and `calc_o_orl_abundance`.

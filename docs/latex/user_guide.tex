@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.3.05}
+\date{v0.3.06}
 
 \begin{document}
 \maketitle
@@ -733,6 +733,62 @@ ne = ct.calc_density(
     temperature=10000.0,
 )
 \end{lstlisting}
+
+
+\subsection{Excitation class and central-star effective temperature}\label{excitation-class-and-central-star-effective-temperature}
+
+\texttt{diagnostics.calc\_ec(...)} estimates the planetary-nebula excitation
+class from dereddened optical line ratios. \texttt{diagnostics.calc\_teff(...)}
+then converts the excitation class to an approximate central-star effective
+temperature.
+
+The default method is the Dopita--Meatheringham scale:
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import diagnostics
+
+ec = diagnostics.calc_ec(
+    hbeta=100.0,
+    oiii_5007=600.0,
+    heii_4686=None,
+    method="DM90",
+)
+teff = diagnostics.calc_teff(ec=ec)
+print(ec, teff)
+\end{lstlisting}
+
+For the low-excitation branch, both supported methods use
+\[
+{\rm EC}=0.45\,{I([\mathrm{O~III}]\,5007)\over I({\rm H}\beta)} .
+\]
+If [O~III] 5007 is saturated or unavailable, the function can estimate it from
+[O~III] 4959 using \(I(5007)=2.98\,I(4959)\), so the IC~4997-style form
+\({\rm EC}=1.485\,I(4959)/I({\rm H}\beta)\) is recovered.
+
+For medium/high excitation, \texttt{method="DM90"} or \texttt{"DM91"} uses the
+Dopita--Meatheringham Ex* form:
+\[
+{\rm EC}=5.54\left[{I({\rm He~II}\,4686)\over I({\rm H}\beta)}+0.78\right].
+\]
+\texttt{method="RP10"} uses the Reid--Parker Ex-rho form:
+\[
+{\rm EC}=5.54\left[{I({\rm He~II}\,4686)\over I({\rm H}\beta)}
++\log_{10}{I([\mathrm{O~III}]\,4959)+I([\mathrm{O~III}]\,5007)\over I({\rm H}\beta)}\right].
+\]
+The central-star temperature conversion is
+\[
+\log_{10}(T_{\rm eff}/{\rm K}) =
+4.439 + 0.1174\,{\rm EC} - 0.00172\,{\rm EC}^2 .
+\]
+
+\texttt{calc\_ec(..., return\_info=True)} and
+\texttt{calc\_teff(..., return\_info=True)} return
+\texttt{DiagnosticResult} objects with the selected branch and formula in
+\texttt{result.info}. These helpers are part of
+\texttt{chianti\_tools.diagnostics}, but lightweight wrappers are also
+available in \texttt{chianti\_tools.icf} so future ICF workflows can call the
+same implementation without duplicating the EC calculation.
+
 
 \subsection{Temperature
 diagnostics}\label{temperature-diagnostics}

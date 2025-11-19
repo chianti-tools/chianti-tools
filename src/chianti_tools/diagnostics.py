@@ -129,6 +129,189 @@ def _line_flux_ratio_from_fluxes(wave_ratio: str, line_fluxes: dict[str, Any]) -
     return float(num / den)
 
 
+
+def _positive_flux(value: float | None, name: str, *, required: bool = True) -> float:
+    """Return a finite non-negative flux, or zero for omitted optional lines."""
+
+    if value is None:
+        if required:
+            raise KeyError(f"Missing required flux {name!r}.")
+        return 0.0
+    val = float(value)
+    if not np.isfinite(val):
+        raise ValueError(f"{name} must be finite.")
+    if val < 0.0:
+        raise ValueError(f"{name} must be non-negative.")
+    return val
+
+
+def _method_name_ec(method: str) -> str:
+    text = str(method).strip().lower().replace("_", "").replace("-", "")
+    if text in {"dm90", "dm91", "dopita", "dopitameatheringham", "dopita1990", "dopita1991"}:
+        return "DM90"
+    if text in {"rp10", "reidparker", "reidparker2010", "exrho", "rho"}:
+        return "RP10"
+    raise ValueError("method must be 'DM90'/'DM91' or 'RP10'.")
+
+
+def calc_ec(
+    hbeta: float | None = None,
+    oiii_5007: float | None = None,
+    heii_4686: float | None = None,
+    *,
+    oiii_4959: float | None = None,
+    oiii_sum: float | None = None,
+    method: str = "DM90",
+    return_info: bool = False,
+) -> float | DiagnosticResult:
+    """Return the planetary-nebula excitation class (EC).
+
+    Parameters
+    ----------
+    hbeta:
+        Dereddened H beta flux or intensity.
+    oiii_5007:
+        Dereddened [O III] 5007 flux or intensity.  For the DM90/DM91 low-EC
+        branch, this is the line used directly.  If 5007 is unavailable but
+        4959 is supplied, the function estimates 5007 = 2.98 * 4959.
+    heii_4686:
+        Optional dereddened He II 4686 flux or intensity.
+    oiii_4959:
+        Optional dereddened [O III] 4959 flux or intensity.  This is used to
+        form the RP10 high-excitation [O III] (4959+5007)/H beta term and can
+        also be used to estimate 5007 when the latter is saturated or missing.
+    oiii_sum:
+        Optional explicit [O III] 4959+5007 flux.  If omitted, it is formed from
+        the supplied 4959 and 5007 fluxes.
+    method:
+        ``"DM90"`` / ``"DM91"`` for the Dopita--Meatheringham Ex* scale
+        (default), or ``"RP10"`` for the Reid--Parker Ex-rho scale.
+
+    Notes
+    -----
+    The DM90/DM91 implementation uses
+
+    ``EC = 0.45 * I(5007) / I(Hbeta)`` for the low-excitation branch, and
+
+    ``EC = 5.54 * [I(4686)/I(Hbeta) + 0.78]`` for the high-excitation branch.
+
+    The RP10 implementation keeps the same low-excitation branch, but uses
+
+    ``EC = 5.54 * [I(4686)/I(Hbeta) + log10((I(4959)+I(5007))/I(Hbeta))]``
+
+    for medium/high excitation.  The high branch is used when He II 4686 is
+    supplied and the candidate high-branch EC is at least 5; otherwise the low
+    [O III]/H beta branch is returned.
+    """
+
+    m = _method_name_ec(method)
+    hb = _positive_flux(hbeta, "Hbeta")
+    if hb <= 0.0:
+        raise ZeroDivisionError("Hbeta flux must be positive.")
+
+    f5007 = _positive_flux(oiii_5007, "[O III] 5007", required=False)
+    f4959 = _positive_flux(oiii_4959, "[O III] 4959", required=False)
+    if f5007 <= 0.0 and f4959 > 0.0:
+        f5007 = 2.98 * f4959
+        f5007_note = "Estimated [O III] 5007 = 2.98 * [O III] 4959."
+    else:
+        f5007_note = ""
+    if f5007 <= 0.0:
+        raise KeyError("Missing [O III] 5007 flux; supply oiii_5007 or oiii_4959.")
+
+    low_ec = 0.45 * f5007 / hb
+    heii = _positive_flux(heii_4686, "He II 4686", required=False)
+    branch = "low"
+    ec = low_ec
+    high_ec = np.nan
+
+    if heii > 0.0:
+        if m == "DM90":
+            high_ec = 5.54 * (heii / hb + 0.78)
+        else:
+            if oiii_sum is not None:
+                osum = _positive_flux(oiii_sum, "[O III] 4959+5007")
+            else:
+                osum = f5007 + (f4959 if f4959 > 0.0 else f5007 / 2.98)
+            if osum <= 0.0:
+                raise ZeroDivisionError("[O III] 4959+5007 flux must be positive for RP10 high branch.")
+            high_ec = 5.54 * (heii / hb + np.log10(osum / hb))
+        if np.isfinite(high_ec) and high_ec >= 5.0:
+            ec = float(high_ec)
+            branch = "high"
+
+    info = {
+        "method": m,
+        "branch": branch,
+        "ec_low": float(low_ec),
+        "ec_high": float(high_ec) if np.isfinite(high_ec) else None,
+        "formula": (
+            "EC = 0.45 I(5007)/I(Hbeta)" if branch == "low" else
+            ("EC = 5.54 [I(4686)/I(Hbeta) + 0.78]" if m == "DM90" else
+             "EC = 5.54 [I(4686)/I(Hbeta) + log10((I(4959)+I(5007))/I(Hbeta))]")
+        ),
+        "note": f5007_note,
+    }
+    if return_info:
+        return DiagnosticResult(float(ec), unit="excitation class", info=info)
+    return float(ec)
+
+
+def calc_teff(
+    ec: float | None = None,
+    hbeta: float | None = None,
+    oiii_5007: float | None = None,
+    heii_4686: float | None = None,
+    *,
+    oiii_4959: float | None = None,
+    oiii_sum: float | None = None,
+    method: str = "DM90",
+    return_info: bool = False,
+) -> float | DiagnosticResult:
+    """Estimate central-star effective temperature from excitation class.
+
+    If ``ec`` is not supplied, it is first computed with :func:`calc_ec` using
+    the same method and line fluxes.  The EC--temperature conversion is
+
+    ``log10(Teff/K) = 4.439 + 0.1174 EC - 0.00172 EC^2``.
+
+    This empirical conversion is based on the Dopita et al. / Dopita &
+    Meatheringham excitation-class temperature scale and is also the conversion
+    used by Reid & Parker for the Ex-rho excitation class.
+    """
+
+    if ec is None:
+        ec_result = calc_ec(
+            hbeta=hbeta,
+            oiii_5007=oiii_5007,
+            heii_4686=heii_4686,
+            oiii_4959=oiii_4959,
+            oiii_sum=oiii_sum,
+            method=method,
+            return_info=True,
+        )
+        ec_value = float(ec_result.value)
+        ec_info = ec_result.info or {}
+    else:
+        ec_value = float(ec)
+        if not np.isfinite(ec_value):
+            raise ValueError("ec must be finite.")
+        ec_info = {"method": _method_name_ec(method), "branch": "input", "formula": "user-supplied EC"}
+
+    log_teff = 4.439 + 0.1174 * ec_value - 0.00172 * ec_value * ec_value
+    teff = float(10.0 ** log_teff)
+    info = {
+        "method": _method_name_ec(method),
+        "ec": ec_value,
+        "log_teff": float(log_teff),
+        "formula": "log10(Teff/K) = 4.439 + 0.1174 EC - 0.00172 EC^2",
+        "ec_info": ec_info,
+    }
+    if return_info:
+        return DiagnosticResult(teff, unit="K", info=info)
+    return teff
+
+
 def recombination_auroral_contribution(
     ion: str,
     temperature: float,

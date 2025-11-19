@@ -523,7 +523,66 @@ Recommended solver choices are:
 - for Monte Carlo uncertainty propagation, `diag_solver="cpp_fast"` is recommended;
 - the Fortran90 backend is retained as an independent compiled validation backend.
 
-### 3.8 Temperature diagnostics
+
+### 3.8 Excitation class and central-star effective temperature
+
+`diagnostics.calc_ec(...)` estimates the planetary-nebula excitation class from
+dereddened optical line ratios.  `diagnostics.calc_teff(...)` then converts the
+excitation class to an approximate central-star effective temperature.
+
+The default method is the Dopita--Meatheringham scale:
+
+```python
+from chianti_tools import diagnostics
+
+ec = diagnostics.calc_ec(
+    hbeta=100.0,
+    oiii_5007=600.0,
+    heii_4686=None,
+    method="DM90",
+)
+teff = diagnostics.calc_teff(ec=ec)
+print(ec, teff)
+```
+
+For the low-excitation branch, both supported methods use:
+
+```text
+EC = 0.45 * I([O III] 5007) / I(Hbeta)
+```
+
+If [O III] 5007 is saturated or unavailable, the function can estimate it from
+[O III] 4959 using `I(5007) = 2.98 I(4959)`, so the IC 4997-style form
+`EC = 1.485 I(4959)/I(Hbeta)` is recovered.
+
+For medium/high excitation, `method="DM90"` or `"DM91"` uses the
+Dopita--Meatheringham Ex* form:
+
+```text
+EC = 5.54 * [I(He II 4686)/I(Hbeta) + 0.78]
+```
+
+`method="RP10"` uses the Reid--Parker Ex-rho form:
+
+```text
+EC = 5.54 * [I(He II 4686)/I(Hbeta)
+             + log10((I([O III] 4959)+I([O III] 5007))/I(Hbeta))]
+```
+
+The central-star temperature conversion is:
+
+```text
+log10(Teff/K) = 4.439 + 0.1174 EC - 0.00172 EC^2
+```
+
+`calc_ec(..., return_info=True)` and `calc_teff(..., return_info=True)` return
+`DiagnosticResult` objects with the selected branch and formula in `result.info`.
+
+These helpers are part of `chianti_tools.diagnostics`, but lightweight wrappers
+are also available in `chianti_tools.icf` so future ICF workflows can call the
+same implementation without duplicating the EC calculation.
+
+### 3.9 Temperature diagnostics
 
 Temperature diagnostics solve for `Te` at a fixed density by matching an observed
 line ratio. The most compact form is the wavelength-ratio syntax. For example,
@@ -637,7 +696,7 @@ python examples/auroral_recombination_temperature_corrections.py
 ```
 
 
-### 3.9 Density diagnostics
+### 3.10 Density diagnostics
 
 Density diagnostics solve for `ne` at a fixed temperature. The [S II] doublet is a
 common example; the observed ratio below is interpreted as `F(6731)/F(6716)`.
@@ -677,7 +736,7 @@ ne = ct.calc_density(
 ```
 
 
-### 3.10 Line-flux-level Monte Carlo diagnostics
+### 3.11 Line-flux-level Monte Carlo diagnostics
 
 For uncertainty propagation, diagnostic functions can accept individual line fluxes instead of a precomputed ratio.  When `error_method="mc"` is used, `chianti-tools` samples the line fluxes first, forms the diagnostic ratio for each draw, and then solves the temperature or density.  This is preferred over perturbing a precomputed ratio because it preserves numerator/denominator sums, asymmetric line errors, and later blend or reddening uncertainty models.
 
