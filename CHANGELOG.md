@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.3.07 — 2025-11-19
+
+- Added `diagnostics.calc_teff_ec(...)`, a convenience wrapper returning `(Teff, EC)` from the same line-flux inputs used by `calc_ec`.
+- Added top-level `ct.calc_teff_ec(...)` and `icf.calc_teff_ec(...)` wrappers.
+- Added `examples/suwt2_excitation_teff.py`, a benchmark using SuWt 2 line fluxes from Danehkar et al. (2013, arXiv:1307.2974) Table 2.
+- The SuWt 2 example compares DM90/DM91 and RP10 excitation classes and Teff values with the reported paper values: EC=6.6, Teff=143 kK and EC=7.8, Teff=177 kK.
+- Updated Markdown/Sphinx and LaTeX documentation for the combined `calc_teff_ec(...)` helper and the SuWt 2 benchmark example.
+- Added tests for `calc_teff_ec`, top-level and ICF wrappers, and the SuWt 2 benchmark line fluxes.
+
+
 ## v0.3.06 — 2025-11-19
 
 - Added `diagnostics.calc_ec(...)` for planetary-nebula excitation class estimates.

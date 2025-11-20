@@ -578,6 +578,38 @@ log10(Teff/K) = 4.439 + 0.1174 EC - 0.00172 EC^2
 `calc_ec(..., return_info=True)` and `calc_teff(..., return_info=True)` return
 `DiagnosticResult` objects with the selected branch and formula in `result.info`.
 
+
+The combined convenience function returns both quantities:
+
+```python
+teff, ec = diagnostics.calc_teff_ec(
+    hbeta=100.0,
+    oiii_5007=763.00,
+    oiii_4959=224.48,
+    heii_4686=41.07,
+    method="RP10",
+)
+```
+
+A benchmark example using SuWt 2 line fluxes from Danehkar et al. (2013,
+Table 2) is included:
+
+```bash
+python examples/suwt2_excitation_teff.py
+```
+
+The example compares the calculated values with the reported SuWt 2 values:
+`EC = 6.6`, `Teff = 143 kK` for the Dopita--Meatheringham scale and
+`EC = 7.8`, `Teff = 177 kK` for the Reid--Parker scale.  It uses the total
+relative fluxes from the paper on the Hbeta = 100 scale:
+
+```text
+F(He II 4686)  = 41.07
+F(Hbeta)       = 100.00
+F([O III]4959) = 224.48
+F([O III]5007) = 763.00
+```
+
 These helpers are part of `chianti_tools.diagnostics`, but lightweight wrappers
 are also available in `chianti_tools.icf` so future ICF workflows can call the
 same implementation without duplicating the EC calculation.

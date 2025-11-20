@@ -242,6 +242,15 @@ def calc_teff(*args: Any, **kwargs: Any):
     return _calc_teff(*args, **kwargs)
 
 
+
+def calc_teff_ec(*args: Any, **kwargs: Any):
+    """Forward to :func:`chianti_tools.diagnostics.calc_teff_ec`."""
+
+    from .diagnostics import calc_teff_ec as _calc_teff_ec
+
+    return _calc_teff_ec(*args, **kwargs)
+
+
 def calc_adf(orl_abundance: float, cel_abundance: float) -> float:
     """Return the abundance discrepancy factor, ``ORL / CEL``."""
 

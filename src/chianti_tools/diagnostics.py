@@ -312,6 +312,44 @@ def calc_teff(
     return teff
 
 
+
+def calc_teff_ec(
+    hbeta: float,
+    oiii_5007: float | None = None,
+    heii_4686: float | None = None,
+    *,
+    oiii_4959: float | None = None,
+    oiii_sum: float | None = None,
+    method: str = "DM90",
+    return_info: bool = False,
+) -> tuple[float, float] | DiagnosticResult:
+    """Return ``(Teff, EC)`` from nebular excitation-class line ratios.
+
+    This is a convenience wrapper around :func:`calc_ec` and :func:`calc_teff`.
+    By default it returns a two-element tuple ``(teff, ec)``.  With
+    ``return_info=True``, it returns a :class:`DiagnosticResult` whose
+    ``value`` is ``Teff`` and whose ``info`` dictionary contains ``ec``,
+    ``ec_info``, and the EC--Teff conversion formula.
+    """
+
+    ec_result = calc_ec(
+        hbeta=hbeta,
+        oiii_5007=oiii_5007,
+        heii_4686=heii_4686,
+        oiii_4959=oiii_4959,
+        oiii_sum=oiii_sum,
+        method=method,
+        return_info=True,
+    )
+    teff_result = calc_teff(ec=ec_result.value, method=method, return_info=True)
+    if return_info:
+        info = dict(teff_result.info or {})
+        info["ec"] = float(ec_result.value)
+        info["ec_info"] = ec_result.info or {}
+        return DiagnosticResult(float(teff_result.value), unit="K", info=info)
+    return float(teff_result.value), float(ec_result.value)
+
+
 def recombination_auroral_contribution(
     ion: str,
     temperature: float,
