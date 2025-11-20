@@ -116,7 +116,12 @@ The CHIANTI cleaning utility keeps the files needed by the current direct-data w
 .splups
 README_CHIANTI
 VERSION
+ioneq/chianti.ioneq
 ```
+
+The `ioneq` folder is not deleted when `ioneq/chianti.ioneq` is present.  The
+cleaner preserves that file for CIE ion-fraction workflows and removes other
+files or subfolders inside `ioneq`.
 
 A cleaned/minimal CHIANTI folder is sufficient for `chianti-tools`, but it is not sufficient for ChiantiPy.  ChiantiPy needs a full, uncleaned CHIANTI tree with files such as `ip/chianti.ip`, abundance tables, and ionization-potential tables.  Use a full database for `examples/benchmark_chiantipy.py`.
 

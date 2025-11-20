@@ -310,8 +310,10 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
 
     Keeps only files needed by ``chianti-tools`` direct readers:
     ``.elvlc``, ``.wgfa``, ``.scups``, ``.splups`` plus top-level
-    ``README_CHIANTI`` and ``VERSION``.  Empty directories are removed.
-    The top-level ``masterlist`` directory is never touched.
+    ``README_CHIANTI`` and ``VERSION``.  The ``ioneq`` folder is preserved only
+    with ``ioneq/chianti.ioneq`` so CIE ion-fraction workflows remain available;
+    other files/folders inside ``ioneq`` are removed.  Empty directories are
+    removed.  The top-level ``masterlist`` directory is never touched.
     """
 
     root = Path(root).expanduser()
@@ -339,6 +341,15 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
         if path.is_file():
             if path.parent == root and path.name in keep_top_names:
                 continue
+            if rel.parts == ("ioneq", "chianti.ioneq"):
+                continue
+            if rel.parts and rel.parts[0] == "ioneq":
+                try:
+                    path.unlink()
+                    removed_files += 1
+                except Exception:
+                    pass
+                continue
             if path.suffix.lower() in keep_suffixes:
                 continue
             try:
@@ -351,6 +362,11 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
         rel = path.relative_to(root)
         if rel.parts and rel.parts[0] == "masterlist":
             continue
+        if rel.parts and rel.parts[0] == "ioneq":
+            # Keep the top-level ioneq directory itself when chianti.ioneq was
+            # preserved, but remove any now-empty subdirectories below it.
+            if len(rel.parts) == 1 and (path / "chianti.ioneq").exists():
+                continue
         try:
             if not any(path.iterdir()):
                 path.rmdir()

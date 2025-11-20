@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.08 — 2025-11-20
+
+- Updated `io.clean_chianti_folder(...)` so it preserves `ioneq/chianti.ioneq` for CIE ion-fraction workflows.
+- The cleaner now removes all other files and subfolders inside `ioneq`, while keeping the top-level `ioneq` folder when `chianti.ioneq` is present.
+- Updated Markdown/Sphinx and LaTeX documentation for the cleaned/minimal CHIANTI data tree to include `ioneq/chianti.ioneq`.
+- Added tests covering preservation of `ioneq/chianti.ioneq` and deletion of other `ioneq` contents.
+
+
 ## v0.3.07 — 2025-11-19
 
 - Added `diagnostics.calc_teff_ec(...)`, a convenience wrapper returning `(Teff, EC)` from the same line-flux inputs used by `calc_ec`.

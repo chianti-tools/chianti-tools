@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.3.07}
+\date{v0.3.08}
 
 \begin{document}
 \maketitle
@@ -265,7 +265,13 @@ direct-data workflow:
 .splups
 README_CHIANTI
 VERSION
+ioneq/chianti.ioneq
 \end{lstlisting}
+
+The \texttt{ioneq} folder is not deleted when
+\texttt{ioneq/chianti.ioneq} is present. The cleaner preserves that file for
+CIE ion-fraction workflows and removes other files or subfolders inside
+\texttt{ioneq}.
 
 A cleaned/minimal CHIANTI folder is sufficient for
 \texttt{chianti-tools}, but it is not sufficient for
