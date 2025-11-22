@@ -529,7 +529,72 @@ Recommended solver choices are:
 - the Fortran90 backend is retained as an independent compiled validation backend.
 
 
-### 3.8 Excitation class and central-star effective temperature
+
+### 3.8 CIE ion fractions from `chianti.ioneq`
+
+The `chianti_tools.cie` module reads the CHIANTI ionization-equilibrium file
+
+```text
+ioneq/chianti.ioneq
+```
+
+from a CHIANTI 6, 7, 8, 9, 10, or 11 data tree.  The file is preserved by
+`io.clean_chianti_folder(...)`, so CIE ion-fraction workflows also work with a
+cleaned/minimal CHIANTI database.
+
+```python
+from chianti_tools import cie
+
+fraction = cie.calc_ion_fraction("O III", 1.0e5, root="/path/to/chianti")
+print(fraction)
+```
+
+Ion names are flexible:
+
+```python
+cie.calc_ion_fraction("O III", 1.0e5)
+cie.calc_ion_fraction("o_iii", 1.0e5)
+cie.calc_ion_fraction("OIII", 1.0e5)
+cie.calc_ion_fraction(("o", 3), 1.0e5)
+```
+
+The ion stage is the CHIANTI stage number: stage 1 is neutral, stage 2 is
+singly ionized, stage 3 is doubly ionized, and so on.  Therefore `O III`
+corresponds to `Z=8`, `stage=3`.
+
+The interpolation is linear in log10 electron temperature and linear in the
+tabulated ion fraction:
+
+```python
+info = cie.calc_ion_fraction(
+    "Fe XVII",
+    6.5,
+    log_temperature=True,
+    return_info=True,
+)
+
+print(info["fraction"])
+print(info["temperature_range"])
+print(info["path"])
+```
+
+To inspect the tabulated grid directly:
+
+```python
+temperature, fraction = cie.get_ion_fraction_grid("O III")
+table = cie.read_ioneq()
+```
+
+A command-line example is also included:
+
+```bash
+python examples/cie_ion_fraction.py "O III" 1e5
+python examples/cie_ion_fraction.py "Fe XVII" 6.5 --log-temperature
+python examples/cie_ion_fraction.py --root /path/to/chianti "O III" 1e5
+```
+
+
+### 3.9 Excitation class and central-star effective temperature
 
 `diagnostics.calc_ec(...)` estimates the planetary-nebula excitation class from
 dereddened optical line ratios.  `diagnostics.calc_teff(...)` then converts the
@@ -619,7 +684,7 @@ These helpers are part of `chianti_tools.diagnostics`, but lightweight wrappers
 are also available in `chianti_tools.icf` so future ICF workflows can call the
 same implementation without duplicating the EC calculation.
 
-### 3.9 Temperature diagnostics
+### 3.10 Temperature diagnostics
 
 Temperature diagnostics solve for `Te` at a fixed density by matching an observed
 line ratio. The most compact form is the wavelength-ratio syntax. For example,
@@ -733,7 +798,7 @@ python examples/auroral_recombination_temperature_corrections.py
 ```
 
 
-### 3.10 Density diagnostics
+### 3.11 Density diagnostics
 
 Density diagnostics solve for `ne` at a fixed temperature. The [S II] doublet is a
 common example; the observed ratio below is interpreted as `F(6731)/F(6716)`.
@@ -773,7 +838,7 @@ ne = ct.calc_density(
 ```
 
 
-### 3.11 Line-flux-level Monte Carlo diagnostics
+### 3.12 Line-flux-level Monte Carlo diagnostics
 
 For uncertainty propagation, diagnostic functions can accept individual line fluxes instead of a precomputed ratio.  When `error_method="mc"` is used, `chianti-tools` samples the line fluxes first, forms the diagnostic ratio for each draw, and then solves the temperature or density.  This is preferred over perturbing a precomputed ratio because it preserves numerator/denominator sums, asymmetric line errors, and later blend or reddening uncertainty models.
 

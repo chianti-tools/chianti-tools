@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v0.3.09 — 2025-11-21
+
+- Added new `chianti_tools.cie` module for CHIANTI CIE ion fractions from `ioneq/chianti.ioneq`.
+- Added `cie.read_ioneq(...)`, `cie.calc_ion_fraction(...)`, `cie.calc_cie_fraction(...)`, `cie.get_ion_fraction_grid(...)`, `cie.available_ions(...)`, and `cie.clear_cache()`.
+- The `cie` parser supports the `chianti.ioneq` layout used by CHIANTI 6, 7, 8, 9, 10, and 11.
+- Interpolation is linear in log10 electron temperature and linear in the tabulated ion fraction.
+- Added top-level exports: `ct.read_ioneq`, `ct.calc_ion_fraction`, `ct.calc_cie_fraction`, `ct.get_ion_fraction_grid`, and `ct.ion_to_z_stage`.
+- Added `examples/cie_ion_fraction.py` command-line example.
+- Added CHIANTI 6--11 `chianti.ioneq` test fixtures and compatibility tests.
+- Updated Markdown/Sphinx and LaTeX documentation for CIE ion-fraction workflows.
+
+
 ## v0.3.08 — 2025-11-20
 
 - Updated `io.clean_chianti_folder(...)` so it preserves `ioneq/chianti.ioneq` for CIE ion-fraction workflows.
