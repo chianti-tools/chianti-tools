@@ -54,6 +54,395 @@ class IoneqTable:
             raise KeyError(f"Ion fraction not available for Z={z}, stage={stage}.") from exc
 
 
+@dataclass(frozen=True)
+class ColFit:
+    """Voronov (1997) electron-impact ionization fit."""
+
+    z: int
+    n_bound: int
+    de_ev: float
+    p: float
+    a: float
+    x: float
+    k: float
+
+
+@dataclass(frozen=True)
+class RRFit:
+    """Badnell (2006) radiative recombination fit."""
+
+    z: int
+    n_before: int
+    a: float
+    b: float
+    t0: float
+    t1: float
+    c: float | None = None
+    t2: float | None = None
+
+
+@dataclass(frozen=True)
+class HDRFit:
+    """High-temperature dielectronic recombination fit."""
+
+    z: int
+    n_after: int
+    a: float
+    b: float
+    t0: float
+    t1: float
+
+
+@dataclass(frozen=True)
+class LDRFit:
+    """Low-temperature dielectronic recombination fit."""
+
+    z: int
+    n_after: int
+    a: float
+    b: float
+    c: float
+    d: float
+    f: float
+    order: int = 0
+
+
+@dataclass(frozen=True)
+class AtomicFitData:
+    """Parsed atomic rate-fit tables for the analytic CIE method."""
+
+    col: Mapping[tuple[int, int], ColFit]
+    rr: Mapping[tuple[int, int], RRFit]
+    hdr: Mapping[tuple[int, int], HDRFit]
+    ldr: Mapping[tuple[int, int], tuple[LDRFit, ...]]
+    path: Path
+
+
+
+
+def _method_name(method: str) -> str:
+    text = str(method).strip().lower().replace("-", "_")
+    if text in {"chianti", "ioneq", "table", "tabulated"}:
+        return "chianti"
+    if text in {"fit", "analytic", "rates", "rate_fit", "ratefit"}:
+        return "fit"
+    raise ValueError("method must be 'chianti' or 'fit'/'analytic'.")
+
+
+def default_atomic_path(path: str | Path | None = None) -> Path:
+    """Return the default bundled atomic rate-fit data folder.
+
+    The source tree stores the folder at ``<project-root>/atomic``.  A custom
+    path can be supplied with ``atomic_path=...`` in the fit-based CIE routines.
+    """
+
+    if path is not None:
+        out = Path(path).expanduser()
+    else:
+        out = Path(__file__).resolve().parents[2] / "atomic"
+    if not out.exists():
+        raise FileNotFoundError(
+            f"Atomic rate-fit folder not found: {out}. "
+            "Pass atomic_path=... or include the project-root atomic/ folder."
+        )
+    return out
+
+
+def _find_atomic_file(root: Path, candidates: tuple[str, ...]) -> Path:
+    for cand in candidates:
+        p = root / cand
+        if p.exists():
+            return p
+    for cand in candidates:
+        name = Path(cand).name
+        hits = list(root.rglob(name))
+        if hits:
+            return hits[0]
+    raise FileNotFoundError(f"Could not find any of {candidates!r} under {root}")
+
+
+def _parse_col(path: Path) -> dict[tuple[int, int], ColFit]:
+    out: dict[tuple[int, int], ColFit] = {}
+    with path.open(errors="replace") as fh:
+        for line in fh:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            parts = line.split()
+            try:
+                z = int(parts[-9])
+                n_bound = int(parts[-8])
+                de_ev = float(parts[-7])
+                p = float(parts[-6])
+                a = float(parts[-5])
+                x = float(parts[-4])
+                k = float(parts[-3])
+            except Exception:
+                continue
+            out[(z, n_bound)] = ColFit(z, n_bound, de_ev, p, a, x, k)
+    return out
+
+
+def _parse_rr(path: Path) -> dict[tuple[int, int], RRFit]:
+    out: dict[tuple[int, int], RRFit] = {}
+    with path.open(errors="replace") as fh:
+        for line in fh:
+            s = line.strip()
+            if not s or s.startswith("#") or s.startswith("-") or s.startswith("Z|"):
+                continue
+            if "|" not in s:
+                continue
+            parts = [p.strip() for p in s.split("|")]
+            if len(parts) < 6:
+                continue
+            try:
+                z = int(parts[0])
+                n_before = int(parts[1])
+                a = float(parts[2])
+                b = float(parts[3])
+                t0 = float(parts[4])
+                t1 = float(parts[5])
+                c = float(parts[6]) if len(parts) > 6 and parts[6] else None
+                t2 = float(parts[7]) if len(parts) > 7 and parts[7] else None
+            except Exception:
+                continue
+            out[(z, n_before)] = RRFit(z, n_before, a, b, t0, t1, c, t2)
+    return out
+
+
+def _parse_hdr(path: Path) -> dict[tuple[int, int], HDRFit]:
+    out: dict[tuple[int, int], HDRFit] = {}
+    with path.open(errors="replace") as fh:
+        for line in fh:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            parts = s.split()
+            if len(parts) < 6:
+                continue
+            try:
+                z = int(parts[0])
+                n_after = int(parts[1])
+                a, b, t0, t1 = map(float, parts[2:6])
+            except Exception:
+                continue
+            out[(z, n_after)] = HDRFit(z, n_after, a, b, t0, t1)
+    return out
+
+
+def _parse_ldr(path: Path) -> dict[tuple[int, int], tuple[LDRFit, ...]]:
+    tmp: dict[tuple[int, int], list[LDRFit]] = {}
+    order_count: dict[tuple[int, int], int] = {}
+    with path.open(errors="replace") as fh:
+        for line in fh:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            parts = s.split()
+            if len(parts) < 7:
+                continue
+            try:
+                z = int(parts[0])
+                n_after = int(parts[1])
+                a, b, c, d, f = map(float, parts[2:7])
+            except Exception:
+                continue
+            key = (z, n_after)
+            order = order_count.get(key, 0)
+            order_count[key] = order + 1
+            tmp.setdefault(key, []).append(LDRFit(z, n_after, a, b, c, d, f, order))
+    return {k: tuple(v) for k, v in tmp.items()}
+
+
+@lru_cache(maxsize=8)
+def _read_atomic_fit_data_cached(path_str: str, signature: tuple[tuple[str, int, int], ...]) -> AtomicFitData:
+    root = Path(path_str)
+    col_file = _find_atomic_file(root, ("col/cfit.dat", "cfit.dat"))
+    rec_file = _find_atomic_file(root, ("rec/table1.dat", "table1.dat"))
+    hdr_file = _find_atomic_file(root, ("die/hdr.dat", "hdr.dat"))
+    ldr_file = _find_atomic_file(root, ("die/ldr.dat", "ldr.dat"))
+    return AtomicFitData(
+        col=_parse_col(col_file),
+        rr=_parse_rr(rec_file),
+        hdr=_parse_hdr(hdr_file),
+        ldr=_parse_ldr(ldr_file),
+        path=root,
+    )
+
+
+def read_atomic_fit_data(atomic_path: str | Path | None = None) -> AtomicFitData:
+    """Read the bundled/custom atomic rate-fit data used by ``method='fit'``."""
+
+    root = default_atomic_path(atomic_path)
+    files = [
+        _find_atomic_file(root, ("col/cfit.dat", "cfit.dat")),
+        _find_atomic_file(root, ("rec/table1.dat", "table1.dat")),
+        _find_atomic_file(root, ("die/hdr.dat", "hdr.dat")),
+        _find_atomic_file(root, ("die/ldr.dat", "ldr.dat")),
+    ]
+    signature = tuple((str(p.relative_to(root)), int(p.stat().st_mtime_ns), int(p.stat().st_size)) for p in files)
+    return _read_atomic_fit_data_cached(str(root.resolve()), signature)
+
+
+def _col_rate(temperature: float, fit: ColFit | None) -> float:
+    if fit is None or temperature <= 0.0:
+        return 0.0
+    te_ev = temperature * 8.617385e-5
+    if te_ev <= 0.0:
+        return 0.0
+    u = fit.de_ev / te_ev
+    if u > 700.0:
+        return 0.0
+    try:
+        return fit.a * (1.0 + fit.p * np.sqrt(u)) / (fit.x + u) * (u ** fit.k) * np.exp(-u)
+    except Exception:
+        return 0.0
+
+
+def _rr_rate(temperature: float, fit: RRFit | None) -> float:
+    if fit is None or temperature <= 0.0:
+        return 0.0
+    b = fit.b
+    if fit.c is not None and fit.t2 is not None:
+        b = b + fit.c * np.exp(-fit.t2 / temperature)
+    x0 = np.sqrt(temperature / fit.t0)
+    x1 = np.sqrt(temperature / fit.t1)
+    den = x0 * ((1.0 + x0) ** (1.0 - b)) * ((1.0 + x1) ** (1.0 + b))
+    return float(fit.a / den) if den > 0.0 else 0.0
+
+
+def _hdr_rate(temperature: float, fit: HDRFit | None) -> float:
+    if fit is None or temperature <= 0.0:
+        return 0.0
+    if fit.t0 / temperature > 700.0:
+        return 0.0
+    val = fit.a * (temperature ** -1.5) * np.exp(-fit.t0 / temperature) * (
+        1.0 + fit.b * np.exp(-fit.t1 / temperature)
+    )
+    return float(max(val, 0.0))
+
+
+def _ldr_rate(temperature: float, fits: tuple[LDRFit, ...] | None) -> float:
+    if not fits or temperature <= 0.0:
+        return 0.0
+    # Nussbaumer--Storey duplicate oxygen entries: first for T < 2e4 K,
+    # second for T > 2e4 K.
+    if len(fits) == 2 and fits[0].z == 8 and fits[0].n_after in (5, 8):
+        use = (fits[0] if temperature < 2.0e4 else fits[1],)
+    else:
+        use = fits
+    t = temperature / 1.0e4
+    total = 0.0
+    for fit in use:
+        poly = fit.a / t + fit.b + fit.c * t + fit.d * t * t
+        arg = -fit.f / t
+        if arg < -700.0:
+            continue
+        val = 1.0e-12 * poly * (t ** -1.5) * np.exp(arg)
+        if val > 0.0:
+            total += float(val)
+    return total
+
+
+def calc_fit_fraction_grid_for_z(
+    z: int,
+    temperature: float,
+    *,
+    atomic_path: str | Path | None = None,
+    atomic_data: AtomicFitData | None = None,
+) -> np.ndarray:
+    """Return fit-based CIE fractions for one element at one temperature.
+
+    The returned array is indexed by CHIANTI stage minus one.  For example,
+    ``out[0]`` is the neutral fraction and ``out[2]`` is the O III-style
+    doubly-ionized fraction for oxygen.
+    """
+
+    z = int(z)
+    if z < 1 or z > 30:
+        raise ValueError("Fit-based CIE currently supports Z=1--30.")
+    t = float(temperature)
+    if not np.isfinite(t) or t <= 0.0:
+        raise ValueError("temperature must be positive and finite.")
+    data = atomic_data if atomic_data is not None else read_atomic_fit_data(atomic_path)
+
+    # Internal balance is expressed in N = number of bound electrons:
+    # N=Z neutral, N=0 fully stripped.
+    logf = np.full(z + 1, -np.inf, dtype=float)
+    logf[z] = 0.0
+    for n_bound in range(z, 0, -1):
+        ion = _col_rate(t, data.col.get((z, n_bound)))
+        recomb = (
+            _rr_rate(t, data.rr.get((z, n_bound - 1)))
+            + _hdr_rate(t, data.hdr.get((z, n_bound)))
+            + _ldr_rate(t, data.ldr.get((z, n_bound)))
+        )
+        if ion <= 0.0:
+            logf[n_bound - 1] = -np.inf
+        elif recomb <= 0.0:
+            logf[n_bound - 1] = logf[n_bound] + 700.0
+        else:
+            logf[n_bound - 1] = logf[n_bound] + np.log(ion) - np.log(recomb)
+    m = np.nanmax(logf)
+    if not np.isfinite(m):
+        by_bound = np.zeros(z + 1)
+        by_bound[z] = 1.0
+    else:
+        by_bound = np.where(np.isfinite(logf), np.exp(logf - m), 0.0)
+        s = float(np.sum(by_bound))
+        if s > 0.0:
+            by_bound /= s
+        else:
+            by_bound[:] = 0.0
+            by_bound[z] = 1.0
+
+    # Convert N-bound-electron order into CHIANTI stage order:
+    # stage = charge + 1 = Z - N + 1.
+    by_stage = np.zeros(z + 1)
+    for stage in range(1, z + 2):
+        n_bound = z - stage + 1
+        by_stage[stage - 1] = by_bound[n_bound]
+    return by_stage
+
+
+def calc_fit_ion_fraction(
+    ion: str | tuple[str, str | int],
+    temperature,
+    *,
+    atomic_path: str | Path | None = None,
+    log_temperature: bool = False,
+    return_info: bool = False,
+):
+    """Compute an approximate CIE ion fraction from atomic rate fits."""
+
+    z, stage, element = ion_to_z_stage(ion)
+    x = np.asarray(temperature, dtype=float)
+    scalar = x.ndim == 0
+    temp = 10.0 ** x.astype(float) if log_temperature else x.astype(float)
+    data = read_atomic_fit_data(atomic_path)
+    flat = np.ravel(temp)
+    out = np.empty_like(flat, dtype=float)
+    for i, tv in enumerate(flat):
+        by_stage = calc_fit_fraction_grid_for_z(z, float(tv), atomic_data=data)
+        out[i] = by_stage[stage - 1]
+    out = out.reshape(temp.shape)
+    value = float(out) if scalar else out
+    if return_info:
+        return {
+            "ion": f"{element}_{stage}",
+            "element": element,
+            "z": z,
+            "stage": stage,
+            "temperature": temperature,
+            "log_temperature": float(x) if scalar and log_temperature else (float(np.log10(temp)) if scalar else np.log10(temp)),
+            "fraction": value,
+            "path": data.path,
+            "method": "fit",
+            "interpolation": "none; direct adjacent-stage rate-balance solve",
+            "atomic_data": "Voronov1997 CI + Badnell2006 RR + high/low-temperature DR fits",
+        }
+    return value
+
+
 def ioneq_path(root: str | Path | None = None, path: str | Path | None = None) -> Path:
     """Return the path to ``chianti.ioneq``.
 
@@ -248,11 +637,18 @@ def calc_ion_fraction(
     *,
     root: str | Path | None = None,
     path: str | Path | None = None,
+    atomic_path: str | Path | None = None,
+    method: str = "chianti",
     log_temperature: bool = False,
     clip: bool = True,
     return_info: bool = False,
 ):
-    """Interpolate the CHIANTI CIE ion fraction for one ion.
+    """Return a CIE ion fraction for one ion.
+
+    With the default ``method="chianti"``, this interpolates the CHIANTI
+    ``ioneq/chianti.ioneq`` table.  With ``method="fit"`` (alias
+    ``"analytic"``), it computes an approximate adjacent-stage CIE balance from
+    the bundled atomic rate fits in the project-root ``atomic/`` folder.
 
     Parameters
     ----------
@@ -275,6 +671,16 @@ def calc_ion_fraction(
     ion fraction.  This matches the common use of CHIANTI ion-equilibrium grids
     without imposing logarithmic interpolation on fractions that can be zero.
     """
+
+    selected_method = _method_name(method)
+    if selected_method == "fit":
+        return calc_fit_ion_fraction(
+            ion,
+            temperature,
+            atomic_path=atomic_path,
+            log_temperature=log_temperature,
+            return_info=return_info,
+        )
 
     table = read_ioneq(root=root, path=path)
     z, stage, element = ion_to_z_stage(ion)
@@ -307,6 +713,7 @@ def calc_ion_fraction(
             "log_temperature": float(logt) if scalar else logt,
             "fraction": value,
             "path": table.path,
+            "method": "chianti",
             "interpolation": "linear fraction vs log10 temperature",
             "clip": bool(clip),
             "temperature_range": (float(table.temperature[0]), float(table.temperature[-1])),

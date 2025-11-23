@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v0.3.10 — 2025-11-22
+
+- Added project-root `atomic/` folder with compact atomic rate-fit data used by the optional fit-based CIE solver.
+- Added `atomic/README.md` describing the `col`, `auger`, `rec`, and `die` data folders and their literature sources.
+- Removed `atomic/rec/Badnell_2006_ApJS_167_334.pdf` from the package tree; only compact data files are kept.
+- Extended `cie.calc_ion_fraction(...)` / `ct.calc_cie_fraction(...)` with `method="chianti"` as the default and `method="fit"` / `"analytic"` as an optional rate-fit CIE solver.
+- The fit-based CIE solver uses Voronov (1997) collisional ionization, Badnell (2006) radiative recombination, and high/low-temperature dielectronic recombination fits to solve adjacent-stage CIE balance.
+- Added `cie.read_atomic_fit_data(...)`, `cie.calc_fit_fraction_grid_for_z(...)`, and top-level exports for fit-method helpers.
+- Updated `examples/cie_ion_fraction.py` with `--method fit` and added `examples/benchmark_cie_methods.py` to compare `method="fit"` against `method="chianti"`.
+- Updated Markdown/Sphinx and LaTeX documentation for the optional fit-based CIE method and benchmark workflow.
+- Added tests for the fit-based CIE method, bundled atomic data reader, and method aliases.
+
 ## v0.3.09 — 2025-11-21
 
 - Added new `chianti_tools.cie` module for CHIANTI CIE ion fractions from `ioneq/chianti.ioneq`.

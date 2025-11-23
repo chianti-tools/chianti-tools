@@ -585,12 +585,46 @@ temperature, fraction = cie.get_ion_fraction_grid("O III")
 table = cie.read_ioneq()
 ```
 
+
+By default, `calc_ion_fraction(..., method="chianti")` interpolates the
+tabulated CHIANTI ion-equilibrium file.  An optional fit-based method is also
+available:
+
+```python
+f_chianti = cie.calc_ion_fraction("O III", 1.0e5, method="chianti")
+f_fit = cie.calc_ion_fraction("O III", 1.0e5, method="fit")
+```
+
+The `method="fit"` solver computes an approximate adjacent-stage CIE balance
+from the project-root `atomic/` folder:
+
+```text
+Voronov (1997) electron-impact collisional ionization
+Badnell (2006) radiative recombination
+high-temperature dielectronic recombination fits
+low-temperature Nussbaumer--Storey dielectronic recombination fits
+```
+
+The fit method is useful for generated/analytic CIE experiments and for
+benchmarking against the CHIANTI tabulated equilibrium.  It is not the default;
+`method="chianti"` remains the recommended production choice when
+`ioneq/chianti.ioneq` is available.
+
+A comparison script is included:
+
+```bash
+python examples/benchmark_cie_methods.py --root /path/to/chianti "O III"
+python examples/benchmark_cie_methods.py --root /path/to/chianti "Fe XVII" \
+    --logT-min 5 --logT-max 8
+```
+
 A command-line example is also included:
 
 ```bash
 python examples/cie_ion_fraction.py "O III" 1e5
 python examples/cie_ion_fraction.py "Fe XVII" 6.5 --log-temperature
 python examples/cie_ion_fraction.py --root /path/to/chianti "O III" 1e5
+python examples/cie_ion_fraction.py --method fit "O III" 1e5
 ```
 
 
