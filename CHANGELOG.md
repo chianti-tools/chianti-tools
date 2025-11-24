@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.12 - 2025-11-24
+
+- Removed bulky `tests/data/ioneq_versions` CHIANTI 6--11 `chianti.ioneq` fixtures from the source tree.
+- Removed the dedicated `test_v0309_cie_ioneq.py` compatibility test that depended on those fixtures.
+- Simplified CIE fit-method tests so they no longer depend on bundled CHIANTI `ioneq` test data.
+- Kept runtime support for `cie.read_ioneq(...)` and `method="chianti"` unchanged; users can still test/benchmark against their local CHIANTI data trees.
+
+
 ## v0.3.11 — 2025-11-23
 
 - Corrected CIE example comments and documentation so multi-word ion labels are shell-quoted.

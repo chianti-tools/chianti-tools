@@ -1,12 +1,9 @@
-
 from pathlib import Path
 
 import numpy as np
 
 from chianti_tools import cie
 
-
-FIXTURE_ROOT = Path("tests/data/ioneq_versions/chianti11")
 
 
 def test_fit_method_returns_normalized_stage_grid():
@@ -24,12 +21,6 @@ def test_calc_ion_fraction_fit_scalar_array_and_alias():
     assert np.isclose(scalar, alias)
     assert arr.shape == (2,)
     assert np.all(np.isfinite(arr))
-
-
-def test_chianti_method_still_uses_ioneq():
-    chianti = cie.calc_ion_fraction("O III", 1.0e5, root=FIXTURE_ROOT, method="chianti")
-    default = cie.calc_ion_fraction("O III", 1.0e5, root=FIXTURE_ROOT)
-    assert np.isclose(chianti, default)
 
 
 def test_fit_method_return_info():
