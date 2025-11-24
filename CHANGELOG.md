@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.11 — 2025-11-23
+
+- Corrected CIE example comments and documentation so multi-word ion labels are shell-quoted.
+- Updated `examples/benchmark_cie_methods.py` examples to use `"O III"` and `"Fe XVII"`.
+- Updated `examples/cie_ion_fraction.py` examples to quote `"O III"`, `"o_iii"`, and `"Fe XVII"`.
+- Updated Markdown/Sphinx and LaTeX documentation to match the corrected command-line examples.
+
 ## v0.3.10 — 2025-11-22
 
 - Added project-root `atomic/` folder with compact atomic rate-fit data used by the optional fit-based CIE solver.

@@ -3,10 +3,10 @@
 
 Examples
 --------
-python examples/cie_ion_fraction.py O III 1e5
-python examples/cie_ion_fraction.py o_iii 5.5 --log-temperature
-python examples/cie_ion_fraction.py --root /path/to/chianti Fe XVII 1e6
-python examples/cie_ion_fraction.py --method fit O III 1e5
+python examples/cie_ion_fraction.py "O III" 1e5
+python examples/cie_ion_fraction.py "o_iii" 5.5 --log-temperature
+python examples/cie_ion_fraction.py --root /path/to/chianti "Fe XVII" 1e6
+python examples/cie_ion_fraction.py --method fit "O III" 1e5
 """
 
 from __future__ import annotations

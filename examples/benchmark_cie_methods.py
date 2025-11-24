@@ -3,8 +3,8 @@
 
 Examples
 --------
-python examples/benchmark_cie_methods.py --root /path/to/chianti O III
-python examples/benchmark_cie_methods.py --root /path/to/chianti Fe XVII --logT-min 5 --logT-max 8
+python examples/benchmark_cie_methods.py --root /path/to/chianti "O III"
+python examples/benchmark_cie_methods.py --root /path/to/chianti "Fe XVII" --logT-min 5 --logT-max 8
 """
 
 from __future__ import annotations
