@@ -1,6 +1,17 @@
 # CHANGELOG
 
-## v0.3.12 - 2025-11-24
+## v0.3.13 — 2025-11-25
+
+- Added `examples/o_cie_ion_fractions_plot.py` to plot oxygen CIE ion fractions for all O ions in a two-panel figure.
+- The top panel plots `method="chianti"` oxygen ion fractions versus temperature.
+- The bottom panel plots `method="fit"` oxygen ion fractions versus temperature.
+- The example saves both PNG and EPS output by default:
+  `oxygen_cie_ion_fractions.png` and `oxygen_cie_ion_fractions.eps`.
+- Updated Markdown/Sphinx and LaTeX docs to mention the new oxygen CIE plotting example.
+- Added a small regression test for the new example script.
+
+
+## v0.3.12 — 22025-11-24
 
 - Removed bulky `tests/data/ioneq_versions` CHIANTI 6--11 `chianti.ioneq` fixtures from the source tree.
 - Removed the dedicated `test_v0309_cie_ioneq.py` compatibility test that depended on those fixtures.

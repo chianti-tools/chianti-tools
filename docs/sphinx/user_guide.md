@@ -618,6 +618,16 @@ python examples/benchmark_cie_methods.py --root /path/to/chianti "Fe XVII" \
     --logT-min 5 --logT-max 8
 ```
 
+A plotting example is also included to compare all oxygen ion fractions for the
+two CIE methods in a two-panel figure (top: `method="chianti"`, bottom:
+`method="fit"`).  The script saves both PNG and EPS output:
+
+```bash
+python examples/o_cie_ion_fractions_plot.py --root /path/to/chianti
+python examples/o_cie_ion_fractions_plot.py --root /path/to/chianti     --out-png oxygen_cie_ion_fractions.png     --out-eps oxygen_cie_ion_fractions.eps
+```
+
+
 A command-line example is also included:
 
 ```bash
