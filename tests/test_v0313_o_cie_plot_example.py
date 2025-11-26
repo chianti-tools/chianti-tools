@@ -8,4 +8,6 @@ def test_o_cie_plot_example_contains_expected_outputs():
     assert 'method="fit"' in text
     assert "oxygen_cie_ion_fractions.png" in text
     assert "oxygen_cie_ion_fractions.eps" in text
+    assert "required=True" not in text
+    assert "configured default CHIANTI root" in text
     assert "plt.subplots(2, 1" in text

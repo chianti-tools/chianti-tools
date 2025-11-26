@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.3.13}
+\date{v0.3.14}
 
 \begin{document}
 \maketitle
@@ -825,11 +825,14 @@ A plotting example is also included to compare all oxygen ion fractions for the
 two CIE methods in a two-panel figure (top: \texttt{method="chianti"},
 bottom: \texttt{method="fit"}). The script saves both PNG and EPS output:
 \begin{lstlisting}[language=bash]
+python examples/o_cie_ion_fractions_plot.py
 python examples/o_cie_ion_fractions_plot.py --root /path/to/chianti
-python examples/o_cie_ion_fractions_plot.py --root /path/to/chianti \
+python examples/o_cie_ion_fractions_plot.py \
     --out-png oxygen_cie_ion_fractions.png \
     --out-eps oxygen_cie_ion_fractions.eps
 \end{lstlisting}
+
+The \texttt{--root} option is only needed when the default CHIANTI data root is not configured, or when you want to override it.
 
 
 A command-line example is also included:

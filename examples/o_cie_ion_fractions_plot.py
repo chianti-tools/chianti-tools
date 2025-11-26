@@ -3,8 +3,9 @@
 
 Examples
 --------
+python examples/o_cie_ion_fractions_plot.py
 python examples/o_cie_ion_fractions_plot.py --root /path/to/chianti
-python examples/o_cie_ion_fractions_plot.py --root /path/to/chianti \
+python examples/o_cie_ion_fractions_plot.py \
     --out-png oxygen_cie_ion_fractions.png \
     --out-eps oxygen_cie_ion_fractions.eps
 """
@@ -25,8 +26,12 @@ def main() -> int:
     )
     parser.add_argument(
         "--root",
-        required=True,
-        help="CHIANTI root containing ioneq/chianti.ioneq for method='chianti'.",
+        default=None,
+        help=(
+            "Optional CHIANTI root containing ioneq/chianti.ioneq for "
+            "method='chianti'. If omitted, chianti-tools uses its configured "
+            "default CHIANTI root."
+        ),
     )
     parser.add_argument(
         "--atomic-path",
@@ -110,7 +115,7 @@ def main() -> int:
 
     print("Oxygen CIE ion-fraction plot")
     print("----------------------------")
-    print(f"root        : {args.root}")
+    print(f"root        : {args.root if args.root is not None else '(configured default CHIANTI root)'}")
     print(f"atomic-path : {args.atomic_path if args.atomic_path is not None else '(default bundled atomic/)'}")
     print(f"logT range  : {args.logT_min:g} -- {args.logT_max:g}")
     print(f"nT          : {args.nT}")

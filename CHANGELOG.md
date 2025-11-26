@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.14 — 2025-11-25
+
+- Made `--root` optional in `examples/o_cie_ion_fractions_plot.py`.
+- The oxygen CIE plotting example now uses the configured default CHIANTI root when `--root` is omitted.
+- Updated Markdown/Sphinx and LaTeX docs to show `python examples/o_cie_ion_fractions_plot.py` as the default command and document `--root` as an override.
+- Updated the regression test for the oxygen CIE plotting example.
+
+
 ## v0.3.13 — 2025-11-25
 
 - Added `examples/o_cie_ion_fractions_plot.py` to plot oxygen CIE ion fractions for all O ions in a two-panel figure.
