@@ -1,0 +1,7 @@
+This output is generated from the tagged LaTeX listing by:
+
+PYTHONPATH=src python docs/generate_doc_outputs.py
+
+It requires local CHIANTI atomic data. Run the generator after setting
+chianti_tools.set_root(...), CHIANTI_TOOLS_ROOT, or after installing bundled
+CHIANTI data with chianti_tools.download_chianti('11').

@@ -1,0 +1,8 @@
+He 0.109 1.0 
+O 0.00037113624530348764 1.0252382466947172 Applied classical O3+ correction from He++/He+ (Kingsburgh & Barlow 1994 MNRAS 271, 257, Eq. A9).
+N 7.422724906069751e-05 30.9280204419573 Applied classical nitrogen ICF from Kingsburgh & Barlow (1994, Appendix A).
+Ne 7.422724906069751e-05 1.060389272295679 Applied KB94 Appendix A Eqs. (A28)-(A29).
+S 1.0230632781455125e-05 2.20013608203336 Applied classical sulphur ICF from Kingsburgh & Barlow (1994, Appendix A).
+Ar 1.0334135029725541e-06 1.0334135029725542 Applied KB94 Appendix A Eqs. (A30)-(A31) using N+/N.
+Cl 2.273473951434472e-08 2.273473951434472 Applied Cl/H = Cl++ * (S/S++) from Liu et al. (2000, MNRAS, 312, 585).
+C 0.00023328563990504937 1.060389272295679 Applied KB94 Appendix A Eqs. (A13)-(A14): only C++ observed.

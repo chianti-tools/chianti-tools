@@ -1,0 +1,6 @@
+Common CEL lines for o_iii
+  [O III] 4363            4363.21 A    auroral
+  [O III] 4959            4958.91 A    nebular
+  [O III] 5007            5006.84 A    nebular
+  [O III] 52 um            518000 A    far-infrared
+  [O III] 88 um            883400 A    far-infrared

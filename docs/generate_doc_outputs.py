@@ -87,6 +87,10 @@ FIGURE_JOBS: tuple[FigureJob, ...] = (
         script=Path("examples/extinction_law_plot.py"),
         outputs=("extinction_law_plot.png", "extinction_law_plot.eps"),
     ),
+    FigureJob(
+        script=Path("examples/o_cie_ion_fractions_plot.py"),
+        outputs=("oxygen_cie_ion_fractions.png", "oxygen_cie_ion_fractions.eps"),
+    ),
 )
 
 

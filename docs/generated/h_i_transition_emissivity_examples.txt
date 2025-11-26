@@ -1,0 +1,7 @@
+This output is generated from the tagged LaTeX listing by:
+
+PYTHONPATH=src python docs/generate_doc_outputs.py
+
+It requires local recombination-line rc_data. Run the generator after setting
+chianti_tools.rc.set_rc_root(...), CHIANTI_TOOLS_RC_ROOT, or after downloading
+rc_data with chianti_tools.download_rc().

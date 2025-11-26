@@ -613,9 +613,9 @@ benchmarking against the CHIANTI tabulated equilibrium.  It is not the default;
 A comparison script is included:
 
 ```bash
+python examples/benchmark_cie_methods.py "O III"
+python examples/benchmark_cie_methods.py "Fe XVII" --logT-min 5 --logT-max 8
 python examples/benchmark_cie_methods.py --root /path/to/chianti "O III"
-python examples/benchmark_cie_methods.py --root /path/to/chianti "Fe XVII" \
-    --logT-min 5 --logT-max 8
 ```
 
 A plotting example is also included to compare all oxygen ion fractions for the
@@ -623,8 +623,23 @@ two CIE methods in a two-panel figure (top: `method="chianti"`, bottom:
 `method="fit"`).  The script saves both PNG and EPS output:
 
 ```bash
+python examples/o_cie_ion_fractions_plot.py
 python examples/o_cie_ion_fractions_plot.py --root /path/to/chianti
-python examples/o_cie_ion_fractions_plot.py --root /path/to/chianti     --out-png oxygen_cie_ion_fractions.png     --out-eps oxygen_cie_ion_fractions.eps
+python examples/o_cie_ion_fractions_plot.py \
+    --out-png oxygen_cie_ion_fractions.png \
+    --out-eps oxygen_cie_ion_fractions.eps
+```
+
+The `--root` option is only needed when the default CHIANTI data root is not
+configured, or when you want to override it.
+
+```{figure} ../generated/oxygen_cie_ion_fractions.png
+:alt: Oxygen CIE ion fractions from CHIANTI and fit-based methods
+:width: 95%
+
+Oxygen collisional-ionization-equilibrium fractions for O I--O IX. The top
+panel uses the tabulated CHIANTI `chianti.ioneq` fractions and the bottom panel
+uses the fit-based rate-balance method.
 ```
 
 
