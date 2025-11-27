@@ -1,7 +1,7 @@
 /* Custom RTD sidebar branding. */
 
 .wy-side-nav-search > a::after {
-    content: "Atomic data tools for nebular and X-ray plasma diagnostics";
+    content: "Plasma Diagnostic Tools for the CHIANTI Atomic Database";
     display: block;
     margin-top: 0.35rem;
     padding: 0 0.25rem;

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v0.3.17 — 2025-11-27
+
+- Changed the Sphinx sidebar subtitle from `Atomic data tools for nebular and X-ray plasma diagnostics` to `Plasma Diagnostic Tools for the CHIANTI Atomic Database`.
+- Updated the Sphinx subtitle regression test.
+
 ## v0.3.16 — 2025-11-27
 
 - Added a custom Sphinx CSS file, `docs/sphinx/_static/custom.css`, to display a short subtitle below the sidebar logo.

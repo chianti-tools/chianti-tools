@@ -8,5 +8,5 @@ def test_sphinx_sidebar_subtitle_css_is_configured():
     assert 'html_css_files = ["custom.css"]' in conf
     assert css.exists()
     text = css.read_text(encoding="utf-8")
-    assert "Atomic data tools for nebular and X-ray plasma diagnostics" in text
+    assert "Plasma Diagnostic Tools for the CHIANTI Atomic Database" in text
     assert ".wy-side-nav-search > a::after" in text
