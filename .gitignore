@@ -12,7 +12,7 @@ chianti_tools.egg-info/
 *.out
 *.pdf
 *.ps
-#*.eps
+*.eps
 *.synctex.gz
 *.toc
 
@@ -24,4 +24,4 @@ chianti_tools.egg-info/
 _build/
 docs/_build/
 docs/sphinx/_build/
-#docs/generated/
+docs/generated/

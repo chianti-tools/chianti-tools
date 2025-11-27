@@ -1,6 +1,6 @@
 project = "chianti-tools"
 author = "Ashkbiz Danehkar"
-release = "0.3.14"
+release = "0.3.16"
 
 extensions = [
     "myst_parser",
@@ -17,6 +17,9 @@ html_theme = "sphinx_rtd_theme"
 html_static_path = ["_static"]
 html_logo = "_static/chianti-tools-logo.png"
 html_favicon = "_static/favicon.ico"
+
+# Custom sidebar styling, including the subtitle below the logo.
+html_css_files = ["custom.css"]
 
 
 import os

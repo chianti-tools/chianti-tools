@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.3.16 — 2025-11-27
+
+- Added a custom Sphinx CSS file, `docs/sphinx/_static/custom.css`, to display a short subtitle below the sidebar logo.
+- Updated `docs/sphinx/conf.py` to load `custom.css` through `html_css_files`.
+- Added the initial sidebar subtitle text: `Atomic data tools for nebular and X-ray plasma diagnostics`.
+- Added a regression test for the sidebar subtitle CSS wiring.
+
+## v0.3.15 — 2025-11-26
+
+- Made `--root` optional in `examples/benchmark_cie_methods.py`, matching the behavior of `examples/o_cie_ion_fractions_plot.py`.
+- The CIE benchmark example now uses the configured/default CHIANTI root when `--root` is omitted, while keeping `--root /path/to/chianti` as an override.
+- Updated benchmark example command comments and documentation to show the no-`--root` usage first.
+- Updated `docs/generate_doc_outputs.py` so `examples/o_cie_ion_fractions_plot.py` generates `oxygen_cie_ion_fractions.png` and `oxygen_cie_ion_fractions.eps` in `docs/generated/`.
+- Added the oxygen CIE ion-fraction figure to the `CIE ion fractions from chianti.ioneq` subsection of the Markdown/Sphinx guide using the generated PNG.
+- Added the same figure and caption to the LaTeX guide using the generated EPS.
+- Added/updated tests for benchmark optional-root behavior and the new documentation figure-generation job.
+
 ## v0.3.14 — 2025-11-25
 
 - Made `--root` optional in `examples/o_cie_ion_fractions_plot.py`.
