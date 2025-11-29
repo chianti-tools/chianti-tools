@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.20 - 2026-05-29
+
+- Fixed a Sphinx configuration import failure in `docs/sphinx/conf.py` when `generate_api_reference.py` was not importable through the normal Python module search path.
+- Changed the API-reference generator import to load `docs/sphinx/generate_api_reference.py` by absolute file path with `importlib.util.spec_from_file_location`.
+- This allows `make html` / `sphinx-build` to evaluate `conf.py` regardless of the current working directory used by Sphinx.
+- Updated Sphinx release metadata to `0.3.20`.
+- Added a regression test for the configuration-loading path.
+
+
 ## v0.3.19 — 2025-11-28
 
 - Reworked the Sphinx API reference so public functions/classes are grouped under explicit module headings instead of appearing as one ungrouped autodoc list.
