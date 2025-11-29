@@ -1,6 +1,6 @@
 project = "chianti-tools"
 author = "Ashkbiz Danehkar"
-release = "0.3.18"
+release = "0.3.19"
 
 extensions = [
     "myst_parser",
@@ -26,6 +26,10 @@ html_js_files = ["custom.js"]
 import os
 import sys
 sys.path.insert(0, os.path.abspath("../../src"))
+
+# Regenerate the grouped API reference from the current source tree at build time.
+from generate_api_reference import build_api_reference
+build_api_reference(os.path.abspath("../../src"), os.path.abspath("api_reference.rst"))
 
 
 html_theme_options = {

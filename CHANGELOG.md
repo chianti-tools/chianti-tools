@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.3.19 — 2025-11-28
+
+- Reworked the Sphinx API reference so public functions/classes are grouped under explicit module headings instead of appearing as one ungrouped autodoc list.
+- Added `docs/sphinx/generate_api_reference.py`, which scans the public API in `src/chianti_tools` and regenerates `docs/sphinx/api_reference.rst`.
+- The generated API reference groups entries under `chianti_tools`, `chianti_tools.cel`, `chianti_tools.rc`, `chianti_tools.ext`, `chianti_tools.cie`, `chianti_tools.diagnostics`, `chianti_tools.icf`, `chianti_tools.xray`, `chianti_tools.io`, `chianti_tools.atom`, `chianti_tools.solver`, `chianti_tools.emissivity`, and `chianti_tools.convert`.
+- Updated `docs/sphinx/conf.py` so the grouped API reference is regenerated automatically during Sphinx builds.
+- Reduced duplicate-object warnings caused by the previous top-level autodoc layout.
+- Added tests confirming the requested module sections are generated in the expected order.
+
+
 ## v0.3.18 — 2025-11-28
 
 - Updated the Sphinx sidebar subtitle to `Plasma Diagnostic and Analysis Tools for the CHIANTI Atomic Database`.

@@ -1,0 +1,115 @@
+"""Generate the Sphinx public API reference from ``src/chianti_tools``.
+
+The generated page deliberately groups public objects by module.  This avoids a
+single long alphabetical list and keeps the HTML API reference organized under
+headings such as ``chianti_tools.cel`` and ``chianti_tools.rc``.
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+MODULE_ORDER = [
+    "chianti_tools",
+    "chianti_tools.cel",
+    "chianti_tools.rc",
+    "chianti_tools.ext",
+    "chianti_tools.cie",
+    "chianti_tools.diagnostics",
+    "chianti_tools.icf",
+    "chianti_tools.xray",
+    "chianti_tools.io",
+    "chianti_tools.atom",
+    "chianti_tools.solver",
+    "chianti_tools.emissivity",
+    "chianti_tools.convert",
+]
+
+
+def _underline(text: str, marker: str = "=") -> str:
+    return marker * len(text)
+
+
+def _module_path(src_root: Path, module: str) -> Path:
+    if module == "chianti_tools":
+        return src_root / "chianti_tools" / "__init__.py"
+    short = module.rsplit(".", 1)[-1]
+    return src_root / "chianti_tools" / f"{short}.py"
+
+
+def _public_defs(path: Path) -> tuple[list[str], list[str]]:
+    """Return public class/function names defined directly in a Python file."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    classes: list[str] = []
+    functions: list[str] = []
+    seen_classes: set[str] = set()
+    seen_functions: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and not node.name.startswith("_"):
+            if node.name not in seen_classes:
+                seen_classes.add(node.name)
+                classes.append(node.name)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not node.name.startswith("_"):
+            if node.name not in seen_functions:
+                seen_functions.add(node.name)
+                functions.append(node.name)
+    return classes, functions
+
+
+def build_api_reference(src_root: Path | str, output_path: Path | str) -> None:
+    """Write ``api_reference.rst`` from public classes/functions in source files."""
+    src_root = Path(src_root)
+    output_path = Path(output_path)
+
+    lines: list[str] = [
+        "chianti-tool api reference",
+        "==========================",
+        "",
+        "This page is generated from public classes and functions defined in ``src/chianti_tools``.",
+        "Objects are grouped by module so the HTML reference remains easy to browse.",
+        "",
+    ]
+
+    for module in MODULE_ORDER:
+        path = _module_path(src_root, module)
+        if not path.exists():
+            continue
+
+        classes, functions = _public_defs(path)
+        lines.extend([
+            module,
+            _underline(module, "-"),
+            "",
+            f".. automodule:: {module}",
+            "   :no-members:",
+            "",
+        ])
+
+        if module == "chianti_tools":
+            lines.extend([
+                "Top-level convenience imports are available from ``chianti_tools``.",
+                "The implementation objects are documented in the module-specific sections below.",
+                "",
+            ])
+            continue
+
+        if classes:
+            lines.extend(["Classes", "~~~~~~~", ""])
+            for name in classes:
+                lines.extend([f".. autoclass:: {module}.{name}", "   :members:", "   :show-inheritance:", ""])
+
+        if functions:
+            lines.extend(["Functions", "~~~~~~~~~", ""])
+            for name in functions:
+                lines.extend([f".. autofunction:: {module}.{name}", ""])
+
+        if not classes and not functions:
+            lines.extend(["No public classes or functions are defined directly in this module.", ""])
+
+    output_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    here = Path(__file__).resolve().parent
+    build_api_reference(here.parent.parent / "src", here / "api_reference.rst")

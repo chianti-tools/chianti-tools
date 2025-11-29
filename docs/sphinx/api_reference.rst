@@ -1,172 +1,714 @@
 chianti-tool api reference
 ==========================
 
-This reference is generated from the public Python API in ``src/chianti_tools``.
+This page is generated from public classes and functions defined in ``src/chianti_tools``.
+Objects are grouped by module so the HTML reference remains easy to browse.
 
-Top-level package
------------------
+chianti_tools
+-------------
 
 .. automodule:: chianti_tools
-   :members:
-   :undoc-members:
-   :show-inheritance:
+   :no-members:
 
-Atomic data I/O and conversion
-------------------------------
+Top-level convenience imports are available from ``chianti_tools``.
+The implementation objects are documented in the module-specific sections below.
 
-.. automodule:: chianti_tools.io
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Atomic model containers
------------------------
-
-.. automodule:: chianti_tools.atom
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Core utilities
---------------
-
-.. automodule:: chianti_tools.core
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Collisionally excited lines
----------------------------
+chianti_tools.cel
+-----------------
 
 .. automodule:: chianti_tools.cel
-   :members:
-   :undoc-members:
-   :show-inheritance:
+   :no-members:
 
-Recombination-line tools
-------------------------
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.cel.list_diagnostics
+
+.. autofunction:: chianti_tools.cel.get_diagnostic
+
+.. autofunction:: chianti_tools.cel.list_lines
+
+.. autofunction:: chianti_tools.cel.get_line
+
+.. autofunction:: chianti_tools.cel.get_line_label
+
+.. autofunction:: chianti_tools.cel.print_line_list
+
+chianti_tools.rc
+----------------
 
 .. automodule:: chianti_tools.rc
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rc.AtomNebLikeDict
    :members:
-   :undoc-members:
    :show-inheritance:
 
-Reddening and extinction
-------------------------
+.. autoclass:: chianti_tools.rc.DiagnosticResult
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rc.RLPlasmaDiagnosticResult
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rc.bundled_rc_path
+
+.. autofunction:: chianti_tools.rc.datapath_file
+
+.. autofunction:: chianti_tools.rc.prompt_download_rc_if_missing
+
+.. autofunction:: chianti_tools.rc.download_rc
+
+.. autofunction:: chianti_tools.rc.download_rc_oii
+
+.. autofunction:: chianti_tools.rc.set_rc_root
+
+.. autofunction:: chianti_tools.rc.get_rc_root
+
+.. autofunction:: chianti_tools.rc.rc_path
+
+.. autofunction:: chianti_tools.rc.available_rc_files
+
+.. autofunction:: chianti_tools.rc.read_numeric_table
+
+.. autofunction:: chianti_tools.rc.read_sh95_file
+
+.. autofunction:: chianti_tools.rc.read_h_i_aeff
+
+.. autofunction:: chianti_tools.rc.read_he_i_wavelengths
+
+.. autofunction:: chianti_tools.rc.he_i_wavelength_to_linenum
+
+.. autofunction:: chianti_tools.rc.read_he_i_aeff
+
+.. autofunction:: chianti_tools.rc.read_he_ii_aeff
+
+.. autofunction:: chianti_tools.rc.read_c_ii_rc_data
+
+.. autofunction:: chianti_tools.rc.read_ne_ii_rc_data
+
+.. autofunction:: chianti_tools.rc.read_n_ii_rc_data
+
+.. autofunction:: chianti_tools.rc.read_o_ii_rc_data
+
+.. autofunction:: chianti_tools.rc.read_c_iii_rc_data
+
+.. autofunction:: chianti_tools.rc.read_n_iii_rc_data
+
+.. autofunction:: chianti_tools.rc.read_collection_file
+
+.. autofunction:: chianti_tools.rc.read_ppb91_file
+
+.. autofunction:: chianti_tools.rc.read_pfsd12_file
+
+.. autofunction:: chianti_tools.rc.read_fsl13_file
+
+.. autofunction:: chianti_tools.rc.build_o_ii_ssb17_orl_b_cache
+
+.. autofunction:: chianti_tools.rc.find_ssb17_oii_lines
+
+.. autofunction:: chianti_tools.rc.read_ssb17_oii_lines
+
+.. autofunction:: chianti_tools.rc.read_n_ii_fsl13_data
+
+.. autofunction:: chianti_tools.rc.read_o_ii_ssb17_data
+
+.. autofunction:: chianti_tools.rc.read_aeff_o_ii_ssb17
+
+.. autofunction:: chianti_tools.rc.read_aeff_n_ii_fsl13
+
+.. autofunction:: chianti_tools.rc.find_aeff_sh95_column
+
+.. autofunction:: chianti_tools.rc.calc_emiss_he_i_ppb91_rl
+
+.. autofunction:: chianti_tools.rc.calc_emiss_he_i_rl
+
+.. autofunction:: chianti_tools.rc.calc_abund_he_i_rl
+
+.. autofunction:: chianti_tools.rc.read_he_ii_line_data
+
+.. autofunction:: chianti_tools.rc.calc_emiss_he_ii_rl
+
+.. autofunction:: chianti_tools.rc.calc_abund_he_ii_rl
+
+.. autofunction:: chianti_tools.rc.calc_emiss_c_ii_rl
+
+.. autofunction:: chianti_tools.rc.calc_abund_c_ii_rl
+
+.. autofunction:: chianti_tools.rc.calc_emiss_c_iii_rl
+
+.. autofunction:: chianti_tools.rc.calc_abund_c_iii_rl
+
+.. autofunction:: chianti_tools.rc.calc_emiss_n_iii_rl
+
+.. autofunction:: chianti_tools.rc.calc_abund_n_iii_rl
+
+.. autofunction:: chianti_tools.rc.calc_emiss_ne_ii_rl
+
+.. autofunction:: chianti_tools.rc.calc_abund_ne_ii_rl
+
+.. autofunction:: chianti_tools.rc.calc_emiss_n_ii_rl
+
+.. autofunction:: chianti_tools.rc.calc_abund_n_ii_rl
+
+.. autofunction:: chianti_tools.rc.calc_emiss_o_ii_rl
+
+.. autofunction:: chianti_tools.rc.calc_abund_o_ii_rl
+
+.. autofunction:: chianti_tools.rc.get_he_i_wavelengths
+
+.. autofunction:: chianti_tools.rc.get_he_ii_wavelengths
+
+.. autofunction:: chianti_tools.rc.he_ii_wavelength_to_transition
+
+.. autofunction:: chianti_tools.rc.recombination_auroral_contribution
+
+.. autofunction:: chianti_tools.rc.he_i_temperature_ratio
+
+.. autofunction:: chianti_tools.rc.calc_he_i_temperature
+
+.. autofunction:: chianti_tools.rc.calc_orl_plasma_diagnostic
+
+.. autofunction:: chianti_tools.rc.calc_orl_temperature_diagnostic
+
+.. autofunction:: chianti_tools.rc.calc_emiss_rl
+
+.. autofunction:: chianti_tools.rc.calc_abund_rl
+
+.. autofunction:: chianti_tools.rc.get_rl_wavelengths
+
+.. autofunction:: chianti_tools.rc.get_h_i_wavelengths
+
+.. autofunction:: chianti_tools.rc.h_i_wavelength_to_transition
+
+.. autofunction:: chianti_tools.rc.calc_emiss_h_i_rl
+
+.. autofunction:: chianti_tools.rc.calc_emiss_h_beta
+
+.. autofunction:: chianti_tools.rc.calc_emiss_h_alpha
+
+.. autofunction:: chianti_tools.rc.get_h_i_energies
+
+.. autofunction:: chianti_tools.rc.get_he_i_energies
+
+.. autofunction:: chianti_tools.rc.get_he_ii_energies
+
+.. autofunction:: chianti_tools.rc.get_rl_energies
+
+.. autofunction:: chianti_tools.rc.available_rl_sources
+
+chianti_tools.ext
+-----------------
 
 .. automodule:: chianti_tools.ext
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.ext.ExtinctionResult
    :members:
-   :undoc-members:
    :show-inheritance:
 
-CIE ion fractions
+.. autoclass:: chianti_tools.ext.IterativeExtinctionResult
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.ext.redlaw_ccm
+
+.. autofunction:: chianti_tools.ext.redlaw_gal
+
+.. autofunction:: chianti_tools.ext.redlaw_gal2
+
+.. autofunction:: chianti_tools.ext.redlaw_jbk
+
+.. autofunction:: chianti_tools.ext.redlaw_fm
+
+.. autofunction:: chianti_tools.ext.redlaw_smc
+
+.. autofunction:: chianti_tools.ext.redlaw_lmc
+
+.. autofunction:: chianti_tools.ext.list_ext_laws
+
+.. autofunction:: chianti_tools.ext.redlaw_iraf_gal
+
+.. autofunction:: chianti_tools.ext.redlaw_iraf_gal2
+
+.. autofunction:: chianti_tools.ext.redlaw_iraf_gal3
+
+.. autofunction:: chianti_tools.ext.redlaw_iraf_jbk
+
+.. autofunction:: chianti_tools.ext.redlaw_iraf_smc
+
+.. autofunction:: chianti_tools.ext.redlaw_iraf_lmc
+
+.. autofunction:: chianti_tools.ext.redlaw
+
+.. autofunction:: chianti_tools.ext.redlaw_x
+
+.. autofunction:: chianti_tools.ext.deredden_flux
+
+.. autofunction:: chianti_tools.ext.deredden_relflux
+
+.. autofunction:: chianti_tools.ext.apply_extinction_correction
+
+.. autofunction:: chianti_tools.ext.deredden_intensity
+
+.. autofunction:: chianti_tools.ext.balmer_line_list
+
+.. autofunction:: chianti_tools.ext.filter_balmer_lines
+
+.. autofunction:: chianti_tools.ext.h_i_balmer_emissivity
+
+.. autofunction:: chianti_tools.ext.h_i_balmer_intrinsic_ratio
+
+.. autofunction:: chianti_tools.ext.c_hbeta_from_balmer_multi
+
+.. autofunction:: chianti_tools.ext.c_hbeta_from_balmer
+
+.. autofunction:: chianti_tools.ext.balmer_lines_from_table
+
+.. autofunction:: chianti_tools.ext.deredden_line_table
+
+.. autofunction:: chianti_tools.ext.iterate_balmer_extinction_conditions
+
+.. autofunction:: chianti_tools.ext.c_hbeta_from_radio_hbeta
+
+.. autofunction:: chianti_tools.ext.c_hbeta_from_radio
+
+.. autofunction:: chianti_tools.ext.ebv_from_c_hbeta
+
+.. autofunction:: chianti_tools.ext.c_hbeta_from_ebv
+
+chianti_tools.cie
 -----------------
 
 .. automodule:: chianti_tools.cie
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.cie.IoneqTable
    :members:
-   :undoc-members:
    :show-inheritance:
 
-Diagnostics
------------
-
-.. automodule:: chianti_tools.diagnostics
+.. autoclass:: chianti_tools.cie.ColFit
    :members:
-   :undoc-members:
    :show-inheritance:
 
-Ionic and elemental abundances
-------------------------------
-
-.. automodule:: chianti_tools.icf
+.. autoclass:: chianti_tools.cie.RRFit
    :members:
-   :undoc-members:
    :show-inheritance:
 
-Solvers
--------
-
-.. automodule:: chianti_tools.solver
+.. autoclass:: chianti_tools.cie.HDRFit
    :members:
-   :undoc-members:
    :show-inheritance:
 
-Emissivity helpers
-------------------
-
-.. automodule:: chianti_tools.emissivity
+.. autoclass:: chianti_tools.cie.LDRFit
    :members:
-   :undoc-members:
    :show-inheritance:
 
-X-ray helpers
--------------
-
-.. automodule:: chianti_tools.xray
+.. autoclass:: chianti_tools.cie.AtomicFitData
    :members:
-   :undoc-members:
    :show-inheritance:
 
-Format conversion
------------------
+Functions
+~~~~~~~~~
 
-.. automodule:: chianti_tools.convert
-   :members:
-   :undoc-members:
-   :show-inheritance:
+.. autofunction:: chianti_tools.cie.default_atomic_path
 
-Observational tables
---------------------
+.. autofunction:: chianti_tools.cie.read_atomic_fit_data
 
-.. automodule:: chianti_tools.obs
-   :members:
-   :undoc-members:
-   :show-inheritance:
+.. autofunction:: chianti_tools.cie.calc_fit_fraction_grid_for_z
 
-Data discovery
---------------
+.. autofunction:: chianti_tools.cie.calc_fit_ion_fraction
 
-.. automodule:: chianti_tools.data
-   :members:
-   :undoc-members:
-   :show-inheritance:
+.. autofunction:: chianti_tools.cie.ioneq_path
 
-Backend status
---------------
+.. autofunction:: chianti_tools.cie.read_ioneq
 
-.. automodule:: chianti_tools.backend_status
-   :members:
-   :undoc-members:
-   :show-inheritance:
+.. autofunction:: chianti_tools.cie.clear_cache
 
-C++ backend interface
----------------------
+.. autofunction:: chianti_tools.cie.ion_to_z_stage
 
-.. automodule:: chianti_tools.cpp_backend
-   :members:
-   :undoc-members:
-   :show-inheritance:
+.. autofunction:: chianti_tools.cie.available_ions
 
-Fortran backend interface
+.. autofunction:: chianti_tools.cie.get_ion_fraction_grid
+
+.. autofunction:: chianti_tools.cie.calc_ion_fraction
+
+chianti_tools.diagnostics
 -------------------------
 
-.. automodule:: chianti_tools.f90_backend
+.. automodule:: chianti_tools.diagnostics
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.diagnostics.DiagnosticResult
    :members:
-   :undoc-members:
    :show-inheritance:
 
-ORL Monte Carlo helpers
------------------------
+Functions
+~~~~~~~~~
 
-.. automodule:: chianti_tools.orl_mc
+.. autofunction:: chianti_tools.diagnostics.calc_ec
+
+.. autofunction:: chianti_tools.diagnostics.calc_teff
+
+.. autofunction:: chianti_tools.diagnostics.calc_teff_ec
+
+.. autofunction:: chianti_tools.diagnostics.recombination_auroral_contribution
+
+.. autofunction:: chianti_tools.diagnostics.he_i_temperature_ratio
+
+.. autofunction:: chianti_tools.diagnostics.calc_he_i_temperature
+
+.. autofunction:: chianti_tools.diagnostics.calc_temperature
+
+.. autofunction:: chianti_tools.diagnostics.calc_density
+
+.. autofunction:: chianti_tools.diagnostics.calc_temperature_diagnostic
+
+.. autofunction:: chianti_tools.diagnostics.calc_density_diagnostic
+
+.. autofunction:: chianti_tools.diagnostics.calc_cross_temden
+
+.. autofunction:: chianti_tools.diagnostics.hbeta_emissivity_from_sh95
+
+.. autofunction:: chianti_tools.diagnostics.calc_abundance
+
+.. autofunction:: chianti_tools.diagnostics.print_ionic
+
+chianti_tools.icf
+-----------------
+
+.. automodule:: chianti_tools.icf
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.icf.ICFResult
    :members:
-   :undoc-members:
    :show-inheritance:
 
-Recombination-line Monte Carlo helpers
---------------------------------------
-
-.. automodule:: chianti_tools.rc_mc
+.. autoclass:: chianti_tools.icf.ICFMCResult
    :members:
-   :undoc-members:
    :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.icf.list_icf_schemes
+
+.. autofunction:: chianti_tools.icf.calc_ec
+
+.. autofunction:: chianti_tools.icf.calc_teff
+
+.. autofunction:: chianti_tools.icf.calc_teff_ec
+
+.. autofunction:: chianti_tools.icf.calc_adf
+
+.. autofunction:: chianti_tools.icf.calc_log_adf
+
+.. autofunction:: chianti_tools.icf.calc_adf_log10
+
+.. autofunction:: chianti_tools.icf.calc_o_abundance
+
+.. autofunction:: chianti_tools.icf.calc_he_abundance
+
+.. autofunction:: chianti_tools.icf.calc_n_over_o
+
+.. autofunction:: chianti_tools.icf.calc_ne_over_o
+
+.. autofunction:: chianti_tools.icf.calc_c_over_o
+
+.. autofunction:: chianti_tools.icf.calc_n_abundance
+
+.. autofunction:: chianti_tools.icf.calc_ne_abundance
+
+.. autofunction:: chianti_tools.icf.calc_s_abundance
+
+.. autofunction:: chianti_tools.icf.calc_ar_abundance
+
+.. autofunction:: chianti_tools.icf.calc_cl_abundance
+
+.. autofunction:: chianti_tools.icf.calc_c_abundance
+
+.. autofunction:: chianti_tools.icf.calc_c_orl_abundance
+
+.. autofunction:: chianti_tools.icf.calc_n_orl_abundance
+
+.. autofunction:: chianti_tools.icf.calc_o_orl_abundance
+
+.. autofunction:: chianti_tools.icf.list_classical_icf_formulas
+
+.. autofunction:: chianti_tools.icf.calc_element_abundance
+
+.. autofunction:: chianti_tools.icf.calc_total_abundances
+
+.. autofunction:: chianti_tools.icf.calc_adf_mc
+
+.. autofunction:: chianti_tools.icf.calc_log_adf_mc
+
+.. autofunction:: chianti_tools.icf.calc_adf_log10_mc
+
+.. autofunction:: chianti_tools.icf.calc_element_abundance_mc
+
+.. autofunction:: chianti_tools.icf.calc_total_abundances_mc
+
+chianti_tools.xray
+------------------
+
+.. automodule:: chianti_tools.xray
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.xray.XrayLineWindow
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.xray.wavelength_to_energy_keV
+
+.. autofunction:: chianti_tools.xray.energy_keV_to_wavelength_A
+
+.. autofunction:: chianti_tools.xray.xray_band_label
+
+.. autofunction:: chianti_tools.xray.parse_band
+
+.. autofunction:: chianti_tools.xray.parse_xray_band_list
+
+.. autofunction:: chianti_tools.xray.xray_band_preset_list
+
+.. autofunction:: chianti_tools.xray.merge_xray_band_strings
+
+.. autofunction:: chianti_tools.xray.in_energy_band
+
+.. autofunction:: chianti_tools.xray.energy_mask
+
+.. autofunction:: chianti_tools.xray.wavelength_window_to_energy_range
+
+.. autofunction:: chianti_tools.xray.line_window_mask
+
+.. autofunction:: chianti_tools.xray.band_sum
+
+.. autofunction:: chianti_tools.xray.integrate_energy_spectrum
+
+.. autofunction:: chianti_tools.xray.photon_spectrum_to_energy_spectrum
+
+.. autofunction:: chianti_tools.xray.atomdb_linelist_mask
+
+.. autofunction:: chianti_tools.xray.atomdb_linelist_energy_coeff
+
+.. autofunction:: chianti_tools.xray.summarize_atomdb_linelist
+
+.. autofunction:: chianti_tools.xray.spectrum_band_coefficients
+
+.. autofunction:: chianti_tools.xray.line_volume_emissivity
+
+.. autofunction:: chianti_tools.xray.atomdb_volume_emissivity
+
+.. autofunction:: chianti_tools.xray.match_transition_by_wavelength
+
+.. autofunction:: chianti_tools.xray.direct_excitation_line_coeff
+
+.. autofunction:: chianti_tools.xray.chianti_coeff_for_pairs_with_coronal_fallback
+
+.. autofunction:: chianti_tools.xray.chianti_line_coeff_with_coronal_fallback
+
+.. autofunction:: chianti_tools.xray.levels_string_from_pairs
+
+.. autofunction:: chianti_tools.xray.sum_lines_by_band
+
+chianti_tools.io
+----------------
+
+.. automodule:: chianti_tools.io
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.io.Level
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.io.RadiativeTransition
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.io.CollisionTransition
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.io.package_root
+
+.. autofunction:: chianti_tools.io.bundled_chianti_path
+
+.. autofunction:: chianti_tools.io.datapath_file
+
+.. autofunction:: chianti_tools.io.prompt_download_chianti_if_missing
+
+.. autofunction:: chianti_tools.io.clean_chianti_folder
+
+.. autofunction:: chianti_tools.io.download_chianti
+
+.. autofunction:: chianti_tools.io.update_chianti
+
+.. autofunction:: chianti_tools.io.set_root
+
+.. autofunction:: chianti_tools.io.get_root
+
+.. autofunction:: chianti_tools.io.parse_ion_name
+
+.. autofunction:: chianti_tools.io.roman_to_int
+
+.. autofunction:: chianti_tools.io.int_to_roman
+
+.. autofunction:: chianti_tools.io.ion_path
+
+.. autofunction:: chianti_tools.io.ion_basename
+
+.. autofunction:: chianti_tools.io.clean_reference_line
+
+.. autofunction:: chianti_tools.io.extract_references
+
+.. autofunction:: chianti_tools.io.read_levels_raw
+
+.. autofunction:: chianti_tools.io.read_elj
+
+.. autofunction:: chianti_tools.io.read_aij_raw
+
+.. autofunction:: chianti_tools.io.read_aij
+
+.. autofunction:: chianti_tools.io.get_wavelengths
+
+.. autofunction:: chianti_tools.io.get_energies
+
+.. autofunction:: chianti_tools.io.read_scups_raw
+
+.. autofunction:: chianti_tools.io.read_splups_raw
+
+.. autofunction:: chianti_tools.io.find_collision_file
+
+.. autofunction:: chianti_tools.io.read_collisions_raw
+
+.. autofunction:: chianti_tools.io.read_omij
+
+.. autofunction:: chianti_tools.io.read_omij_atomneb
+
+.. autofunction:: chianti_tools.io.read_ion
+
+.. autofunction:: chianti_tools.io.available_ions
+
+chianti_tools.atom
+------------------
+
+.. automodule:: chianti_tools.atom
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.atom.IonAtomData
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.atom.read_atom_data
+
+.. autofunction:: chianti_tools.atom.levels_to_pairs
+
+chianti_tools.solver
+--------------------
+
+.. automodule:: chianti_tools.solver
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.solver.collisional_rate_matrix
+
+.. autofunction:: chianti_tools.solver.calc_populations
+
+.. autofunction:: chianti_tools.solver.calc_crit_density
+
+chianti_tools.emissivity
+------------------------
+
+.. automodule:: chianti_tools.emissivity
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.emissivity.wavelength_for_pair
+
+.. autofunction:: chianti_tools.emissivity.pairs_for_wavelengths
+
+.. autofunction:: chianti_tools.emissivity.match_wavelengths_in_aij
+
+.. autofunction:: chianti_tools.emissivity.format_wavelength_matches
+
+.. autofunction:: chianti_tools.emissivity.levels_from_wavelengths
+
+.. autofunction:: chianti_tools.emissivity.split_wavelength_ratio_expression
+
+.. autofunction:: chianti_tools.emissivity.level_strings_from_wave_ratio
+
+.. autofunction:: chianti_tools.emissivity.wavelength_ratio_match_report
+
+.. autofunction:: chianti_tools.emissivity.line_ratio
+
+.. autofunction:: chianti_tools.emissivity.match_wavelength
+
+.. autofunction:: chianti_tools.emissivity.match_wavelengths
+
+.. autofunction:: chianti_tools.emissivity.match_wave_ratio
+
+.. autofunction:: chianti_tools.emissivity.print_transition
+
+.. autofunction:: chianti_tools.emissivity.calc_emissivity_grid
+
+.. autofunction:: chianti_tools.emissivity.calc_ratio_grid
+
+.. autofunction:: chianti_tools.emissivity.calc_emissivity
+
+chianti_tools.convert
+---------------------
+
+.. automodule:: chianti_tools.convert
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.convert.run_converter
+
+.. autofunction:: chianti_tools.convert.run_chianti2atomneb
+
+.. autofunction:: chianti_tools.convert.run_rc2atomneb
