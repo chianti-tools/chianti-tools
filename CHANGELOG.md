@@ -1,9 +1,28 @@
 # CHANGELOG
 
+## v0.3.18 — 2025-11-28
+
+- Updated the Sphinx sidebar subtitle to `Plasma Diagnostic and Analysis Tools for the CHIANTI Atomic Database`.
+- Added `docs/sphinx/api_reference.rst` and added `chianti-tool api reference` to the main Sphinx contents after `chianti-tools user guide` and before `chianti-tools validation report`.
+- Moved API autodoc content out of the landing `index.rst` into the new API reference page.
+- Added custom Sphinx sidebar JavaScript in `docs/sphinx/_static/custom.js` to keep the user guide expanded on the landing page while API reference and validation report remain collapsed by default.
+- Added tests for the updated subtitle, API page placement, and sidebar behavior.
+
+
+## v0.3.18 — 2025-11-27
+
+- Updated the Sphinx sidebar subtitle to `Plasma Diagnostic and Analysis Tools for the CHIANTI Atomic Database`.
+- Added `docs/sphinx/api_reference.rst` and added `chianti-tool api reference` to the main Sphinx contents after `chianti-tools user guide` and before `chianti-tools validation report`.
+- Moved API autodoc content out of the landing `index.rst` into the new API reference page.
+- Added custom Sphinx sidebar JavaScript in `docs/sphinx/_static/custom.js` to keep the user guide expanded on the landing page while API reference and validation report remain collapsed by default.
+- Added tests for the updated subtitle, API page placement, and sidebar behavior.
+
+
 ## v0.3.17 — 2025-11-27
 
 - Changed the Sphinx sidebar subtitle from `Atomic data tools for nebular and X-ray plasma diagnostics` to `Plasma Diagnostic Tools for the CHIANTI Atomic Database`.
 - Updated the Sphinx subtitle regression test.
+
 
 ## v0.3.16 — 2025-11-27
 
@@ -11,6 +30,7 @@
 - Updated `docs/sphinx/conf.py` to load `custom.css` through `html_css_files`.
 - Added the initial sidebar subtitle text: `Atomic data tools for nebular and X-ray plasma diagnostics`.
 - Added a regression test for the sidebar subtitle CSS wiring.
+
 
 ## v0.3.15 — 2025-11-26
 
@@ -21,6 +41,7 @@
 - Added the oxygen CIE ion-fraction figure to the `CIE ion fractions from chianti.ioneq` subsection of the Markdown/Sphinx guide using the generated PNG.
 - Added the same figure and caption to the LaTeX guide using the generated EPS.
 - Added/updated tests for benchmark optional-root behavior and the new documentation figure-generation job.
+
 
 ## v0.3.14 — 2025-11-25
 
