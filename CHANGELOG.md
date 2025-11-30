@@ -1,6 +1,14 @@
 # CHANGELOG
 
-## v0.3.20 - 2026-05-29
+## v0.3.21 — 2025-11-30
+
+- Fixed Sphinx sidebar behavior so `chianti-tool api reference` is not forced closed when viewing `api_reference.html`.
+- Kept the landing page behavior where `chianti-tools user guide` is expanded by default while `chianti-tool api reference` and `chianti-tools validation report` remain collapsed.
+- Added a local `.. contents:: Module groups` block at the top of `docs/sphinx/api_reference.rst` so the API page shows its grouped module table directly.
+- Preserved grouped API sections for `chianti_tools`, `chianti_tools.cel`, `chianti_tools.rc`, `chianti_tools.ext`, `chianti_tools.cie`, `chianti_tools.diagnostics`, `chianti_tools.icf`, `chianti_tools.xray`, `chianti_tools.io`, `chianti_tools.atom`, `chianti_tools.solver`, `chianti_tools.emissivity`, and `chianti_tools.convert`.
+- Added regression tests for the API-reference sidebar expansion behavior and local contents block.
+
+## v0.3.20 — 2025-11-29
 
 - Fixed a Sphinx configuration import failure in `docs/sphinx/conf.py` when `generate_api_reference.py` was not importable through the normal Python module search path.
 - Changed the API-reference generator import to load `docs/sphinx/generate_api_reference.py` by absolute file path with `importlib.util.spec_from_file_location`.

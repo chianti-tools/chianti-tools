@@ -69,6 +69,10 @@ def build_api_reference(src_root: Path | str, output_path: Path | str) -> None:
         "This page is generated from public classes and functions defined in ``src/chianti_tools``.",
         "Objects are grouped by module so the HTML reference remains easy to browse.",
         "",
+        ".. contents:: Module groups",
+        "   :local:",
+        "   :depth: 2",
+        "",
     ]
 
     for module in MODULE_ORDER:

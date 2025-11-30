@@ -52,14 +52,15 @@ def test_api_reference_lists_public_functions_under_module_groups():
 
 def test_api_reference_generator_is_called_by_sphinx_conf():
     conf = Path("docs/sphinx/conf.py").read_text(encoding="utf-8")
-    assert "from generate_api_reference import build_api_reference" in conf
+    assert "spec_from_file_location" in conf
+    assert "generate_api_reference.py" in conf
     assert "build_api_reference" in conf
 
 
 def test_sidebar_default_navigation_script_is_configured():
     js_path = Path("docs/sphinx/_static/custom.js")
     js = js_path.read_text(encoding="utf-8")
-    assert "expandItem(findTopLevelItem" in js
+    assert "expandItem(userGuide)" in js
     assert "user_guide" in js
     assert "api_reference" in js
     assert "validation_report" in js

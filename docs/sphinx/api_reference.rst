@@ -4,6 +4,10 @@ chianti-tool api reference
 This page is generated from public classes and functions defined in ``src/chianti_tools``.
 Objects are grouped by module so the HTML reference remains easy to browse.
 
+.. contents:: Module groups
+   :local:
+   :depth: 2
+
 chianti_tools
 -------------
 
