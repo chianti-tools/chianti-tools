@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.3.23 — 2025-12-01
+
+- Added `examples/o_pie_ion_fractions_plot.py`, a one-panel plotting example for oxygen photoionization-equilibrium ion fractions versus `log U`.
+- The example evaluates `pie.calc_ion_fractions("O", ...)` on a default `logU=-5...5` grid with step `0.1`.
+- The default physical conditions are `te=10000 K`, `ne=1000 cm^-3`, and `teff=100000 K`, with `solver="cpp"` following the package PIE backend fallback behavior.
+- The example plots all oxygen stages from `O I` through `O IX` and saves both `oxygen_pie_ion_fractions.png` and `oxygen_pie_ion_fractions.eps` by default.
+- Added command-line options for the PIE atomic-data root, output filenames, `logU` range/step, `te`, `ne`, `teff`, and solver backend.
+- Updated `examples/README.md` to list and describe the new oxygen PIE ion-fraction plotting example.
+- Updated package/Sphinx version metadata to `0.3.23` and added regression tests for the new example script.
+
 ## v0.3.21 — 2025-11-30
 
 - Fixed Sphinx sidebar behavior so `chianti-tool api reference` is not forced closed when viewing `api_reference.html`.
