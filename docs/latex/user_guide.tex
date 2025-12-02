@@ -1908,14 +1908,25 @@ Top-level aliases are also available as
 \texttt{ct.calc\_adf(...)} and
 \texttt{ct.calc\_log\_adf(...)}.
 
+
 \subsection{PIE ICFs and ion fractions}
 
-The \texttt{chianti\_tools.pie} module provides reusable public functions for the two-zone
-photoionization-equilibrium (PIE) ICF workflow and one-zone PIE ion fractions:
+The \texttt{chianti\_tools.pie} module provides the package API for
+photoionization-equilibrium (PIE) ion fractions and for the two-zone
+O/He-constrained PIE ionization-correction-factor (ICF) workflow.  The public
+entry points are \texttt{pie.calc\_icfs(...)} for abundance work and
+\texttt{pie.calc\_ion\_fractions(...)} for one-zone PIE ion fractions:
 
 \begin{lstlisting}[language=Python]
 from chianti_tools import pie
+\end{lstlisting}
 
+\texttt{pie.calc\_icfs(...)} uses the observed ionic abundances
+\texttt{O+/H+}, \texttt{O++/H+}, \texttt{He+/H+}, and \texttt{He++/H+} to
+constrain a low-ionization and a high-ionization zone.  A deterministic PB
+6-style calculation is:
+
+\begin{lstlisting}[language=Python]
 result = pie.calc_icfs(
     teff=103000.0,
     te=11300.0,
@@ -1924,21 +1935,157 @@ result = pie.calc_icfs(
     o_plusplus=1.45255e-4,
     he_plus=4.571410e-2,
     he_plusplus=1.028380e-1,
-    atomic_data_root="./atomic",
     solver="cpp",
 )
+
 print(result.icf["O"].value)
-print(result.two_zone.logu_low, result.two_zone.logu_high,
-      result.two_zone.weight_high)
+print(result.two_zone.logu_low)
+print(result.two_zone.logu_high)
+print(result.two_zone.weight_high)
 \end{lstlisting}
 
-Monte Carlo uncertainty propagation follows the same \texttt{error\_method="mc"}
-style used by the diagnostic functions.  The recommended fast mode is
-\texttt{mc\_mode="solution\_resample"}, with \texttt{sample\_distribution="normal"}
-and \texttt{ci=68} by default.  Use \texttt{sample\_distribution="uniform"} and
-\texttt{ci=90} for flat line-flux error ranges and 90 percent confidence intervals.
+The \texttt{atomic\_data\_root} argument is optional in a source-tree or
+installed-package workflow.  If it is omitted, \texttt{pie.py} searches for the
+bundled/source-tree \texttt{atomic/} directory.  The optional C++ backend is
+\texttt{libctpie.so}, built from \texttt{ct\_pie\_backend.cpp}; with
+\texttt{solver="cpp"} and \texttt{pie\_cpp\_lib="auto"} or \texttt{None},
+the package searches for the library beside \texttt{chianti\_tools.pie} and
+then in the current working directory.  If the compiled backend is unavailable,
+the API falls back to the pure-Python implementation.
 
-One-zone PIE ion fractions are available with:
+The PIE rate solver uses adjacent ion-stage balance.  Internally, ion arrays
+are indexed by bound-electron number \(N\), where \(N=Z\) is neutral and
+\(N=0\) is fully stripped.  For adjacent stages the balance can be written
+schematically as
+\[
+q_N = \frac{f(N-1)}{f(N)}
+    = \frac{\Gamma_N + n_e C_N + I_N^{\rm CX}}
+           {n_e\alpha_N + R_N^{\rm CX}} .
+\]
+Here \(\Gamma_N\) is the photoionization rate, \(C_N\) is the electron-impact
+collisional ionization coefficient, \(\alpha_N\) is the total recombination
+coefficient, and the CX terms are charge-exchange ionization and recombination.
+Charge exchange is off by default for ionized-nebula ICF work
+(\texttt{charge\_exchange=False}, neutral fractions zero).  Public dictionaries
+use spectroscopic labels such as \texttt{O+}, \texttt{O++}, \texttt{He+}, and
+\texttt{He++}.
+
+The current production ICF method is the two-zone O/He solution-family method.
+The observed constraints are
+\[
+R_O = \frac{O^{++}}{O^+}, \qquad
+R_{\rm He} = \frac{He^{++}}{He^+},
+\]
+and the mixed ion fractions are
+\[
+f_{\rm mix}(X_i) = (1-w_{\rm high}) f_{\rm low}(X_i)
+                 + w_{\rm high} f_{\rm high}(X_i).
+\]
+The solver scans a high-zone ionization parameter, solves the low-zone
+ionization parameter and the high-zone weight, and keeps family members that
+reproduce the O and He constraints.  The representative solution is stored in
+\texttt{result.two\_zone.logu\_low}, \texttt{result.two\_zone.logu\_high},
+\texttt{result.two\_zone.weight\_high}, and \texttt{result.two\_zone.n\_valid}.
+The standard high-zone scan is \(\log U_{\rm high}=-4\ldots -2\); if no valid
+family is found, the public API can use adaptive fallback ranges
+(\(-5\ldots -1\), then \(-6\ldots 0\)) so that high-excitation or difficult
+objects such as M~3-30 are not rejected only because the default bracket was
+too narrow.
+
+The public ICF values are final validity-filtered ICFs, not raw unconstrained
+PIE values.  The default validity limits are inspired by the
+Delgado-Inglada et al. ICF domain and are applied in \(R_O=O^{++}/O^+\); high
+\(R_{\rm He}\) values above the adopted helium limit are also treated as outside
+the stable domain, while low-He objects are handled by the relaxed low-He
+branch.  The default ranges are:
+
+\begin{center}
+\begin{tabular}{ll}
+\hline
+Element & Valid \(R_O\) range \\
+\hline
+O  & \(0.0204 \le R_O \le 19\) \\
+N  & \(0.0526 \le R_O \le 19\) \\
+Ne & \(0.1111 \le R_O \le 19\) \\
+S  & \(0.0526 \le R_O \le 19\) \\
+Cl & \(0.0204 \le R_O \le 19\) \\
+Ar & \(0.0526 \le R_O \le 19\) \\
+C  & \(0.0526 \le R_O \le 32.33\) \\
+\hline
+\end{tabular}
+\end{center}
+
+The default helium upper limit is \(R_{\rm He} \le 19\).  If an element is
+outside its validity range, \texttt{result.icf[element]} stores the configured
+fallback rather than the raw unstable value.  The standard classical fallbacks
+are \(\mathrm{ICF}(O)=1\), \(\mathrm{ICF}(N)=1+O^{++}/O^+\), and
+\(\mathrm{ICF}(Ne)=\mathrm{ICF}(S)=\mathrm{ICF}(Cl)=\mathrm{ICF}(Ar)=1\).
+Validity decisions and fallback reasons are stored in \texttt{result.validity},
+and raw diagnostic values are available only in \texttt{result.diagnostics} when
+diagnostics are requested.
+
+Monte Carlo uncertainty propagation uses the same \texttt{error\_method="mc"}
+style as the other chianti-tools diagnostics.  The recommended mode is
+\texttt{mc\_mode="solution\_resample"}: the code first solves a calibration set
+of correlated two-zone solutions, then bootstraps those accepted solutions to
+create the requested MC sample.  This preserves correlations among
+\texttt{logu\_low}, \texttt{logu\_high}, \texttt{weight\_high}, and the ICFs
+while avoiding a full two-zone solve for every final sample.  The older name
+\texttt{family\_resample} is accepted as a compatibility alias, but new scripts
+should use \texttt{solution\_resample}.
+
+\begin{lstlisting}[language=Python]
+mc = pie.calc_icfs(
+    teff=103000.0,
+    te=11300.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    o_plus_err=2.5e-6,
+    o_plusplus_err=7.3e-6,
+    he_plus_err=2.3e-3,
+    he_plusplus_err=5.1e-3,
+    teff_err=0.0,
+    te_err=0.0,
+    ne_err=0.0,
+    error_method="mc",
+    mc_mode="solution_resample",
+    calib_nsample=200,
+    nsample=5000,
+    sample_distribution="normal",
+    ci=68,
+    solver="cpp",
+)
+
+print(mc.icf["O"].median, mc.icf["O"].lower, mc.icf["O"].upper)
+\end{lstlisting}
+
+\texttt{sample\_distribution="normal"} and \texttt{ci=68} are the default MC
+convention.  Use \texttt{sample\_distribution="uniform"} and \texttt{ci=90} for
+workflows that interpret input errors as flat ranges and quote 90 percent
+confidence intervals.  When \texttt{teff\_err}, \texttt{te\_err}, and
+\texttt{ne\_err} are zero, the rate grids are identical for all MC calibration
+draws, so \texttt{mc\_reuse\_rate\_grid\_cache=True} reuses the expensive PIE
+backend/rate-grid construction.  This cache is enabled by default and can be
+disabled with \texttt{mc\_reuse\_rate\_grid\_cache=False} for cache/no-cache
+benchmarking.
+
+Set \texttt{return\_ion\_fractions=True} if the two-zone ion fractions are needed
+for later diagnostics.  They are omitted by default because many abundance
+workflows need only ICFs:
+
+\begin{lstlisting}[language=Python]
+result = pie.calc_icfs(..., return_ion_fractions=True)
+print(result.ion_fractions["low_zone"])
+print(result.ion_fractions["high_zone"])
+print(result.ion_fractions["mixed"])
+\end{lstlisting}
+
+The same module also computes one-zone PIE ion fractions.  Unlike CIE, PIE ion
+fractions require a radiation field in addition to electron temperature and
+density.  The simplest form supplies \texttt{logu} directly:
 
 \begin{lstlisting}[language=Python]
 fractions = pie.calc_ion_fractions(
@@ -1947,16 +2094,32 @@ fractions = pie.calc_ion_fractions(
     ne=1800.0,
     teff=103000.0,
     logu=-3.5,
-    atomic_data_root="./atomic",
     solver="cpp",
 )
 print(fractions["O III"])
 \end{lstlisting}
 
-The optional C++ PIE backend is \texttt{libctpie.so}, built from
-\texttt{ct\_pie\_backend.cpp}.  Verner photoionization
-data are read from \texttt{atomic/photo/verner96/} and
-\texttt{atomic/photo/verner95/}.
+A specific ion can be requested directly:
+
+\begin{lstlisting}[language=Python]
+f_oiii = pie.calc_ion_fractions(
+    "O III",
+    te=11300.0,
+    ne=1800.0,
+    teff=103000.0,
+    logu=-3.5,
+)
+\end{lstlisting}
+
+Alternatively, supply \texttt{q\_h}, \texttt{radius}, and \texttt{n\_h}; the code
+computes \(U = Q(H)/(4\pi r^2 n_H c)\).  The main atomic data used by
+\texttt{pie.py} are Voronov-style collisional ionization fits, Badnell radiative
+recombination fits, high- and low-temperature dielectronic recombination fits
+from the Verner atomic-data pages, Verner \& Yakovlev partial/subshell
+photoionization cross sections, and Verner et al. total ground-state
+photoionization cross sections.  The expected Verner data paths are
+\texttt{atomic/photo/verner96/} and \texttt{atomic/photo/verner95/}; older
+\texttt{atomic/heating/} paths are retained as backward-compatible fallbacks.
 
 \subsection{CIE ion fractions}\label{cie-ion-fractions-from-chianti-ioneq}
 

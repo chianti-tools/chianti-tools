@@ -1,12 +1,47 @@
 #!/usr/bin/env python3
 """Cached MC PIE-ICF benchmark against reference ICF prescriptions.
 
-This script runs pie_icf_from_oxygen once per usable Danehkar+2021 object
-using the cached MC workflow, then compares the MC median/CI ICFs against
-reference ICFs in table13.dat, e.g. KB94, DMS14, and L00.
+This example reads the Danehkar et al. (2021) catalog tables, runs the
+``chianti_tools.pie.calc_icfs`` O/He-constrained two-zone PIE workflow for each
+usable object, and compares the resulting MC median/CI ICFs against reference
+ICF prescriptions from ``table13.dat`` such as KB94, DMS14, and L00.
 
-Unlike benchmark_mc_danehkar2021_cache_v1_00.py, this script does not run a
-no-cache comparison.  It is intended for production/reference benchmarking.
+Catalog input
+-------------
+The script expects the VizieR/CDS catalog directory ``J_ApJS_257_58`` or a
+compressed archive containing that directory.  Download the catalog tables from
+either:
+
+* https://doi.org/10.26093/cds/vizier.22570058
+* https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58
+
+Basic use
+---------
+From the package ``examples`` directory, after installing ``chianti-tools`` or
+setting ``PYTHONPATH=../src``::
+
+    python benchmark_pie_danehkar2021_references.py \
+      --catalog-path ./J_ApJS_257_58 \
+      --solver cpp \
+      --mc-mode solution_resample \
+      --mc-calibration-samples 200 \
+      --samples 5000 \
+      --references KB94,DMS14,L00 \
+      --preferred-reference-map "O=KB94,N=KB94,Ne=KB94,S=DMS14,Ar=KB94,Cl=L00"
+
+``--atomic-data-root`` is optional.  By default, ``chianti_tools.pie`` searches
+for the bundled/source-tree ``atomic`` directory and the packaged ``libctpie``
+backend automatically.  Specify ``--atomic-data-root`` or ``--cpp-lib`` only
+when benchmarking an external atomic-data tree or a non-standard backend build.
+
+Notes
+-----
+This is the production/reference benchmark, not a cache-speed benchmark.  For
+cache versus no-cache timing, use ``benchmark_pie_danehkar2021_cache_nocache.py``.
+Rows with missing required O/He inputs are skipped.  Rows where the MC run
+returns no finite ICF medians are reported as ``no_valid_mc_icfs`` and excluded
+from comparison/preferred-reference rows, instead of being counted as successful
+scientific benchmark rows.
 """
 from __future__ import annotations
 
@@ -273,6 +308,25 @@ def elem_stats(data: Optional[dict]) -> Dict[str, Dict[str, Optional[float]]]:
     return summ.get("elements", {}) or {}
 
 
+
+
+def finite_number(value: object) -> bool:
+    """Return True for finite int/float-like values, excluding NaN/inf/None."""
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def normalize_optional_path_arg(value: Optional[str]) -> Optional[str]:
+    """Map command-line auto/none/empty path values to None for API discovery."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if text == "" or text.lower() in {"auto", "none", "null"}:
+        return None
+    return text
+
 def summary_times(data: Optional[dict], wall: float) -> Dict[str, Optional[float]]:
     if not data:
         return {"runtime_s": None, "execution_time_s": None, "wall_runtime_s": wall}
@@ -355,8 +409,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Run cached MC PIE-ICF benchmark against KB94/L00/DMS14 reference ICFs with validity-filtered final ICFs.")
     ap.add_argument("--solver", default="cpp", choices=["python", "cpp"], help="PIE solver backend; kept under this name for compatibility.")
     ap.add_argument("--catalog-path", default="./J_ApJS_257_58")
-    ap.add_argument("--atomic-data-root", default="./atomic")
-    ap.add_argument("--cpp-lib", default="auto", help="Optional libctpie.so path; default auto-discovery.")
+    ap.add_argument("--atomic-data-root", default=None, help="Optional PIE atomic-data root. Default: auto-discover bundled/source-tree atomic data.")
+    ap.add_argument("--cpp-lib", default="auto", help="Optional libctpie.so path. Default: auto-discovery.")
     ap.add_argument("--family-backend", choices=["python", "cpp"], default="cpp")
     ap.add_argument("--pie-backend", choices=["python", "cpp"], default="cpp")
     ap.add_argument("--hheo-grid-size", type=int, default=1001)
@@ -384,6 +438,8 @@ def main() -> None:
     ap.add_argument("--max-objects", type=int, default=0)
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
+    args.atomic_data_root = normalize_optional_path_arg(args.atomic_data_root)
+    args.cpp_lib = normalize_optional_path_arg(args.cpp_lib)
 
     refs = parse_references(args.references)
     pref_map = parse_reference_map(args.preferred_reference_map)
@@ -516,10 +572,17 @@ def main() -> None:
             row[f"icf_{elem}_ci_high"] = fsc.get("ci_high")
             row[f"icf_{elem}_solver_validity_eligible"] = eligible
             row[f"icf_{elem}_validity_reason"] = v_reason
+
+        finite_elements = [elem for elem in ELEMENTS if finite_number(final_stats.get(elem, {}).get("median"))]
+        if status == "ok" and not finite_elements:
+            status = "no_valid_mc_icfs"
+            row["status"] = status
+            row["reason"] = "no_finite_icf_medians"
+
         summary_rows.append(row)
 
         if status != "ok":
-            print(f"status=failed wall={wall:.3g}s")
+            print(f"status={status} wall={wall:.3g}s reason={row.get('reason', '')}")
             continue
 
         for elem in ELEMENTS:
@@ -528,8 +591,10 @@ def main() -> None:
             ci_lo = sc.get("ci_low")
             ci_hi = sc.get("ci_high")
             eligible, v_reason = validity_info.get(elem, validity_reason(elem, R_O, R_He, args.apply_validity_limits))
+            if not finite_number(med):
+                continue
             for ref, (ref_val, ref_sig) in sorted(ref_icfs.get(elem, {}).items()):
-                ratio = float(med) / ref_val if med is not None and ref_val not in (None, 0) else None
+                ratio = float(med) / ref_val if ref_val not in (None, 0) else None
                 comp = {
                     "png": png, "object": obj, "te_label": te_label,
                     "element": elem, "reference": ref,

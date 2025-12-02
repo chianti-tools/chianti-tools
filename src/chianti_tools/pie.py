@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Photoionization-equilibrium (PIE) ion fractions and ICFs.
 
 This module provides the reusable implementation behind the versioned
@@ -4285,38 +4284,67 @@ def _mc_ohe_family_only_solve(
         elements_for_solver = list(dict.fromkeys(list(elements) + ["O", "He"]))
     else:
         elements_for_solver = list(dict.fromkeys(list(elements) + ["O"]))
-    tz = compute_two_zone_solve_o_he_family(
-        elements=elements_for_solver,
-        observed_charges=observed_charges,
-        observed_o_ratio=float(o_ratio),
-        observed_he_ratio=float(he_ratio),
-        teff=float(teff), ne=float(ne), te=float(te), n_h=float(n_h),
-        rate_data=solver_kwargs["rate_data"],
-        logu_bounds=solver_kwargs.get("logu_bounds", (-6.0, 0.0)),
-        logu_high_min=float(solver_kwargs.get("two_zone_logu_high_min", -4.0)),
-        logu_high_max=float(solver_kwargs.get("two_zone_logu_high_max", -2.0)),
-        n_high=int(solver_kwargs.get("two_zone_nhigh", 17)),
-        sed="blackbody",
-        n_energy=int(solver_kwargs.get("n_energy", 2200)),
-        missing_rr_mode=str(solver_kwargs.get("missing_rr_mode", "nearest_lower")),
-        include_charge_exchange=bool(solver_kwargs.get("include_charge_exchange", False)),
-        h_neutral_fraction=float(solver_kwargs.get("h_neutral_fraction", 0.0)),
-        h_ionized_fraction=float(solver_kwargs.get("h_ionized_fraction", 1.0)),
-        he_neutral=float(solver_kwargs.get("he_neutral", 0.0)),
-        he_plus=float(he_plus), he_plusplus=float(he_plusplus),
-        electron_per_h=electron_per_h,
-        min_observed_fraction=float(solver_kwargs.get("min_icf_observed_fraction", solver_kwargs.get("min_observed_fraction", 1.0e-3))),
-        pie_backend=str(solver_kwargs.get("pie_backend", "python")),
-        pie_cpp_lib=solver_kwargs.get("pie_cpp_lib"),
-        hheo_grid_size=int(solver_kwargs.get("hheo_grid_size", 1001)),
-        family_backend=str(solver_kwargs.get("family_backend", "python")),
-        reuse_backend_cache=bool(solver_kwargs.get("mc_reuse_rate_grid_cache", True)),
-        heplusplus_mode=str(solver_kwargs.get("heplusplus_mode", "auto_relaxed")),
-        heplusplus_zero_threshold=float(solver_kwargs.get("heplusplus_zero_threshold", 0.02040816326530612)),
-        heplusplus_relaxed_threshold=float(solver_kwargs.get("heplusplus_relaxed_threshold", 0.15)),
+    primary_min = float(solver_kwargs.get("two_zone_logu_high_min", -4.0))
+    primary_max = float(solver_kwargs.get("two_zone_logu_high_max", -2.0))
+    primary_nhigh = int(solver_kwargs.get("two_zone_nhigh", 17))
+    ranges = _parse_adaptive_logu_high_ranges(
+        solver_kwargs.get("adaptive_logu_high_ranges", "default"),
+        (primary_min, primary_max),
     )
-    tz["mc_solver_path"] = "ohe_family_only"
-    return tz
+    attempts: List[Dict[str, object]] = []
+    last_tz: Dict[str, object] = {}
+    for irange, (lo, hi, label) in enumerate(ranges):
+        nhigh = _adaptive_nhigh_for_range(
+            lo, hi, primary_min=primary_min, primary_max=primary_max,
+            primary_nhigh=primary_nhigh,
+            adaptive_nhigh=solver_kwargs.get("adaptive_nhigh"),
+            is_primary=(irange == 0),
+        )
+        t0 = time.perf_counter()
+        tz = compute_two_zone_solve_o_he_family(
+            elements=elements_for_solver,
+            observed_charges=observed_charges,
+            observed_o_ratio=float(o_ratio),
+            observed_he_ratio=float(he_ratio),
+            teff=float(teff), ne=float(ne), te=float(te), n_h=float(n_h),
+            rate_data=solver_kwargs["rate_data"],
+            logu_bounds=solver_kwargs.get("logu_bounds", (-6.0, 0.0)),
+            logu_high_min=float(lo),
+            logu_high_max=float(hi),
+            n_high=int(nhigh),
+            sed="blackbody",
+            n_energy=int(solver_kwargs.get("n_energy", 2200)),
+            missing_rr_mode=str(solver_kwargs.get("missing_rr_mode", "nearest_lower")),
+            include_charge_exchange=bool(solver_kwargs.get("include_charge_exchange", False)),
+            h_neutral_fraction=float(solver_kwargs.get("h_neutral_fraction", 0.0)),
+            h_ionized_fraction=float(solver_kwargs.get("h_ionized_fraction", 1.0)),
+            he_neutral=float(solver_kwargs.get("he_neutral", 0.0)),
+            he_plus=float(he_plus), he_plusplus=float(he_plusplus),
+            electron_per_h=electron_per_h,
+            min_observed_fraction=float(solver_kwargs.get("min_icf_observed_fraction", solver_kwargs.get("min_observed_fraction", 1.0e-3))),
+            pie_backend=str(solver_kwargs.get("pie_backend", "python")),
+            pie_cpp_lib=solver_kwargs.get("pie_cpp_lib"),
+            hheo_grid_size=int(solver_kwargs.get("hheo_grid_size", 1001)),
+            family_backend=str(solver_kwargs.get("family_backend", "python")),
+            reuse_backend_cache=bool(solver_kwargs.get("mc_reuse_rate_grid_cache", True)),
+            heplusplus_mode=str(solver_kwargs.get("heplusplus_mode", "auto_relaxed")),
+            heplusplus_zero_threshold=float(solver_kwargs.get("heplusplus_zero_threshold", 0.02040816326530612)),
+            heplusplus_relaxed_threshold=float(solver_kwargs.get("heplusplus_relaxed_threshold", 0.15)),
+        )
+        elapsed = time.perf_counter() - t0
+        attempts.append(_adaptive_attempt_summary(tz, label, lo, hi, nhigh, elapsed))
+        last_tz = dict(tz)
+        if tz.get("available", False):
+            tz["mc_solver_path"] = "ohe_family_only"
+            tz["adaptive_attempts"] = attempts
+            tz["adaptive_range_label"] = label
+            tz["adaptive_logu_high_min"] = float(lo)
+            tz["adaptive_logu_high_max"] = float(hi)
+            tz["adaptive_nhigh"] = int(nhigh)
+            return tz
+    last_tz["mc_solver_path"] = "ohe_family_only"
+    last_tz["adaptive_attempts"] = attempts
+    return last_tz
 
 def run_direct_mc(
     *,
@@ -4863,6 +4891,8 @@ def _solver_kwargs(
     two_zone_nhigh: int,
     logu_high_min: float,
     logu_high_max: float,
+    adaptive_logu_high_ranges: object = "default",
+    adaptive_nhigh: Optional[int] = None,
     charge_exchange: bool,
     h_neutral_fraction: float,
     h_ionized_fraction: float,
@@ -4897,6 +4927,8 @@ def _solver_kwargs(
         two_zone_nhigh=int(two_zone_nhigh),
         two_zone_logu_high_min=float(logu_high_min),
         two_zone_logu_high_max=float(logu_high_max),
+        adaptive_logu_high_ranges=adaptive_logu_high_ranges,
+        adaptive_nhigh=adaptive_nhigh,
         include_charge_exchange=bool(charge_exchange),
         h_neutral_fraction=float(h_neutral_fraction),
         h_ionized_fraction=float(h_ionized_fraction),
@@ -4924,6 +4956,107 @@ def _draw(rng: random.Random, value: Optional[float], err: Optional[float], dist
         hi = max(float(value) + float(err), lo)
         return rng.uniform(lo, hi)
     raise ValueError("sample_distribution must be 'normal' or 'uniform'")
+
+
+def _parse_adaptive_logu_high_ranges(
+    spec: object,
+    primary: Tuple[float, float],
+) -> List[Tuple[float, float, str]]:
+    """Return primary plus optional fallback high-zone logU ranges.
+
+    The public PIE API first tries the historical primary range
+    ``logU_high_min:logU_high_max``.  Some high-excitation objects, such as
+    M 3-30 in the Danehkar et al. (2021) catalog, have valid O/He two-zone
+    solutions only above that primary range.  The older standalone catalog
+    runner therefore used adaptive fallbacks ``-5:-1`` and ``-6:0``.  This
+    helper brings that behavior into the package API without changing results
+    for objects that already solve in the primary range.
+
+    ``spec`` may be:
+
+    - ``"default"``/``"auto"``/``True``: primary, then ``-5:-1``, then
+      ``-6:0``;
+    - ``"none"``/``False``/``None``: primary only;
+    - a comma string like ``"-4:-2,-5:-1,-6:0"``;
+    - a sequence of ``(min, max)`` or ``(min, max, label)`` tuples.
+    """
+    primary_min, primary_max = float(primary[0]), float(primary[1])
+    ranges: List[Tuple[float, float, str]] = [(primary_min, primary_max, "primary")]
+
+    if spec is None or spec is False:
+        return ranges
+    if spec is True:
+        text = "default"
+    else:
+        text = str(spec).strip().lower() if isinstance(spec, str) else ""
+
+    candidates: List[Tuple[float, float, str]] = []
+    if isinstance(spec, str):
+        if text in {"", "none", "off", "false", "0", "primary"}:
+            return ranges
+        if text in {"default", "auto", "on", "true", "1"}:
+            candidates = [(-5.0, -1.0, "wide1"), (-6.0, 0.0, "wide2")]
+        else:
+            for i, item in enumerate(str(spec).split(","), start=1):
+                item = item.strip()
+                if not item:
+                    continue
+                if ":" not in item:
+                    raise ValueError(f"Invalid adaptive logU range {item!r}; use min:max, e.g. -5:-1")
+                a, b = item.split(":", 1)
+                candidates.append((float(a), float(b), f"adaptive{i}"))
+    elif isinstance(spec, Sequence):
+        for i, item in enumerate(spec, start=1):
+            if not isinstance(item, Sequence) or len(item) < 2:
+                raise ValueError("adaptive_logu_high_ranges sequence entries must be (min, max[, label])")
+            label = str(item[2]) if len(item) >= 3 else f"adaptive{i}"
+            candidates.append((float(item[0]), float(item[1]), label))
+    else:
+        return ranges
+
+    seen = {(round(primary_min, 12), round(primary_max, 12))}
+    for a, b, label in candidates:
+        a = float(a); b = float(b)
+        if a >= b:
+            raise ValueError(f"Invalid adaptive logU range {a}:{b}; min must be < max")
+        key = (round(a, 12), round(b, 12))
+        if key not in seen:
+            ranges.append((a, b, str(label)))
+            seen.add(key)
+    return ranges
+
+
+def _adaptive_nhigh_for_range(
+    logu_min: float,
+    logu_max: float,
+    *,
+    primary_min: float,
+    primary_max: float,
+    primary_nhigh: int,
+    adaptive_nhigh: Optional[int] = None,
+    is_primary: bool = False,
+) -> int:
+    """Choose a scan count that preserves the primary grid spacing."""
+    if is_primary:
+        return int(primary_nhigh)
+    if adaptive_nhigh is not None:
+        return int(adaptive_nhigh)
+    primary_width = max(float(primary_max) - float(primary_min), 1.0e-12)
+    primary_step = primary_width / max(int(primary_nhigh) - 1, 1)
+    return max(3, int(round((float(logu_max) - float(logu_min)) / primary_step)) + 1)
+
+
+def _adaptive_attempt_summary(tz: Mapping[str, object], label: str, lo: float, hi: float, nhigh: int, runtime_s: float) -> Dict[str, object]:
+    return {
+        "label": str(label),
+        "logu_high_min": float(lo),
+        "logu_high_max": float(hi),
+        "n_high": int(nhigh),
+        "available": bool(tz.get("available", False)) if isinstance(tz, Mapping) else False,
+        "n_valid": tz.get("n_valid") if isinstance(tz, Mapping) else None,
+        "reason": tz.get("reason") if isinstance(tz, Mapping) else None,
+        "runtime_s": float(runtime_s),
+    }
 
 
 def _run_solution_resample_mc(
@@ -4990,6 +5123,13 @@ def _run_solution_resample_mc(
                 "weight_high": _extract_family_scalar_from_tz(tz, "weight_high"),
                 "n_valid": tz.get("n_valid"),
             }
+            missing = [elem for elem in elems_out if elem not in icfs or not math.isfinite(float(icfs[elem]))]
+            if missing:
+                reason = tz.get("reason") if isinstance(tz, Mapping) else None
+                raise RuntimeError(
+                    "no finite two-zone ICFs for elements " + ",".join(missing)
+                    + (f"; solver reason: {reason}" if reason else "")
+                )
             for elem in elems_out:
                 # Keep the public/summary column name consistent with the CLI MC writers.
                 # Older temporary rows used ICF_<elem>, but _summarize_mc_rows expects
@@ -5059,6 +5199,8 @@ def calc_icfs(
     two_zone_nhigh: int = 17,
     logu_high_min: float = -4.0,
     logu_high_max: float = -2.0,
+    adaptive_logu_high_ranges: object = "default",
+    adaptive_nhigh: Optional[int] = None,
     charge_exchange: bool = False,
     h_neutral_fraction: float = 0.0,
     h_ionized_fraction: float = 1.0,
@@ -5114,6 +5256,13 @@ def calc_icfs(
         calibration set of two-zone solutions and then bootstraps those solved
         solutions for fast uncertainty propagation.  ``"direct"`` reruns the
         full two-zone solve for every sample.
+    logu_high_min, logu_high_max, adaptive_logu_high_ranges:
+        High-zone ionization-parameter scan controls.  The primary scan uses
+        ``logu_high_min`` to ``logu_high_max``.  By default, adaptive fallback
+        scans also try ``-5:-1`` and ``-6:0`` only if the primary scan finds no
+        valid O/He family.  This preserves the historical PB 6 solution while
+        recovering high-excitation catalog objects such as M 3-30.  Set
+        ``adaptive_logu_high_ranges="none"`` to force the primary range only.
     nsample, calib_nsample, ci, seed:
         Number of final MC samples, number of calibration samples for
         ``solution_resample``, central confidence interval percentage, and
@@ -5157,6 +5306,8 @@ def calc_icfs(
         two_zone_nhigh=two_zone_nhigh,
         logu_high_min=logu_high_min,
         logu_high_max=logu_high_max,
+        adaptive_logu_high_ranges=adaptive_logu_high_ranges,
+        adaptive_nhigh=adaptive_nhigh,
         charge_exchange=charge_exchange,
         h_neutral_fraction=h_neutral_fraction,
         h_ionized_fraction=h_ionized_fraction,
@@ -5170,32 +5321,55 @@ def calc_icfs(
     )
 
     if error_method is None:
-        res = pie_icf_from_oxygen(
-            teff=float(teff), te=float(te), ne=float(ne),
-            o_plus=float(o_plus), o_plusplus=float(o_plusplus),
-            he_plus=float(he_plus), he_plusplus=float(he_plusplus),
-            atomic_data_root=atomic_data_root,
-            elements=[e for e in elements if e != "O"],
-            two_zone_mode="solve_o_he_family",
-            compute_auxiliary=False,
-            pie_backend=kwargs["pie_backend"],
-            family_backend=kwargs["family_backend"],
-            pie_cpp_lib=pie_cpp_lib,
-            hheo_grid_size=hheo_grid_size,
-            two_zone_nhigh=two_zone_nhigh,
-            two_zone_logu_high_min=logu_high_min,
-            two_zone_logu_high_max=logu_high_max,
-            include_charge_exchange=charge_exchange,
-            h_neutral_fraction=h_neutral_fraction,
-            h_ionized_fraction=h_ionized_fraction,
-            he_neutral=he_neutral_fraction,
-            cl_recomb_mode=cl_recomb_mode,
-            cl_chianti_root=cl_chianti_root,
-            badnell_data_root=badnell_data_root,
-            cl_photo_mode=cl_photo_mode,
-            cl_photo_root=cl_photo_root,
-        )
-        tz = res.two_zone_model or {}
+        ranges = _parse_adaptive_logu_high_ranges(adaptive_logu_high_ranges, (logu_high_min, logu_high_max))
+        attempts: List[Dict[str, object]] = []
+        res = None
+        tz: Dict[str, object] = {}
+        for irange, (lo, hi, label) in enumerate(ranges):
+            nhigh = _adaptive_nhigh_for_range(
+                lo, hi, primary_min=logu_high_min, primary_max=logu_high_max,
+                primary_nhigh=two_zone_nhigh, adaptive_nhigh=adaptive_nhigh,
+                is_primary=(irange == 0),
+            )
+            t0 = time.perf_counter()
+            res_try = pie_icf_from_oxygen(
+                teff=float(teff), te=float(te), ne=float(ne),
+                o_plus=float(o_plus), o_plusplus=float(o_plusplus),
+                he_plus=float(he_plus), he_plusplus=float(he_plusplus),
+                atomic_data_root=atomic_data_root,
+                elements=[e for e in elements if e != "O"],
+                two_zone_mode="solve_o_he_family",
+                compute_auxiliary=False,
+                pie_backend=kwargs["pie_backend"],
+                family_backend=kwargs["family_backend"],
+                pie_cpp_lib=pie_cpp_lib,
+                hheo_grid_size=hheo_grid_size,
+                two_zone_nhigh=nhigh,
+                two_zone_logu_high_min=lo,
+                two_zone_logu_high_max=hi,
+                include_charge_exchange=charge_exchange,
+                h_neutral_fraction=h_neutral_fraction,
+                h_ionized_fraction=h_ionized_fraction,
+                he_neutral=he_neutral_fraction,
+                cl_recomb_mode=cl_recomb_mode,
+                cl_chianti_root=cl_chianti_root,
+                badnell_data_root=badnell_data_root,
+                cl_photo_mode=cl_photo_mode,
+                cl_photo_root=cl_photo_root,
+            )
+            tz_try = res_try.two_zone_model or {}
+            attempts.append(_adaptive_attempt_summary(tz_try, label, lo, hi, nhigh, time.perf_counter() - t0))
+            res = res_try
+            tz = dict(tz_try)
+            if tz_try.get("available", False):
+                tz["adaptive_attempts"] = attempts
+                tz["adaptive_range_label"] = label
+                tz["adaptive_logu_high_min"] = float(lo)
+                tz["adaptive_logu_high_max"] = float(hi)
+                tz["adaptive_nhigh"] = int(nhigh)
+                break
+        if res is not None and isinstance(res.two_zone_model, dict):
+            res.two_zone_model.update(tz)
         raw_icfs = _extract_family_icfs_from_tz(tz)
         final_icfs, validity = _apply_validity(raw_icfs, ro=ro, rhe=rhe, validity_mode=validity_mode, ro_limits=ro_limits, rhe_limits=rhe_limits)
         diagnostics = {"raw_icf": raw_icfs, "solver_result": result_to_dict(res)} if return_diagnostics else {}

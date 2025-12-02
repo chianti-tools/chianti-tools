@@ -120,6 +120,8 @@ python examples/observational_line_table.py /path/to/table4.dat --name "PB 6"
 ```bash
 python examples/diagnostic_grid_plot.py
 python examples/extinction_law_plot.py
+python examples/o_cie_ion_fractions_plot.py
+python examples/o_pie_ion_fractions_plot.py
 ```
 
 `diagnostic_grid_plot.py` uses `ct.calc_ratio_grid()` to make diagnostic diagrams for `[O III] 4363/(5007+4959)` and `[S II] 6731/6716`.  It writes:
@@ -128,6 +130,11 @@ python examples/extinction_law_plot.py
 diagnostic_grid_plot.png
 diagnostic_grid_overlay.png
 ```
+
+
+`o_cie_ion_fractions_plot.py` plots all oxygen CIE ion fractions versus electron temperature for both `method="chianti"` and `method="fit"`.
+
+`o_pie_ion_fractions_plot.py` plots all oxygen one-zone PIE ion fractions versus `log U` using `pie.calc_ion_fractions(...)` with default `te=10000 K`, `ne=1000 cm^-3`, and `teff=100000 K`. It writes `oxygen_pie_ion_fractions.png` and `oxygen_pie_ion_fractions.eps` by default.
 
 Install plotting dependencies with `pip install matplotlib` or `pip install chianti-tools[plot]`.
 
