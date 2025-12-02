@@ -10,7 +10,7 @@ data access and custom post-processing workflows across CHIANTI 6--11 and
 Cloudy-converted CHIANTI 9-style data.
 """
 
-from . import atom, cel, cie, convert, cpp_backend, f90_backend, diagnostics, emissivity, ext, icf, io, obs, rc, solver, xray
+from . import atom, cel, cie, convert, cpp_backend, f90_backend, diagnostics, emissivity, ext, icf, io, obs, pie, rc, solver, xray
 from .data import CHIANTI_DATABASE_URLS, CHIANTI_VERSION_ALIASES, resolve_chianti_version
 from .backend_status import compiled_backend_status
 
@@ -88,6 +88,8 @@ from .icf import (
     calc_c_over_o,
 )
 from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_jbk, redlaw_fm, redlaw_smc, redlaw_lmc, list_ext_laws, deredden_flux, deredden_relflux, h_i_balmer_emissivity, h_i_balmer_intrinsic_ratio, c_hbeta_from_balmer_multi, iterate_balmer_extinction_conditions, deredden_line_table, balmer_lines_from_table, IterativeExtinctionResult
+
+from .pie import calc_icfs as calc_pie_icfs, calc_ion_fractions as calc_pie_ion_fractions
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
 __version__ = "0.3.21"
@@ -110,6 +112,7 @@ __all__ = [
     "emissivity",
     "io",
     "obs",
+    "pie",
     "rc",
     "solver",
     "xray",
@@ -184,6 +187,8 @@ __all__ = [
     "calc_n_over_o",
     "calc_ne_over_o",
     "calc_c_over_o",
+    "calc_pie_icfs",
+    "calc_pie_ion_fractions",
     "download_rc",
     "download_rc_oii",
     "build_o_ii_ssb17_orl_b_cache",

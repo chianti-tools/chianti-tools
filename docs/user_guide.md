@@ -530,220 +530,7 @@ Recommended solver choices are:
 
 
 
-### 3.8 CIE ion fractions from `chianti.ioneq`
-
-The `chianti_tools.cie` module reads the CHIANTI ionization-equilibrium file
-
-```text
-ioneq/chianti.ioneq
-```
-
-from a CHIANTI 6, 7, 8, 9, 10, or 11 data tree.  The file is preserved by
-`io.clean_chianti_folder(...)`, so CIE ion-fraction workflows also work with a
-cleaned/minimal CHIANTI database.
-
-```python
-from chianti_tools import cie
-
-fraction = cie.calc_ion_fraction("O III", 1.0e5, root="/path/to/chianti")
-print(fraction)
-```
-
-Ion names are flexible:
-
-```python
-cie.calc_ion_fraction("O III", 1.0e5)
-cie.calc_ion_fraction("o_iii", 1.0e5)
-cie.calc_ion_fraction("OIII", 1.0e5)
-cie.calc_ion_fraction(("o", 3), 1.0e5)
-```
-
-The ion stage is the CHIANTI stage number: stage 1 is neutral, stage 2 is
-singly ionized, stage 3 is doubly ionized, and so on.  Therefore `O III`
-corresponds to `Z=8`, `stage=3`.
-
-The interpolation is linear in log10 electron temperature and linear in the
-tabulated ion fraction:
-
-```python
-info = cie.calc_ion_fraction(
-    "Fe XVII",
-    6.5,
-    log_temperature=True,
-    return_info=True,
-)
-
-print(info["fraction"])
-print(info["temperature_range"])
-print(info["path"])
-```
-
-To inspect the tabulated grid directly:
-
-```python
-temperature, fraction = cie.get_ion_fraction_grid("O III")
-table = cie.read_ioneq()
-```
-
-
-By default, `calc_ion_fraction(..., method="chianti")` interpolates the
-tabulated CHIANTI ion-equilibrium file.  An optional fit-based method is also
-available:
-
-```python
-f_chianti = cie.calc_ion_fraction("O III", 1.0e5, method="chianti")
-f_fit = cie.calc_ion_fraction("O III", 1.0e5, method="fit")
-```
-
-The `method="fit"` solver computes an approximate adjacent-stage CIE balance
-from the project-root `atomic/` folder:
-
-```text
-Voronov (1997) electron-impact collisional ionization
-Badnell (2006) radiative recombination
-high-temperature dielectronic recombination fits
-low-temperature Nussbaumer--Storey dielectronic recombination fits
-```
-
-The fit method is useful for generated/analytic CIE experiments and for
-benchmarking against the CHIANTI tabulated equilibrium.  It is not the default;
-`method="chianti"` remains the recommended production choice when
-`ioneq/chianti.ioneq` is available.
-
-A comparison script is included:
-
-```bash
-python examples/benchmark_cie_methods.py "O III"
-python examples/benchmark_cie_methods.py "Fe XVII" --logT-min 5 --logT-max 8
-python examples/benchmark_cie_methods.py --root /path/to/chianti "O III"
-```
-
-A plotting example is also included to compare all oxygen ion fractions for the
-two CIE methods in a two-panel figure (top: `method="chianti"`, bottom:
-`method="fit"`).  The script saves both PNG and EPS output:
-
-```bash
-python examples/o_cie_ion_fractions_plot.py
-python examples/o_cie_ion_fractions_plot.py --root /path/to/chianti
-python examples/o_cie_ion_fractions_plot.py \
-    --out-png oxygen_cie_ion_fractions.png \
-    --out-eps oxygen_cie_ion_fractions.eps
-```
-
-The `--root` option is only needed when the default CHIANTI data root is not
-configured, or when you want to override it.
-
-```{figure} ../generated/oxygen_cie_ion_fractions.png
-:alt: Oxygen CIE ion fractions from CHIANTI and fit-based methods
-:width: 95%
-
-Oxygen collisional-ionization-equilibrium fractions for O I--O IX. The top
-panel uses the tabulated CHIANTI `chianti.ioneq` fractions and the bottom panel
-uses the fit-based rate-balance method.
-```
-
-
-A command-line example is also included:
-
-```bash
-python examples/cie_ion_fraction.py "O III" 1e5
-python examples/cie_ion_fraction.py "Fe XVII" 6.5 --log-temperature
-python examples/cie_ion_fraction.py --root /path/to/chianti "O III" 1e5
-python examples/cie_ion_fraction.py --method fit "O III" 1e5
-```
-
-
-### 3.9 Excitation class and central-star effective temperature
-
-`diagnostics.calc_ec(...)` estimates the planetary-nebula excitation class from
-dereddened optical line ratios.  `diagnostics.calc_teff(...)` then converts the
-excitation class to an approximate central-star effective temperature.
-
-The default method is the Dopita--Meatheringham scale:
-
-```python
-from chianti_tools import diagnostics
-
-ec = diagnostics.calc_ec(
-    hbeta=100.0,
-    oiii_5007=600.0,
-    heii_4686=None,
-    method="DM90",
-)
-teff = diagnostics.calc_teff(ec=ec)
-print(ec, teff)
-```
-
-For the low-excitation branch, both supported methods use:
-
-```text
-EC = 0.45 * I([O III] 5007) / I(Hbeta)
-```
-
-If [O III] 5007 is saturated or unavailable, the function can estimate it from
-[O III] 4959 using `I(5007) = 2.98 I(4959)`, so the IC 4997-style form
-`EC = 1.485 I(4959)/I(Hbeta)` is recovered.
-
-For medium/high excitation, `method="DM90"` or `"DM91"` uses the
-Dopita--Meatheringham Ex* form:
-
-```text
-EC = 5.54 * [I(He II 4686)/I(Hbeta) + 0.78]
-```
-
-`method="RP10"` uses the Reid--Parker Ex-rho form:
-
-```text
-EC = 5.54 * [I(He II 4686)/I(Hbeta)
-             + log10((I([O III] 4959)+I([O III] 5007))/I(Hbeta))]
-```
-
-The central-star temperature conversion is:
-
-```text
-log10(Teff/K) = 4.439 + 0.1174 EC - 0.00172 EC^2
-```
-
-`calc_ec(..., return_info=True)` and `calc_teff(..., return_info=True)` return
-`DiagnosticResult` objects with the selected branch and formula in `result.info`.
-
-
-The combined convenience function returns both quantities:
-
-```python
-teff, ec = diagnostics.calc_teff_ec(
-    hbeta=100.0,
-    oiii_5007=763.00,
-    oiii_4959=224.48,
-    heii_4686=41.07,
-    method="RP10",
-)
-```
-
-A benchmark example using SuWt 2 line fluxes from Danehkar et al. (2013,
-Table 2) is included:
-
-```bash
-python examples/suwt2_excitation_teff.py
-```
-
-The example compares the calculated values with the reported SuWt 2 values:
-`EC = 6.6`, `Teff = 143 kK` for the Dopita--Meatheringham scale and
-`EC = 7.8`, `Teff = 177 kK` for the Reid--Parker scale.  It uses the total
-relative fluxes from the paper on the Hbeta = 100 scale:
-
-```text
-F(He II 4686)  = 41.07
-F(Hbeta)       = 100.00
-F([O III]4959) = 224.48
-F([O III]5007) = 763.00
-```
-
-These helpers are part of `chianti_tools.diagnostics`, but lightweight wrappers
-are also available in `chianti_tools.icf` so future ICF workflows can call the
-same implementation without duplicating the EC calculation.
-
-### 3.10 Temperature diagnostics
+### 3.8 Temperature diagnostics
 
 Temperature diagnostics solve for `Te` at a fixed density by matching an observed
 line ratio. The most compact form is the wavelength-ratio syntax. For example,
@@ -857,7 +644,7 @@ python examples/auroral_recombination_temperature_corrections.py
 ```
 
 
-### 3.11 Density diagnostics
+### 3.9 Density diagnostics
 
 Density diagnostics solve for `ne` at a fixed temperature. The [S II] doublet is a
 common example; the observed ratio below is interpreted as `F(6731)/F(6716)`.
@@ -897,7 +684,7 @@ ne = ct.calc_density(
 ```
 
 
-### 3.12 Line-flux-level Monte Carlo diagnostics
+### 3.10 Line-flux-level Monte Carlo diagnostics
 
 For uncertainty propagation, diagnostic functions can accept individual line fluxes instead of a precomputed ratio.  When `error_method="mc"` is used, `chianti-tools` samples the line fluxes first, forms the diagnostic ratio for each draw, and then solves the temperature or density.  This is preferred over perturbing a precomputed ratio because it preserves numerator/denominator sums, asymmetric line errors, and later blend or reddening uncertainty models.
 
@@ -1061,6 +848,96 @@ Diagnostic grid contours generated by `examples/diagnostic_grid_plot.py`.
 
 Overlay of selected [O III] and [S II] diagnostic contours generated by `examples/diagnostic_grid_plot.py`.
 ```
+
+### 3.14 Excitation class and central-star effective temperature
+
+`diagnostics.calc_ec(...)` estimates the planetary-nebula excitation class from
+dereddened optical line ratios.  `diagnostics.calc_teff(...)` then converts the
+excitation class to an approximate central-star effective temperature.
+
+The default method is the Dopita--Meatheringham scale:
+
+```python
+from chianti_tools import diagnostics
+
+ec = diagnostics.calc_ec(
+    hbeta=100.0,
+    oiii_5007=600.0,
+    heii_4686=None,
+    method="DM90",
+)
+teff = diagnostics.calc_teff(ec=ec)
+print(ec, teff)
+```
+
+For the low-excitation branch, both supported methods use:
+
+```text
+EC = 0.45 * I([O III] 5007) / I(Hbeta)
+```
+
+If [O III] 5007 is saturated or unavailable, the function can estimate it from
+[O III] 4959 using `I(5007) = 2.98 I(4959)`, so the IC 4997-style form
+`EC = 1.485 I(4959)/I(Hbeta)` is recovered.
+
+For medium/high excitation, `method="DM90"` or `"DM91"` uses the
+Dopita--Meatheringham Ex* form:
+
+```text
+EC = 5.54 * [I(He II 4686)/I(Hbeta) + 0.78]
+```
+
+`method="RP10"` uses the Reid--Parker Ex-rho form:
+
+```text
+EC = 5.54 * [I(He II 4686)/I(Hbeta)
+             + log10((I([O III] 4959)+I([O III] 5007))/I(Hbeta))]
+```
+
+The central-star temperature conversion is:
+
+```text
+log10(Teff/K) = 4.439 + 0.1174 EC - 0.00172 EC^2
+```
+
+`calc_ec(..., return_info=True)` and `calc_teff(..., return_info=True)` return
+`DiagnosticResult` objects with the selected branch and formula in `result.info`.
+
+
+The combined convenience function returns both quantities:
+
+```python
+teff, ec = diagnostics.calc_teff_ec(
+    hbeta=100.0,
+    oiii_5007=763.00,
+    oiii_4959=224.48,
+    heii_4686=41.07,
+    method="RP10",
+)
+```
+
+A benchmark example using SuWt 2 line fluxes from Danehkar et al. (2013,
+Table 2) is included:
+
+```bash
+python examples/suwt2_excitation_teff.py
+```
+
+The example compares the calculated values with the reported SuWt 2 values:
+`EC = 6.6`, `Teff = 143 kK` for the Dopita--Meatheringham scale and
+`EC = 7.8`, `Teff = 177 kK` for the Reid--Parker scale.  It uses the total
+relative fluxes from the paper on the Hbeta = 100 scale:
+
+```text
+F(He II 4686)  = 41.07
+F(Hbeta)       = 100.00
+F([O III]4959) = 224.48
+F([O III]5007) = 763.00
+```
+
+These helpers are part of `chianti_tools.diagnostics`, but lightweight wrappers
+are also available in `chianti_tools.icf` so future ICF workflows can call the
+same implementation without duplicating the EC calculation.
 
 ## 4. Recombination Lines: RLs
 
@@ -1796,6 +1673,232 @@ log_adf = icf.calc_log_adf(orl_abundance=o2_orl, cel_abundance=o2_cel)
 
 Top-level aliases are also available as `ct.calc_adf(...)` and
 `ct.calc_log_adf(...)`.
+
+### 5.6 PIE ICFs and ion fractions
+
+The `chianti_tools.pie` module provides a reusable API for the two-zone
+photoionization-equilibrium (PIE) ICF method and one-zone PIE ion fractions.
+The command-line development scripts now call this module internally; user code
+should import the module directly:
+
+```python
+from chianti_tools import pie
+```
+
+A deterministic PB 6-style ICF calculation is:
+
+```python
+result = pie.calc_icfs(
+    teff=103000.0,
+    te=11300.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    atomic_data_root="./atomic",
+    solver="cpp",
+)
+
+print(result.icf["O"].value)
+print(result.two_zone.logu_low)
+print(result.two_zone.logu_high)
+print(result.two_zone.weight_high)
+```
+
+The public result object reports final validity-filtered ICFs.  Raw unstable
+solver ICFs from low-excitation objects are not returned as normal results.
+The two-zone solution is exposed through `result.two_zone`, with public fields
+`logu_low`, `logu_high`, `weight_high`, and `n_valid`.
+
+Monte Carlo uncertainty propagation uses the same `error_method="mc"` style as
+other chianti-tools diagnostics.  The recommended fast mode is
+`mc_mode="solution_resample"`, which solves a small calibration sample and then
+bootstraps the accepted two-zone solutions:
+
+```python
+mc = pie.calc_icfs(
+    teff=103000.0,
+    te=11300.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    o_plus_err=2.5e-6,
+    o_plusplus_err=7.3e-6,
+    he_plus_err=2.3e-3,
+    he_plusplus_err=5.1e-3,
+    teff_err=0.0,
+    te_err=0.0,
+    ne_err=0.0,
+    atomic_data_root="./atomic",
+    error_method="mc",
+    mc_mode="solution_resample",
+    calib_nsample=200,
+    nsample=5000,
+    sample_distribution="normal",
+    ci=68,
+    solver="cpp",
+)
+
+print(mc.icf["O"].median, mc.icf["O"].lower, mc.icf["O"].upper)
+```
+
+`sample_distribution="normal"` and `ci=68` are the default MC convention.
+Use `sample_distribution="uniform"` and `ci=90` for workflows that interpret
+input errors as flat ranges and quote 90 percent confidence intervals.
+
+The same module also computes one-zone PIE ion fractions.  Unlike CIE, PIE ion
+fractions require a radiation field in addition to electron temperature and
+density.  The simplest form supplies `logu` directly:
+
+```python
+fractions = pie.calc_ion_fractions(
+    "O",
+    te=11300.0,
+    ne=1800.0,
+    teff=103000.0,
+    logu=-3.5,
+    atomic_data_root="./atomic",
+    solver="cpp",
+)
+print(fractions["O III"])
+```
+
+Alternatively, supply `q_h`, `radius`, and `n_h`; the code computes
+`U = Q(H)/(4*pi*r**2*n_H*c)`.  The PIE atomic data are expected below the
+project-level `atomic/` directory.  Verner photoionization data are read from
+`atomic/photo/verner96/` and `atomic/photo/verner95/`.
+
+The optional C++ PIE backend is built as `libctpie.so`
+from `ct_pie_backend.cpp`.  When `solver="cpp"`,
+`pie.calc_icfs` and `pie.calc_ion_fractions` auto-discover this library and
+fall back to the Python implementation if it is unavailable.
+
+
+### 5.7 CIE ion fractions
+
+The `chianti_tools.cie` module reads the CHIANTI ionization-equilibrium file
+
+```text
+ioneq/chianti.ioneq
+```
+
+from a CHIANTI 6, 7, 8, 9, 10, or 11 data tree.  The file is preserved by
+`io.clean_chianti_folder(...)`, so CIE ion-fraction workflows also work with a
+cleaned/minimal CHIANTI database.
+
+```python
+from chianti_tools import cie
+
+fraction = cie.calc_ion_fraction("O III", 1.0e5, root="/path/to/chianti")
+print(fraction)
+```
+
+Ion names are flexible:
+
+```python
+cie.calc_ion_fraction("O III", 1.0e5)
+cie.calc_ion_fraction("o_iii", 1.0e5)
+cie.calc_ion_fraction("OIII", 1.0e5)
+cie.calc_ion_fraction(("o", 3), 1.0e5)
+```
+
+The ion stage is the CHIANTI stage number: stage 1 is neutral, stage 2 is
+singly ionized, stage 3 is doubly ionized, and so on.  Therefore `O III`
+corresponds to `Z=8`, `stage=3`.
+
+The interpolation is linear in log10 electron temperature and linear in the
+tabulated ion fraction:
+
+```python
+info = cie.calc_ion_fraction(
+    "Fe XVII",
+    6.5,
+    log_temperature=True,
+    return_info=True,
+)
+
+print(info["fraction"])
+print(info["temperature_range"])
+print(info["path"])
+```
+
+To inspect the tabulated grid directly:
+
+```python
+temperature, fraction = cie.get_ion_fraction_grid("O III")
+table = cie.read_ioneq()
+```
+
+
+By default, `calc_ion_fraction(..., method="chianti")` interpolates the
+tabulated CHIANTI ion-equilibrium file.  An optional fit-based method is also
+available:
+
+```python
+f_chianti = cie.calc_ion_fraction("O III", 1.0e5, method="chianti")
+f_fit = cie.calc_ion_fraction("O III", 1.0e5, method="fit")
+```
+
+The `method="fit"` solver computes an approximate adjacent-stage CIE balance
+from the project-root `atomic/` folder:
+
+```text
+Voronov (1997) electron-impact collisional ionization
+Badnell (2006) radiative recombination
+high-temperature dielectronic recombination fits
+low-temperature Nussbaumer--Storey dielectronic recombination fits
+```
+
+The fit method is useful for generated/analytic CIE experiments and for
+benchmarking against the CHIANTI tabulated equilibrium.  It is not the default;
+`method="chianti"` remains the recommended production choice when
+`ioneq/chianti.ioneq` is available.
+
+A comparison script is included:
+
+```bash
+python examples/benchmark_cie_methods.py "O III"
+python examples/benchmark_cie_methods.py "Fe XVII" --logT-min 5 --logT-max 8
+python examples/benchmark_cie_methods.py --root /path/to/chianti "O III"
+```
+
+A plotting example is also included to compare all oxygen ion fractions for the
+two CIE methods in a two-panel figure (top: `method="chianti"`, bottom:
+`method="fit"`).  The script saves both PNG and EPS output:
+
+```bash
+python examples/o_cie_ion_fractions_plot.py
+python examples/o_cie_ion_fractions_plot.py --root /path/to/chianti
+python examples/o_cie_ion_fractions_plot.py \
+    --out-png oxygen_cie_ion_fractions.png \
+    --out-eps oxygen_cie_ion_fractions.eps
+```
+
+The `--root` option is only needed when the default CHIANTI data root is not
+configured, or when you want to override it.
+
+```{figure} ../generated/oxygen_cie_ion_fractions.png
+:alt: Oxygen CIE ion fractions from CHIANTI and fit-based methods
+:width: 95%
+
+Oxygen collisional-ionization-equilibrium fractions for O I--O IX. The top
+panel uses the tabulated CHIANTI `chianti.ioneq` fractions and the bottom panel
+uses the fit-based rate-balance method.
+```
+
+
+A command-line example is also included:
+
+```bash
+python examples/cie_ion_fraction.py "O III" 1e5
+python examples/cie_ion_fraction.py "Fe XVII" 6.5 --log-temperature
+python examples/cie_ion_fraction.py --root /path/to/chianti "O III" 1e5
+python examples/cie_ion_fraction.py --method fit "O III" 1e5
+```
+
 
 ## 6. Reddening and Extinction
 

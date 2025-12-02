@@ -43,3 +43,22 @@ ct.calc_temperature(..., diag_solver="cpp_fast", pop_solver="auto")
 Temperature diagnostics still use the Python `grid` or `equib` diagnostic
 solvers because temperature-dependent collision-strength interpolation remains
 in Python.
+
+
+# C++ PIE backend
+
+This directory also contains `ct_pie_backend.cpp`, the optional C++ backend for
+`chianti_tools.pie`.  The shared library is `libctpie.so` and is built by the
+same `make`/`build_lib.sh` commands.  Python reads the atomic data and builds
+rate arrays; C++ accelerates adjacent ion-chain normalization and the O/He
+two-zone scan/root/weight kernel.
+
+Use from Python with:
+
+```python
+from chianti_tools import pie
+result = pie.calc_icfs(..., solver="cpp")
+```
+
+The loader also honors an explicit `pie_cpp_lib=` argument when users want to
+test a non-default shared-library path.
