@@ -134,7 +134,7 @@ diagnostic_grid_overlay.png
 
 `o_cie_ion_fractions_plot.py` plots all oxygen CIE ion fractions versus electron temperature for both `method="chianti"` and `method="fit"`.
 
-`o_pie_ion_fractions_plot.py` plots all oxygen one-zone PIE ion fractions versus `log U` using `pie.calc_ion_fractions(...)` with default `te=10000 K`, `ne=1000 cm^-3`, and `teff=100000 K`. It writes `oxygen_pie_ion_fractions.png` and `oxygen_pie_ion_fractions.eps` by default.
+`o_pie_ion_fractions_plot.py` plots all oxygen one-zone PIE ion fractions in a two-panel figure: the top panel varies `log U` from -6 to 4 at fixed `te=10000 K`, `ne=1000 cm^-3`, and `teff=100000 K`, while the bottom panel varies `Teff` from 50000 to 250000 K at fixed `logU=-3`. It writes `oxygen_pie_ion_fractions.png` and `oxygen_pie_ion_fractions.eps` by default.
 
 Install plotting dependencies with `pip install matplotlib` or `pip install chianti-tools[plot]`.
 

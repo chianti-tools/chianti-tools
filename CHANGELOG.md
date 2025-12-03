@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.24 — 2025-12-02
+
+- Updated `examples/o_pie_ion_fractions_plot.py` from a one-panel logU plot to a two-panel PIE ion-fraction figure.
+- The top panel now plots oxygen ion fractions versus `log U` using the default range `-6...4` with step `0.1` at fixed `te=10000 K`, `ne=1000 cm^-3`, and `teff=100000 K`.
+- The bottom panel plots oxygen ion fractions versus blackbody effective temperature using `Teff=50000...250000 K` with step `20000 K` at fixed `te=10000 K`, `ne=1000 cm^-3`, and `logU=-3`.
+- Added command-line options `--teff-min`, `--teff-max`, `--teff-step`, and `--logu` while preserving output filenames `oxygen_pie_ion_fractions.png` and `oxygen_pie_ion_fractions.eps`.
+- Updated `examples/README.md`, package/Sphinx version metadata, and regression tests for the two-panel PIE plotting example.
+
+
 ## v0.3.23 — 2025-12-01
 
 - Added `examples/o_pie_ion_fractions_plot.py`, a one-panel plotting example for oxygen photoionization-equilibrium ion fractions versus `log U`.

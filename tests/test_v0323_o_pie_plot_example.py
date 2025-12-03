@@ -19,8 +19,8 @@ def test_o_pie_plot_example_exists_and_has_expected_defaults():
     assert "default=10000.0" in text
     assert "default=1000.0" in text
     assert "default=100000.0" in text
-    assert "default=-5.0" in text
-    assert "default=5.0" in text
+    assert "default=-6.0" in text
+    assert "default=4.0" in text
     assert "default=0.1" in text
     assert "oxygen_pie_ion_fractions.png" in text
     assert "oxygen_pie_ion_fractions.eps" in text
@@ -37,10 +37,11 @@ def test_o_pie_plot_example_imports_without_side_effects():
     )
 
 
-def test_o_pie_plot_example_uses_one_panel_not_cie_temperature_axis():
+def test_o_pie_plot_example_uses_two_panels_not_cie_temperature_axis():
     text = EXAMPLE.read_text(encoding="utf-8")
-    assert "plt.subplots(figsize=(8.0, 5.0))" in text
+    assert "plt.subplots(2, 1, figsize=(8.0, 8.0), sharey=True)" in text
     assert "log $U$" in text
+    assert "T_{\\rm eff}" in text
     assert "Electron temperature [K]" not in text
     assert "method=\"chianti\"" not in text
     assert "method=\"fit\"" not in text
