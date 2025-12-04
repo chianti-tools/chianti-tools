@@ -1809,6 +1809,23 @@ f_oiii = pie.calc_ion_fractions(
 )
 ```
 
+A plotting example is also included for oxygen one-zone PIE ion fractions. The script `examples/o_pie_ion_fractions_plot.py` writes both PNG and EPS output:
+
+```bash
+python examples/o_pie_ion_fractions_plot.py
+python examples/o_pie_ion_fractions_plot.py --atomic-data-root /path/to/atomic
+python examples/o_pie_ion_fractions_plot.py \
+    --out-png oxygen_pie_ion_fractions.png \
+    --out-eps oxygen_pie_ion_fractions.eps
+```
+
+```{figure} ../generated/oxygen_pie_ion_fractions.png
+:alt: Oxygen PIE ion fractions versus log U and effective temperature
+:width: 95%
+
+Oxygen one-zone photoionization-equilibrium fractions for O I--O IX from `examples/o_pie_ion_fractions_plot.py`. The top panel shows the ion fractions versus `log U` for `T_e=10000 K`, `n_e=1000 cm^-3`, and `T_{\rm eff}=100000 K`. The bottom panel shows the same ion fractions versus `T_{\rm eff}` for `T_e=10000 K`, `n_e=1000 cm^-3`, and `log U=-3`.
+```
+
 Alternatively, supply `q_h`, `radius`, and `n_h`; the code computes `U = Q(H)/(4*pi*r**2*n_H*c)`.  The main atomic data used by `pie.py` are Voronov-style collisional ionization fits, Badnell radiative recombination fits, high- and low-temperature dielectronic recombination fits from the Verner atomic-data pages, Verner & Yakovlev partial/subshell photoionization cross sections, and Verner et al. total ground-state photoionization cross sections.  The expected Verner data paths are `atomic/photo/verner96/` and `atomic/photo/verner95/`; older `atomic/heating/` paths are retained as backward-compatible fallbacks.
 
 ### 5.7 CIE ion fractions

@@ -13,9 +13,9 @@ def test_o_pie_plot_example_two_panel_defaults():
     assert "default=-6.0" in text
     assert "default=4.0" in text
     assert "default=0.1" in text
-    assert "default=50000.0" in text
-    assert "default=250000.0" in text
-    assert "default=20000.0" in text
+    assert "default=30000.0" in text
+    assert "default=300000.0" in text
+    assert "default=10000.0" in text
     assert "default=-3.0" in text
     assert "oxygen_pie_ion_fractions.png" in text
     assert "oxygen_pie_ion_fractions.eps" in text

@@ -152,3 +152,24 @@ print("listed")
     assert "FIG\texamples/o_cie_ion_fractions_plot.py" in captured.out
     assert "oxygen_cie_ion_fractions.png" in captured.out
     assert "oxygen_cie_ion_fractions.eps" in captured.out
+    assert "FIG\texamples/o_pie_ion_fractions_plot.py" in captured.out
+    assert "oxygen_pie_ion_fractions.png" in captured.out
+    assert "oxygen_pie_ion_fractions.eps" in captured.out
+
+
+def test_run_figure_job_accepts_successful_system_exit(tmp_path: Path):
+    gen = load_generator()
+    script = tmp_path / "make_figure.py"
+    script.write_text(
+        'from pathlib import Path\n'
+        'Path("example.png").write_text("png")\n'
+        'Path("example.eps").write_text("eps")\n'
+        'raise SystemExit(0)\n',
+        encoding="utf-8",
+    )
+    job = gen.FigureJob(script=script, outputs=("example.png", "example.eps"))
+
+    gen.run_figure_job(job, tmp_path / "generated")
+
+    assert (tmp_path / "generated" / "example.png").read_text(encoding="utf-8") == "png"
+    assert (tmp_path / "generated" / "example.eps").read_text(encoding="utf-8") == "eps"

@@ -91,6 +91,10 @@ FIGURE_JOBS: tuple[FigureJob, ...] = (
         script=Path("examples/o_cie_ion_fractions_plot.py"),
         outputs=("oxygen_cie_ion_fractions.png", "oxygen_cie_ion_fractions.eps"),
     ),
+    FigureJob(
+        script=Path("examples/o_pie_ion_fractions_plot.py"),
+        outputs=("oxygen_pie_ion_fractions.png", "oxygen_pie_ion_fractions.eps"),
+    ),
 )
 
 
@@ -270,7 +274,12 @@ def run_figure_job(job: FigureJob, outdir: Path, *, dry_run: bool = False) -> No
     try:
         sys.argv = [str(script_path), *job.argv]
         with _pushd(outdir), contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            runpy.run_path(str(script_path), run_name="__main__")
+            try:
+                runpy.run_path(str(script_path), run_name="__main__")
+            except SystemExit as exc:
+                code = exc.code
+                if code not in (None, 0):
+                    raise
     finally:
         sys.argv = old_argv
 

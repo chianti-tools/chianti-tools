@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## v0.3.27 — 2025-12-03
+
+- Fixed `docs/generate_doc_outputs.py` so figure examples that end with `raise SystemExit(main())` no longer stop the documentation-output generator when they return status 0.
+- This fixes the generator stopping after `examples/o_cie_ion_fractions_plot.py` and not reaching `examples/o_pie_ion_fractions_plot.py`; `oxygen_pie_ion_fractions.png` and `oxygen_pie_ion_fractions.eps` are now generated in `docs/generated/`.
+- Added regression coverage for successful `SystemExit(0)` handling in figure jobs.
+- Updated package/Sphinx version metadata to `0.3.27`.
+
+## v0.3.26 — 2025-12-03
+
+- Updated `docs/generate_doc_outputs.py` so it also runs `examples/o_pie_ion_fractions_plot.py` and collects `oxygen_pie_ion_fractions.png` and `oxygen_pie_ion_fractions.eps` into `docs/generated/`.
+- Updated the Markdown/Sphinx and LaTeX user guides in `Ionic and Elemental Abundances -> PIE ICFs and ion fractions` to document the oxygen PIE plotting example and to include the generated figure (`.png` for Markdown/Sphinx and `.eps` for LaTeX).
+- Added regression coverage for the documentation-output generator list output so the new PIE figure job is included alongside the existing generated example figures.
+- Updated package/Sphinx version metadata to `0.3.26`.
+
+
+## v0.3.25 — 2025-12-03
+
+- Updated `examples/o_pie_ion_fractions_plot.py` so the bottom-panel effective-temperature grid now uses `Teff=30000...300000 K` with step `10000 K` instead of `50000...250000 K` with step `20000 K`.
+- Kept the top-panel `log U` grid unchanged at `-6...4` with step `0.1`, and kept the bottom panel fixed at `te=10000 K`, `ne=1000 cm^-3`, and `logU=-3`.
+- Updated the help text, `examples/README.md`, package/Sphinx version metadata, and regression tests for the revised two-panel oxygen PIE ion-fraction plotting example.
+
+
 ## v0.3.24 — 2025-12-02
 
 - Updated `examples/o_pie_ion_fractions_plot.py` from a one-panel logU plot to a two-panel PIE ion-fraction figure.

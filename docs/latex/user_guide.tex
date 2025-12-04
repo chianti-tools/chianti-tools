@@ -2111,6 +2111,24 @@ f_oiii = pie.calc_ion_fractions(
 )
 \end{lstlisting}
 
+A plotting example is also included for oxygen one-zone PIE ion fractions.
+The script \texttt{examples/o\_pie\_ion\_fractions\_plot.py} writes both PNG
+and EPS output:
+\begin{lstlisting}[language=bash]
+python examples/o_pie_ion_fractions_plot.py
+python examples/o_pie_ion_fractions_plot.py --atomic-data-root /path/to/atomic
+python examples/o_pie_ion_fractions_plot.py \\
+    --out-png oxygen_pie_ion_fractions.png \\
+    --out-eps oxygen_pie_ion_fractions.eps
+\end{lstlisting}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{../generated/oxygen_pie_ion_fractions.eps}
+\caption{Oxygen one-zone photoionization-equilibrium fractions for O~I--O~IX from \texttt{examples/o\_pie\_ion\_fractions\_plot.py}. The top panel shows the ion fractions versus \(\log U\) for \(T_e=10000~\mathrm{K}\), \(n_e=1000~\mathrm{cm}^{-3}\), and \(T_{\rm eff}=100000~\mathrm{K}\). The bottom panel shows the same ion fractions versus \(T_{\rm eff}\) for \(T_e=10000~\mathrm{K}\), \(n_e=1000~\mathrm{cm}^{-3}\), and \(\log U=-3\).}
+\label{fig:oxygen-pie-ion-fractions}
+\end{figure}
+
 Alternatively, supply \texttt{q\_h}, \texttt{radius}, and \texttt{n\_h}; the code
 computes \(U = Q(H)/(4\pi r^2 n_H c)\).  The main atomic data used by
 \texttt{pie.py} are Voronov-style collisional ionization fits, Badnell radiative

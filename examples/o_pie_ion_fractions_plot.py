@@ -116,20 +116,20 @@ def main() -> int:
     parser.add_argument(
         "--teff-min",
         type=float,
-        default=50000.0,
-        help="Minimum blackbody effective temperature for the bottom panel in K. Default: 50000",
+        default=30000.0,
+        help="Minimum blackbody effective temperature for the bottom panel in K. Default: 30000",
     )
     parser.add_argument(
         "--teff-max",
         type=float,
-        default=250000.0,
-        help="Maximum blackbody effective temperature for the bottom panel in K. Default: 250000",
+        default=300000.0,
+        help="Maximum blackbody effective temperature for the bottom panel in K. Default: 300000",
     )
     parser.add_argument(
         "--teff-step",
         type=float,
-        default=20000.0,
-        help="Step in blackbody effective temperature for the bottom panel in K. Default: 20000",
+        default=10000.0,
+        help="Step in blackbody effective temperature for the bottom panel in K. Default: 10000",
     )
     parser.add_argument(
         "--te",
