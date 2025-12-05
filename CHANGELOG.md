@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.28 — 2025-12-04
+
+- Confirmed and documented that `pie.calc_ion_fractions(...)` accepts common ion-label aliases for spectroscopic stages, including `"O III"`, `"o iii"`, `"o_iii"`, `"O-III"`, `"OIII"`, and `"o3"`.
+- Added regression tests showing that these aliases return the same one-zone PIE ion fraction for O III.
+- Added parser coverage showing that the same alias conventions work for all oxygen stages O I through O IX, including compact numeric forms `o1` through `o9`.
+- Updated the `calc_ion_fractions(...)` docstring and the Markdown/Sphinx and LaTeX user guides in the PIE ion-fraction subsection.
+- Updated package/Sphinx version metadata to `0.3.28`.
+
 ## v0.3.27 — 2025-12-03
 
 - Fixed `docs/generate_doc_outputs.py` so figure examples that end with `raise SystemExit(main())` no longer stop the documentation-output generator when they return status 0.

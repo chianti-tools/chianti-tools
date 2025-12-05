@@ -5483,8 +5483,8 @@ def calc_ion_fractions(
     Parameters
     ----------
     ion_or_element:
-        Element or ion label.  Examples are ``"O"``, ``"O III"``, ``"o_iii"``,
-        ``"OIII"``, or ``("O", 3)``.  If an element is supplied, all ion stages
+        Element or ion label.  Examples are ``"O"``, ``"O III"``, ``"o iii"``, ``"o_iii"``,
+        ``"O-III"``, ``"OIII"``, ``"o3"``, or ``("O", 3)``.  If an element is supplied, all ion stages
         are returned.  If a specific ion is supplied, only that fraction is
         returned.
     te, ne:
