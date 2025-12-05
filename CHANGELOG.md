@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.3.29 — 2025-12-05
+
+- Added Delgado-Inglada, Morisset & Stasińska (2014) model-grid optical ICFs to `chianti_tools.icf` with `scheme="DMS14"`.
+- Added `icf.calc_dms14_abundance(...)` and made `icf.calc_element_abundance(..., scheme="DMS14")`, `calc_total_abundances(..., scheme="DMS14")`, and the Monte Carlo ICF helpers dispatch through the DMS14 implementation.
+- Implemented the DMS14 ICFs for He, O, N, Ne, S, Cl, Ar, and C, plus ratio helpers for `N/O`, `Ne/O`, and `C/O`, using the published `omega = O++/(O+ + O++)` and `upsilon = He++/(He+ + He++)` variables.
+- Compared the DMS14 branch in the (non-public) IDL proEQUIB packge with the published paper and implemented the published coefficients, and the single-ion chlorine branch follows the published dependence on `omega`.
+- Extended ion-key normalization for additional compact/roman ionic labels used by the DMS14 helpers.
+- Updated the Markdown/Sphinx and LaTeX documentation with `scheme="DMS14"` examples and added regression tests for the DMS14 formulas.
+- Updated package/Sphinx version metadata to `0.3.29`.
+
 ## v0.3.28 — 2025-12-04
 
 - Confirmed and documented that `pie.calc_ion_fractions(...)` accepts common ion-label aliases for spectroscopic stages, including `"O III"`, `"o iii"`, `"o_iii"`, `"O-III"`, `"OIII"`, and `"o3"`.

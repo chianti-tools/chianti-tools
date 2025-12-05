@@ -1843,6 +1843,41 @@ Top-level convenience aliases are available as
 \texttt{ct.calc\_log\_adf(...)}. See
 \texttt{examples/pn\_icf\_abundance\_workflow.py}.
 
+
+Delgado-Inglada, Morisset \& Stasińska (2014) model-grid ICFs are available
+with \texttt{scheme="DMS14"}. These optical planetary-nebula ICFs use the
+ionization variables \(\omega = O^{++}/(O^+ + O^{++})\) and
+\(\upsilon = He^{++}/(He^+ + He^{++})\) and cover He, O, N, Ne, S, Cl, Ar,
+and C, plus \texttt{N/O}, \texttt{Ne/O}, and \texttt{C/O} ratio helpers. For
+example:
+\begin{lstlisting}[language=Python]
+ions = {
+    "He+": 0.105,
+    "He++": 0.004,
+    "O+": 1.2e-5,
+    "O++": 3.5e-4,
+    "N+": 2.4e-6,
+    "Ne++": 7.0e-5,
+    "S+": 1.5e-7,
+    "S++": 4.5e-6,
+    "Ar++": 8.0e-7,
+    "Cl++": 1.0e-8,
+    "C++": 2.2e-4,
+}
+
+O_H_dms14 = icf.calc_element_abundance("O", ions, scheme="DMS14")
+N_H_dms14 = icf.calc_element_abundance("N", ions, scheme="DMS14")
+Ne_O_dms14 = icf.calc_element_abundance("Ne/O", ions, scheme="DMS14")
+
+print(O_H_dms14.value, O_H_dms14.icf, O_H_dms14.warning)
+\end{lstlisting}
+The DMS14 implementation follows the published formulae in
+Delgado-Inglada et al. (2014). In the historical \texttt{run\_abund\_v3.pro}
+file, the DMS14 carbon branch uses \texttt{-2.27*omega\string^2}; the published
+equation uses \texttt{-2.77*omega\string^2}, which is the coefficient
+implemented here. The single-ion chlorine branch also follows the published
+dependence on \(\omega\).
+
 \subsection{Total elemental abundances}\label{total-elemental-abundances}
 
 When several ionic abundances are available,

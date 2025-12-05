@@ -8,9 +8,8 @@ abundances from line fluxes; use :mod:`chianti_tools.diagnostics` and
 The default ``scheme='classic'`` implements the common Kingsburgh & Barlow
 (1994, MNRAS, 271, 257) optical planetary-nebula prescriptions summarized in
 Appendix A of that paper.  The chlorine helper uses the companion prescription
-``Cl/H = Cl++ * S/S++`` from Liu et al. (2000, MNRAS, 312, 585).  Modern
-model-grid ICFs such as Delgado-Inglada et al. (2014) are intentionally not
-implemented here.
+``Cl/H = Cl++ * S/S++`` from Liu et al. (2000, MNRAS, 312, 585).  The optional ``scheme='DMS14'`` implements the optical model-grid
+ICFs of Delgado-Inglada, Morisset & Stasińska (2014, MNRAS, 440, 536).
 """
 
 from __future__ import annotations
@@ -37,7 +36,7 @@ class ICFResult:
     observed:
         Sum of the observed ionic abundances to which ``icf`` was applied.
     scheme:
-        ICF scheme name.  Currently ``"classic"`` / ``"KB94"`` style.
+        ICF scheme name, for example ``"classic"``/``"KB94"`` or ``"DMS14"``.
     formula:
         Human-readable formula summary.
     note:
@@ -107,6 +106,10 @@ def _norm_key(key: str) -> str:
         "o_ii": "op",
         "o_iii": "opp",
         "o_iv": "oppp",
+        "oi": "o0",
+        "oii": "op",
+        "oiii": "opp",
+        "oiv": "oppp",
         "op": "op",
         "opp": "opp",
         "oppp": "oppp",
@@ -118,6 +121,10 @@ def _norm_key(key: str) -> str:
         "n_iii": "npp",
         "n_iv": "n3p",
         "n_v": "n4p",
+        "nii": "np",
+        "niii": "npp",
+        "niv": "n3p",
+        "nv": "n4p",
         "np": "np",
         "npp": "npp",
         "n3p": "n3p",
@@ -129,12 +136,19 @@ def _norm_key(key: str) -> str:
         "ne_iii": "nepp",
         "ne_iv": "neppp",
         "ne_v": "ne4p",
+        "neiii": "nepp",
+        "neiv": "neppp",
+        "nev": "ne4p",
+        "ne_4plus": "ne4p",
+        "ne4plus": "ne4p",
         "nepp": "nepp",
         "ne_plusplus": "nepp",
         "ne_plus": "nep",
         "neplusplus": "nepp",
         "s_ii": "sp",
         "s_iii": "spp",
+        "sii": "sp",
+        "siii": "spp",
         "sp": "sp",
         "s_plus": "sp",
         "splus": "sp",
@@ -144,6 +158,9 @@ def _norm_key(key: str) -> str:
         "ar_iii": "arpp",
         "ar_iv": "arppp",
         "ar_v": "ar4p",
+        "ariii": "arpp",
+        "ariv": "arppp",
+        "arv": "ar4p",
         "arpp": "arpp",
         "ar_plusplus": "arpp",
         "ar_plus2": "arpp",
@@ -157,15 +174,30 @@ def _norm_key(key: str) -> str:
         "ar_4plus": "ar4p",
         "ar_3plus": "arppp",
         "ar3plus": "arppp",
+        "cl_ii": "clp",
         "cl_iii": "clpp",
         "cl_iv": "clppp",
+        "clii": "clp",
+        "cliii": "clpp",
+        "cliv": "clppp",
+        "clp": "clp",
+        "cl_plus": "clp",
+        "clplus": "clp",
         "clpp": "clpp",
         "cl_plusplus": "clpp",
         "clplusplus": "clpp",
+        "clppp": "clppp",
+        "cl3p": "clppp",
+        "cl_3plus": "clppp",
+        "cl3plus": "clppp",
         "c_ii": "cp",
         "c_iii": "cpp",
         "c_iv": "cppp",
         "c_v": "c4p",
+        "cii": "cp",
+        "ciii": "cpp",
+        "civ": "cppp",
+        "cv": "c4p",
         "cp": "cp",
         "cpp": "cpp",
         "c_plusplus": "cpp",
@@ -211,15 +243,255 @@ def _scheme_name(scheme: str) -> str:
     s = str(scheme).strip().lower().replace("_", "").replace("-", "")
     if s in {"classic", "classical", "kb94", "kingsburghbarlow1994", "kingsburghbarlow"}:
         return "classic"
-    raise ValueError("Only the classical / Kingsburgh-Barlow-style ICF scheme is implemented.")
+    if s in {"dms14", "delgadoinglada2014", "delgadoingladamorissetstasinska2014", "delgadoingladamorissetstasinska", "delgadoinglada"}:
+        return "dms14"
+    raise ValueError("Supported ICF schemes are 'classic'/'KB94' and 'DMS14'.")
 
 
 def list_icf_schemes() -> list[str]:
     """Return available ICF scheme names."""
 
-    return ["classic"]
+    return ["classic", "DMS14"]
 
 
+
+
+
+def _dms14_warning(parts: list[str]) -> str:
+    return " ".join(part for part in parts if part)
+
+
+def _dms14_omega(vals: Mapping[str, float]) -> float:
+    op = _need(vals, "op", "O+")
+    opp = _need(vals, "opp", "O++")
+    return _safe_div(opp, op + opp, "omega = O++/(O+ + O++)")
+
+
+def _dms14_upsilon(vals: Mapping[str, float]) -> tuple[float, bool, str]:
+    """Return DMS14 upsilon = He++/(He+ + He++) and He II detection flag."""
+    hep = vals.get("hep", 0.0)
+    hepp = vals.get("hepp", 0.0)
+    if hepp > 0.0:
+        if hep <= 0.0:
+            raise KeyError("He+ is required when He++ is supplied for DMS14 ICFs.")
+        return _safe_div(hepp, hep + hepp, "upsilon = He++/(He+ + He++)"), True, ""
+    if hep <= 0.0:
+        return 0.0, False, "No He++ abundance was supplied; DMS14 no-He-II branch / upsilon=0 was assumed where needed."
+    return 0.0, False, ""
+
+
+def _dms14_upsilon_prime(upsilon: float, heii_detected: bool) -> float:
+    """Return DMS14 upsilon-prime for the Ne++/O++ ICF."""
+    if not heii_detected:
+        return 0.01
+    if upsilon < 0.015:
+        return 0.015
+    return upsilon
+
+
+def _dms14_o_total(vals: Mapping[str, float]) -> tuple[float, float, float, str]:
+    op = _need(vals, "op", "O+")
+    opp = _need(vals, "opp", "O++")
+    upsilon, _heii, uwarn = _dms14_upsilon(vals)
+    warnings = [uwarn]
+    if upsilon < 0.95:
+        log_icf = (0.08 * upsilon + 0.006 * upsilon**2) / (0.34 - 0.27 * upsilon)
+        icf = 10.0**log_icf
+    else:
+        log_icf = 0.0
+        icf = 1.0
+        warnings.append("DMS14 O ICF is outside its recommended validity range for upsilon >= 0.95; returned ICF=1 as a conservative fallback.")
+    return (op + opp) * icf, icf, upsilon, _dms14_warning(warnings)
+
+
+def _dms14_result(
+    element: str,
+    value: float,
+    icf: float,
+    observed: float,
+    formula: str,
+    vals: Mapping[str, float],
+    *,
+    note: str = "",
+    warning: str = "",
+) -> ICFResult:
+    base_note = "Applied Delgado-Inglada, Morisset & Stasińska (2014) model-grid optical ICF scheme."
+    note = (base_note + (" " + note if note else "")).strip()
+    return ICFResult(element, value, icf, observed, "DMS14", formula, note=note, warning=warning, inputs=vals)
+
+
+def _calc_dms14_element(element: str, vals: Mapping[str, float]) -> ICFResult:
+    """Evaluate Delgado-Inglada et al. (2014) ICFs for normalized ions."""
+    elem = str(element).strip().lower().replace(" ", "")
+    vals = dict(vals)
+    omega = _dms14_omega(vals) if elem not in {"he", "helium"} else None
+    upsilon, heii_detected, uwarn = _dms14_upsilon(vals)
+
+    if elem in {"he", "helium"}:
+        hep = vals.get("hep", 0.0)
+        hepp = vals.get("hepp", 0.0)
+        if hep == 0.0 and hepp == 0.0:
+            raise KeyError("Missing He+ and/or He++ ionic abundance.")
+        observed = hep + hepp
+        warning = "DMS14 recommend ICF(He+ + He++)=1; for low-ionization objects neutral He is included in the uncertainty, not in the central ICF."
+        return _dms14_result("He", observed, 1.0, observed, "He/H = He+ + He++", vals, warning=warning)
+
+    o_total, o_icf, upsilon, owarn = _dms14_o_total(vals)
+    op = _need(vals, "op", "O+")
+    opp = _need(vals, "opp", "O++")
+    omega = _safe_div(opp, op + opp, "omega = O++/(O+ + O++)")
+    warnings = [owarn]
+
+    if elem in {"o", "oxygen"}:
+        return _dms14_result(
+            "O",
+            o_total,
+            o_icf,
+            op + opp,
+            "O/H = (O+ + O++) * 10^[(0.08*upsilon + 0.006*upsilon^2)/(0.34 - 0.27*upsilon)]",
+            vals,
+            warning=_dms14_warning(warnings),
+        )
+
+    if elem in {"n/o", "no"}:
+        npv = _need(vals, "np", "N+")
+        if omega >= 0.95:
+            warnings.append("DMS14 N/O ICF is outside its recommended validity range for omega >= 0.95.")
+        if heii_detected and upsilon > 0.0 and omega < 0.95:
+            factor = 10.0 ** (-0.16 * omega * (1.0 + math.log10(upsilon)))
+            formula = "N/O = (N+/O+) * 10^[-0.16*omega*(1 + log10(upsilon))]"
+        else:
+            factor = 10.0 ** (0.64 * omega)
+            formula = "N/O = (N+/O+) * 10^(0.64*omega)  [no He II branch]"
+        observed = _safe_div(npv, op, "N+/O+")
+        return _dms14_result("N/O", observed * factor, factor, observed, formula, vals, warning=_dms14_warning(warnings))
+
+    if elem in {"n", "nitrogen"}:
+        npv = _need(vals, "np", "N+")
+        n_over_o = _calc_dms14_element("N/O", vals)
+        value = n_over_o.value * o_total
+        icf = _safe_div(value, npv, "ICF(N)")
+        return _dms14_result("N", value, icf, npv, "N/H = N+ * (O/O+) * ICF_DMS14(N+/O+)", vals, warning=n_over_o.warning)
+
+    if elem in {"ne/o", "neo"}:
+        nepp = _need(vals, "nepp", "Ne++")
+        if omega <= 0.1:
+            warnings.append("DMS14 Ne/O ICF is outside its recommended validity range for omega <= 0.1.")
+        up = _dms14_upsilon_prime(upsilon, heii_detected)
+        factor = omega + ((0.014 / up + 2.0 * up**2.7) ** 3) * (0.7 + 0.2 * omega - 0.8 * omega**2)
+        observed = _safe_div(nepp, opp, "Ne++/O++")
+        return _dms14_result("Ne/O", observed * factor, factor, observed, "Ne/O = (Ne++/O++) * {omega + [(0.014/upsilon_prime + 2*upsilon_prime^2.7)^3]*(0.7 + 0.2*omega - 0.8*omega^2)}", vals, warning=_dms14_warning(warnings))
+
+    if elem in {"ne", "neon"}:
+        nepp = _need(vals, "nepp", "Ne++")
+        ne4p = vals.get("ne4p", 0.0)
+        if ne4p > 0.0:
+            if upsilon <= 0.02:
+                warnings.append("DMS14 Ne++ + Ne4+ ICF is outside its recommended validity range for upsilon <= 0.02.")
+            observed = nepp + ne4p
+            icf = (1.31 + 12.68 * upsilon**2.57) ** 0.27
+            return _dms14_result("Ne", observed * icf, icf, observed, "Ne/H = (Ne++ + Ne4+) * (1.31 + 12.68*upsilon^2.57)^0.27", vals, warning=_dms14_warning(warnings))
+        ne_over_o = _calc_dms14_element("Ne/O", vals)
+        value = ne_over_o.value * o_total
+        icf = _safe_div(value, nepp, "ICF(Ne)")
+        return _dms14_result("Ne", value, icf, nepp, "Ne/H = Ne++ * (O/O++) * ICF_DMS14(Ne++/O++)", vals, warning=ne_over_o.warning)
+
+    if elem in {"s", "sulfur", "sulphur"}:
+        sp = _need(vals, "sp", "S+")
+        spp = vals.get("spp", 0.0)
+        if spp <= 0.0:
+            if upsilon <= 0.02:
+                warnings.append("DMS14 S+/O+ ICF is outside its recommended validity range for upsilon <= 0.02.")
+            factor = 10.0 ** (0.31 - 0.52 * upsilon)
+            observed = sp
+            value = observed * _safe_div(o_total, op, "O/O+") * factor
+            icf = _safe_div(value, observed, "ICF(S)")
+            formula = "S/H = S+ * (O/O+) * 10^(0.31 - 0.52*upsilon)"
+        else:
+            if omega >= 0.95:
+                warnings.append("DMS14 (S+ + S++)/O+ ICF is outside its recommended validity range for omega >= 0.95.")
+            log_factor = (-0.02 - 0.03 * omega - 2.31 * omega**2 + 2.19 * omega**3) / (0.69 + 2.09 * omega - 2.69 * omega**2)
+            factor = 10.0 ** log_factor
+            observed = sp + spp
+            value = observed * _safe_div(o_total, op, "O/O+") * factor
+            icf = _safe_div(value, observed, "ICF(S)")
+            formula = "S/H = (S+ + S++) * (O/O+) * 10^[(-0.02 -0.03*omega -2.31*omega^2 +2.19*omega^3)/(0.69 +2.09*omega -2.69*omega^2)]"
+        return _dms14_result("S", value, icf, observed, formula, vals, warning=_dms14_warning(warnings))
+
+    if elem in {"cl", "chlorine"}:
+        clp = vals.get("clp", 0.0)
+        clpp = _need(vals, "clpp", "Cl++")
+        clppp = vals.get("clppp", 0.0)
+        if clp > 0.0 and clppp > 0.0:
+            observed = clp + clpp + clppp
+            icf = 0.98 + (0.56 - 0.57 * upsilon) ** 7.64
+            formula = "Cl/H = (Cl+ + Cl++ + Cl3+) * [0.98 + (0.56 - 0.57*upsilon)^7.64]"
+            value = observed * icf
+        elif clp > 0.0 and omega <= 0.02:
+            observed = clp + clpp
+            value = observed * _safe_div(o_total, op, "O/O+")
+            icf = _safe_div(value, observed, "ICF(Cl)")
+            formula = "Cl/H = (Cl+ + Cl++) * (O/O+)  [low-ionization DMS14 branch]"
+        else:
+            if not (0.02 < omega < 0.95):
+                warnings.append("DMS14 Cl++/O+ ICF is outside its recommended validity range 0.02 < omega < 0.95.")
+            observed = clpp
+            factor = (4.1620 - 4.1622 * omega**0.21) ** 0.75
+            value = observed * _safe_div(o_total, op, "O/O+") * factor
+            icf = _safe_div(value, observed, "ICF(Cl)")
+            formula = "Cl/H = Cl++ * (O/O+) * (4.1620 - 4.1622*omega^0.21)^0.75"
+        return _dms14_result("Cl", value, icf, observed, formula, vals, warning=_dms14_warning(warnings))
+
+    if elem in {"ar", "argon"}:
+        arpp = _need(vals, "arpp", "Ar++")
+        if not (0.05 < omega < 0.95):
+            warnings.append("DMS14 Ar++/(O+ + O++) ICF is outside its recommended validity range 0.05 < omega < 0.95.")
+        if omega <= 0.5:
+            log_factor = 0.05 / (0.06 + omega) - 0.07
+        else:
+            log_factor = (0.03 * omega) / (0.4 - 0.3 * omega) - 0.05
+        factor = 10.0 ** log_factor
+        observed = arpp
+        value = arpp * _safe_div(o_total, op + opp, "O/(O+ + O++)") * factor
+        icf = _safe_div(value, observed, "ICF(Ar)")
+        return _dms14_result("Ar", value, icf, observed, "Ar/H = Ar++ * [O/(O+ + O++)] * ICF_DMS14(Ar++/(O+ + O++))", vals, warning=_dms14_warning(warnings))
+
+    if elem in {"c/o", "co"}:
+        cpp = _need(vals, "cpp", "C++")
+        if not (0.05 < omega < 0.97):
+            warnings.append("DMS14 C++/O++ ICF is outside its recommended validity range 0.05 < omega < 0.97.")
+        factor = 0.05 + 2.21 * omega - 2.77 * omega**2 + 1.74 * omega**3
+        observed = _safe_div(cpp, opp, "C++/O++")
+        return _dms14_result("C/O", observed * factor, factor, observed, "C/O = (C++/O++) * (0.05 + 2.21*omega - 2.77*omega^2 + 1.74*omega^3)", vals, warning=_dms14_warning(warnings))
+
+    if elem in {"c", "carbon", "c_orl", "corl", "c/horl", "carbon_orl"}:
+        cpp = _need(vals, "cpp", "C++")
+        c_over_o = _calc_dms14_element("C/O", vals)
+        value = c_over_o.value * o_total
+        icf = _safe_div(value, cpp, "ICF(C)")
+        return _dms14_result("C", value, icf, cpp, "C/H = C++ * (O/O++) * (0.05 + 2.21*omega - 2.77*omega^2 + 1.74*omega^3)", vals, warning=c_over_o.warning)
+
+    raise ValueError(f"Unsupported element or ratio {element!r} for DMS14 ICFs.")
+
+
+def calc_dms14_abundance(
+    element: str,
+    ions: Mapping[str, Any],
+    *,
+    he_ions: Mapping[str, Any] | None = None,
+) -> ICFResult:
+    """Calculate a Delgado-Inglada et al. (2014) model-grid abundance.
+
+    Parameters are the same as :func:`calc_element_abundance`, but the selected
+    scheme is fixed to ``DMS14``.  The helper implements the optical ICFs for
+    He, O, N, Ne, S, Cl, Ar, and C, and the abundance-ratio helpers ``N/O``,
+    ``Ne/O``, and ``C/O``.
+    """
+
+    vals = _normalize_ions(ions)
+    if he_ions:
+        vals.update(_normalize_ions(he_ions))
+    return _calc_dms14_element(element, vals)
 
 def calc_ec(*args: Any, **kwargs: Any):
     """Forward to :func:`chianti_tools.diagnostics.calc_ec`.
@@ -291,7 +563,7 @@ def calc_o_abundance(
     ionization corrections when O3+ and/or N4+ are supplied.
     """
 
-    _scheme_name(scheme)
+    scheme_norm = _scheme_name(scheme)
     vals = _normalize_ions(
         ions,
         o_plus=o_plus,
@@ -304,6 +576,8 @@ def calc_o_abundance(
         he_plus=he_plus,
         he_plusplus=he_plusplus,
     )
+    if scheme_norm == "dms14":
+        return _calc_dms14_element("O", vals)
     op = _need(vals, "op", "O+")
     opp = _need(vals, "opp", "O++")
     oppp = vals.get("oppp", 0.0)
@@ -353,8 +627,10 @@ def calc_he_abundance(
 ) -> ICFResult:
     """Classical helium abundance, ``He/H = He+ + He++``."""
 
-    _scheme_name(scheme)
+    scheme_norm = _scheme_name(scheme)
     vals = _normalize_ions(ions, he_plus=he_plus, he_plusplus=he_plusplus)
+    if scheme_norm == "dms14":
+        return _calc_dms14_element("He", vals)
     hep = vals.get("hep", 0.0)
     hepp = vals.get("hepp", 0.0)
     if hep == 0.0 and hepp == 0.0:
@@ -404,10 +680,12 @@ def calc_n_abundance(
 ) -> ICFResult:
     """Classical nitrogen abundance, ``N/H = N+ * O/O+``."""
 
-    _scheme_name(scheme)
+    scheme_norm = _scheme_name(scheme)
     vals = _normalize_ions(ions, n_plus=n_plus, o_plus=o_plus, o_plusplus=o_plusplus)
     if he_ions:
         vals.update(_normalize_ions(he_ions))
+    if scheme_norm == "dms14":
+        return _calc_dms14_element("N", vals)
     npv = _need(vals, "np", "N+")
     op = _need(vals, "op", "O+")
     o = calc_o_abundance(ions=vals, scheme=scheme).value
@@ -432,10 +710,12 @@ def calc_ne_abundance(
     (A28)-(A29) use ``Ne/H = Ne++ * (O/O++)``.
     """
 
-    _scheme_name(scheme)
+    scheme_norm = _scheme_name(scheme)
     vals = _normalize_ions(ions, ne_plusplus=ne_plusplus, ne_4plus=ne_4plus, o_plus=o_plus, o_plusplus=o_plusplus)
     if he_ions:
         vals.update(_normalize_ions(he_ions))
+    if scheme_norm == "dms14":
+        return _calc_dms14_element("Ne", vals)
     nepp = _need(vals, "nepp", "Ne++")
     ne4p = vals.get("ne4p", 0.0)
     if ne4p > 0.0:
@@ -483,10 +763,12 @@ def calc_s_abundance(
     supplied, S++ is first estimated using their Appendix A Eq. A10.
     """
 
-    _scheme_name(scheme)
+    scheme_norm = _scheme_name(scheme)
     vals = _normalize_ions(ions, s_plus=s_plus, s_plusplus=s_plusplus, o_plus=o_plus, o_plusplus=o_plusplus)
     if he_ions:
         vals.update(_normalize_ions(he_ions))
+    if scheme_norm == "dms14":
+        return _calc_dms14_element("S", vals)
     sp = _need(vals, "sp", "S+")
     note = "Applied classical sulphur ICF from Kingsburgh & Barlow (1994, Appendix A)."
     if vals.get("spp", 0.0) > 0.0:
@@ -527,7 +809,7 @@ def calc_ar_abundance(
     case where only Ar3+ is observed and Ne/Ne++ can be used.
     """
 
-    _scheme_name(scheme)
+    scheme_norm = _scheme_name(scheme)
     vals = _normalize_ions(
         ions,
         ar_plusplus=ar_plusplus,
@@ -541,6 +823,8 @@ def calc_ar_abundance(
     )
     if he_ions:
         vals.update(_normalize_ions(he_ions))
+    if scheme_norm == "dms14":
+        return _calc_dms14_element("Ar", vals)
     arpp = vals.get("arpp", 0.0)
     arppp = vals.get("arppp", 0.0)
     ar4p = vals.get("ar4p", 0.0)
@@ -593,10 +877,12 @@ def calc_cl_abundance(
     the Kingsburgh & Barlow (1994) Eq. A10 relation used for the S-only case.
     """
 
-    _scheme_name(scheme)
+    scheme_norm = _scheme_name(scheme)
     vals = _normalize_ions(ions, cl_plusplus=cl_plusplus, s_plus=s_plus, s_plusplus=s_plusplus, o_plus=o_plus, o_plusplus=o_plusplus)
     if he_ions:
         vals.update(_normalize_ions(he_ions))
+    if scheme_norm == "dms14":
+        return _calc_dms14_element("Cl", vals)
     clpp = _need(vals, "clpp", "Cl++")
     note = "Applied Cl/H = Cl++ * (S/S++) from Liu et al. (2000, MNRAS, 312, 585)."
     if vals.get("spp", 0.0) > 0.0:
@@ -637,7 +923,7 @@ def calc_c_abundance(
     stages are available.
     """
 
-    _scheme_name(scheme)
+    scheme_norm = _scheme_name(scheme)
     vals = _normalize_ions(
         ions,
         c_plus=c_plus,
@@ -655,6 +941,8 @@ def calc_c_abundance(
     )
     if he_ions:
         vals.update(_normalize_ions(he_ions))
+    if scheme_norm == "dms14":
+        return _calc_dms14_element("C", vals)
     cpp = _need(vals, "cpp", "C++")
     cp = vals.get("cp", 0.0)
     cppp = vals.get("cppp", 0.0)
@@ -762,9 +1050,11 @@ def calc_c_orl_abundance(
         correction.  If omitted, the oxygen ions in ``ions`` are used.
     """
 
-    _scheme_name(scheme)
+    scheme_norm = _scheme_name(scheme)
     vals = _normalize_ions(ions, c_plusplus=c_plusplus, c_3plus=c_3plus, o_plus=o_plus, o_plusplus=o_plusplus)
     vals = _merge_cel_ions(vals, cel_ions)
+    if scheme_norm == "dms14":
+        return _calc_dms14_element("C", vals)
     cpp = _need(vals, "cpp", "C++")
     cppp = vals.get("cppp", 0.0)
     op = vals.get("op", 0.0)
@@ -959,14 +1249,16 @@ def calc_element_abundance(
     he_ions:
         Optional separate mapping for helium ions.
     scheme:
-        Currently only ``"classic"`` / ``"KB94"`` is implemented.
+        Use ``"classic"``/``"KB94"`` for the classical prescriptions or ``"DMS14"`` for Delgado-Inglada et al. (2014).
     """
 
-    _scheme_name(scheme)
+    scheme_norm = _scheme_name(scheme)
     name = str(element).strip().lower().replace(" ", "")
     vals = _normalize_ions(ions)
     if he_ions:
         vals.update(_normalize_ions(he_ions))
+    if scheme_norm == "dms14":
+        return _calc_dms14_element(element, vals)
     if name in {"he", "helium"}:
         return calc_he_abundance(ions=vals, scheme=scheme)
     if name in {"o", "oxygen"}:
@@ -995,7 +1287,7 @@ def calc_element_abundance(
         return calc_ne_over_o(ions=vals)
     if name in {"c/o", "co"}:
         return calc_c_over_o(ions=vals)
-    raise ValueError(f"Unsupported element or ratio {element!r} for the classical ICF helper.")
+    raise ValueError(f"Unsupported element or ratio {element!r} for the selected ICF helper.")
 
 
 def calc_total_abundances(
