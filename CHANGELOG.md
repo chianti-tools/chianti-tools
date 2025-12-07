@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.31 — 2025-12-07
+
+- Added `examples/pb6_mcmc_abundance_analysis_dm14.py`, a DMS14 variant of the combined PB 6 CEL+RL abundance post-processing workflow.
+- The new example keeps the same representative CEL and RL ionic-abundance Monte Carlo samples used by `pb6_mcmc_abundance_analysis.py`, but propagates total abundances and abundance ratios with `icf.calc_total_abundances_mc(..., scheme="DMS14")`.
+- Updated the DMS14 combined workflow comments, printed labels, table13 comparison mapping, and notes so they refer to Delgado-Inglada, Morisset & Stasińska (2014) model-grid ICFs rather than classical/KB94 totals.
+- Updated `examples/README.md`, package/Sphinx version metadata, and regression tests for the new DMS14 abundance-analysis example.
+
 ## v0.3.30 — 2025-12-06
 
 - Added `examples/pn_icf_abundance_workflow_dms14.py`, a Delgado-Inglada, Morisset & Stasińska (2014) PN ICF workflow using `scheme="DMS14"` instead of the classical/KB94 scheme.
