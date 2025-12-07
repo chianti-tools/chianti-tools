@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.30 — 2025-12-06
+
+- Added `examples/pn_icf_abundance_workflow_dms14.py`, a Delgado-Inglada, Morisset & Stasińska (2014) PN ICF workflow using `scheme="DMS14"` instead of the classical/KB94 scheme.
+- The new PN DMS14 workflow documents the DMS14 ionization variables `omega = O++/(O+ + O++)` and `upsilon = He++/(He+ + He++)`, prints elemental abundances and abundance ratios, and reports DMS14 validity warnings.
+- Added `examples/pb6_mcmc_cel_ionic_abundances_dms14.py`, a PB 6 CEL ionic-abundance Monte Carlo workflow that propagates representative ionic-abundance samples into DMS14 elemental abundances with `icf.calc_total_abundances_mc(..., scheme="DMS14")`.
+- The PB 6 DMS14 example keeps the existing CEL abundance MC stage, then performs algebraic DMS14 ICF sample propagation without running another CEL population solver.
+- Updated `examples/README.md`, package/Sphinx version metadata, and regression tests for the new DMS14 workflow examples.
+
+
 ## v0.3.29 — 2025-12-05
 
 - Added Delgado-Inglada, Morisset & Stasińska (2014) model-grid optical ICFs to `chianti_tools.icf` with `scheme="DMS14"`.

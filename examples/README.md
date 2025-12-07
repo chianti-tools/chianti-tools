@@ -51,6 +51,7 @@ python examples/orl_abundance_monte_carlo.py
 python examples/pb6_mcmc_orl_ionic_abundances.py /path/to/table4.dat /path/to/table12.dat /path/to/table7.dat /path/to/table8.dat
 python examples/pb6_mcmc_abundance_analysis.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table7.dat /path/to/table8.dat The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N^2+) comparison, and reports KB94-style adf(O) and adf(N) when table13.dat is supplied.
 python examples/pb6_mcmc_cel_ionic_abundances.py /path/to/table4.dat /path/to/table11.dat /path/to/table6.dat --pop-solver cpp_fast
+python examples/pb6_mcmc_cel_ionic_abundances_dms14.py /path/to/table4.dat /path/to/table11.dat /path/to/table6.dat --pop-solver cpp_fast
 ```
 
 `temperature_density_abundance_examples.py` is the main compact workflow.  It shows wavelength-ratio diagnostics, CEL emissivity and abundance calculations, transition matching, emissivity grids, ratio grids, and cross Te--ne diagnostics.
@@ -82,6 +83,8 @@ For deterministic single diagnostics, `diag_solver="equib"` is usually sufficien
 
 `pb6_mcmc_cel_ionic_abundances.py` extends the PB 6 real-data workflow to ionic abundances. It reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, reconstructs the PB 6 CEL physical-condition MC samples, propagates those samples into selected CEL ionic abundances with the cached batch helper `obs.calc_cel_ionic_abundances_from_table(...)`, and compares the results with published `table11.dat` CEL ionic abundances. Use `--sample-distribution uniform --ci 90` for the closest paper-style uncertainty convention. Use `--diag-solver` for Te/ne diagnostic MC and `--pop-solver` for the CEL abundance/emissivity MC backend; `--pop-solver cpp_fast` selects the compiled abundance MC loop when available. The required `table4.dat`, `table6.dat`, and `table11.dat` files are not included in the package and should be downloaded from the CDS/VizieR data record.
 
+`pb6_mcmc_cel_ionic_abundances_dms14.py` is the DMS14 ICF version of the PB 6 CEL ionic-abundance workflow. It keeps the same CEL ionic-abundance MC calculation, then combines representative line-by-line ionic-abundance samples and propagates them with `icf.calc_total_abundances_mc(..., scheme="DMS14")`. The DMS14 ICF stage is algebraic sample propagation and does not run another CEL population solver.
+
 
 `builtin_diagnostics.py` demonstrates named diagnostics and common CEL line-list helpers such as `ct.list_diagnostics()`, `ct.get_diagnostic(...)`, `ct.list_lines(...)`, and `ct.get_line(...)`.
 
@@ -98,11 +101,12 @@ python examples/ic4997_iterative_balmer_extinction.py tablea1.dat \
     --recombination-temperature 7400 \
     --recombination-abundance 9.938e-5
 python examples/pn_icf_abundance_workflow.py
+python examples/pn_icf_abundance_workflow_dms14.py
 ```
 
 `reddening_extinction.py` shows Balmer-decrement extinction, radio--Hβ extinction, relative line-intensity dereddening, absolute-flux dereddening, the `law=` alias for `ext.redlaw(...)`, and SH95 H I emissivity-based Balmer ratios. `ic4997_mcmc_balmer_extinction.py` benchmarks the multi-Balmer `c(Hbeta)` workflow against the IC 4997 table3.dat extinctions of Danehkar & Parthasarathy (2022, MNRAS, 514, 1217), using tablea1.dat observed Balmer fluxes and SH95 H I Case-B predictions. Download the data from `https://doi.org/10.26093/cds/vizier.75141217` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/MNRAS/514/1217`. `extinction_law_values.py` prints numerical `f(lambda)` and `X(lambda)` values for common nebular wavelengths and selected extinction laws.
 
-`pn_icf_abundance_workflow.py` starts from example ionic abundances and applies the classical ICF helpers in `chianti_tools.icf`, including total He, O, N, Ne, S, Ar, Cl, and C abundances plus ADF helpers.
+`pn_icf_abundance_workflow.py` starts from example ionic abundances and applies the classical ICF helpers in `chianti_tools.icf`, including total He, O, N, Ne, S, Ar, Cl, and C abundances plus ADF helpers. `pn_icf_abundance_workflow_dms14.py` uses the same style of ionic-abundance input but selects `scheme="DMS14"`, prints the DMS14 ionization variables `omega` and `upsilon`, reports DMS14 validity warnings, and demonstrates `calc_total_abundances(..., scheme="DMS14")`.
 
 `adf_icf_monte_carlo.py` demonstrates the MC version of the same post-processing stage. It starts from synthetic CEL/RL `DiagnosticResult` sample arrays and propagates them with NumPy into ADFs, ICFs, abundance ratios, and total elemental abundances. No C++ or Fortran backend is used for this algebraic stage.
 
