@@ -1,11 +1,28 @@
 # CHANGELOG
 
+## v0.3.33 — 2025-12-09
+
+- Added `examples/table13_mcmc_abundance_classic_dms14_all_objects.py`, a batch wrapper that reads all unique `PNG|Name` object pairs from `table13.dat`, runs the classic+DMS14 table-style MCMC abundance workflow for each object, and writes the combined pipe-separated table to a text file.
+- The new script reuses `examples/pb6_mcmc_abundance_classic_dms14.py` for the per-object calculation, forwards the same MCMC/solver/source options, and supports `--out`, `--max-objects`, `--continue-on-error`, `--no-header`, and deterministic per-object seed increments.
+- Updated `examples/README.md`, package/Sphinx version metadata, and regression tests for the all-objects table13 batch-output example.
+
+
+## v0.3.32 — 2025-12-08
+
+- Added `examples/pb6_mcmc_abundance_classic_dms14.py`, a PB 6 combined CEL+RL abundance Monte Carlo example that prints pipe-separated rows in the same column style as Danehkar (2021) `table13.dat`.
+- The new table-style example computes representative ionic abundance rows, classical/KB94-WL07-L00 ICF rows, DMS14 model-grid ICF rows, total abundance rows, and selected ORL/CEL ADF rows in one output.
+- The script uses `scheme="classic"` and `scheme="DMS14"` side by side, including MCMC propagation of ICF samples via `icf.calc_total_abundances_mc(...)` and direct sample-array formulas for table13-style ORL C, N, and O comparisons.
+- Added `--header` and `--notes` options for table-style output and explanatory notes, while keeping the default output close to machine-readable `table13.dat` rows.
+- Updated `examples/README.md`, package/Sphinx version metadata, and regression tests for the new classic+DMS14 table-output example.
+
+
 ## v0.3.31 — 2025-12-07
 
 - Added `examples/pb6_mcmc_abundance_analysis_dm14.py`, a DMS14 variant of the combined PB 6 CEL+RL abundance post-processing workflow.
 - The new example keeps the same representative CEL and RL ionic-abundance Monte Carlo samples used by `pb6_mcmc_abundance_analysis.py`, but propagates total abundances and abundance ratios with `icf.calc_total_abundances_mc(..., scheme="DMS14")`.
 - Updated the DMS14 combined workflow comments, printed labels, table13 comparison mapping, and notes so they refer to Delgado-Inglada, Morisset & Stasińska (2014) model-grid ICFs rather than classical/KB94 totals.
 - Updated `examples/README.md`, package/Sphinx version metadata, and regression tests for the new DMS14 abundance-analysis example.
+
 
 ## v0.3.30 — 2025-12-06
 
