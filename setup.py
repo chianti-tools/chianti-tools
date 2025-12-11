@@ -1,7 +1,7 @@
 """Setuptools build hooks for chianti-tools.
 
-The C++ and Fortran CEL backends are part of the supported package build.  A
-source installation therefore attempts to build both shared libraries so that
+The C++ CEL/PIE and Fortran CEL backends are part of the supported package build.  A
+source installation therefore attempts to build the shared libraries so that
 ``diag_solver='cpp_fast'`` and ``pop_solver='cpp_fast'`` do not silently fall
 back to slow Python/NumPy paths.
 """
@@ -17,7 +17,7 @@ from setuptools.command.build_py import build_py as _build_py
 
 BACKEND_BUILD_FAILURE_MESSAGE = """
 
-chianti-tools requires compiled CEL backends for MC diagnostics/abundances.
+chianti-tools requires compiled CEL/PIE backends for MC diagnostics/abundances.
 Could not build the C++/Fortran backends.
 
 Please install:
@@ -76,6 +76,7 @@ class build_py(_build_py):
             )
         else:
             self._build_backend(root / "src" / "chianti_tools" / "cpp", "C++ CEL", "libctcel.so")
+            self._build_backend(root / "src" / "chianti_tools" / "cpp", "C++ PIE", "libctpie.so")
             self._build_backend(root / "src" / "chianti_tools" / "f90", "Fortran CEL", "libctcel_f90.so")
         super().run()
         if skip_backend:
@@ -85,9 +86,9 @@ class build_py(_build_py):
         """Remove bundled/shared-library artifacts for pure-Python opt-out builds."""
         build_root = Path(self.build_lib) / "chianti_tools"
         patterns = (
-            "cpp/libctcel.so", "cpp/libctpop.so",
-            "cpp/libctcel.dylib", "cpp/libctpop.dylib",
-            "cpp/ctcel.dll", "cpp/ctpop.dll",
+            "cpp/libctcel.so", "cpp/libctpop.so", "cpp/libctpie.so",
+            "cpp/libctcel.dylib", "cpp/libctpop.dylib", "cpp/libctpie.dylib",
+            "cpp/ctcel.dll", "cpp/ctpop.dll", "cpp/ctpie.dll",
             "f90/libctcel_f90.so", "f90/libctpop_f90.so",
             "f90/libctcel_f90.dylib", "f90/libctpop_f90.dylib",
             "f90/ctcel_f90.dll", "f90/ctpop_f90.dll",

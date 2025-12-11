@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.3.34 — 2025-12-10
+
+- Added `--propagate-te-ne-errors` to `examples/pb6_mcmc_cel_ionic_abundances.py`, `examples/pb6_mcmc_abundance_analysis_dm14.py`, and `examples/pb6_mcmc_abundance_classic_dms14.py`.
+- Changed the default PB 6/table13-style ionic-abundance MC behavior to hold Te and ne fixed at the central table6/table7/table8 values, so ionic-abundance uncertainties are driven by line-flux errors only, matching the uncertainty convention described in Danehkar (2021).
+- Kept the previous Te/ne diagnostic-sampling behavior available with `--propagate-te-ne-errors`.
+- Updated `examples/table13_mcmc_abundance_classic_dms14_all_objects.py` to pass through `--propagate-te-ne-errors` when requested. With the new default fixed-Te/ne mode, all-object runs no longer fail only because an auroral diagnostic line such as [O III] 4363 is absent for a subcomponent.
+- Added CDS/VizieR data-record links to the comments/docstrings of `pb6_mcmc_abundance_analysis_dm14.py` and `pb6_mcmc_abundance_classic_dms14.py`.
+- Updated `examples/README.md`, package/Sphinx version metadata, and regression tests for the fixed-Te/ne default and new propagation flag.
+
+
 ## v0.3.33 — 2025-12-09
 
 - Added `examples/table13_mcmc_abundance_classic_dms14_all_objects.py`, a batch wrapper that reads all unique `PNG|Name` object pairs from `table13.dat`, runs the classic+DMS14 table-style MCMC abundance workflow for each object, and writes the combined pipe-separated table to a text file.

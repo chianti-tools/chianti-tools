@@ -256,8 +256,12 @@ def _make_rl_abundances(obj, conditions: dict[str, tuple[float, float, float, fl
                     cache=cache,
                 )
             te, tem, tep, ne, nem, nep = conditions[spec.condition_key]
-            te_samples = rl_ex._sample_asymmetric(te, tem, tep, args.nsample, rng, args.sample_distribution)
-            ne_samples = rl_ex._sample_asymmetric(ne, nem, nep, args.nsample, rng, args.sample_distribution)
+            if getattr(args, "propagate_te_ne_errors", False):
+                te_samples = rl_ex._sample_asymmetric(te, tem, tep, args.nsample, rng, args.sample_distribution)
+                ne_samples = rl_ex._sample_asymmetric(ne, nem, nep, args.nsample, rng, args.sample_distribution)
+            else:
+                te_samples = np.full(args.nsample, float(te), dtype=float)
+                ne_samples = np.full(args.nsample, float(ne), dtype=float)
             line_samples = rl_ex._sample_asymmetric(line_val, line_em, line_ep, args.nsample, rng, args.sample_distribution)
             result = rl_ex._mc_orl_abundance_for_line(
                 line,
@@ -309,6 +313,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hbeta-err", type=float, default=0.0)
     parser.add_argument("--keep-samples", action="store_true", help="Keep derived ADF/ICF sample arrays in output result objects")
     parser.add_argument("--no-cache-check", action="store_true")
+    parser.add_argument("--propagate-te-ne-errors", action="store_true", help="Propagate Te/ne uncertainties into ionic-abundance MC samples. By default Te/ne are fixed at table6/table7/table8 central values so ionic-abundance MC errors come from flux errors only, matching the paper-style convention.")
     args = parser.parse_args(argv)
 
     start = time.perf_counter()
@@ -337,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"CEL pop      : {args.pop_solver}")
     print(f"RL condition : {args.condition_mode}")
     print(f"RL sources   : O II={args.o_ii_source}, N II={args.n_ii_source}")
+    print(f"Te/ne errors  : {'propagated' if args.propagate_te_ne_errors else 'fixed central values only'}")
     print("icf_scheme   : DMS14")
     print("ADF/DMS14 ICF backend: NumPy sample-array propagation; no C++/Fortran solver")
     print()
@@ -603,6 +609,7 @@ def main(argv: list[str] | None = None) -> int:
     print("-----")
     print("* This example combines the separate PB 6 CEL and RL ionic-abundance workflows.")
     print("* CEL and RL benchmark scripts remain separate; this script demonstrates sample-array post-processing.")
+    print("* By default Te/ne are fixed at table6/table7/table8 central values, so ionic-abundance MC errors come from flux errors only; use --propagate-te-ne-errors to include Te/ne uncertainty propagation.")
     print("* Derived ADF/ICF quantities use NumPy sample-array propagation and no C++/Fortran solver.")
     print("* DMS14 heavy-element totals use CEL O/N/Ne/etc. representatives and RL He/C representatives by default.")
     print("* Use --keep-samples if derived ADF/ICF samples are needed for plots or downstream analysis.")

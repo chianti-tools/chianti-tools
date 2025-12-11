@@ -17,12 +17,18 @@ where ``Type`` is ``ORL``, ``CEL``, or ``ORL/CEL`` and ``ICF`` is the scheme or
 literature label used for the derived row.  Ionic-abundance rows have an empty
 ``ICF`` column.  This example intentionally prints both classical rows
 (``KB94``, ``WL07``, ``L00``) and ``DMS14`` rows so the two ICF schemes can be
-compared in one table-like output.
+compared in one table-like output. By default, Te and ne are fixed at the
+table6/table7/table8 central values and only flux errors are propagated into
+ionic-abundance MC samples; pass ``--propagate-te-ne-errors`` to also sample
+Te/ne errors.
 
 Data
 ----
 The required input tables are the machine-readable files associated with
 Danehkar (2021, ApJS, 257, 58), downloaded from CDS/VizieR.
+
+* https://doi.org/10.26093/cds/vizier.22570058
+* https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58
 
 Usage
 -----
@@ -138,8 +144,12 @@ def _make_rl_abundances(obj, conditions: dict[str, tuple[float, float, float, fl
                     cache=cache,
                 )
             te, tem, tep, ne, nem, nep = conditions[spec.condition_key]
-            te_samples = rl_ex._sample_asymmetric(te, tem, tep, args.nsample, rng, args.sample_distribution)
-            ne_samples = rl_ex._sample_asymmetric(ne, nem, nep, args.nsample, rng, args.sample_distribution)
+            if getattr(args, "propagate_te_ne_errors", False):
+                te_samples = rl_ex._sample_asymmetric(te, tem, tep, args.nsample, rng, args.sample_distribution)
+                ne_samples = rl_ex._sample_asymmetric(ne, nem, nep, args.nsample, rng, args.sample_distribution)
+            else:
+                te_samples = np.full(args.nsample, float(te), dtype=float)
+                ne_samples = np.full(args.nsample, float(ne), dtype=float)
             line_samples = rl_ex._sample_asymmetric(line_val, line_em, line_ep, args.nsample, rng, args.sample_distribution)
             out[label] = rl_ex._mc_orl_abundance_for_line(
                 line,
@@ -189,6 +199,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--heavy-density-err", type=float, default=None)
     parser.add_argument("--hbeta-err", type=float, default=0.0)
     parser.add_argument("--no-cache-check", action="store_true")
+    parser.add_argument("--propagate-te-ne-errors", action="store_true", help="Propagate Te/ne uncertainties into ionic-abundance MC samples. By default Te/ne are fixed at table6/table7/table8 central values so ionic-abundance MC errors come from flux errors only, matching the paper-style convention.")
     parser.add_argument("--header", action="store_true", help="Print a column-header row before the pipe-separated table")
     parser.add_argument("--notes", action="store_true", help="Print short explanatory notes after the table")
     return parser
@@ -364,6 +375,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Notes")
         print("-----")
         print("* Rows are produced from representative PB 6 CEL/RL lines and MCMC sample-array propagation.")
+        print("* By default Te/ne are fixed at table6/table7/table8 central values; use --propagate-te-ne-errors to sample Te/ne uncertainties.")
         print("* Classical rows use KB94/WL07/L00-style ICF labels; DMS14 rows use scheme='DMS14'.")
         print("* CEL N++ is inferred from N+/H using N++/N+ = O++/O+ for adf(N^2+) and ORL N/H comparisons.")
         print(f"* Elapsed time: {time.perf_counter() - start:.3f} s")

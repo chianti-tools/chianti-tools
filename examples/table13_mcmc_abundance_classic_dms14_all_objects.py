@@ -14,8 +14,11 @@ object example::
 
 The rows include classical/KB94-WL07-L00 style results and DMS14
 Delgado-Inglada, Morisset & Stasińska (2014) model-grid ICF results where the
-required ionic abundances are available.  Objects with incomplete line coverage
-can be skipped or reported as failures with ``--continue-on-error``.
+required ionic abundances are available.  Objects with incomplete abundance-line coverage can be skipped or reported as
+failures with ``--continue-on-error``. By default Te/ne are fixed at the
+table6/table7/table8 central values, which also avoids failing only because an
+auroral diagnostic line is absent; use ``--propagate-te-ne-errors`` to recover
+the older diagnostic-sampling behavior.
 
 Usage
 -----
@@ -145,6 +148,8 @@ def _single_object_argv(args: argparse.Namespace, png: str, name: str, seed: int
             argv.extend([flag, str(value)])
     if args.no_cache_check:
         argv.append("--no-cache-check")
+    if args.propagate_te_ne_errors:
+        argv.append("--propagate-te-ne-errors")
     return argv
 
 
@@ -194,6 +199,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--heavy-density-err", type=float, default=None)
     parser.add_argument("--hbeta-err", type=float, default=0.0)
     parser.add_argument("--no-cache-check", action="store_true")
+    parser.add_argument("--propagate-te-ne-errors", action="store_true", help="Propagate Te/ne uncertainties into ionic-abundance MC samples. By default Te/ne are fixed at table6/table7/table8 central values, matching the paper-style flux-error-only ionic-abundance uncertainties.")
     parser.add_argument("--max-objects", type=int, default=None, help="Optional debugging limit")
     parser.add_argument("--no-header", action="store_true", help="Do not write the header row")
     parser.add_argument("--continue-on-error", action="store_true", help="Continue when an object cannot be processed")

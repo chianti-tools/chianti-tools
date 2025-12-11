@@ -123,6 +123,38 @@ def _read_table6(path: str | Path | None, *, name: str = "PB 6", png: str | None
         return dict(PB6_PUBLISHED_TE_NE_FALLBACK)
     return out
 
+def _condition_entry(table6_values: dict[tuple[str, str], tuple[float, float, float]], key: tuple[str, str], fallback: float) -> float:
+    """Return the central Te/ne value used when condition errors are not propagated."""
+
+    if key in table6_values:
+        return float(table6_values[key][0])
+    return float(fallback)
+
+
+def _fixed_physical_conditions_from_table6(table6_values: dict[tuple[str, str], tuple[float, float, float]]) -> dict[str, float]:
+    """Build fixed Te/ne conditions from table6-style values.
+
+    These scalar conditions implement the paper-like uncertainty convention: MC
+    ionic-abundance errors are driven by line-flux errors while Te and ne are
+    held fixed at their central values.
+    """
+
+    return {
+        "te_n2": _condition_entry(table6_values, ("Te", "[N II]"), PB6_PUBLISHED_TE_NE_FALLBACK[("Te", "[N II]")][0]),
+        "te_o3": _condition_entry(table6_values, ("Te", "[O III]"), PB6_PUBLISHED_TE_NE_FALLBACK[("Te", "[O III]")][0]),
+        "ne_s2": _condition_entry(table6_values, ("Ne", "[S II]"), PB6_PUBLISHED_TE_NE_FALLBACK[("Ne", "[S II]")][0]),
+        "ne_ar4": _condition_entry(table6_values, ("Ne", "[Ar IV]"), PB6_PUBLISHED_TE_NE_FALLBACK[("Ne", "[Ar IV]")][0]),
+        "ne_cl3": _condition_entry(table6_values, ("Ne", "[Cl III]"), PB6_PUBLISHED_TE_NE_FALLBACK[("Ne", "[Cl III]")][0]),
+    }
+
+
+def _condition_summary(condition) -> tuple[float, float, float]:
+    """Return central value and lower/upper errors for scalar or DiagnosticResult conditions."""
+
+    if hasattr(condition, "value"):
+        return float(condition.value), float(getattr(condition, "err_minus", 0.0) or 0.0), float(getattr(condition, "err_plus", 0.0) or 0.0)
+    return float(condition), 0.0, 0.0
+
 
 def _read_table11(path: str | Path, *, name: str = "PB 6", png: str | None = None):
     """Read ApJS 257, 58 table11.dat CEL ionic-abundance rows."""
@@ -183,6 +215,10 @@ def _line_fluxes_from_table(table, *, ion: str, wavelengths: list[float], tolera
 
 
 def _compute_physical_conditions(obj, args):
+    if not getattr(args, "propagate_te_ne_errors", True):
+        table6_values = _read_table6(getattr(args, "table6", None), name=getattr(args, "name", "PB 6"), png=getattr(args, "png", None))
+        return _fixed_physical_conditions_from_table6(table6_values)
+
     n2_fluxes = _line_fluxes_from_table(obj, ion="n_ii", wavelengths=[5754.60, 6548.10, 6583.50])
     o3_fluxes = _line_fluxes_from_table(obj, ion="o_iii", wavelengths=[4363.21, 4958.91, 5006.84])
     s2_fluxes = _line_fluxes_from_table(obj, ion="s_ii", wavelengths=[6730.82, 6716.44])
@@ -256,6 +292,7 @@ def main() -> int:
     parser.add_argument("--pop-solver", default="cpp_fast", choices=["numpy", "cpp", "f90", "cpp_fast", "f90_fast", "auto"], help="Population/abundance solver for CEL abundance MC, default: cpp_fast")
     parser.add_argument("--initial-density", type=float, default=1800.0, help="Initial density for Te diagnostics, default: 1800 cm^-3")
     parser.add_argument("--keep-samples", action="store_true", help="Keep abundance MC samples in result objects")
+    parser.add_argument("--propagate-te-ne-errors", action="store_true", help="Propagate Te/ne diagnostic uncertainties into ionic-abundance MC samples. By default Te/ne are fixed at table6 central values, matching the paper-style flux-error-only ionic-abundance uncertainties.")
     parser.add_argument("--tolerance", type=float, default=2.0, help="Wavelength matching tolerance in Angstrom, default: 2")
     args = parser.parse_args()
 
@@ -278,12 +315,13 @@ def main() -> int:
     print(f"distribution : {args.sample_distribution}")
     print(f"ci           : {args.ci:g}%")
     print(f"level_num    : {args.level_num}")
+    print(f"Te/ne errors : {'propagated' if args.propagate_te_ne_errors else 'fixed central values only'}")
     print()
 
     conditions = _compute_physical_conditions(obj, args)
 
-    print("Physical conditions propagated into abundances")
-    print("----------------------------------------------")
+    print("Physical conditions used for abundances")
+    print("---------------------------------------")
     for key, label, pub_key in [
         ("te_n2", "Te [N II]", ("Te", "[N II]")),
         ("te_o3", "Te [O III]", ("Te", "[O III]")),
@@ -292,9 +330,10 @@ def main() -> int:
         ("ne_ar4", "Ne [Ar IV]", ("Ne", "[Ar IV]")),
     ]:
         res = conditions[key]
+        val, err_minus, err_plus = _condition_summary(res)
         pub = published_te_ne.get(pub_key)
         pub_text = "..." if pub is None else f"published {pub[0]:.0f} {pub[1]:+.0f} +{pub[2]:.0f}"
-        print(f"{label:<11}: {res.value:9.0f} -{res.err_minus:6.0f} +{res.err_plus:6.0f}   {pub_text}")
+        print(f"{label:<11}: {val:9.0f} -{err_minus:6.0f} +{err_plus:6.0f}   {pub_text}")
     print()
 
     batch_specs = [
@@ -347,7 +386,7 @@ def main() -> int:
     print()
     print("Notes")
     print("-----")
-    print("* Te/ne samples are generated from table4 and propagated into each abundance MC run.")
+    print("* By default Te/ne are fixed at table6 central values, so ionic-abundance MC errors come from flux errors only, matching the paper-style convention. Use --propagate-te-ne-errors to propagate Te/ne diagnostic MC samples.")
     print("* Repeated CEL ions are evaluated through a cached batch table workflow that reuses H beta data and CHIANTI atomic arrays.")
     print("* table4 and table11 uncertainties are 90% lower/upper intervals in the paper; use")
     print("  --sample-distribution uniform --ci 90 for the closest paper-style comparison.")

@@ -11,3 +11,5 @@ global-exclude __pycache__ *.py[cod] .DS_Store
 recursive-include src/chianti_tools/cpp *.cpp *.sh *.md *.so
 
 recursive-include src/chianti_tools/f90 *.f90 *.sh *.md Makefile *.so
+
+recursive-include atomic *.dat *.txt *.md *.f
