@@ -82,6 +82,8 @@ PB6_DEFAULT_ABUNDANCE_SPECS: list[AbundanceSpec] = [
     AbundanceSpec("ar_iii", 7135.80, "Ar^2+", "[Ar III]", "te_o3", "ne_cl3", "Ar++/H+ [Ar III] 7136"),
     AbundanceSpec("ar_iv", 4711.37, "Ar^3+", "[Ar IV]", "te_o3", "ne_ar4", "Ar3+/H+ [Ar IV] 4711"),
     AbundanceSpec("ar_iv", 4740.17, "Ar^3+", "[Ar IV]", "te_o3", "ne_ar4", "Ar3+/H+ [Ar IV] 4740"),
+    AbundanceSpec("fe_iii", 4881.11, "Fe^2+", "[Fe III]", "te_o3", "ne_cl3", "Fe++/H+ [Fe III] 4881"),
+    AbundanceSpec("fe_iii", 5270.40, "Fe^2+", "[Fe III]", "te_o3", "ne_cl3", "Fe++/H+ [Fe III] 5270"),
 ]
 
 

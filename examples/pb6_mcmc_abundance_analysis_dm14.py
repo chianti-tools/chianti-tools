@@ -62,6 +62,7 @@ CEL_REPRESENTATIVES = {
     "Ar++": ("ar_iii", 7135.80),
     "Ar3+": ("ar_iv", 4740.17),
     "Cl++": ("cl_iii", 5537.60),
+    "Fe++": ("fe_iii", 4881.11),
 }
 
 RL_REPRESENTATIVES = {

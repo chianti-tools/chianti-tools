@@ -166,6 +166,36 @@ def _make_rl_abundances(obj, conditions: dict[str, tuple[float, float, float, fl
     return out
 
 
+def _make_fe_abundance_from_table11(args) -> Any | None:
+    """Return an MC Fe++ abundance from table11 when [Fe III] lines are tabulated.
+
+    The table13 Fe++ row is based on Fe2+ CEL ionic abundances.  For broad
+    all-object table13 reproduction, this fallback samples all available
+    table11 Fe2+ rows for the selected object and computes a weight-averaged
+    Fe++ abundance.  It is used only when the direct table4/CHIANTI line
+    recalculation did not already produce a representative ``Fe++`` result.
+    """
+
+    try:
+        rows = cel_ex._read_table11(args.table11, name=args.name, png=args.png)
+    except Exception:
+        return None
+    fe_rows = [item for key, item in rows.items() if key[0].strip() == "Fe^2+"]
+    if not fe_rows:
+        return None
+    rng = np.random.default_rng(args.seed + 3500)
+    samples = []
+    weights = []
+    for value, err_low, err_high, weight in fe_rows:
+        samples.append(rl_ex._sample_asymmetric(float(value), abs(float(err_low)), abs(float(err_high)), args.nsample, rng, args.sample_distribution))
+        weights.append(max(float(weight), 1.0))
+    arr = np.vstack(samples)
+    w = np.asarray(weights, dtype=float)
+    with np.errstate(invalid="ignore"):
+        avg = np.average(arr, axis=0, weights=w)
+    return _mc_from_samples("Fe++", avg, args, formula="Weighted mean of table11 Fe2+ CEL ionic abundances")
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Print PB 6 table13-style MCMC rows for classic and DMS14 ICF schemes")
     parser.add_argument("table4", help="Path to table4.dat line intensities")
@@ -214,6 +244,10 @@ def main(argv: list[str] | None = None) -> int:
 
     cel_conditions = cel_ex._compute_physical_conditions(obj, args)
     cel_results = base._make_cel_abundances(obj, cel_conditions, args)
+    if "Fe++" not in cel_results:
+        fe_from_table11 = _make_fe_abundance_from_table11(args)
+        if fe_from_table11 is not None:
+            cel_results["Fe++"] = fe_from_table11
 
     rl_conditions = rl_ex._apply_condition_overrides(
         rl_ex._read_orl_conditions(args.table7, args.table8, name=args.name, png=args.png, mode=args.condition_mode),
@@ -237,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
     for key in ["He+", "He++"]:
         if key in rl_results:
             ions_for_totals[key] = rl_results[key]
-    for key in ["O+", "O++", "N+", "Ne++", "S+", "S++", "Ar++", "Ar3+", "Cl++"]:
+    for key in ["O+", "O++", "N+", "Ne++", "S+", "S++", "Ar++", "Ar3+", "Cl++", "Fe++"]:
         if key in cel_results:
             ions_for_totals[key] = cel_results[key]
     for key in ["C++", "C3+", "N++", "N3+"]:
@@ -246,7 +280,7 @@ def main(argv: list[str] | None = None) -> int:
 
     classic_totals = icf.calc_total_abundances_mc(
         ions_for_totals,
-        elements=("He", "O", "N", "Ne", "S", "Ar", "Cl"),
+        elements=("He", "O", "N", "Ne", "S", "Ar", "Cl", "Fe"),
         scheme="classic",
         ci=args.ci,
         keep_samples=True,
@@ -323,12 +357,13 @@ def main(argv: list[str] | None = None) -> int:
         ("Cl^2+/H", "Cl++"),
         ("Ar^2+/H", "Ar++"),
         ("Ar^3+/H", "Ar3+"),
+        ("Fe^2+/H", "Fe++"),
     ]
     for label, key in cel_row_labels:
         _append(rows, args, label, "CEL", "", cel_results.get(key))
 
-    classic_refs = {"O": "KB94", "N": "KB94", "Ne": "KB94", "S": "KB94", "Cl": "L00", "Ar": "KB94"}
-    for elem in ["N", "O", "Ne", "S", "Cl", "Ar"]:
+    classic_refs = {"O": "KB94", "N": "KB94", "Ne": "KB94", "S": "KB94", "Cl": "L00", "Ar": "KB94", "Fe": "ITL94"}
+    for elem in ["N", "O", "Ne", "S", "Cl", "Ar", "Fe"]:
         total = classic_totals.get(elem)
         if total is None:
             continue

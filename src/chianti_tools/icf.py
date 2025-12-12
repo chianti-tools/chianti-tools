@@ -8,7 +8,10 @@ abundances from line fluxes; use :mod:`chianti_tools.diagnostics` and
 The default ``scheme='classic'`` implements the common Kingsburgh & Barlow
 (1994, MNRAS, 271, 257) optical planetary-nebula prescriptions summarized in
 Appendix A of that paper.  The chlorine helper uses the companion prescription
-``Cl/H = Cl++ * S/S++`` from Liu et al. (2000, MNRAS, 312, 585).  The optional ``scheme='DMS14'`` implements the optical model-grid
+``Cl/H = Cl++ * S/S++`` from Liu et al. (2000, MNRAS, 312, 585), and
+``calc_fe_abundance`` implements the Izotov, Thuan & Lipovetsky (1994)
+``Fe/H = Fe++ * 1.25 * O/O+`` correction used in Danehkar (2021)
+Appendix A.  The optional ``scheme='DMS14'`` implements the optical model-grid
 ICFs of Delgado-Inglada, Morisset & Stasińska (2014, MNRAS, 440, 536).
 """
 
@@ -190,6 +193,15 @@ def _norm_key(key: str) -> str:
         "cl3p": "clppp",
         "cl_3plus": "clppp",
         "cl3plus": "clppp",
+        "fe_iii": "fepp",
+        "feiii": "fepp",
+        "fepp": "fepp",
+        "fe_plusplus": "fepp",
+        "feplusplus": "fepp",
+        "fe2p": "fepp",
+        "fe2plus": "fepp",
+        "fe^2p": "fepp",
+        "fe_2plus": "fepp",
         "c_ii": "cp",
         "c_iii": "cpp",
         "c_iv": "cppp",
@@ -241,7 +253,7 @@ def _safe_div(num: float, den: float, what: str) -> float:
 
 def _scheme_name(scheme: str) -> str:
     s = str(scheme).strip().lower().replace("_", "").replace("-", "")
-    if s in {"classic", "classical", "kb94", "kingsburghbarlow1994", "kingsburghbarlow"}:
+    if s in {"classic", "classical", "kb94", "kingsburghbarlow1994", "kingsburghbarlow", "itl94", "izotov1994", "izotovthuanlipovetsky1994"}:
         return "classic"
     if s in {"dms14", "delgadoinglada2014", "delgadoingladamorissetstasinska2014", "delgadoingladamorissetstasinska", "delgadoinglada"}:
         return "dms14"
@@ -896,6 +908,44 @@ def calc_cl_abundance(
     icf = _safe_div(s_total, spp, "ICF(Cl)")
     return ICFResult("Cl", clpp * icf, icf, clpp, "classic", "Cl/H = Cl++ * (S/S++)", note=note, inputs=vals)
 
+def calc_fe_abundance(
+    fe_plusplus: float | None = None,
+    o_plus: float | None = None,
+    o_plusplus: float | None = None,
+    *,
+    ions: Mapping[str, Any] | None = None,
+    he_ions: Mapping[str, Any] | None = None,
+    scheme: str = "classic",
+) -> ICFResult:
+    """Classical/ITL94 iron abundance from Fe++.
+
+    This implements the Fe ICF used in Danehkar (2021) Appendix A Eq. (A14),
+    following Izotov, Thuan & Lipovetsky (1994),
+
+    ``Fe/H = (Fe++/H+) * [1.25 * (O/O+)]``.
+
+    The oxygen abundance in ``O/O+`` is evaluated with the classical optical
+    oxygen ICF from the supplied O+ and O++ abundances, including the usual
+    He++ correction when helium ions are provided.  Delgado-Inglada et al.
+    (2014) do not provide a DMS14 Fe ICF, so ``scheme='DMS14'`` raises
+    ``ValueError`` for Fe.
+    """
+
+    scheme_norm = _scheme_name(scheme)
+    if scheme_norm == "dms14":
+        raise ValueError("DMS14 does not define a Fe ICF; use scheme='classic' or scheme='ITL94'.")
+    vals = _normalize_ions(ions, fe_plusplus=fe_plusplus, o_plus=o_plus, o_plusplus=o_plusplus)
+    if he_ions:
+        vals.update(_normalize_ions(he_ions))
+    fepp = _need(vals, "fepp", "Fe++")
+    op = _need(vals, "op", "O+")
+    o_total = calc_o_abundance(ions=vals, scheme="classic").value
+    icf = 1.25 * _safe_div(o_total, op, "O/O+ for ICF(Fe)")
+    formula = "Fe/H = Fe++ * [1.25 * (O/O+)]"
+    note = "Applied Izotov, Thuan & Lipovetsky (1994) Fe ICF as quoted in Danehkar (2021) Appendix A Eq. (A14)."
+    return ICFResult("Fe", fepp * icf, icf, fepp, "ITL94", formula, note=note, inputs=vals)
+
+
 def calc_c_abundance(
     c_plus: float | None = None,
     c_plusplus: float | None = None,
@@ -1257,6 +1307,8 @@ def calc_element_abundance(
     vals = _normalize_ions(ions)
     if he_ions:
         vals.update(_normalize_ions(he_ions))
+    if scheme_norm == "dms14" and name in {"fe", "iron"}:
+        return calc_fe_abundance(ions=vals, scheme=scheme)
     if scheme_norm == "dms14":
         return _calc_dms14_element(element, vals)
     if name in {"he", "helium"}:
@@ -1273,6 +1325,8 @@ def calc_element_abundance(
         return calc_ar_abundance(ions=vals, scheme=scheme)
     if name in {"cl", "chlorine"}:
         return calc_cl_abundance(ions=vals, scheme=scheme)
+    if name in {"fe", "iron"}:
+        return calc_fe_abundance(ions=vals, scheme=scheme)
     if name in {"c", "carbon"}:
         return calc_c_abundance(ions=vals, scheme=scheme)
     if name in {"c_orl", "corl", "c/horl", "carbon_orl"}:
@@ -1294,7 +1348,7 @@ def calc_total_abundances(
     ions: Mapping[str, Any],
     *,
     he_ions: Mapping[str, Any] | None = None,
-    elements: list[str] | tuple[str, ...] = ("He", "O", "N", "Ne", "S", "Ar", "Cl", "C"),
+    elements: list[str] | tuple[str, ...] = ("He", "O", "N", "Ne", "S", "Ar", "Cl", "C", "Fe"),
     scheme: str = "classic",
     skip_missing: bool = True,
 ) -> dict[str, ICFResult]:
@@ -1584,7 +1638,7 @@ def calc_total_abundances_mc(
     ions: Mapping[str, Any],
     *,
     he_ions: Mapping[str, Any] | None = None,
-    elements: list[str] | tuple[str, ...] = ("He", "O", "N", "Ne", "S", "Ar", "Cl", "C"),
+    elements: list[str] | tuple[str, ...] = ("He", "O", "N", "Ne", "S", "Ar", "Cl", "C", "Fe"),
     scheme: str = "classic",
     ci: float = 68.0,
     keep_samples: bool = False,
@@ -1633,6 +1687,7 @@ __all__ = [
     "calc_ar_abundance",
     "calc_cl_abundance",
     "calc_c_abundance",
+    "calc_fe_abundance",
     "calc_n_over_o",
     "calc_ne_over_o",
     "calc_c_over_o",

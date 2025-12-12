@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.354 — 2025-12-11
+
+- Added Fe/ITL94 support to `chianti_tools.icf`: `calc_fe_abundance(...)`, `calc_element_abundance("Fe", ..., scheme="classic"|"ITL94")`, and Monte Carlo propagation through `calc_element_abundance_mc` / `calc_total_abundances_mc`.
+- Implemented the Danehkar (2021) Appendix A Eq. (A14) / Izotov, Thuan & Lipovetsky (1994) Fe ICF, `Fe/H = Fe++ * [1.25 * (O/O+)]`, based on Stasińska (1990) photoionization models.
+- Added Fe ion-label normalization aliases including `Fe++`, `Fe^2+`, `Fe III`, `fe_iii`, and related forms.
+- Added representative [Fe III] CEL entries to the PB 6 CEL abundance examples and included `Fe^2+/H`, `icf(Fe)` and `Fe/H` ITL94 rows in `pb6_mcmc_abundance_classic_dms14.py` / all-object table13-style output when Fe2+ data are available.
+- Added a table11-based Fe2+ fallback for the table13-style workflow so Fe rows can be produced for objects where direct table4 [Fe III] recalculation is incomplete.
+- Updated package/Sphinx version metadata to `0.3.35`.
+
 ## v0.3.34 — 2025-12-10
 
 - Added `--propagate-te-ne-errors` to `examples/pb6_mcmc_cel_ionic_abundances.py`, `examples/pb6_mcmc_abundance_analysis_dm14.py`, and `examples/pb6_mcmc_abundance_classic_dms14.py`.
