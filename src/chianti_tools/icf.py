@@ -13,6 +13,9 @@ Appendix A of that paper.  The chlorine helper uses the companion prescription
 ``Fe/H = Fe++ * 1.25 * O/O+`` correction used in Danehkar (2021)
 Appendix A.  The optional ``scheme='DMS14'`` implements the optical model-grid
 ICFs of Delgado-Inglada, Morisset & Stasińska (2014, MNRAS, 440, 536).
+The high-level :func:`calc_icfs` dispatcher returns ICFs for several elements
+using ``scheme='classic'``, ``scheme='DMS14'``, or by delegating to
+:func:`chianti_tools.pie.calc_icfs` with ``scheme='pie'``.
 """
 
 from __future__ import annotations
@@ -261,12 +264,22 @@ def _scheme_name(scheme: str) -> str:
 
 
 def list_icf_schemes() -> list[str]:
-    """Return available ICF scheme names."""
+    """Return available high-level ICF scheme names."""
 
-    return ["classic", "DMS14"]
+    return ["classic", "DMS14", "pie"]
 
 
+def _calc_icfs_scheme_name(scheme: str) -> str:
+    """Normalize scheme names accepted by :func:`calc_icfs`."""
 
+    s = str(scheme).strip().lower().replace("_", "").replace("-", "")
+    if s in {"pie", "photoionization", "photoionizationequilibrium"}:
+        return "pie"
+    if s in {"classic", "classical", "kb94", "kingsburghbarlow1994", "kingsburghbarlow", "itl94", "izotov1994", "izotovthuanlipovetsky1994"}:
+        return "classic"
+    if s in {"dms14", "delgadoinglada2014", "delgadoingladamorissetstasinska2014", "delgadoingladamorissetstasinska", "delgadoinglada"}:
+        return "dms14"
+    raise ValueError("Supported calc_icfs schemes are 'classic', 'DMS14', and 'pie'.")
 
 
 def _dms14_warning(parts: list[str]) -> str:
@@ -1424,6 +1437,441 @@ def _mc_percentiles(samples: np.ndarray, ci: float = 68.0) -> tuple[float, float
     return float(q50), float(q50 - qlo), float(qhi - q50)
 
 
+def _icfvalue_number(value: Any) -> float:
+    """Return a scalar from an ICF-like value object."""
+
+    if hasattr(value, "value") and getattr(value, "value") is not None:
+        return float(getattr(value, "value"))
+    if hasattr(value, "median") and getattr(value, "median") is not None:
+        return float(getattr(value, "median"))
+    return float(value)
+
+
+def _base_ohhe_ions(
+    *,
+    o_plus: float,
+    o_plusplus: float,
+    he_plus: float | None = None,
+    he_plusplus: float | None = None,
+    extra_ions: Mapping[str, Any] | None = None,
+) -> dict[str, float]:
+    vals = _normalize_ions(
+        extra_ions,
+        o_plus=o_plus,
+        o_plusplus=o_plusplus,
+        he_plus=he_plus,
+        he_plusplus=he_plusplus,
+    )
+    _need(vals, "op", "O+")
+    _need(vals, "opp", "O++")
+    return vals
+
+
+def _template_ions_for_icf(element: str, vals: Mapping[str, float], scheme: str) -> dict[str, float]:
+    """Add unit observed ions needed to evaluate an ICF factor.
+
+    The high-level ``calc_icfs`` function reports correction factors rather
+    than elemental abundances.  When the requested ICF formula is defined as
+    ``X/H = observed(X_i) * ICF(X)``, a unit placeholder for the observed ion(s)
+    is sufficient because the placeholder cancels out of ``value/observed``.
+    User-supplied ionic abundances in ``vals`` always take precedence.
+    """
+
+    out = dict(vals)
+    elem = str(element).strip().lower().replace(" ", "")
+    scheme_norm = _calc_icfs_scheme_name(scheme)
+
+    if elem in {"he", "helium"}:
+        out.setdefault("hep", 1.0)
+        out.setdefault("hepp", 0.0)
+    elif elem in {"n", "nitrogen", "n/o", "no"}:
+        out.setdefault("np", 1.0)
+    elif elem in {"ne", "neon", "ne/o", "neo"}:
+        out.setdefault("nepp", 1.0)
+    elif elem in {"s", "sulfur", "sulphur"}:
+        out.setdefault("sp", 1.0)
+        out.setdefault("spp", 1.0)
+    elif elem in {"ar", "argon"}:
+        out.setdefault("arpp", 1.0)
+        if scheme_norm == "classic":
+            # Select the common KB94 Ar++ + Ar3+ + Ar4+ branch so that the ICF
+            # is the O+/O (or equivalent N+/N) correction factor.
+            out.setdefault("arppp", 1.0)
+            out.setdefault("ar4p", 1.0)
+    elif elem in {"cl", "chlorine"}:
+        out.setdefault("clpp", 1.0)
+        if scheme_norm == "classic":
+            # The Liu et al. (2000) Cl ICF is S/S++; provide a neutral unit
+            # S+/S++ template if the user did not supply actual S ions.
+            out.setdefault("sp", 1.0)
+            out.setdefault("spp", 1.0)
+    elif elem in {"c", "carbon", "c/o", "co"}:
+        out.setdefault("cpp", 1.0)
+    elif elem in {"fe", "iron"}:
+        out.setdefault("fepp", 1.0)
+    return out
+
+
+def _default_icf_elements_for_scheme(scheme: str) -> tuple[str, ...]:
+    scheme_norm = _calc_icfs_scheme_name(scheme)
+    if scheme_norm == "pie":
+        return ("O", "N", "Ne", "S", "Cl", "Ar")
+    if scheme_norm == "dms14":
+        return ("He", "O", "N", "Ne", "S", "Cl", "Ar", "C")
+    return ("He", "O", "N", "Ne", "S", "Cl", "Ar", "C", "Fe")
+
+
+def _make_public_icf_result(
+    icf_values: dict[str, Any],
+    *,
+    validity: dict[str, Any] | None = None,
+    diagnostics: dict[str, Any] | None = None,
+    samples: list[Mapping[str, Any]] | None = None,
+    timing: dict[str, Any] | None = None,
+):
+    from .pie import IcfValue, PieIcfPublicResult, TwoZoneSolution, ValidityInfo
+
+    converted: dict[str, IcfValue] = {}
+    for elem, value in icf_values.items():
+        if isinstance(value, IcfValue):
+            converted[elem] = value
+        elif isinstance(value, Mapping) and "median" in value:
+            converted[elem] = IcfValue(
+                median=float(value.get("median")),
+                lower=float(value.get("lower")),
+                upper=float(value.get("upper")),
+                ci=float(value.get("ci")),
+                n=int(value.get("n")),
+            )
+        else:
+            converted[elem] = IcfValue(value=float(value))
+
+    valinfo: dict[str, ValidityInfo] = {}
+    for elem in converted:
+        raw = (validity or {}).get(elem)
+        if isinstance(raw, ValidityInfo):
+            valinfo[elem] = raw
+        elif isinstance(raw, Mapping):
+            valinfo[elem] = ValidityInfo(
+                eligible=bool(raw.get("eligible", True)),
+                reason=raw.get("reason"),
+                mode=str(raw.get("mode", "algebraic")),
+            )
+        else:
+            valinfo[elem] = ValidityInfo(eligible=True, reason=None, mode="algebraic")
+
+    return PieIcfPublicResult(
+        icf=converted,
+        two_zone=TwoZoneSolution(mode="algebraic_icf"),
+        validity=valinfo,
+        diagnostics=diagnostics or {},
+        samples=samples,
+        timing=timing,
+    )
+
+
+def _sample_positive_value(rng: np.random.Generator, value: float, err: Any, nsample: int, distribution: str) -> np.ndarray:
+    value = _finite_float(value, "sample value")
+    if err is None:
+        return np.full(int(nsample), value, dtype=float)
+    arr = np.asarray(err, dtype=float)
+    if arr.ndim == 0:
+        em = ep = float(arr)
+    elif arr.size == 2:
+        em, ep = abs(float(arr.flat[0])), abs(float(arr.flat[1]))
+    else:
+        raise ValueError("Errors must be scalars or (err_minus, err_plus) pairs.")
+    if em == 0.0 and ep == 0.0:
+        return np.full(int(nsample), value, dtype=float)
+    if distribution == "uniform":
+        lo = max(0.0, value - em)
+        hi = max(lo, value + ep)
+        return rng.uniform(lo, hi, int(nsample))
+    if distribution == "normal":
+        sigma = 0.5 * (em + ep)
+        draws = rng.normal(value, sigma, int(nsample))
+        return np.where(draws > 0.0, draws, np.nan)
+    raise ValueError("sample_distribution must be 'normal' or 'uniform'.")
+
+
+def _algebraic_calc_icfs_deterministic(
+    *,
+    scheme: str,
+    elements: Sequence[str],
+    o_plus: float,
+    o_plusplus: float,
+    he_plus: float | None,
+    he_plusplus: float | None,
+    extra_ions: Mapping[str, Any] | None = None,
+    skip_missing: bool = True,
+):
+    vals = _base_ohhe_ions(
+        o_plus=o_plus,
+        o_plusplus=o_plusplus,
+        he_plus=he_plus,
+        he_plusplus=he_plusplus,
+        extra_ions=extra_ions,
+    )
+    icf_values: dict[str, float] = {}
+    validity: dict[str, dict[str, Any]] = {}
+    diagnostics: dict[str, Any] = {
+        "scheme": _calc_icfs_scheme_name(scheme),
+        "omega": vals["opp"] / (vals["op"] + vals["opp"]),
+        "results": {},
+    }
+    if vals.get("hep", 0.0) + vals.get("hepp", 0.0) > 0.0:
+        diagnostics["upsilon"] = vals.get("hepp", 0.0) / (vals.get("hep", 0.0) + vals.get("hepp", 0.0))
+
+    for elem in elements:
+        key = str(elem).strip()
+        try:
+            sample_vals = _template_ions_for_icf(key, vals, scheme)
+            res = calc_element_abundance(key, sample_vals, scheme=scheme)
+        except Exception as exc:
+            if not skip_missing:
+                raise
+            canonical = key[0].upper() + key[1:] if key else key
+            validity[canonical] = {"eligible": False, "reason": str(exc), "mode": "algebraic"}
+            continue
+        icf_values[res.element] = float(res.icf)
+        validity[res.element] = {"eligible": True, "reason": res.warning or None, "mode": "algebraic"}
+        diagnostics["results"][res.element] = res.as_dict()
+
+    return _make_public_icf_result(icf_values, validity=validity, diagnostics=diagnostics)
+
+
+def _algebraic_calc_icfs_mc(
+    *,
+    scheme: str,
+    elements: Sequence[str],
+    o_plus: float,
+    o_plusplus: float,
+    he_plus: float | None,
+    he_plusplus: float | None,
+    o_plus_err: Any = None,
+    o_plusplus_err: Any = None,
+    he_plus_err: Any = None,
+    he_plusplus_err: Any = None,
+    extra_ions: Mapping[str, Any] | None = None,
+    nsample: int = 5000,
+    ci: float = 68.0,
+    seed: int = 12345,
+    sample_distribution: str = "normal",
+    return_samples: bool = False,
+    skip_missing: bool = True,
+):
+    rng = np.random.default_rng(int(seed))
+    n = int(nsample)
+    arrays: dict[str, np.ndarray] = {
+        "o_plus": _sample_positive_value(rng, float(o_plus), o_plus_err, n, sample_distribution),
+        "o_plusplus": _sample_positive_value(rng, float(o_plusplus), o_plusplus_err, n, sample_distribution),
+    }
+    if he_plus is not None:
+        arrays["he_plus"] = _sample_positive_value(rng, float(he_plus), he_plus_err, n, sample_distribution)
+    if he_plusplus is not None:
+        arrays["he_plusplus"] = _sample_positive_value(rng, float(he_plusplus), he_plusplus_err, n, sample_distribution)
+
+    # Extra ionic abundances may be scalar or precomputed sample arrays.
+    normalized_extra = _normalize_mc_ions(extra_ions)
+    for key, value in normalized_extra.items():
+        central, samples = _value_and_samples(value, key)
+        if samples is not None:
+            if samples.size != n:
+                raise ValueError(f"Input {key!r} has {samples.size} samples but expected {n}.")
+            arrays[key] = samples.astype(float, copy=False)
+        else:
+            arrays[key] = np.full(n, central, dtype=float)
+
+    elem_samples: dict[str, np.ndarray] = {str(elem): np.full(n, np.nan, dtype=float) for elem in elements}
+    sample_rows: list[Mapping[str, Any]] = []
+    failures = 0
+    for i in range(n):
+        extra = {key: float(arr[i]) for key, arr in arrays.items() if key not in {"o_plus", "o_plusplus", "he_plus", "he_plusplus"}}
+        try:
+            res = _algebraic_calc_icfs_deterministic(
+                scheme=scheme,
+                elements=elements,
+                o_plus=float(arrays["o_plus"][i]),
+                o_plusplus=float(arrays["o_plusplus"][i]),
+                he_plus=float(arrays["he_plus"][i]) if "he_plus" in arrays else None,
+                he_plusplus=float(arrays["he_plusplus"][i]) if "he_plusplus" in arrays else None,
+                extra_ions=extra,
+                skip_missing=skip_missing,
+            )
+        except Exception:
+            failures += 1
+            continue
+        row = {"sample": i}
+        for elem, val in res.icf.items():
+            icf_val = _icfvalue_number(val)
+            if elem not in elem_samples:
+                elem_samples[elem] = np.full(n, np.nan, dtype=float)
+            elem_samples[elem][i] = icf_val
+            row[f"icf_{elem}"] = icf_val
+        if return_samples:
+            sample_rows.append(row)
+
+    from .pie import IcfValue
+    out: dict[str, IcfValue] = {}
+    validity: dict[str, dict[str, Any]] = {}
+    for elem, arr in elem_samples.items():
+        if np.all(~np.isfinite(arr)):
+            validity[elem] = {"eligible": False, "reason": "No valid MC samples.", "mode": "algebraic_mc"}
+            continue
+        med, em, ep = _mc_percentiles(arr, ci=ci)
+        out[elem] = IcfValue(median=med, lower=med - em, upper=med + ep, ci=float(ci), n=int(np.isfinite(arr).sum()))
+        validity[elem] = {"eligible": True, "reason": None, "mode": "algebraic_mc"}
+
+    diagnostics = {
+        "scheme": _calc_icfs_scheme_name(scheme),
+        "error_method": "mc",
+        "sample_distribution": sample_distribution,
+        "nsample": n,
+        "n_failed": failures,
+    }
+    return _make_public_icf_result(out, validity=validity, diagnostics=diagnostics, samples=sample_rows if return_samples else None)
+
+
+def calc_icfs(
+    *,
+    teff: float | None = None,
+    te: float | None = None,
+    ne: float | None = None,
+    o_plus: float,
+    o_plusplus: float,
+    he_plus: float | None = None,
+    he_plusplus: float | None = None,
+    scheme: str = "classic",
+    solver: str = "cpp",
+    elements: Sequence[str] | None = None,
+    error_method: str | None = None,
+    nsample: int = 5000,
+    calib_nsample: int = 200,
+    ci: float = 68.0,
+    seed: int = 12345,
+    sample_distribution: str = "normal",
+    mc_mode: str = "solution_resample",
+    return_samples: bool = False,
+    return_diagnostics: bool = True,
+    skip_missing: bool = True,
+    o_plus_err: Any = None,
+    o_plusplus_err: Any = None,
+    he_plus_err: Any = None,
+    he_plusplus_err: Any = None,
+    teff_err: Any = None,
+    te_err: Any = None,
+    ne_err: Any = None,
+    atomic_data_root: Any = None,
+    **extra_ions_or_pie_kwargs: Any,
+):
+    """Return ICFs using ``scheme='classic'``, ``'DMS14'``, or ``'pie'``.
+
+    This high-level dispatcher gives the same user-facing entry point for the
+    algebraic classical/Delgado-Inglada et al. (2014) ICFs and the two-zone PIE
+    solver in :mod:`chianti_tools.pie`.
+
+    For ``scheme='classic'`` and ``scheme='DMS14'``, the calculation is purely
+    algebraic and fast.  The required ionization diagnostics are ``O+`` and
+    ``O++``; helium ions are used where the selected formula needs
+    ``He++/(He+ + He++)`` or ``He++/He+``.  Unit placeholders are used for the
+    observed ion of each element when only the correction factor is requested.
+
+    For ``scheme='pie'``, the function delegates directly to
+    :func:`chianti_tools.pie.calc_icfs`.  ``teff`` and ``ne`` are required, and
+    ``te`` defaults to ``10000 K`` when omitted.  The default PIE backend is
+    ``solver='cpp'`` with the package's normal compiled-backend fallback
+    behavior; ``solver='python'`` uses the pure-Python reference path.
+
+    Monte Carlo propagation is available with ``error_method='mc'`` for all
+    three schemes.  The PIE mode uses the optimized PIE ``solution_resample``
+    machinery, while the algebraic schemes sample the O/He inputs and evaluate
+    the ICF formula sample-by-sample.
+    """
+
+    scheme_norm = _calc_icfs_scheme_name(scheme)
+    if elements is None:
+        elements = _default_icf_elements_for_scheme(scheme_norm)
+
+    if scheme_norm == "pie":
+        if teff is None:
+            raise ValueError("teff is required for icf.calc_icfs(scheme='pie').")
+        if ne is None:
+            raise ValueError("ne is required for icf.calc_icfs(scheme='pie') because the PIE solver needs the density scale.")
+        if te is None:
+            te = 10000.0
+        from . import pie as _pie
+        pie_kwargs = dict(extra_ions_or_pie_kwargs)
+        return _pie.calc_icfs(
+            teff=float(teff),
+            te=float(te),
+            ne=float(ne),
+            o_plus=float(o_plus),
+            o_plusplus=float(o_plusplus),
+            he_plus=he_plus,
+            he_plusplus=he_plusplus,
+            teff_err=teff_err,
+            te_err=te_err,
+            ne_err=ne_err,
+            o_plus_err=o_plus_err,
+            o_plusplus_err=o_plusplus_err,
+            he_plus_err=he_plus_err,
+            he_plusplus_err=he_plusplus_err,
+            atomic_data_root=atomic_data_root,
+            elements=elements,
+            error_method=error_method,
+            nsample=nsample,
+            calib_nsample=calib_nsample,
+            ci=ci,
+            seed=seed,
+            sample_distribution=sample_distribution,
+            mc_mode=mc_mode,
+            solver=solver,
+            return_samples=return_samples,
+            return_diagnostics=return_diagnostics,
+            **pie_kwargs,
+        )
+
+    if error_method is None:
+        res = _algebraic_calc_icfs_deterministic(
+            scheme=scheme_norm,
+            elements=elements,
+            o_plus=o_plus,
+            o_plusplus=o_plusplus,
+            he_plus=he_plus,
+            he_plusplus=he_plusplus,
+            extra_ions=extra_ions_or_pie_kwargs,
+            skip_missing=skip_missing,
+        )
+        if not return_diagnostics:
+            res.diagnostics.clear()
+        return res
+
+    if str(error_method).lower() != "mc":
+        raise ValueError("error_method must be None or 'mc'.")
+    res = _algebraic_calc_icfs_mc(
+        scheme=scheme_norm,
+        elements=elements,
+        o_plus=o_plus,
+        o_plusplus=o_plusplus,
+        he_plus=he_plus,
+        he_plusplus=he_plusplus,
+        o_plus_err=o_plus_err,
+        o_plusplus_err=o_plusplus_err,
+        he_plus_err=he_plus_err,
+        he_plusplus_err=he_plusplus_err,
+        extra_ions=extra_ions_or_pie_kwargs,
+        nsample=nsample,
+        ci=ci,
+        seed=seed,
+        sample_distribution=sample_distribution,
+        return_samples=return_samples,
+        skip_missing=skip_missing,
+    )
+    if not return_diagnostics:
+        res.diagnostics.clear()
+    return res
+
+
 def _value_and_samples(value: Any, name: str) -> tuple[float, np.ndarray | None]:
     """Return scalar central value and optional MC samples from an input."""
 
@@ -1675,6 +2123,7 @@ __all__ = [
     "calc_log_adf_mc",
     "calc_adf_log10",
     "calc_adf_log10_mc",
+    "calc_icfs",
     "calc_element_abundance",
     "calc_element_abundance_mc",
     "calc_total_abundances",

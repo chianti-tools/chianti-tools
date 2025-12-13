@@ -1,6 +1,14 @@
 # CHANGELOG
 
-## v0.3.354 — 2025-12-11
+## v0.3.36 — 2025-12-12
+
+- Added high-level `icf.calc_icfs(...)`, a unified ICF dispatcher supporting `scheme="classic"`, `scheme="DMS14"`, and `scheme="pie"`.
+- For `scheme="pie"`, `icf.calc_icfs(...)` delegates to `pie.calc_icfs(...)`, defaults to `solver="cpp"`, supports `error_method="mc"`, and uses the optimized PIE `mc_mode="solution_resample"` path by default. `teff` and `ne` are required, while `te` defaults to `10000 K` when omitted.
+- For `scheme="classic"` and `scheme="DMS14"`, `icf.calc_icfs(...)` computes algebraic ICF factors directly from the O+/O++ and He+/He++ ionization constraints, with optional fast Monte Carlo propagation of O/He input errors.
+- Added top-level `ct.calc_icfs` export, documentation examples, and regression tests for deterministic, Monte Carlo, and PIE-delegation behavior.
+- Updated package/Sphinx version metadata to `0.3.36`.
+
+## v0.3.35 — 2025-12-11
 
 - Added Fe/ITL94 support to `chianti_tools.icf`: `calc_fe_abundance(...)`, `calc_element_abundance("Fe", ..., scheme="classic"|"ITL94")`, and Monte Carlo propagation through `calc_element_abundance_mc` / `calc_total_abundances_mc`.
 - Implemented the Danehkar (2021) Appendix A Eq. (A14) / Izotov, Thuan & Lipovetsky (1994) Fe ICF, `Fe/H = Fe++ * [1.25 * (O/O+)]`, based on Stasińska (1990) photoionization models.

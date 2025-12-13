@@ -67,6 +67,7 @@ from .icf import (
     calc_log_adf_mc,
     calc_adf_log10,
     calc_adf_log10_mc,
+    calc_icfs,
     calc_element_abundance,
     calc_dms14_abundance,
     calc_element_abundance_mc,
@@ -94,7 +95,7 @@ from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_j
 from .pie import calc_icfs as calc_pie_icfs, calc_ion_fractions as calc_pie_ion_fractions
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
-__version__ = "0.3.35"
+__version__ = "0.3.36"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
@@ -174,6 +175,7 @@ __all__ = [
     "calc_log_adf_mc",
     "calc_adf_log10",
     "calc_adf_log10_mc",
+    "calc_icfs",
     "calc_element_abundance",
     "calc_dms14_abundance",
     "calc_element_abundance_mc",

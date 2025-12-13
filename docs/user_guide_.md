@@ -1620,6 +1620,42 @@ print(icf.calc_c_over_o(ions=ions).value)
 
 Top-level convenience aliases are available as `ct.calc_element_abundance(...)`, `ct.calc_total_abundances(...)`, `ct.calc_adf(...)`, and `ct.calc_log_adf(...)`.  See `examples/pn_icf_abundance_workflow.py`.
 
+The high-level `icf.calc_icfs(...)` dispatcher returns ICFs directly for several elements using one of three schemes: `scheme="classic"`, `scheme="DMS14"`, or `scheme="pie"`. The algebraic `classic` and `DMS14` modes require only the O and He ionization constraints for the common ICF factors and are very fast; `scheme="pie"` delegates to `pie.calc_icfs(...)` and therefore also requires `teff` and `ne` (`te` defaults to `10000 K` if omitted). Monte Carlo propagation is available for all three schemes with `error_method="mc"`; the PIE branch uses the optimized `mc_mode="solution_resample"` workflow and the algebraic branches sample the O/He inputs directly.
+
+```python
+classic_icfs = icf.calc_icfs(
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    scheme="classic",
+)
+
+dms14_icfs = icf.calc_icfs(
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    scheme="DMS14",
+)
+
+pie_icfs = icf.calc_icfs(
+    teff=103000.0,
+    te=11300.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    scheme="pie",
+    solver="cpp",
+)
+
+print(classic_icfs.icf["O"].value)
+print(dms14_icfs.icf["O"].value)
+print(pie_icfs.icf["O"].value)
+```
+
 Delgado-Inglada, Morisset & Stasińska (2014) model-grid ICFs are available with `scheme="DMS14"`.  These optical planetary-nebula ICFs use the ionization variables `omega = O++/(O+ + O++)` and `upsilon = He++/(He+ + He++)` and cover He, O, N, Ne, S, Cl, Ar, and C, plus `N/O`, `Ne/O`, and `C/O` ratio helpers.  For example:
 
 ```python
