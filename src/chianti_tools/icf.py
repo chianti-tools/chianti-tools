@@ -1453,6 +1453,8 @@ def _base_ohhe_ions(
     o_plusplus: float,
     he_plus: float | None = None,
     he_plusplus: float | None = None,
+    s_plus: float | None = None,
+    s_plusplus: float | None = None,
     extra_ions: Mapping[str, Any] | None = None,
 ) -> dict[str, float]:
     vals = _normalize_ions(
@@ -1461,6 +1463,8 @@ def _base_ohhe_ions(
         o_plusplus=o_plusplus,
         he_plus=he_plus,
         he_plusplus=he_plusplus,
+        s_plus=s_plus,
+        s_plusplus=s_plusplus,
     )
     _need(vals, "op", "O+")
     _need(vals, "opp", "O++")
@@ -1500,11 +1504,9 @@ def _template_ions_for_icf(element: str, vals: Mapping[str, float], scheme: str)
             out.setdefault("ar4p", 1.0)
     elif elem in {"cl", "chlorine"}:
         out.setdefault("clpp", 1.0)
-        if scheme_norm == "classic":
-            # The Liu et al. (2000) Cl ICF is S/S++; provide a neutral unit
-            # S+/S++ template if the user did not supply actual S ions.
-            out.setdefault("sp", 1.0)
-            out.setdefault("spp", 1.0)
+        # For the classical/L00 chlorine ICF, do not create artificial sulfur
+        # placeholders.  ICF(Cl)=S/S++ is only meaningful when the caller has
+        # supplied S+ and S++ (or enough S/O information to infer S++).
     elif elem in {"c", "carbon", "c/o", "co"}:
         out.setdefault("cpp", 1.0)
     elif elem in {"fe", "iron"}:
@@ -1547,8 +1549,7 @@ def _make_public_icf_result(
             converted[elem] = IcfValue(value=float(value))
 
     valinfo: dict[str, ValidityInfo] = {}
-    for elem in converted:
-        raw = (validity or {}).get(elem)
+    for elem, raw in (validity or {}).items():
         if isinstance(raw, ValidityInfo):
             valinfo[elem] = raw
         elif isinstance(raw, Mapping):
@@ -1557,7 +1558,8 @@ def _make_public_icf_result(
                 reason=raw.get("reason"),
                 mode=str(raw.get("mode", "algebraic")),
             )
-        else:
+    for elem in converted:
+        if elem not in valinfo:
             valinfo[elem] = ValidityInfo(eligible=True, reason=None, mode="algebraic")
 
     return PieIcfPublicResult(
@@ -1602,6 +1604,8 @@ def _algebraic_calc_icfs_deterministic(
     o_plusplus: float,
     he_plus: float | None,
     he_plusplus: float | None,
+    s_plus: float | None = None,
+    s_plusplus: float | None = None,
     extra_ions: Mapping[str, Any] | None = None,
     skip_missing: bool = True,
 ):
@@ -1610,6 +1614,8 @@ def _algebraic_calc_icfs_deterministic(
         o_plusplus=o_plusplus,
         he_plus=he_plus,
         he_plusplus=he_plusplus,
+        s_plus=s_plus,
+        s_plusplus=s_plusplus,
         extra_ions=extra_ions,
     )
     icf_values: dict[str, float] = {}
@@ -1648,10 +1654,14 @@ def _algebraic_calc_icfs_mc(
     o_plusplus: float,
     he_plus: float | None,
     he_plusplus: float | None,
+    s_plus: float | None = None,
+    s_plusplus: float | None = None,
     o_plus_err: Any = None,
     o_plusplus_err: Any = None,
     he_plus_err: Any = None,
     he_plusplus_err: Any = None,
+    s_plus_err: Any = None,
+    s_plusplus_err: Any = None,
     extra_ions: Mapping[str, Any] | None = None,
     nsample: int = 5000,
     ci: float = 68.0,
@@ -1670,6 +1680,10 @@ def _algebraic_calc_icfs_mc(
         arrays["he_plus"] = _sample_positive_value(rng, float(he_plus), he_plus_err, n, sample_distribution)
     if he_plusplus is not None:
         arrays["he_plusplus"] = _sample_positive_value(rng, float(he_plusplus), he_plusplus_err, n, sample_distribution)
+    if s_plus is not None:
+        arrays["s_plus"] = _sample_positive_value(rng, float(s_plus), s_plus_err, n, sample_distribution)
+    if s_plusplus is not None:
+        arrays["s_plusplus"] = _sample_positive_value(rng, float(s_plusplus), s_plusplus_err, n, sample_distribution)
 
     # Extra ionic abundances may be scalar or precomputed sample arrays.
     normalized_extra = _normalize_mc_ions(extra_ions)
@@ -1686,7 +1700,8 @@ def _algebraic_calc_icfs_mc(
     sample_rows: list[Mapping[str, Any]] = []
     failures = 0
     for i in range(n):
-        extra = {key: float(arr[i]) for key, arr in arrays.items() if key not in {"o_plus", "o_plusplus", "he_plus", "he_plusplus"}}
+        fixed_keys = {"o_plus", "o_plusplus", "he_plus", "he_plusplus", "s_plus", "s_plusplus"}
+        extra = {key: float(arr[i]) for key, arr in arrays.items() if key not in fixed_keys}
         try:
             res = _algebraic_calc_icfs_deterministic(
                 scheme=scheme,
@@ -1695,6 +1710,8 @@ def _algebraic_calc_icfs_mc(
                 o_plusplus=float(arrays["o_plusplus"][i]),
                 he_plus=float(arrays["he_plus"][i]) if "he_plus" in arrays else None,
                 he_plusplus=float(arrays["he_plusplus"][i]) if "he_plusplus" in arrays else None,
+                s_plus=float(arrays["s_plus"][i]) if "s_plus" in arrays else None,
+                s_plusplus=float(arrays["s_plusplus"][i]) if "s_plusplus" in arrays else None,
                 extra_ions=extra,
                 skip_missing=skip_missing,
             )
@@ -1741,6 +1758,8 @@ def calc_icfs(
     o_plusplus: float,
     he_plus: float | None = None,
     he_plusplus: float | None = None,
+    s_plus: float | None = None,
+    s_plusplus: float | None = None,
     scheme: str = "classic",
     solver: str = "cpp",
     elements: Sequence[str] | None = None,
@@ -1758,6 +1777,8 @@ def calc_icfs(
     o_plusplus_err: Any = None,
     he_plus_err: Any = None,
     he_plusplus_err: Any = None,
+    s_plus_err: Any = None,
+    s_plusplus_err: Any = None,
     teff_err: Any = None,
     te_err: Any = None,
     ne_err: Any = None,
@@ -1773,8 +1794,11 @@ def calc_icfs(
     For ``scheme='classic'`` and ``scheme='DMS14'``, the calculation is purely
     algebraic and fast.  The required ionization diagnostics are ``O+`` and
     ``O++``; helium ions are used where the selected formula needs
-    ``He++/(He+ + He++)`` or ``He++/He+``.  Unit placeholders are used for the
-    observed ion of each element when only the correction factor is requested.
+    ``He++/(He+ + He++)`` or ``He++/He+``.  The classical/L00 chlorine ICF
+    needs sulfur information because ``ICF(Cl)=S/S++``; pass ``s_plus`` and
+    ``s_plusplus`` to include ``Cl`` in ``scheme='classic'``.  Unit
+    placeholders are used for the observed ion of each element when only the
+    correction factor is requested.
 
     For ``scheme='pie'``, the function delegates directly to
     :func:`chianti_tools.pie.calc_icfs`.  ``teff`` and ``ne`` are required, and
@@ -1839,6 +1863,8 @@ def calc_icfs(
             o_plusplus=o_plusplus,
             he_plus=he_plus,
             he_plusplus=he_plusplus,
+            s_plus=s_plus,
+            s_plusplus=s_plusplus,
             extra_ions=extra_ions_or_pie_kwargs,
             skip_missing=skip_missing,
         )
@@ -1855,10 +1881,14 @@ def calc_icfs(
         o_plusplus=o_plusplus,
         he_plus=he_plus,
         he_plusplus=he_plusplus,
+        s_plus=s_plus,
+        s_plusplus=s_plusplus,
         o_plus_err=o_plus_err,
         o_plusplus_err=o_plusplus_err,
         he_plus_err=he_plus_err,
         he_plusplus_err=he_plusplus_err,
+        s_plus_err=s_plus_err,
+        s_plusplus_err=s_plusplus_err,
         extra_ions=extra_ions_or_pie_kwargs,
         nsample=nsample,
         ci=ci,

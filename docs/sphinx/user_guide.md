@@ -1620,7 +1620,7 @@ print(icf.calc_c_over_o(ions=ions).value)
 
 Top-level convenience aliases are available as `ct.calc_element_abundance(...)`, `ct.calc_total_abundances(...)`, `ct.calc_adf(...)`, and `ct.calc_log_adf(...)`.  See `examples/pn_icf_abundance_workflow.py`.
 
-The high-level `icf.calc_icfs(...)` dispatcher returns ICFs directly for several elements using one of three schemes: `scheme="classic"`, `scheme="DMS14"`, or `scheme="pie"`. The algebraic `classic` and `DMS14` modes require only the O and He ionization constraints for the common ICF factors and are very fast; `scheme="pie"` delegates to `pie.calc_icfs(...)` and therefore also requires `teff` and `ne` (`te` defaults to `10000 K` if omitted). Monte Carlo propagation is available for all three schemes with `error_method="mc"`; the PIE branch uses the optimized `mc_mode="solution_resample"` workflow and the algebraic branches sample the O/He inputs directly.
+The high-level `icf.calc_icfs(...)` dispatcher returns ICFs directly for several elements using one of three schemes: `scheme="classic"`, `scheme="DMS14"`, or `scheme="pie"`. The algebraic `classic` and `DMS14` modes require only the O and He ionization constraints for the common O/N/Ne/S/Ar/C/Fe ICF factors and are very fast. Classical chlorine uses the Liu et al. (2000) companion prescription `ICF(Cl)=S/S++`, so pass `s_plus` and `s_plusplus` when you want `icf(Cl)` from `scheme="classic"`. The DMS14 Cl ICF is based on the oxygen ionization variable and does not need the sulfur inputs. `scheme="pie"` delegates to `pie.calc_icfs(...)` and therefore also requires `teff` and `ne` (`te` defaults to `10000 K` if omitted). Monte Carlo propagation is available for all three schemes with `error_method="mc"`; the PIE branch uses the optimized `mc_mode="solution_resample"` workflow and the algebraic branches sample the O/He/S inputs directly.
 
 ```python
 classic_icfs = icf.calc_icfs(
@@ -1628,6 +1628,8 @@ classic_icfs = icf.calc_icfs(
     o_plusplus=1.45255e-4,
     he_plus=4.571410e-2,
     he_plusplus=1.028380e-1,
+    s_plus=3.86842e-7,
+    s_plusplus=2.22875e-6,
     scheme="classic",
 )
 
@@ -1652,6 +1654,7 @@ pie_icfs = icf.calc_icfs(
 )
 
 print(classic_icfs.icf["O"].value)
+print(classic_icfs.icf["Cl"].value)
 print(dms14_icfs.icf["O"].value)
 print(pie_icfs.icf["O"].value)
 ```

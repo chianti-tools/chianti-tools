@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.37 — 2025-12-12
+
+- Extended the unified `icf.calc_icfs(...)` algebraic interface with explicit `s_plus` and `s_plusplus` inputs, plus `s_plus_err` and `s_plusplus_err` for Monte Carlo propagation.
+- Changed `icf.calc_icfs(scheme="classic")` so classical/L00 `icf(Cl)` is returned only when real sulfur information is supplied, because the Liu et al. (2000) chlorine correction is `ICF(Cl)=S/S++`.
+- Added regression tests confirming that classic `Cl` is skipped without sulfur inputs, returned when `s_plus` and `s_plusplus` are provided, and sampled correctly with `error_method="mc"`.
+- Updated the user guides to document the sulfur requirement for classical Cl and to show `s_plus`/`s_plusplus` in the unified `calc_icfs` example.
+- Updated package/Sphinx version metadata to `0.3.37`.
+
 ## v0.3.36 — 2025-12-12
 
 - Added high-level `icf.calc_icfs(...)`, a unified ICF dispatcher supporting `scheme="classic"`, `scheme="DMS14"`, and `scheme="pie"`.

@@ -1847,19 +1847,26 @@ The high-level \texttt{icf.calc\_icfs(...)} dispatcher returns ICFs directly
 for several elements using one of three schemes: \texttt{scheme="classic"},
 \texttt{scheme="DMS14"}, or \texttt{scheme="pie"}. The algebraic
 \texttt{classic} and \texttt{DMS14} modes require only the O and He
-ionization constraints for the common ICF factors and are very fast;
-\texttt{scheme="pie"} delegates to \texttt{pie.calc\_icfs(...)} and
-therefore also requires \texttt{teff} and \texttt{ne} (\texttt{te} defaults
-to \texttt{10000 K} if omitted). Monte Carlo propagation is available for all
-three schemes with \texttt{error\_method="mc"}; the PIE branch uses the
-optimized \texttt{mc\_mode="solution\_resample"} workflow and the algebraic
-branches sample the O/He inputs directly.
+ionization constraints for the common O/N/Ne/S/Ar/C/Fe ICF factors and are
+very fast. Classical chlorine uses the Liu et al. (2000) companion
+prescription \texttt{ICF(Cl)=S/S++}, so pass \texttt{s\_plus} and
+\texttt{s\_plusplus} when you want \texttt{icf(Cl)} from
+\texttt{scheme="classic"}. The DMS14 Cl ICF is based on the oxygen ionization
+variable and does not need the sulfur inputs. \texttt{scheme="pie"} delegates
+to \texttt{pie.calc\_icfs(...)} and therefore also requires \texttt{teff} and
+\texttt{ne} (\texttt{te} defaults to \texttt{10000 K} if omitted). Monte Carlo
+propagation is available for all three schemes with
+\texttt{error\_method="mc"}; the PIE branch uses the optimized
+\texttt{mc\_mode="solution\_resample"} workflow and the algebraic branches
+sample the O/He/S inputs directly.
 \begin{lstlisting}[language=Python]
 classic_icfs = icf.calc_icfs(
     o_plus=4.92764e-5,
     o_plusplus=1.45255e-4,
     he_plus=4.571410e-2,
     he_plusplus=1.028380e-1,
+    s_plus=3.86842e-7,
+    s_plusplus=2.22875e-6,
     scheme="classic",
 )
 
@@ -1884,6 +1891,7 @@ pie_icfs = icf.calc_icfs(
 )
 
 print(classic_icfs.icf["O"].value)
+print(classic_icfs.icf["Cl"].value)
 print(dms14_icfs.icf["O"].value)
 print(pie_icfs.icf["O"].value)
 \end{lstlisting}
