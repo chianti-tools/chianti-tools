@@ -1646,7 +1646,7 @@ def _algebraic_calc_icfs_deterministic(
     return _make_public_icf_result(icf_values, validity=validity, diagnostics=diagnostics)
 
 
-def _algebraic_calc_icfs_mc(
+def _algebraic_calc_icfs_mc_loop(
     *,
     scheme: str,
     elements: Sequence[str],
@@ -1748,6 +1748,276 @@ def _algebraic_calc_icfs_mc(
     }
     return _make_public_icf_result(out, validity=validity, diagnostics=diagnostics, samples=sample_rows if return_samples else None)
 
+
+
+def _algebraic_icf_arrays_fast(
+    *,
+    scheme: str,
+    elements: Sequence[str],
+    vals: Mapping[str, np.ndarray],
+    skip_missing: bool = True,
+) -> tuple[dict[str, np.ndarray], dict[str, dict[str, Any]], dict[str, Any]]:
+    """Vectorized ICF factors for the common high-level calc_icfs MC path."""
+
+    scheme_norm = _calc_icfs_scheme_name(scheme)
+    n = len(next(iter(vals.values()))) if vals else 0
+    out: dict[str, np.ndarray] = {}
+    validity: dict[str, dict[str, Any]] = {}
+
+    def arr(key: str) -> np.ndarray:
+        return np.asarray(vals[key], dtype=float)
+
+    def have(key: str) -> bool:
+        return key in vals
+
+    def nan(reason: str) -> np.ndarray:
+        return np.full(n, np.nan, dtype=float)
+
+    op = arr("op")
+    opp = arr("opp")
+    hep = arr("hep") if have("hep") else np.zeros(n, dtype=float)
+    hepp = arr("hepp") if have("hepp") else np.zeros(n, dtype=float)
+
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        osum = op + opp
+        omega = opp / osum
+        he_sum = hep + hepp
+        upsilon = np.where(he_sum > 0.0, hepp / he_sum, 0.0)
+        heii_detected = hepp > 0.0
+
+        if scheme_norm == "classic":
+            o_icf = np.where((hepp > 0.0) & (hep > 0.0), ((hep + hepp) / hep) ** (2.0 / 3.0), 1.0)
+            o_total = osum * o_icf
+            op_over_o = op / o_total
+            s_denom = 1.0 - (1.0 - op_over_o) ** 3
+            s_icf = np.where(s_denom > 0.0, s_denom ** (-1.0 / 3.0), np.nan)
+
+            for raw_elem in elements:
+                elem = str(raw_elem).strip()
+                key = elem[0].upper() + elem[1:] if elem else elem
+                low = elem.lower().replace(" ", "")
+                val: np.ndarray | None = None
+                reason = None
+                if low in {"he", "helium"}:
+                    key = "He"; val = np.ones(n, dtype=float)
+                elif low in {"o", "oxygen"}:
+                    key = "O"; val = o_icf
+                elif low in {"n", "nitrogen"}:
+                    key = "N"; val = o_total / op
+                elif low in {"ne", "neon"}:
+                    key = "Ne"; val = o_total / opp
+                elif low in {"s", "sulfur", "sulphur"}:
+                    key = "S"; val = s_icf
+                elif low in {"cl", "chlorine"}:
+                    key = "Cl"
+                    if have("sp") and have("spp"):
+                        sp = arr("sp"); spp = arr("spp")
+                        val = ((sp + spp) * s_icf) / spp
+                    else:
+                        reason = "Classic/L00 Cl ICF requires s_plus and s_plusplus."
+                elif low in {"ar", "argon"}:
+                    key = "Ar"; val = 1.0 / (1.0 - op_over_o)
+                elif low in {"c", "carbon"}:
+                    key = "C"; val = o_total / opp
+                elif low in {"fe", "iron"}:
+                    key = "Fe"; val = 1.25 * o_total / op
+                else:
+                    reason = f"Unsupported algebraic ICF element {elem!r}."
+                if val is None:
+                    if not skip_missing:
+                        raise KeyError(reason or f"Could not evaluate ICF for {elem!r}.")
+                    validity[key] = {"eligible": False, "reason": reason, "mode": "algebraic_mc_vectorized"}
+                    continue
+                out[key] = np.asarray(val, dtype=float)
+                validity[key] = {"eligible": True, "reason": None, "mode": "algebraic_mc_vectorized"}
+        elif scheme_norm == "dms14":
+            log_o_icf = (0.08 * upsilon + 0.006 * upsilon**2) / (0.34 - 0.27 * upsilon)
+            o_icf = np.where(upsilon < 0.95, 10.0 ** log_o_icf, 1.0)
+            o_total = osum * o_icf
+            upsilon_prime = np.where(~heii_detected, 0.01, np.where(upsilon < 0.015, 0.015, upsilon))
+            n_factor_he = 10.0 ** (-0.16 * omega * (1.0 + np.log10(upsilon)))
+            n_factor_nohe = 10.0 ** (0.64 * omega)
+            n_factor = np.where(heii_detected & (upsilon > 0.0) & (omega < 0.95), n_factor_he, n_factor_nohe)
+            ne_factor = omega + ((0.014 / upsilon_prime + 2.0 * upsilon_prime**2.7) ** 3) * (0.7 + 0.2 * omega - 0.8 * omega**2)
+            s_log_factor = (-0.02 - 0.03 * omega - 2.31 * omega**2 + 2.19 * omega**3) / (0.69 + 2.09 * omega - 2.69 * omega**2)
+            s_factor = 10.0 ** s_log_factor
+            cl_factor = (4.1620 - 4.1622 * omega**0.21) ** 0.75
+            ar_log_factor = np.where(omega <= 0.5, 0.05 / (0.06 + omega) - 0.07, (0.03 * omega) / (0.4 - 0.3 * omega) - 0.05)
+            ar_factor = 10.0 ** ar_log_factor
+            c_factor = 0.05 + 2.21 * omega - 2.77 * omega**2 + 1.74 * omega**3
+
+            for raw_elem in elements:
+                elem = str(raw_elem).strip()
+                key = elem[0].upper() + elem[1:] if elem else elem
+                low = elem.lower().replace(" ", "")
+                val = None
+                reason = None
+                if low in {"he", "helium"}:
+                    key = "He"; val = np.ones(n, dtype=float)
+                elif low in {"o", "oxygen"}:
+                    key = "O"; val = o_icf
+                elif low in {"n", "nitrogen"}:
+                    key = "N"; val = (o_total / op) * n_factor
+                elif low in {"ne", "neon"}:
+                    key = "Ne"; val = (o_total / opp) * ne_factor
+                elif low in {"s", "sulfur", "sulphur"}:
+                    key = "S"; val = (o_total / op) * s_factor
+                elif low in {"cl", "chlorine"}:
+                    key = "Cl"; val = (o_total / op) * cl_factor
+                elif low in {"ar", "argon"}:
+                    key = "Ar"; val = (o_total / osum) * ar_factor
+                elif low in {"c", "carbon"}:
+                    key = "C"; val = (o_total / opp) * c_factor
+                elif low in {"fe", "iron"}:
+                    key = "Fe"; reason = "DMS14 does not define a Fe ICF."
+                else:
+                    reason = f"Unsupported algebraic ICF element {elem!r}."
+                if val is None:
+                    if not skip_missing:
+                        raise KeyError(reason or f"Could not evaluate ICF for {elem!r}.")
+                    validity[key] = {"eligible": False, "reason": reason, "mode": "algebraic_mc_vectorized"}
+                    continue
+                out[key] = np.asarray(val, dtype=float)
+                validity[key] = {"eligible": True, "reason": None, "mode": "algebraic_mc_vectorized"}
+        else:
+            raise ValueError("Vectorized algebraic MC supports only classic and DMS14.")
+
+    diagnostics = {
+        "scheme": scheme_norm,
+        "omega_median": float(np.nanmedian(omega)) if n else float("nan"),
+        "upsilon_median": float(np.nanmedian(upsilon)) if n else float("nan"),
+    }
+    return out, validity, diagnostics
+
+
+def _algebraic_calc_icfs_mc(
+    *,
+    scheme: str,
+    elements: Sequence[str],
+    o_plus: float,
+    o_plusplus: float,
+    he_plus: float | None,
+    he_plusplus: float | None,
+    s_plus: float | None = None,
+    s_plusplus: float | None = None,
+    o_plus_err: Any = None,
+    o_plusplus_err: Any = None,
+    he_plus_err: Any = None,
+    he_plusplus_err: Any = None,
+    s_plus_err: Any = None,
+    s_plusplus_err: Any = None,
+    extra_ions: Mapping[str, Any] | None = None,
+    nsample: int = 5000,
+    ci: float = 68.0,
+    seed: int = 12345,
+    sample_distribution: str = "normal",
+    return_samples: bool = False,
+    skip_missing: bool = True,
+):
+    """Fast vectorized MC path for algebraic classic/DMS14 ICF factors."""
+
+    import time
+
+    t0 = time.perf_counter()
+    rng = np.random.default_rng(int(seed))
+    n = int(nsample)
+    vals: dict[str, np.ndarray] = {
+        "op": _sample_positive_value(rng, float(o_plus), o_plus_err, n, sample_distribution),
+        "opp": _sample_positive_value(rng, float(o_plusplus), o_plusplus_err, n, sample_distribution),
+    }
+    if he_plus is not None:
+        vals["hep"] = _sample_positive_value(rng, float(he_plus), he_plus_err, n, sample_distribution)
+    if he_plusplus is not None:
+        vals["hepp"] = _sample_positive_value(rng, float(he_plusplus), he_plusplus_err, n, sample_distribution)
+    if s_plus is not None:
+        vals["sp"] = _sample_positive_value(rng, float(s_plus), s_plus_err, n, sample_distribution)
+    if s_plusplus is not None:
+        vals["spp"] = _sample_positive_value(rng, float(s_plusplus), s_plusplus_err, n, sample_distribution)
+
+    normalized_extra = _normalize_mc_ions(extra_ions)
+    for key, value in normalized_extra.items():
+        central, samples = _value_and_samples(value, key)
+        if samples is not None:
+            if samples.size != n:
+                raise ValueError(f"Input {key!r} has {samples.size} samples but expected {n}.")
+            vals[key] = samples.astype(float, copy=False)
+        else:
+            vals[key] = np.full(n, central, dtype=float)
+
+    try:
+        elem_samples, validity, diag_extra = _algebraic_icf_arrays_fast(
+            scheme=scheme,
+            elements=elements,
+            vals=vals,
+            skip_missing=skip_missing,
+        )
+    except Exception:
+        # Preserve correctness for unusual input combinations by falling back to
+        # the historical per-sample implementation.
+        return _algebraic_calc_icfs_mc_loop(
+            scheme=scheme,
+            elements=elements,
+            o_plus=o_plus,
+            o_plusplus=o_plusplus,
+            he_plus=he_plus,
+            he_plusplus=he_plusplus,
+            s_plus=s_plus,
+            s_plusplus=s_plusplus,
+            o_plus_err=o_plus_err,
+            o_plusplus_err=o_plusplus_err,
+            he_plus_err=he_plus_err,
+            he_plusplus_err=he_plusplus_err,
+            s_plus_err=s_plus_err,
+            s_plusplus_err=s_plusplus_err,
+            extra_ions=extra_ions,
+            nsample=nsample,
+            ci=ci,
+            seed=seed,
+            sample_distribution=sample_distribution,
+            return_samples=return_samples,
+            skip_missing=skip_missing,
+        )
+
+    from .pie import IcfValue
+
+    out: dict[str, IcfValue] = {}
+    n_failed_by_element: dict[str, int] = {}
+    for elem, arr in elem_samples.items():
+        finite = np.isfinite(arr)
+        n_failed_by_element[elem] = int(n - finite.sum())
+        if not finite.any():
+            validity[elem] = {"eligible": False, "reason": "No valid MC samples.", "mode": "algebraic_mc_vectorized"}
+            continue
+        med, em, ep = _mc_percentiles(arr, ci=ci)
+        out[elem] = IcfValue(median=med, lower=med - em, upper=med + ep, ci=float(ci), n=int(finite.sum()))
+        validity.setdefault(elem, {"eligible": True, "reason": None, "mode": "algebraic_mc_vectorized"})
+
+    sample_rows: list[Mapping[str, Any]] | None = None
+    if return_samples:
+        sample_rows = []
+        for i in range(n):
+            row = {"sample": i}
+            for elem, arr in elem_samples.items():
+                row[f"icf_{elem}"] = float(arr[i])
+            sample_rows.append(row)
+
+    diagnostics = {
+        "scheme": _calc_icfs_scheme_name(scheme),
+        "error_method": "mc",
+        "sample_distribution": sample_distribution,
+        "nsample": n,
+        "n_failed": int(sum(n_failed_by_element.values())),
+        "n_failed_by_element": n_failed_by_element,
+        "mc_backend": "vectorized_algebraic",
+    }
+    diagnostics.update(diag_extra)
+    return _make_public_icf_result(
+        out,
+        validity=validity,
+        diagnostics=diagnostics,
+        samples=sample_rows,
+        timing={"algebraic_mc_seconds": time.perf_counter() - t0},
+    )
 
 def calc_icfs(
     *,

@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.3.38 — 2025-12-13
+
+- Investigated the slow `icf.calc_icfs(..., error_method="mc")` path for algebraic `scheme="classic"` and `scheme="DMS14"`; the bottleneck was a Python loop that rebuilt full per-sample public ICF result objects for every Monte Carlo draw.
+- Added a vectorized algebraic Monte Carlo backend for `classic` and `DMS14` ICF factors. The new path samples O/He/S inputs once as NumPy arrays and evaluates the common ICF formulae for all samples at once.
+- Kept the older per-sample implementation as a fallback for unusual input combinations, while the normal high-level `calc_icfs` workflow now reports `diagnostics["mc_backend"] == "vectorized_algebraic"`.
+- Preserved `return_samples=True` support by materializing sample rows only after the vectorized arrays have been computed.
+- Added regression tests for the vectorized classic and DMS14 MC paths, including Cl and Fe coverage for the classical scheme.
+- Updated package/Sphinx version metadata to `0.3.38`.
+
+
 ## v0.3.37 — 2025-12-12
 
 - Extended the unified `icf.calc_icfs(...)` algebraic interface with explicit `s_plus` and `s_plusplus` inputs, plus `s_plus_err` and `s_plusplus_err` for Monte Carlo propagation.
