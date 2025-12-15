@@ -1896,6 +1896,44 @@ print(dms14_icfs.icf["O"].value)
 print(pie_icfs.icf["O"].value)
 \end{lstlisting}
 
+For PIE, the ICF solution is global: one call to
+	exttt{icf.calc\_icfs(..., scheme="pie")} solves the O/He-constrained PIE
+model and returns ICFs for all requested elements. Do not call the PIE solver
+separately for each element. Instead, solve once and reuse the returned
+	exttt{icf\_result} when applying ICFs to ionic abundances:
+egin{lstlisting}[language=Python]
+pie_icfs = icf.calc_icfs(
+    teff=103000.0,
+    te=11300.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    scheme="pie",
+    solver="cpp",
+)
+
+ions = {
+    "O+": 4.92764e-5,
+    "O++": 1.45255e-4,
+    "N+": 4.37579e-5,
+    "Ne++": 3.81562e-5,
+    "S+": 3.86842e-7,
+    "S++": 2.22875e-6,
+}
+
+oxygen = icf.calc_element_abundance("O", ions, scheme="pie", icf_result=pie_icfs)
+totals = icf.calc_total_abundances(ions, scheme="pie", icf_result=pie_icfs)
+\end{lstlisting}
+
+The same rule applies to Monte Carlo. Run
+	exttt{icf.calc\_icfs(..., scheme="pie", error\_method="mc", return\_samples=True)}
+once, then pass that result to
+	exttt{calc\_total\_abundances\_mc(..., scheme="pie", icf\_result=pie\_mc)}.
+The abundance functions reuse the precomputed PIE ICF samples and do not rerun
+the PIE solver internally.
+
 
 Delgado-Inglada, Morisset \& Stasińska (2014) model-grid ICFs are available
 with \texttt{scheme="DMS14"}. These optical planetary-nebula ICFs use the

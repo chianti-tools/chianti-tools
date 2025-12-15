@@ -1659,6 +1659,36 @@ print(dms14_icfs.icf["O"].value)
 print(pie_icfs.icf["O"].value)
 ```
 
+For PIE, the ICF solution is global: one call to `icf.calc_icfs(..., scheme="pie")` solves the O/He-constrained PIE model and returns ICFs for all requested elements.  Do not call the PIE solver separately for each element.  Instead, solve once and reuse the returned `icf_result` when applying ICFs to ionic abundances:
+
+```python
+pie_icfs = icf.calc_icfs(
+    teff=103000.0,
+    te=11300.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    scheme="pie",
+    solver="cpp",
+)
+
+ions = {
+    "O+": 4.92764e-5,
+    "O++": 1.45255e-4,
+    "N+": 4.37579e-5,
+    "Ne++": 3.81562e-5,
+    "S+": 3.86842e-7,
+    "S++": 2.22875e-6,
+}
+
+oxygen = icf.calc_element_abundance("O", ions, scheme="pie", icf_result=pie_icfs)
+totals = icf.calc_total_abundances(ions, scheme="pie", icf_result=pie_icfs)
+```
+
+The same rule applies to Monte Carlo.  Run `icf.calc_icfs(..., scheme="pie", error_method="mc", return_samples=True)` once, then pass that result to `calc_total_abundances_mc(..., scheme="pie", icf_result=pie_mc)`.  The abundance functions reuse the precomputed PIE ICF samples and do not rerun the PIE solver internally.
+
 Delgado-Inglada, Morisset & Stasińska (2014) model-grid ICFs are available with `scheme="DMS14"`.  These optical planetary-nebula ICFs use the ionization variables `omega = O++/(O+ + O++)` and `upsilon = He++/(He+ + He++)` and cover He, O, N, Ne, S, Cl, Ar, and C, plus `N/O`, `Ne/O`, and `C/O` ratio helpers.  For example:
 
 ```python

@@ -260,7 +260,9 @@ def _scheme_name(scheme: str) -> str:
         return "classic"
     if s in {"dms14", "delgadoinglada2014", "delgadoingladamorissetstasinska2014", "delgadoingladamorissetstasinska", "delgadoinglada"}:
         return "dms14"
-    raise ValueError("Supported ICF schemes are 'classic'/'KB94' and 'DMS14'.")
+    if s in {"pie", "photoionization", "photoionizationequilibrium"}:
+        return "pie"
+    raise ValueError("Supported ICF schemes are 'classic'/'KB94', 'DMS14', and 'pie'.")
 
 
 def list_icf_schemes() -> list[str]:
@@ -1296,8 +1298,9 @@ def calc_element_abundance(
     *,
     he_ions: Mapping[str, Any] | None = None,
     scheme: str = "classic",
+    icf_result: Any | None = None,
 ) -> ICFResult:
-    """Calculate a classical total elemental abundance from ionic abundances.
+    """Calculate a total elemental abundance from ionic abundances.
 
     Parameters
     ----------
@@ -1312,7 +1315,13 @@ def calc_element_abundance(
     he_ions:
         Optional separate mapping for helium ions.
     scheme:
-        Use ``"classic"``/``"KB94"`` for the classical prescriptions or ``"DMS14"`` for Delgado-Inglada et al. (2014).
+        Use ``"classic"``/``"KB94"`` for the classical prescriptions,
+        ``"DMS14"`` for Delgado-Inglada et al. (2014), or ``"pie"``
+        to apply a precomputed global PIE ICF result.
+    icf_result:
+        Required when ``scheme="pie"``.  Pass the object returned by
+        ``icf.calc_icfs(..., scheme="pie")``; this function never reruns the
+        PIE solver internally.
     """
 
     scheme_norm = _scheme_name(scheme)
@@ -1320,6 +1329,8 @@ def calc_element_abundance(
     vals = _normalize_ions(ions)
     if he_ions:
         vals.update(_normalize_ions(he_ions))
+    if scheme_norm == "pie":
+        return _pie_result_abundance(element, vals, icf_result)
     if scheme_norm == "dms14" and name in {"fe", "iron"}:
         return calc_fe_abundance(ions=vals, scheme=scheme)
     if scheme_norm == "dms14":
@@ -1363,14 +1374,19 @@ def calc_total_abundances(
     he_ions: Mapping[str, Any] | None = None,
     elements: list[str] | tuple[str, ...] = ("He", "O", "N", "Ne", "S", "Ar", "Cl", "C", "Fe"),
     scheme: str = "classic",
+    icf_result: Any | None = None,
     skip_missing: bool = True,
 ) -> dict[str, ICFResult]:
-    """Calculate several classical elemental abundances at once."""
+    """Calculate several elemental abundances at once.
+
+    For ``scheme="pie"``, pass ``icf_result`` from a single global
+    ``icf.calc_icfs(..., scheme="pie")`` call.
+    """
 
     out: dict[str, ICFResult] = {}
     for elem in elements:
         try:
-            out[elem] = calc_element_abundance(elem, ions, he_ions=he_ions, scheme=scheme)
+            out[elem] = calc_element_abundance(elem, ions, he_ions=he_ions, scheme=scheme, icf_result=icf_result)
         except (KeyError, ZeroDivisionError, ValueError):
             if not skip_missing:
                 raise
@@ -1445,6 +1461,118 @@ def _icfvalue_number(value: Any) -> float:
     if hasattr(value, "median") and getattr(value, "median") is not None:
         return float(getattr(value, "median"))
     return float(value)
+
+
+def _canonical_abundance_element(element: str) -> str:
+    """Return canonical element key used by PIE ICF result dictionaries."""
+    name = str(element).strip().lower().replace(" ", "")
+    aliases = {
+        "he": "He", "helium": "He",
+        "o": "O", "oxygen": "O",
+        "n": "N", "nitrogen": "N",
+        "ne": "Ne", "neon": "Ne",
+        "s": "S", "sulfur": "S", "sulphur": "S",
+        "cl": "Cl", "chlorine": "Cl",
+        "ar": "Ar", "argon": "Ar",
+        "c": "C", "carbon": "C", "c_orl": "C", "corl": "C", "c/horl": "C", "carbon_orl": "C",
+        "fe": "Fe", "iron": "Fe",
+    }
+    if name in aliases:
+        return aliases[name]
+    raise ValueError(f"Unsupported element {element!r} for PIE ICF application.")
+
+
+def _pie_observed_ion_sum(element: str, vals: Mapping[str, float]) -> tuple[float, str]:
+    """Observed ionic sum convention paired with the default PIE ICFs."""
+    elem = _canonical_abundance_element(element)
+    if elem == "He":
+        observed = vals.get("hep", 0.0) + vals.get("hepp", 0.0)
+        if observed <= 0.0:
+            raise KeyError("Missing He+ and/or He++ ionic abundance.")
+        return observed, "He+ + He++"
+    if elem == "O":
+        return _need(vals, "op", "O+") + _need(vals, "opp", "O++"), "O+ + O++"
+    if elem == "N":
+        return _need(vals, "np", "N+"), "N+"
+    if elem == "Ne":
+        return _need(vals, "nepp", "Ne++"), "Ne++"
+    if elem == "S":
+        sp = _need(vals, "sp", "S+")
+        spp = vals.get("spp", 0.0)
+        if spp <= 0.0:
+            raise KeyError("Missing S++ ionic abundance for the default PIE S observed-ion convention S+ + S++.")
+        return sp + spp, "S+ + S++"
+    if elem == "Cl":
+        clpp = _need(vals, "clpp", "Cl++")
+        return clpp + vals.get("clppp", 0.0), "Cl++ + Cl3+"
+    if elem == "Ar":
+        arpp = _need(vals, "arpp", "Ar++")
+        return arpp + vals.get("arppp", 0.0), "Ar++ + Ar3+"
+    if elem == "C":
+        return _need(vals, "cpp", "C++"), "C++"
+    if elem == "Fe":
+        return _need(vals, "fepp", "Fe++"), "Fe++"
+    raise ValueError(f"Unsupported element {element!r} for PIE ICF application.")
+
+
+def _pie_icf_scalar(icf_result: Any, element: str) -> float:
+    """Extract a scalar ICF for one element from a PIE/public ICF result."""
+    if icf_result is None:
+        raise ValueError("icf_result is required when scheme='pie'; run icf.calc_icfs(..., scheme='pie') once and reuse the result.")
+    elem = _canonical_abundance_element(element)
+    icf_map = getattr(icf_result, "icf", None)
+    if icf_map is None and isinstance(icf_result, Mapping):
+        icf_map = icf_result.get("icf")
+    if not isinstance(icf_map, Mapping) or elem not in icf_map:
+        raise KeyError(f"PIE icf_result does not contain an ICF for {elem!r}.")
+    return _icfvalue_number(icf_map[elem])
+
+
+def _pie_icf_sample_array(icf_result: Any, element: str, n: int | None = None) -> np.ndarray | None:
+    """Return precomputed PIE ICF samples for one element, if available."""
+    if icf_result is None:
+        raise ValueError("icf_result is required when scheme='pie'.")
+    elem = _canonical_abundance_element(element)
+    samples = getattr(icf_result, "samples", None)
+    if samples is None and isinstance(icf_result, Mapping):
+        samples = icf_result.get("samples")
+    if not samples:
+        return None
+    vals: list[float] = []
+    key1 = f"icf_{elem}"
+    key2 = f"ICF_{elem}"
+    for row in samples:
+        if not isinstance(row, Mapping):
+            continue
+        if key1 in row:
+            vals.append(float(row[key1]))
+        elif key2 in row:
+            vals.append(float(row[key2]))
+    if not vals:
+        return None
+    arr = np.asarray(vals, dtype=float)
+    if n is not None and arr.size != int(n):
+        raise ValueError(f"PIE ICF samples for {elem} have length {arr.size}, but ionic-abundance samples have length {n}.")
+    return arr
+
+
+def _pie_result_abundance(
+    element: str,
+    vals: Mapping[str, float],
+    icf_result: Any,
+) -> ICFResult:
+    """Apply a precomputed PIE ICF result to an ionic abundance mapping."""
+    elem = _canonical_abundance_element(element)
+    observed, observed_label = _pie_observed_ion_sum(elem, vals)
+    if elem == "He":
+        icf = 1.0
+        formula = "He/H = He+ + He++"
+        note = "Helium is returned as the observed ionic sum; no PIE ICF is applied."
+    else:
+        icf = _pie_icf_scalar(icf_result, elem)
+        formula = f"{elem}/H = ({observed_label}) * ICF_PIE({elem})"
+        note = "Applied a precomputed global PIE ICF. Run icf.calc_icfs(..., scheme='pie') once and reuse icf_result for multiple elements."
+    return ICFResult(elem, observed * icf, icf, observed, "pie", formula, note=note, inputs=vals)
 
 
 def _base_ohhe_ions(
@@ -2319,6 +2447,7 @@ def calc_element_abundance_mc(
     *,
     he_ions: Mapping[str, Any] | None = None,
     scheme: str = "classic",
+    icf_result: Any | None = None,
     ci: float = 68.0,
     keep_samples: bool = False,
     nsample: int | None = None,
@@ -2334,8 +2463,54 @@ def calc_element_abundance_mc(
     vals = _normalize_mc_ions(ions)
     if he_ions:
         vals.update(_normalize_mc_ions(he_ions))
+    scheme_norm = _scheme_name(scheme)
+    if scheme_norm == "pie" and nsample is None:
+        icf_probe = _pie_icf_sample_array(icf_result, element)
+        if icf_probe is not None:
+            nsample = int(icf_probe.size)
     n = _infer_mc_nsample(vals, nsample=nsample)
     central, arrs = _expand_mc_values(vals, n)
+
+    if scheme_norm == "pie":
+        elem = _canonical_abundance_element(element)
+        observed_samples = np.full(n, np.nan, dtype=float)
+        failures = 0
+        for i in range(n):
+            sample_ions = {key: float(arr[i]) for key, arr in arrs.items()}
+            try:
+                observed_samples[i] = _pie_observed_ion_sum(elem, sample_ions)[0]
+            except (KeyError, ZeroDivisionError, ValueError, OverflowError):
+                failures += 1
+        icf_arr = _pie_icf_sample_array(icf_result, elem, n=n)
+        warning = ""
+        if icf_arr is None:
+            icf_scalar = _pie_icf_scalar(icf_result, elem) if elem != "He" else 1.0
+            icf_arr = np.full(n, icf_scalar, dtype=float)
+            warning = "PIE icf_result did not include sample rows; used the scalar/median ICF for all abundance samples."
+        with np.errstate(invalid="ignore"):
+            total_samples = observed_samples * icf_arr
+        value, err_minus, err_plus = _mc_percentiles(total_samples, ci=ci)
+        icf_value, _, _ = _mc_percentiles(icf_arr, ci=ci)
+        observed_value, _, _ = _mc_percentiles(observed_samples, ci=ci)
+        if failures:
+            warning = (warning + " " if warning else "") + f"{failures} of {n} MC samples were invalid and ignored in percentiles."
+        central_res = _pie_result_abundance(elem, central, icf_result)
+        return ICFMCResult(
+            elem,
+            value,
+            err_minus,
+            err_plus,
+            samples=total_samples.copy() if keep_samples else None,
+            icf=icf_value,
+            observed=observed_value,
+            icf_samples=icf_arr.copy() if keep_samples else None,
+            observed_samples=observed_samples.copy() if keep_samples else None,
+            scheme="pie",
+            formula=central_res.formula,
+            note="Applied precomputed PIE ICF samples; the PIE solver was not rerun inside calc_element_abundance_mc.",
+            warning=warning,
+            inputs=central,
+        )
 
     samples = np.full(n, np.nan, dtype=float)
     icf_samples = np.full(n, np.nan, dtype=float)
@@ -2388,12 +2563,18 @@ def calc_total_abundances_mc(
     he_ions: Mapping[str, Any] | None = None,
     elements: list[str] | tuple[str, ...] = ("He", "O", "N", "Ne", "S", "Ar", "Cl", "C", "Fe"),
     scheme: str = "classic",
+    icf_result: Any | None = None,
     ci: float = 68.0,
     keep_samples: bool = False,
     nsample: int | None = None,
     skip_missing: bool = True,
 ) -> dict[str, ICFMCResult]:
-    """Calculate several MC elemental abundances from ionic-abundance samples."""
+    """Calculate several MC elemental abundances from ionic-abundance samples.
+
+    For ``scheme="pie"``, pass ``icf_result`` from a single
+    ``icf.calc_icfs(..., scheme="pie", error_method="mc", return_samples=True)``
+    call.  The PIE solver is not rerun inside this function.
+    """
 
     out: dict[str, ICFMCResult] = {}
     for elem in elements:
@@ -2403,6 +2584,7 @@ def calc_total_abundances_mc(
                 ions,
                 he_ions=he_ions,
                 scheme=scheme,
+                icf_result=icf_result,
                 ci=ci,
                 keep_samples=keep_samples,
                 nsample=nsample,

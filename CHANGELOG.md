@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.39 — 2025-12-14
+
+- Added `scheme="pie"` support to `icf.calc_element_abundance(...)`, `icf.calc_total_abundances(...)`, `icf.calc_element_abundance_mc(...)`, and `icf.calc_total_abundances_mc(...)` through a required/reused `icf_result` argument.
+- PIE abundance application now uses a precomputed global `icf.calc_icfs(..., scheme="pie")` result instead of rerunning the PIE solver for each element.
+- Added Monte Carlo support for applying precomputed PIE ICF sample rows from `icf.calc_icfs(..., scheme="pie", error_method="mc", return_samples=True)` to ionic-abundance samples.
+- Documented that PIE is a global ICF solution: solve once, reuse `icf_result` for all elements and for total-abundance workflows.
+- Added regression tests for deterministic and MC PIE `icf_result` reuse in element and total abundance helpers.
+- Updated package/Sphinx version metadata to `0.3.39`.
+
 ## v0.3.38 — 2025-12-13
 
 - Investigated the slow `icf.calc_icfs(..., error_method="mc")` path for algebraic `scheme="classic"` and `scheme="DMS14"`; the bottleneck was a Python loop that rebuilt full per-sample public ICF result objects for every Monte Carlo draw.
