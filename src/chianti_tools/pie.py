@@ -78,7 +78,7 @@ import statistics
 import random
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 C_CGS = 2.99792458e10
 H_CGS = 6.62607015e-27
@@ -4672,6 +4672,46 @@ class TwoZoneSolution:
 
 
 @dataclass
+class TeffLogUSolution:
+    """One-zone blackbody-PIE inverse solution for O/He ionic fractions.
+
+    Returned by :func:`solve_teff_logu_from_o_he`.  The solution is a
+    blackbody-equivalent effective temperature and ionization parameter for a
+    single representative zone.  It is conditioned on the supplied electron
+    temperature, electron density, atomic data, and SED family.
+    """
+
+    teff_bb: Optional[float] = None
+    logu: Optional[float] = None
+    u: Optional[float] = None
+    success: bool = False
+    message: str = ""
+    cost: Optional[float] = None
+    residuals: Tuple[float, float] = (math.nan, math.nan)
+    nfev: int = 0
+    te: Optional[float] = None
+    ne: Optional[float] = None
+    n_h: Optional[float] = None
+    sed: str = "blackbody"
+    f_o2_obs: Optional[float] = None
+    f_he2_obs: Optional[float] = None
+    f_o2_model: Optional[float] = None
+    f_he2_model: Optional[float] = None
+    o2_over_o1_obs: Optional[float] = None
+    he2_over_he1_obs: Optional[float] = None
+    o2_over_o1_model: Optional[float] = None
+    he2_over_he1_model: Optional[float] = None
+    oxygen_fractions: Dict[str, float] = field(default_factory=dict)
+    helium_fractions: Dict[str, float] = field(default_factory=dict)
+    diagnostics: Dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def teff(self) -> Optional[float]:
+        """Alias for :attr:`teff_bb` for compatibility with generic callers."""
+        return self.teff_bb
+
+
+@dataclass
 class ValidityInfo:
     """Validity-domain information for one element.
 
@@ -5448,6 +5488,470 @@ def calc_icfs(
     )
 
 
+
+def _clip_to_bounds(x: Sequence[float], bounds: Tuple[Sequence[float], Sequence[float]]) -> List[float]:
+    lo, hi = bounds
+    return [min(max(float(v), float(a)), float(b)) for v, a, b in zip(x, lo, hi)]
+
+
+def _safe_fraction_logit10(f: float, eps: float = 1.0e-12) -> float:
+    """Return log10[f/(1-f)] with small endpoint clipping."""
+    ff = min(max(float(f), eps), 1.0 - eps)
+    return math.log10(ff / (1.0 - ff))
+
+
+def _finite_objective_from_residual(r: Sequence[float]) -> float:
+    total = 0.0
+    for val in r:
+        if not math.isfinite(float(val)):
+            return 1.0e100
+        total += float(val) * float(val)
+    return total
+
+
+def _pattern_search_two_var(
+    residual_func: Callable[[Sequence[float]], Sequence[float]],
+    starts: Sequence[Sequence[float]],
+    bounds: Tuple[Sequence[float], Sequence[float]],
+    *,
+    initial_steps: Tuple[float, float] = (0.08, 0.25),
+    min_steps: Tuple[float, float] = (2.0e-4, 2.0e-4),
+    max_nfev: int = 300,
+) -> Tuple[List[float], Tuple[float, float], float, int, str]:
+    """Small dependency-free bounded pattern search for two variables.
+
+    This is only a fallback when SciPy is not available.  It is intentionally
+    conservative and works in log10(Teff), log10(U), where the problem is smooth
+    enough for coordinate steps to converge to a useful local minimum.
+    """
+    nfev = 0
+    best_x: Optional[List[float]] = None
+    best_r: Tuple[float, float] = (math.inf, math.inf)
+    best_cost = math.inf
+
+    for start in starts:
+        x = _clip_to_bounds(start, bounds)
+        r0 = tuple(float(v) for v in residual_func(x))
+        nfev += 1
+        cost = _finite_objective_from_residual(r0)
+        steps = [float(initial_steps[0]), float(initial_steps[1])]
+
+        improved = True
+        while nfev < max_nfev and (steps[0] > min_steps[0] or steps[1] > min_steps[1]):
+            improved = False
+            for j in (0, 1):
+                for sign in (1.0, -1.0):
+                    xt = list(x)
+                    xt[j] += sign * steps[j]
+                    xt = _clip_to_bounds(xt, bounds)
+                    rt = tuple(float(v) for v in residual_func(xt))
+                    nfev += 1
+                    ct = _finite_objective_from_residual(rt)
+                    if ct < cost:
+                        x, r0, cost = xt, rt, ct
+                        improved = True
+                    if nfev >= max_nfev:
+                        break
+                if nfev >= max_nfev:
+                    break
+            if not improved:
+                steps[0] *= 0.5
+                steps[1] *= 0.5
+        if cost < best_cost:
+            best_x, best_r, best_cost = list(x), tuple(float(v) for v in r0), float(cost)
+
+    if best_x is None:
+        best_x = _clip_to_bounds(starts[0], bounds)
+        best_r = tuple(float(v) for v in residual_func(best_x))
+        best_cost = _finite_objective_from_residual(best_r)
+        nfev += 1
+    return best_x, best_r, best_cost, nfev, "pattern_search"
+
+
+def _solve_bounded_two_var(
+    residual_func: Callable[[Sequence[float]], Sequence[float]],
+    starts: Sequence[Sequence[float]],
+    bounds: Tuple[Sequence[float], Sequence[float]],
+    *,
+    max_nfev: int = 250,
+) -> Tuple[List[float], Tuple[float, float], float, int, str, bool, str]:
+    """Solve a bounded two-variable least-squares problem.
+
+    Uses :func:`scipy.optimize.least_squares` when SciPy is installed and falls
+    back to a small bounded pattern search otherwise.  The helper is kept local
+    to this module so the public package does not need a hard SciPy dependency.
+    """
+    best_x: Optional[List[float]] = None
+    best_r: Tuple[float, float] = (math.inf, math.inf)
+    best_cost = math.inf
+    best_nfev = 0
+    method = "pattern_search"
+    messages: List[str] = []
+
+    try:
+        from scipy.optimize import least_squares  # type: ignore
+    except Exception as exc:  # pragma: no cover - exercised only without SciPy
+        x, r, cost, nfev, method = _pattern_search_two_var(
+            residual_func, starts, bounds, max_nfev=max_nfev
+        )
+        return x, r, cost, nfev, method, cost < 1.0e-4, f"SciPy unavailable; used fallback pattern search ({exc})"
+
+    lo, hi = bounds
+    for start in starts:
+        x0 = _clip_to_bounds(start, bounds)
+        try:
+            sol = least_squares(
+                lambda xx: list(residual_func(xx)),
+                x0,
+                bounds=(list(lo), list(hi)),
+                xtol=1.0e-7,
+                ftol=1.0e-7,
+                gtol=1.0e-7,
+                max_nfev=max(20, int(max_nfev // max(1, len(starts)))),
+            )
+            r = tuple(float(v) for v in residual_func(sol.x))
+            cost = _finite_objective_from_residual(r)
+            nfev = int(getattr(sol, "nfev", 0)) + 1
+            messages.append(str(getattr(sol, "message", "")))
+            if cost < best_cost:
+                best_x = [float(sol.x[0]), float(sol.x[1])]
+                best_r = r
+                best_cost = float(cost)
+                best_nfev = nfev
+                method = "scipy.least_squares"
+        except Exception as exc:
+            messages.append(f"least_squares start {x0} failed: {exc}")
+
+    if best_x is None:
+        x, r, cost, nfev, method = _pattern_search_two_var(
+            residual_func, starts, bounds, max_nfev=max_nfev
+        )
+        return x, r, cost, nfev, method, cost < 1.0e-4, "SciPy attempts failed; used fallback pattern search"
+
+    return best_x, best_r, best_cost, best_nfev, method, best_cost < 1.0e-4, "; ".join(m for m in messages if m)
+
+
+def solve_teff_logu_from_o_he(
+    *,
+    te: float,
+    ne: float,
+    o_plus: float,
+    o_plusplus: float,
+    he_plus: float,
+    he_plusplus: float,
+    sed: str = "blackbody",
+    teff_guess: float = 100000.0,
+    logu_guess: float = -2.5,
+    teff_bounds: Tuple[float, float] = (30000.0, 300000.0),
+    logu_bounds: Tuple[float, float] = (-6.0, 0.0),
+    n_h: Optional[float] = None,
+    atomic_data_root: Optional[str | Path] = None,
+    solver: str = "python",
+    charge_exchange: bool = False,
+    h_neutral_fraction: float = 0.0,
+    h_ionized_fraction: float = 1.0,
+    he_neutral_fraction: float = 0.0,
+    missing_rr_mode: str = "nearest_lower",
+    max_nfev: int = 250,
+    n_energy: int = 900,
+    tol: float = 1.0e-3,
+) -> TeffLogUSolution:
+    """Solve one-zone blackbody-equivalent ``Teff`` and ``logU`` from O/He ions.
+
+    The observed constraints are the adjacent-stage ionic fractions
+
+    ``O++/(O+ + O++)`` and ``He++/(He+ + He++)``.
+
+    The model is compared using the same adjacent-stage fractions, not the
+    full elemental fractions ``O++/O`` or ``He++/He``.  This keeps the inverse
+    problem tied directly to the ionic abundances supplied by the caller.
+
+    For each trial ``Teff`` and ``logU``, the routine evaluates the same
+    one-zone PIE balance used by :func:`calc_ion_fractions`, then minimizes the
+    residuals in logit ionic-fraction space.  This avoids building a grid while
+    still solving for the ionization parameter instead of hiding it in a fixed
+    assumption.
+
+    Parameters
+    ----------
+    te, ne:
+        Electron temperature [K] and electron density [cm^-3].
+    o_plus, o_plusplus, he_plus, he_plusplus:
+        Ionic abundances or proportional ionic populations.  Only ratios within
+        each element are used, so the units cancel.
+    sed:
+        Ionizing SED family.  The current implementation supports only
+        ``"blackbody"``.
+    teff_guess, logu_guess:
+        Initial guess for the nonlinear inverse solver.
+    teff_bounds, logu_bounds:
+        Bounds for the bounded least-squares solve.
+    n_h:
+        Hydrogen density used in the definition of ``U``.  Defaults to ``ne``.
+    atomic_data_root:
+        Root directory containing the bundled/Verner-style PIE atomic rate data.
+    solver:
+        Reserved for API symmetry.  The current inverse solver uses the Python
+        one-zone PIE evaluator; optional compiled acceleration can be added
+        later without changing the public call signature.
+    charge_exchange:
+        Include optional charge-transfer terms in the one-zone PIE balance.
+    max_nfev:
+        Approximate maximum number of trial effective temperatures used by the
+        nested inverse solver.
+    n_energy:
+        Number of logarithmic photon-energy samples used for the blackbody
+        photoionization integrations at each trial ``Teff``.  The default is
+        lower than the full production ICF solver because this inverse problem
+        repeatedly evaluates nearby trial temperatures.
+    tol:
+        Success threshold on the maximum absolute residual in dex-like logit
+        space.  The returned best solution is still useful diagnostically when
+        ``success`` is false.
+
+    Returns
+    -------
+    TeffLogUSolution
+        Public result object with ``teff_bb``, ``logu``, observed/model
+        adjacent-stage ionic fractions, residuals, and diagnostic metadata.
+
+    Notes
+    -----
+    The returned temperature is a one-zone, blackbody-equivalent temperature;
+    it is not a model-independent stellar-atmosphere temperature.  Real SED
+    shapes, density structure, radiation transfer, and aperture weighting can
+    shift the inferred value.
+    """
+    if sed != "blackbody":
+        raise NotImplementedError("solve_teff_logu_from_o_he currently supports only sed='blackbody'")
+    if te <= 0.0 or ne <= 0.0:
+        raise ValueError("te and ne must be positive")
+    vals = {
+        "o_plus": o_plus,
+        "o_plusplus": o_plusplus,
+        "he_plus": he_plus,
+        "he_plusplus": he_plusplus,
+        "teff_guess": teff_guess,
+    }
+    for name, value in vals.items():
+        if float(value) < 0.0 or not math.isfinite(float(value)):
+            raise ValueError(f"{name} must be finite and non-negative")
+    o_total = float(o_plus) + float(o_plusplus)
+    he_total = float(he_plus) + float(he_plusplus)
+    if o_total <= 0.0 or he_total <= 0.0:
+        raise ValueError("O+ + O++ and He+ + He++ must both be positive")
+    f_o2_obs = float(o_plusplus) / o_total
+    f_he2_obs = float(he_plusplus) / he_total
+    if not (0.0 < f_o2_obs < 1.0) or not (0.0 < f_he2_obs < 1.0):
+        raise ValueError("one-zone Teff/logU inversion requires non-zero adjacent O and He stages")
+    if teff_bounds[0] <= 0.0 or teff_bounds[1] <= teff_bounds[0]:
+        raise ValueError("teff_bounds must be positive and increasing")
+    if logu_bounds[1] <= logu_bounds[0]:
+        raise ValueError("logu_bounds must be increasing")
+
+    nh = float(n_h) if n_h is not None else float(ne)
+    if nh <= 0.0:
+        raise ValueError("n_h must be positive")
+
+    rate_data = load_atomic_rate_data(atomic_data_root)
+    target = (_safe_fraction_logit10(f_o2_obs), _safe_fraction_logit10(f_he2_obs))
+    model_cache: Dict[Tuple[float, float], Tuple[float, float, Dict[str, float], Dict[str, float], HHeOPIEBackend]] = {}
+    teff_cache: Dict[float, HHeOPIEBackend] = {}
+    eval_count = 0
+
+    logteff_bounds = (math.log10(float(teff_bounds[0])), math.log10(float(teff_bounds[1])))
+    logu_lo, logu_hi = float(logu_bounds[0]), float(logu_bounds[1])
+
+    def backend_for_logteff(logteff: float) -> HHeOPIEBackend:
+        qlogt = round(float(logteff), 8)
+        be = teff_cache.get(qlogt)
+        if be is not None:
+            return be
+        be = HHeOPIEBackend(
+            teff=10.0 ** float(logteff),
+            te=float(te),
+            ne=float(ne),
+            n_h=nh,
+            rate_data=rate_data,
+            n_energy=int(n_energy),
+            missing_rr_mode=missing_rr_mode,
+            include_charge_exchange=bool(charge_exchange),
+            h_neutral_fraction=float(h_neutral_fraction),
+            h_ionized_fraction=float(h_ionized_fraction),
+            he_neutral=float(he_neutral_fraction),
+            he_plus=0.0,
+            backend=str(solver or "python"),
+            precompute_elements=("He", "O"),
+        )
+        teff_cache[qlogt] = be
+        return be
+
+    def model_at(logteff: float, logu: float) -> Tuple[float, float, Dict[str, float], Dict[str, float], HHeOPIEBackend]:
+        nonlocal eval_count
+        key = (round(float(logteff), 8), round(float(logu), 8))
+        cached = model_cache.get(key)
+        if cached is not None:
+            return cached
+        be = backend_for_logteff(float(logteff))
+        fr = be.fractions_for(float(logu), ("O", "He"))
+        labels_o = fr["O"]
+        labels_he = fr["He"]
+        o2 = float(labels_o.get("O III", 0.0))
+        o1 = float(labels_o.get("O II", 0.0))
+        he2 = float(labels_he.get("He III", 0.0))
+        he1 = float(labels_he.get("He II", 0.0))
+        f_o_adj = o2 / (o1 + o2) if (o1 + o2) > 0.0 else 0.0
+        f_he_adj = he2 / (he1 + he2) if (he1 + he2) > 0.0 else 0.0
+        out = (float(f_o_adj), float(f_he_adj), labels_o, labels_he, be)
+        model_cache[key] = out
+        eval_count += 1
+        return out
+
+    def residual_at(logteff: float, logu: float) -> Tuple[float, float]:
+        try:
+            f_o2, f_he2, _, _, _ = model_at(logteff, logu)
+            return (_safe_fraction_logit10(f_o2) - target[0], _safe_fraction_logit10(f_he2) - target[1])
+        except Exception:
+            return (1.0e50, 1.0e50)
+
+    def solve_logu_for_he(logteff: float) -> Tuple[float, Tuple[float, float], float]:
+        """For fixed Teff, choose logU that best matches He++/He."""
+        rlo = residual_at(logteff, logu_lo)
+        rhi = residual_at(logteff, logu_hi)
+        hlo, hhi = rlo[1], rhi[1]
+        if math.isfinite(hlo) and math.isfinite(hhi) and hlo == 0.0:
+            r = rlo
+            return logu_lo, r, _finite_objective_from_residual(r)
+        if math.isfinite(hlo) and math.isfinite(hhi) and hhi == 0.0:
+            r = rhi
+            return logu_hi, r, _finite_objective_from_residual(r)
+        if math.isfinite(hlo) and math.isfinite(hhi) and hlo * hhi < 0.0:
+            lo, hi = logu_lo, logu_hi
+            flo = hlo
+            mid = 0.5 * (lo + hi)
+            rmid = residual_at(logteff, mid)
+            for _ in range(48):
+                mid = 0.5 * (lo + hi)
+                rmid = residual_at(logteff, mid)
+                fm = rmid[1]
+                if abs(fm) <= 1.0e-5 or abs(hi - lo) <= 1.0e-5:
+                    break
+                if flo * fm <= 0.0:
+                    hi = mid
+                else:
+                    lo = mid
+                    flo = fm
+            return mid, rmid, _finite_objective_from_residual(rmid)
+        # If the He target is not bracketed, choose the logU bound with the
+        # smaller full two-constraint residual.  This makes boundary solutions
+        # explicit instead of forcing a false convergence.
+        clo = _finite_objective_from_residual(rlo)
+        chi = _finite_objective_from_residual(rhi)
+        if clo <= chi:
+            return logu_lo, rlo, clo
+        return logu_hi, rhi, chi
+
+    def objective_for_logteff(logteff: float) -> Tuple[float, float, Tuple[float, float]]:
+        logu_best_inner, r, cost_inner = solve_logu_for_he(float(logteff))
+        return float(cost_inner), float(logu_best_inner), (float(r[0]), float(r[1]))
+
+    # Coarse scan in log10(Teff), always including the user-supplied initial
+    # guess.  The subsequent golden-section refinement is applied around the
+    # best coarse point.  This avoids a two-dimensional grid while remaining
+    # robust against a poor initial guess.
+    n_scan = max(9, min(31, int(max_nfev // 4)))
+    coarse = [logteff_bounds[0] + (logteff_bounds[1] - logteff_bounds[0]) * i / float(n_scan - 1) for i in range(n_scan)]
+    coarse.append(min(max(math.log10(float(teff_guess)), logteff_bounds[0]), logteff_bounds[1]))
+    coarse = sorted(set(round(x, 10) for x in coarse))
+    trials: List[Tuple[float, float, float, Tuple[float, float]]] = []
+    for lt in coarse:
+        c, lu, r = objective_for_logteff(lt)
+        trials.append((float(c), float(lt), float(lu), r))
+    trials.sort(key=lambda row: row[0])
+    best_cost, best_logteff, best_logu, best_r = trials[0]
+
+    idx = coarse.index(round(best_logteff, 10)) if round(best_logteff, 10) in coarse else 0
+    a = coarse[max(0, idx - 1)]
+    b = coarse[min(len(coarse) - 1, idx + 1)]
+    if a == b:
+        a, b = logteff_bounds
+    # If the best point is on a boundary, refine between that boundary and its
+    # nearest neighbor.  Golden-section minimization is safe for boundary minima.
+    phi = (math.sqrt(5.0) - 1.0) / 2.0
+    x1 = b - phi * (b - a)
+    x2 = a + phi * (b - a)
+    f1 = objective_for_logteff(x1)
+    f2 = objective_for_logteff(x2)
+    budget = max(8, int(max_nfev) - len(coarse))
+    for _ in range(budget):
+        if f1[0] <= f2[0]:
+            b = x2
+            x2 = x1
+            f2 = f1
+            x1 = b - phi * (b - a)
+            f1 = objective_for_logteff(x1)
+        else:
+            a = x1
+            x1 = x2
+            f1 = f2
+            x2 = a + phi * (b - a)
+            f2 = objective_for_logteff(x2)
+        if abs(b - a) < 2.0e-5:
+            break
+    for lt, sol in [(x1, f1), (x2, f2), (best_logteff, (best_cost, best_logu, best_r))]:
+        c, lu, r = sol
+        if c < best_cost:
+            best_cost, best_logteff, best_logu, best_r = float(c), float(lt), float(lu), (float(r[0]), float(r[1]))
+
+    f_o2_model, f_he2_model, labels_o, labels_he, be_best = model_at(best_logteff, best_logu)
+    max_abs_resid = max(abs(float(best_r[0])), abs(float(best_r[1])))
+    success = bool(max_abs_resid <= float(tol))
+    logu_best = float(best_logu)
+    teff_best = 10.0 ** float(best_logteff)
+    u_best = 10.0 ** logu_best
+    method = "nested_bounded_he_match_golden_teff"
+    message = method if success else f"{method}: best residual {max_abs_resid:.3g} exceeds tol={tol:g}"
+
+    def ratio(num: float, den: float) -> Optional[float]:
+        return float(num) / float(den) if float(den) > 0.0 else None
+
+    return TeffLogUSolution(
+        teff_bb=float(teff_best),
+        logu=logu_best,
+        u=float(u_best),
+        success=success,
+        message=message,
+        cost=float(best_cost),
+        residuals=(float(best_r[0]), float(best_r[1])),
+        nfev=max(int(eval_count), sum(getattr(be, "eval_count", 0) for be in teff_cache.values())),
+        te=float(te),
+        ne=float(ne),
+        n_h=nh,
+        sed=sed,
+        f_o2_obs=float(f_o2_obs),
+        f_he2_obs=float(f_he2_obs),
+        f_o2_model=float(f_o2_model),
+        f_he2_model=float(f_he2_model),
+        o2_over_o1_obs=ratio(o_plusplus, o_plus),
+        he2_over_he1_obs=ratio(he_plusplus, he_plus),
+        o2_over_o1_model=ratio(labels_o.get("O III", 0.0), labels_o.get("O II", 0.0)),
+        he2_over_he1_model=ratio(labels_he.get("He III", 0.0), labels_he.get("He II", 0.0)),
+        oxygen_fractions=labels_o,
+        helium_fractions=labels_he,
+        diagnostics={
+            "method": method,
+            "max_abs_residual": float(max_abs_resid),
+            "residual_space": "log10[f/(1-f)]",
+            "solver_argument": str(solver),
+            "n_cached_models": len(model_cache),
+            "n_teff_cached": len(teff_cache),
+            "n_energy": int(n_energy),
+            "teff_bounds": tuple(float(v) for v in teff_bounds),
+            "logu_bounds": tuple(float(v) for v in logu_bounds),
+        },
+    )
+
+
 def calc_ion_fractions(
     ion_or_element: Any = None,
     *,
@@ -5563,8 +6067,10 @@ def calc_ion_fractions(
 __all__ = [
     "calc_icfs",
     "calc_ion_fractions",
+    "solve_teff_logu_from_o_he",
     "IcfValue",
     "TwoZoneSolution",
+    "TeffLogUSolution",
     "ValidityInfo",
     "PieIcfPublicResult",
 ]

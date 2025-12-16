@@ -357,3 +357,12 @@ Extinction workflow update: `examples/ic4997_mcmc_balmer_extinction.py` supports
 ```bash
 python examples/pie_mcmc_icf_abundance.py --nsample 2000 --ci 68
 ```
+
+
+### PIE one-zone Teff/logU inversion
+
+`pie_teff_logu_from_o_he.py` demonstrates `pie.solve_teff_logu_from_o_he(...)`, which fits a one-zone blackbody-equivalent `Teff` and `logU` from adjacent O and He ionic abundances.  The example prints the best bounded fit, observed/model O++ and He++ adjacent-stage fractions, and a note when the supplied ions do not admit an exact one-zone solution.
+
+```bash
+python examples/pie_teff_logu_from_o_he.py
+```

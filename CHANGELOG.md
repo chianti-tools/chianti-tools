@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.41 — 2025-12-16
+
+- Added `pie.solve_teff_logu_from_o_he(...)`, a robust one-zone blackbody PIE inverse solver that fits blackbody-equivalent `Teff` and `logU` from adjacent O/He ionic abundances: `O++/(O+ + O++)` and `He++/(He+ + He++)`.
+- Added the public `TeffLogUSolution` result dataclass with observed/model ionic fractions, residuals, success flag, full O/He ion-fraction dictionaries, and solver diagnostics.
+- Implemented a nested bounded solver that fits `logU` for each trial `Teff` and refines `Teff` without requiring a precomputed grid; it uses the existing Verner/photoionization and recombination/collisional PIE atomic-data machinery.
+- Added `examples/pie_teff_logu_from_o_he.py`, documentation snippets, and regression tests for synthetic recovery plus the PB 6-style user-call shape.
+- Updated package/Sphinx version metadata to `0.3.41`.
+
+
 ## v0.3.40 — 2025-12-15
 
 - Renamed the documentation subsection `Classical ICFs` to `Ionization correction factors` in the Markdown/Sphinx and LaTeX user guides.

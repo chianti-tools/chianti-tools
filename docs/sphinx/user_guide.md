@@ -1944,6 +1944,29 @@ f_oiii = pie.calc_ion_fractions(
 
 Ion labels are normalized before parsing.  For example, `"O III"`, `"o iii"`, `"o_iii"`, `"O-III"`, `"OIII"`, and `"o3"` all refer to the same spectroscopic stage, and the same conventions apply to other ion stages such as `"O I"`/`"o1"` through `"O IX"`/`"o9"`.
 
+The inverse helper `pie.solve_teff_logu_from_o_he(...)` solves the one-zone problem in the opposite direction: given adjacent O and He ionic abundances, it returns the blackbody-equivalent `Teff` and `logU` that best reproduce `O++/(O+ + O++)` and `He++/(He+ + He++)`.  It uses the same blackbody PIE atomic-rate machinery as `calc_ion_fractions`, but nests the solve so that `logU` is fitted rather than assumed.  The result should be interpreted as a one-zone blackbody-equivalent temperature; if `result.success` is false, no exact one-zone solution was found within the adopted bounds and the returned values are the best bounded fit.
+
+```python
+res = pie.solve_teff_logu_from_o_he(
+    te=11300.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    sed="blackbody",
+    teff_guess=100000.0,
+    logu_guess=-2.5,
+)
+
+print(res.teff_bb)
+print(res.logu)
+print(res.f_o2_obs, res.f_o2_model)
+print(res.f_he2_obs, res.f_he2_model)
+```
+
+A complete runnable example is available as `examples/pie_teff_logu_from_o_he.py`.
+
 A plotting example is also included for oxygen one-zone PIE ion fractions. The script `examples/o_pie_ion_fractions_plot.py` writes both PNG and EPS output:
 
 ```bash
