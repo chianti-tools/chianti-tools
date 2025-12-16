@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.40 — 2025-12-15
+
+- Renamed the documentation subsection `Classical ICFs` to `Ionization correction factors` in the Markdown/Sphinx and LaTeX user guides.
+- Fixed a LaTeX typo in the PIE global-ICF documentation where `\begin{lstlisting}` had lost its leading backslash.
+- Expanded the ICF documentation with deterministic and Monte Carlo examples showing the recommended `scheme="pie"` workflow: solve once with `icf.calc_icfs(..., scheme="pie")`, then reuse `icf_result` in `calc_element_abundance`, `calc_total_abundances`, and `calc_total_abundances_mc`.
+- Added `examples/pie_mcmc_icf_abundance.py`, a runnable PIE ICF Monte Carlo abundance-propagation example that prints input ionic abundances, PIE ICFs, and total elemental abundances with lower/upper confidence limits.
+- Updated examples documentation and package/Sphinx version metadata to `0.3.40`.
+
 ## v0.3.39 — 2025-12-14
 
 - Added `scheme="pie"` support to `icf.calc_element_abundance(...)`, `icf.calc_total_abundances(...)`, `icf.calc_element_abundance_mc(...)`, and `icf.calc_total_abundances_mc(...)` through a required/reused `icf_result` argument.

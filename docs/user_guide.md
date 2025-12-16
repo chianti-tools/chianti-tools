@@ -1504,7 +1504,7 @@ batch = obs.calc_cel_ionic_abundances_from_table(
 o2_orl = rc.calc_abund_rl("o_ii", 10000.0, 5000.0, 4613.68, line_flux=0.009)
 ```
 
-### 5.3 Classical ICFs
+### 5.3 Ionization correction factors
 
 `chianti_tools.icf` provides post-processing helpers for classical planetary-nebula ionization correction factors (ICFs).  These functions operate on ionic abundances that have already been derived relative to H+.  They do not replace the CEL/RL abundance solvers; they convert observed ionic abundances into approximate total elemental abundances.
 
@@ -1683,11 +1683,49 @@ ions = {
     "S++": 2.22875e-6,
 }
 
-oxygen = icf.calc_element_abundance("O", ions, scheme="pie", icf_result=pie_icfs)
-totals = icf.calc_total_abundances(ions, scheme="pie", icf_result=pie_icfs)
+totals = icf.calc_total_abundances(
+    ions,
+    scheme="pie",
+    icf_result=pie_icfs,
+)
+
+oxygen = icf.calc_element_abundance(
+    "O",
+    ions,
+    scheme="pie",
+    icf_result=pie_icfs,
+)
 ```
 
 The same rule applies to Monte Carlo.  Run `icf.calc_icfs(..., scheme="pie", error_method="mc", return_samples=True)` once, then pass that result to `calc_total_abundances_mc(..., scheme="pie", icf_result=pie_mc)`.  The abundance functions reuse the precomputed PIE ICF samples and do not rerun the PIE solver internally.
+
+```python
+pie_mc = icf.calc_icfs(
+    teff=103000.0,
+    te=11300.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    o_plus_err=2.5e-6,
+    o_plusplus_err=7.3e-6,
+    he_plus_err=2.3e-3,
+    he_plusplus_err=5.1e-3,
+    scheme="pie",
+    error_method="mc",
+    return_samples=True,
+    solver="cpp",
+)
+
+totals_mc = icf.calc_total_abundances_mc(
+    ions,
+    scheme="pie",
+    icf_result=pie_mc,
+)
+```
+
+A complete runnable example is available as `examples/pie_mcmc_icf_abundance.py`. It prints the input ionic abundances, the PIE ICFs, and the total elemental abundances with lower and upper confidence limits.
 
 Delgado-Inglada, Morisset & Stasińska (2014) model-grid ICFs are available with `scheme="DMS14"`.  These optical planetary-nebula ICFs use the ionization variables `omega = O++/(O+ + O++)` and `upsilon = He++/(He+ + He++)` and cover He, O, N, Ne, S, Cl, Ar, and C, plus `N/O`, `Ne/O`, and `C/O` ratio helpers.  For example:
 

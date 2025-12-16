@@ -348,3 +348,12 @@ python examples/pb6_mcmc_he_i_temperature.py table4.dat table7.dat --nsample 100
 
 
 Extinction workflow update: `examples/ic4997_mcmc_balmer_extinction.py` supports `--balmer-set short`, `--balmer-set full`, and `--balmer-set selected --balmer-wavelengths ...` for multi-Balmer c(Hbeta) calculations.
+
+
+### PIE ICF Monte Carlo abundance propagation
+
+`pie_mcmc_icf_abundance.py` demonstrates the recommended global PIE ICF workflow. It runs `icf.calc_icfs(..., scheme="pie", error_method="mc", return_samples=True)` once, then reuses the returned `icf_result` in `icf.calc_total_abundances_mc(..., scheme="pie", icf_result=pie_mc)` so the PIE solver is not rerun for each element. The example prints input ions, PIE ICFs, and total elemental abundances with lower and upper confidence limits.
+
+```bash
+python examples/pie_mcmc_icf_abundance.py --nsample 2000 --ci 68
+```
