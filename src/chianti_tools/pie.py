@@ -4712,6 +4712,57 @@ class TeffLogUSolution:
 
 
 @dataclass
+class TeffLogUTwoZoneDiagnostic:
+    """Two-zone blackbody-PIE diagnostic for O/He ionic fractions.
+
+    Returned by :func:`solve_teff_logu_twozone_from_o_he`.  Unlike the
+    one-zone inverse solver, the two-zone O/He problem is underconstrained by
+    adjacent O and He ions alone.  This object therefore reports a family of
+    valid two-zone solutions across the sampled effective-temperature interval,
+    plus one representative member for convenient inspection.
+    """
+
+    available: bool = False
+    success: bool = False
+    message: str = ""
+    teff_bb: Optional[float] = None
+    teff_min: Optional[float] = None
+    teff_max: Optional[float] = None
+    logu_low: Optional[float] = None
+    logu_high: Optional[float] = None
+    logu_eff_linear_u: Optional[float] = None
+    logu_eff_weighted_log: Optional[float] = None
+    weight_high: Optional[float] = None
+    weight_low: Optional[float] = None
+    n_teff: int = 0
+    n_teff_valid: int = 0
+    n_valid_total: int = 0
+    residuals: Tuple[float, float] = (math.nan, math.nan)
+    te: Optional[float] = None
+    ne: Optional[float] = None
+    n_h: Optional[float] = None
+    sed: str = "blackbody"
+    f_o2_obs: Optional[float] = None
+    f_he2_obs: Optional[float] = None
+    f_o2_model: Optional[float] = None
+    f_he2_model: Optional[float] = None
+    o2_over_o1_obs: Optional[float] = None
+    he2_over_he1_obs: Optional[float] = None
+    o2_over_o1_model: Optional[float] = None
+    he2_over_he1_model: Optional[float] = None
+    oxygen_fractions: Dict[str, float] = field(default_factory=dict)
+    helium_fractions: Dict[str, float] = field(default_factory=dict)
+    representative: Dict[str, Any] = field(default_factory=dict)
+    family: List[Dict[str, Any]] = field(default_factory=list)
+    diagnostics: Dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def teff(self) -> Optional[float]:
+        """Alias for :attr:`teff_bb` for compatibility with generic callers."""
+        return self.teff_bb
+
+
+@dataclass
 class ValidityInfo:
     """Validity-domain information for one element.
 
@@ -5904,6 +5955,276 @@ def solve_teff_logu_from_o_he(
     )
 
 
+def solve_teff_logu_twozone_from_o_he(
+    *,
+    te: float,
+    ne: float,
+    o_plus: float,
+    o_plusplus: float,
+    he_plus: float,
+    he_plusplus: float,
+    sed: str = "blackbody",
+    teff_guess: float = 100000.0,
+    teff_bounds: Tuple[float, float] = (30000.0, 300000.0),
+    n_teff: int = 13,
+    logu_bounds: Tuple[float, float] = (-6.0, 0.0),
+    logu_high_min: float = -4.0,
+    logu_high_max: float = -2.0,
+    n_high: int = 17,
+    n_h: Optional[float] = None,
+    atomic_data_root: Optional[str | Path] = None,
+    solver: str = "python",
+    charge_exchange: bool = False,
+    h_neutral_fraction: float = 0.0,
+    h_ionized_fraction: float = 1.0,
+    he_neutral_fraction: float = 0.0,
+    missing_rr_mode: str = "nearest_lower",
+    n_energy: int = 900,
+    hheo_grid_size: int = 501,
+    heplusplus_mode: str = "exact",
+    tol: float = 1.0e-3,
+) -> TeffLogUTwoZoneDiagnostic:
+    """Diagnose two-zone blackbody PIE solutions from adjacent O/He ions.
+
+    The observed constraints are the same adjacent-stage ratios used by the
+    one-zone inverse solver, ``O++/O+`` and ``He++/He+``.  For each sampled
+    blackbody effective temperature, this routine calls the existing O/He
+    two-zone family solver: ``logU_high`` is scanned, and ``logU_low`` plus the
+    high-zone mixing weight are solved so that the mixed two-zone model matches
+    both observed adjacent-stage ratios.
+
+    Because the two-zone problem has more degrees of freedom than the two O/He
+    constraints, this function is intentionally a diagnostic rather than a
+    unique inverse solver.  It reports all sampled effective temperatures that
+    admit at least one valid two-zone family member, and exposes a representative
+    solution near ``teff_guess``.
+
+    Parameters are intentionally parallel to :func:`solve_teff_logu_from_o_he`.
+    The returned ``logu_eff_linear_u`` is a convenient single-number summary
+    computed as ``log10((1-w)*10**logU_low + w*10**logU_high)``; it is not a
+    physical replacement for the low/high zone ionization parameters.
+    """
+    if sed != "blackbody":
+        raise NotImplementedError("solve_teff_logu_twozone_from_o_he currently supports only sed='blackbody'")
+    if te <= 0.0 or ne <= 0.0:
+        raise ValueError("te and ne must be positive")
+    vals = {
+        "o_plus": o_plus,
+        "o_plusplus": o_plusplus,
+        "he_plus": he_plus,
+        "he_plusplus": he_plusplus,
+        "teff_guess": teff_guess,
+    }
+    for name, value in vals.items():
+        if float(value) < 0.0 or not math.isfinite(float(value)):
+            raise ValueError(f"{name} must be finite and non-negative")
+    if float(o_plus) <= 0.0 or float(he_plus) <= 0.0:
+        raise ValueError("two-zone O/He diagnostic requires positive O+ and He+ for adjacent ratios")
+    if float(o_plusplus) <= 0.0 or float(he_plusplus) <= 0.0:
+        raise ValueError("two-zone O/He diagnostic requires positive O++ and He++ for exact adjacent-ratio matching")
+    if teff_bounds[0] <= 0.0 or teff_bounds[1] <= teff_bounds[0]:
+        raise ValueError("teff_bounds must be positive and increasing")
+    if logu_bounds[1] <= logu_bounds[0]:
+        raise ValueError("logu_bounds must be increasing")
+    if logu_high_max < logu_high_min:
+        logu_high_min, logu_high_max = logu_high_max, logu_high_min
+
+    nh = float(n_h) if n_h is not None else float(ne)
+    if nh <= 0.0:
+        raise ValueError("n_h must be positive")
+
+    o_total = float(o_plus) + float(o_plusplus)
+    he_total = float(he_plus) + float(he_plusplus)
+    f_o2_obs = float(o_plusplus) / o_total
+    f_he2_obs = float(he_plusplus) / he_total
+    o_ratio_obs = float(o_plusplus) / float(o_plus)
+    he_ratio_obs = float(he_plusplus) / float(he_plus)
+
+    rate_data = load_atomic_rate_data(atomic_data_root)
+    n_teff_i = max(1, int(n_teff))
+    logt_lo = math.log10(float(teff_bounds[0]))
+    logt_hi = math.log10(float(teff_bounds[1]))
+    if n_teff_i == 1:
+        logt_guess = min(max(math.log10(float(teff_guess)), logt_lo), logt_hi)
+        logt_values = [logt_guess]
+    else:
+        base = [logt_lo + (logt_hi - logt_lo) * i / float(n_teff_i - 1) for i in range(n_teff_i)]
+        logt_guess = min(max(math.log10(float(teff_guess)), logt_lo), logt_hi)
+        logt_values = sorted(set(round(v, 10) for v in (base + [logt_guess])))
+
+    teff_records: List[Dict[str, Any]] = []
+    failures: List[Dict[str, Any]] = []
+    for logt in logt_values:
+        teff_trial = 10.0 ** float(logt)
+        try:
+            fam = compute_two_zone_solve_o_he_family(
+                elements=("O", "He"),
+                observed_charges={"O": (1, 2), "He": (1, 2)},
+                observed_o_ratio=o_ratio_obs,
+                observed_he_ratio=he_ratio_obs,
+                teff=float(teff_trial),
+                ne=float(ne),
+                te=float(te),
+                n_h=nh,
+                rate_data=rate_data,
+                logu_bounds=logu_bounds,
+                logu_high_min=float(logu_high_min),
+                logu_high_max=float(logu_high_max),
+                n_high=int(n_high),
+                sed=sed,
+                n_energy=int(n_energy),
+                missing_rr_mode=missing_rr_mode,
+                include_charge_exchange=bool(charge_exchange),
+                h_neutral_fraction=float(h_neutral_fraction),
+                h_ionized_fraction=float(h_ionized_fraction),
+                he_neutral=float(he_neutral_fraction),
+                he_plus=0.10,
+                he_plusplus=0.0,
+                electron_per_h=1.0,
+                min_observed_fraction=1.0e-3,
+                pie_backend=str(solver or "python"),
+                pie_cpp_lib=None,
+                hheo_grid_size=int(hheo_grid_size),
+                heplusplus_mode=str(heplusplus_mode or "exact"),
+                family_backend="python",
+                reuse_backend_cache=False,
+            )
+        except Exception as exc:
+            failures.append({"teff": float(teff_trial), "reason": str(exc)})
+            continue
+        if not fam.get("available"):
+            failures.append({
+                "teff": float(teff_trial),
+                "reason": str(fam.get("reason", "no valid family")),
+                "failures": fam.get("failures", [])[:5] if isinstance(fam.get("failures"), list) else [],
+            })
+            continue
+        rep = dict(fam.get("representative") or {})
+        rec = {
+            "teff_bb": float(teff_trial),
+            "logteff": float(logt),
+            "n_valid": int(fam.get("n_valid", 0)),
+            "logu_low": float(fam.get("logu_low")),
+            "logu_high": float(fam.get("logu_high")),
+            "weight_high": float(fam.get("weight_high")),
+            "weight_low": float(fam.get("weight_low")),
+            "representative": rep,
+            "family": fam.get("family", []),
+            "ranges": fam.get("ranges", {}),
+            "timing": fam.get("timing", {}),
+        }
+        w = rec["weight_high"]
+        u_low = 10.0 ** rec["logu_low"]
+        u_high = 10.0 ** rec["logu_high"]
+        rec["logu_eff_linear_u"] = math.log10((1.0 - w) * u_low + w * u_high)
+        rec["logu_eff_weighted_log"] = (1.0 - w) * rec["logu_low"] + w * rec["logu_high"]
+        teff_records.append(rec)
+
+    if not teff_records:
+        return TeffLogUTwoZoneDiagnostic(
+            available=False,
+            success=False,
+            message="no sampled Teff admitted a valid exact two-zone O/He solution",
+            n_teff=len(logt_values),
+            n_teff_valid=0,
+            n_valid_total=0,
+            te=float(te),
+            ne=float(ne),
+            n_h=nh,
+            sed=sed,
+            f_o2_obs=float(f_o2_obs),
+            f_he2_obs=float(f_he2_obs),
+            o2_over_o1_obs=float(o_ratio_obs),
+            he2_over_he1_obs=float(he_ratio_obs),
+            diagnostics={
+                "method": "twozone_teff_family_diagnostic",
+                "teff_bounds": tuple(float(v) for v in teff_bounds),
+                "sampled_teff": [float(10.0 ** v) for v in logt_values],
+                "logu_bounds": tuple(float(v) for v in logu_bounds),
+                "logu_high_min": float(logu_high_min),
+                "logu_high_max": float(logu_high_max),
+                "n_high": int(n_high),
+                "failures": failures[:20],
+            },
+        )
+
+    # Representative: choose the valid sampled Teff closest to the requested
+    # guess.  This makes the diagnostic stable when the whole interval is valid.
+    logt_guess = min(max(math.log10(float(teff_guess)), logt_lo), logt_hi)
+    rep_rec = min(teff_records, key=lambda r: abs(float(r["logteff"]) - logt_guess))
+    rep = dict(rep_rec.get("representative") or {})
+    mixed = rep.get("fractions") if isinstance(rep.get("fractions"), Mapping) else {}
+    o_mix = mixed.get("O", {}) if isinstance(mixed, Mapping) else {}
+    he_mix = mixed.get("He", {}) if isinstance(mixed, Mapping) else {}
+    o1 = _fraction_for_charge(o_mix, "O", 1) if isinstance(o_mix, Mapping) else 0.0
+    o2 = _fraction_for_charge(o_mix, "O", 2) if isinstance(o_mix, Mapping) else 0.0
+    he1 = _fraction_for_charge(he_mix, "He", 1) if isinstance(he_mix, Mapping) else 0.0
+    he2 = _fraction_for_charge(he_mix, "He", 2) if isinstance(he_mix, Mapping) else 0.0
+    f_o2_model = o2 / (o1 + o2) if (o1 + o2) > 0.0 else math.nan
+    f_he2_model = he2 / (he1 + he2) if (he1 + he2) > 0.0 else math.nan
+    r_o = _safe_fraction_logit10(f_o2_model) - _safe_fraction_logit10(f_o2_obs) if math.isfinite(f_o2_model) else math.nan
+    r_he = _safe_fraction_logit10(f_he2_model) - _safe_fraction_logit10(f_he2_obs) if math.isfinite(f_he2_model) else math.nan
+    max_abs_resid = max(abs(r_o), abs(r_he)) if math.isfinite(r_o) and math.isfinite(r_he) else math.inf
+    teff_valid = [float(r["teff_bb"]) for r in teff_records]
+    n_valid_total = sum(int(r.get("n_valid", 0)) for r in teff_records)
+    success = bool(max_abs_resid <= float(tol))
+    msg = (
+        "two-zone diagnostic found valid O/He family members; Teff is not unique "
+        f"from O+/O++ and He+/He++ alone ({len(teff_records)} valid sampled Teff values)"
+    )
+
+    return TeffLogUTwoZoneDiagnostic(
+        available=True,
+        success=success,
+        message=msg,
+        teff_bb=float(rep_rec["teff_bb"]),
+        teff_min=float(min(teff_valid)),
+        teff_max=float(max(teff_valid)),
+        logu_low=float(rep_rec["logu_low"]),
+        logu_high=float(rep_rec["logu_high"]),
+        logu_eff_linear_u=float(rep_rec["logu_eff_linear_u"]),
+        logu_eff_weighted_log=float(rep_rec["logu_eff_weighted_log"]),
+        weight_high=float(rep_rec["weight_high"]),
+        weight_low=float(rep_rec["weight_low"]),
+        n_teff=len(logt_values),
+        n_teff_valid=len(teff_records),
+        n_valid_total=int(n_valid_total),
+        residuals=(float(r_o), float(r_he)),
+        te=float(te),
+        ne=float(ne),
+        n_h=nh,
+        sed=sed,
+        f_o2_obs=float(f_o2_obs),
+        f_he2_obs=float(f_he2_obs),
+        f_o2_model=float(f_o2_model),
+        f_he2_model=float(f_he2_model),
+        o2_over_o1_obs=float(o_ratio_obs),
+        he2_over_he1_obs=float(he_ratio_obs),
+        o2_over_o1_model=float(o2 / o1) if o1 > 0.0 else None,
+        he2_over_he1_model=float(he2 / he1) if he1 > 0.0 else None,
+        oxygen_fractions={str(k): float(v) for k, v in dict(o_mix).items()} if isinstance(o_mix, Mapping) else {},
+        helium_fractions={str(k): float(v) for k, v in dict(he_mix).items()} if isinstance(he_mix, Mapping) else {},
+        representative=rep_rec,
+        family=teff_records,
+        diagnostics={
+            "method": "twozone_teff_family_diagnostic",
+            "underdetermined": True,
+            "residual_space": "log10[f/(1-f)]",
+            "max_abs_residual": float(max_abs_resid),
+            "teff_bounds": tuple(float(v) for v in teff_bounds),
+            "teff_valid": teff_valid,
+            "sampled_teff": [float(10.0 ** v) for v in logt_values],
+            "logu_bounds": tuple(float(v) for v in logu_bounds),
+            "logu_high_min": float(logu_high_min),
+            "logu_high_max": float(logu_high_max),
+            "n_high": int(n_high),
+            "n_energy": int(n_energy),
+            "hheo_grid_size": int(hheo_grid_size),
+            "failures": failures[:20],
+        },
+    )
+
+
 def calc_ion_fractions(
     ion_or_element: Any = None,
     *,
@@ -6020,9 +6341,11 @@ __all__ = [
     "calc_icfs",
     "calc_ion_fractions",
     "solve_teff_logu_from_o_he",
+    "solve_teff_logu_twozone_from_o_he",
     "IcfValue",
     "TwoZoneSolution",
     "TeffLogUSolution",
+    "TeffLogUTwoZoneDiagnostic",
     "ValidityInfo",
     "PieIcfPublicResult",
 ]

@@ -45,3 +45,41 @@ print(f"O++/(O+ + O++) obs/model   : {res.f_o2_obs:.6f} / {res.f_o2_model:.6f}")
 print(f"He++/(He+ + He++) obs/model: {res.f_he2_obs:.6f} / {res.f_he2_model:.6f}")
 if not res.success:
     print("note         : no exact one-zone solution was found within the default bounds")
+
+print()
+res2 = pie.solve_teff_logu_twozone_from_o_he(
+    te=11300.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    sed="blackbody",
+    teff_guess=100000.0,
+    teff_bounds=(30000.0, 300000.0),
+    n_teff=9,
+    logu_high_min=-4.0,
+    logu_high_max=-2.0,
+    n_high=13,
+    atomic_data_root=ATOMIC,
+)
+
+print("Two-zone blackbody PIE Teff/logU diagnostic")
+print("---------------------------------------------")
+print(f"available    : {res2.available}")
+print(f"success      : {res2.success}")
+if res2.available:
+    print(f"Teff_BB rep  : {res2.teff_bb:.6g}")
+    print(f"Teff_BB range: {res2.teff_min:.6g} -- {res2.teff_max:.6g}")
+    print(f"logU_low     : {res2.logu_low:.6g}")
+    print(f"logU_high    : {res2.logu_high:.6g}")
+    print(f"logU_eff     : {res2.logu_eff_linear_u:.6g}  (linear-U weighted summary)")
+    print(f"weight_high  : {res2.weight_high:.6g}")
+    print(f"n_Teff_valid : {res2.n_teff_valid} / {res2.n_teff}")
+    print(f"n_valid      : {res2.n_valid_total}")
+    print(f"residuals    : O={res2.residuals[0]:.3e}, He={res2.residuals[1]:.3e}")
+    print(f"O++/(O+ + O++) obs/model   : {res2.f_o2_obs:.6f} / {res2.f_o2_model:.6f}")
+    print(f"He++/(He+ + He++) obs/model: {res2.f_he2_obs:.6f} / {res2.f_he2_model:.6f}")
+    print("note         : Teff is a family diagnostic, not a unique two-zone inverse solution")
+else:
+    print(f"note         : {res2.message}")

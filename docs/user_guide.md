@@ -1965,6 +1965,27 @@ print(res.f_o2_obs, res.f_o2_model)
 print(res.f_he2_obs, res.f_he2_model)
 ```
 
+The companion diagnostic `pie.solve_teff_logu_twozone_from_o_he(...)` tests whether the same adjacent O/He ionic abundances can be represented by a two-zone blackbody PIE family.  For each sampled `Teff`, it scans `logU_high` and solves for `logU_low` plus `weight_high` so that the mixed two-zone model matches `O++/O+` and `He++/He+`.  Because this two-zone problem is underconstrained by O and He alone, the result is not a unique Teff; it reports a representative member near `teff_guess` and the sampled Teff range that admits valid solutions.
+
+```python
+res2 = pie.solve_teff_logu_twozone_from_o_he(
+    te=11300.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    sed="blackbody",
+    teff_guess=100000.0,
+)
+
+print(res2.available)
+print(res2.teff_bb, res2.teff_min, res2.teff_max)
+print(res2.logu_low, res2.logu_high, res2.weight_high)
+print(res2.f_o2_obs, res2.f_o2_model)
+print(res2.f_he2_obs, res2.f_he2_model)
+```
+
 A complete runnable example is available as `examples/pie_teff_logu_from_o_he.py`.
 
 A plotting example is also included for oxygen one-zone PIE ion fractions. The script `examples/o_pie_ion_fractions_plot.py` writes both PNG and EPS output:
