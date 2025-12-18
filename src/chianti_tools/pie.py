@@ -5814,103 +5814,53 @@ def solve_teff_logu_from_o_he(
         except Exception:
             return (1.0e50, 1.0e50)
 
-    def solve_logu_for_he(logteff: float) -> Tuple[float, Tuple[float, float], float]:
-        """For fixed Teff, choose logU that best matches He++/He."""
-        rlo = residual_at(logteff, logu_lo)
-        rhi = residual_at(logteff, logu_hi)
-        hlo, hhi = rlo[1], rhi[1]
-        if math.isfinite(hlo) and math.isfinite(hhi) and hlo == 0.0:
-            r = rlo
-            return logu_lo, r, _finite_objective_from_residual(r)
-        if math.isfinite(hlo) and math.isfinite(hhi) and hhi == 0.0:
-            r = rhi
-            return logu_hi, r, _finite_objective_from_residual(r)
-        if math.isfinite(hlo) and math.isfinite(hhi) and hlo * hhi < 0.0:
-            lo, hi = logu_lo, logu_hi
-            flo = hlo
-            mid = 0.5 * (lo + hi)
-            rmid = residual_at(logteff, mid)
-            for _ in range(48):
-                mid = 0.5 * (lo + hi)
-                rmid = residual_at(logteff, mid)
-                fm = rmid[1]
-                if abs(fm) <= 1.0e-5 or abs(hi - lo) <= 1.0e-5:
-                    break
-                if flo * fm <= 0.0:
-                    hi = mid
-                else:
-                    lo = mid
-                    flo = fm
-            return mid, rmid, _finite_objective_from_residual(rmid)
-        # If the He target is not bracketed, choose the logU bound with the
-        # smaller full two-constraint residual.  This makes boundary solutions
-        # explicit instead of forcing a false convergence.
-        clo = _finite_objective_from_residual(rlo)
-        chi = _finite_objective_from_residual(rhi)
-        if clo <= chi:
-            return logu_lo, rlo, clo
-        return logu_hi, rhi, chi
+    def residual_vec(x: Sequence[float]) -> Tuple[float, float]:
+        """Residual for the direct two-unknown inverse problem."""
+        if len(x) != 2:
+            return (1.0e50, 1.0e50)
+        logteff = min(max(float(x[0]), logteff_bounds[0]), logteff_bounds[1])
+        logu = min(max(float(x[1]), logu_lo), logu_hi)
+        return residual_at(logteff, logu)
 
-    def objective_for_logteff(logteff: float) -> Tuple[float, float, Tuple[float, float]]:
-        logu_best_inner, r, cost_inner = solve_logu_for_he(float(logteff))
-        return float(cost_inner), float(logu_best_inner), (float(r[0]), float(r[1]))
-
-    # Coarse scan in log10(Teff), always including the user-supplied initial
-    # guess.  The subsequent golden-section refinement is applied around the
-    # best coarse point.  This avoids a two-dimensional grid while remaining
-    # robust against a poor initial guess.
-    n_scan = max(9, min(31, int(max_nfev // 4)))
-    coarse = [logteff_bounds[0] + (logteff_bounds[1] - logteff_bounds[0]) * i / float(n_scan - 1) for i in range(n_scan)]
-    coarse.append(min(max(math.log10(float(teff_guess)), logteff_bounds[0]), logteff_bounds[1]))
-    coarse = sorted(set(round(x, 10) for x in coarse))
-    trials: List[Tuple[float, float, float, Tuple[float, float]]] = []
-    for lt in coarse:
-        c, lu, r = objective_for_logteff(lt)
-        trials.append((float(c), float(lt), float(lu), r))
-    trials.sort(key=lambda row: row[0])
-    best_cost, best_logteff, best_logu, best_r = trials[0]
-
-    idx = coarse.index(round(best_logteff, 10)) if round(best_logteff, 10) in coarse else 0
-    a = coarse[max(0, idx - 1)]
-    b = coarse[min(len(coarse) - 1, idx + 1)]
-    if a == b:
-        a, b = logteff_bounds
-    # If the best point is on a boundary, refine between that boundary and its
-    # nearest neighbor.  Golden-section minimization is safe for boundary minima.
-    phi = (math.sqrt(5.0) - 1.0) / 2.0
-    x1 = b - phi * (b - a)
-    x2 = a + phi * (b - a)
-    f1 = objective_for_logteff(x1)
-    f2 = objective_for_logteff(x2)
-    budget = max(8, int(max_nfev) - len(coarse))
-    for _ in range(budget):
-        if f1[0] <= f2[0]:
-            b = x2
-            x2 = x1
-            f2 = f1
-            x1 = b - phi * (b - a)
-            f1 = objective_for_logteff(x1)
-        else:
-            a = x1
-            x1 = x2
-            f1 = f2
-            x2 = a + phi * (b - a)
-            f2 = objective_for_logteff(x2)
-        if abs(b - a) < 2.0e-5:
-            break
-    for lt, sol in [(x1, f1), (x2, f2), (best_logteff, (best_cost, best_logu, best_r))]:
-        c, lu, r = sol
-        if c < best_cost:
-            best_cost, best_logteff, best_logu, best_r = float(c), float(lt), float(lu), (float(r[0]), float(r[1]))
-
+    # Direct bounded two-variable solve.  This is the actual inverse problem:
+    # fit Teff and logU simultaneously against the O and He adjacent-stage
+    # fractions.  Earlier versions nested the solve by forcing He to match at
+    # every Teff; that was useful diagnostically, but it could return a poorer
+    # bounded least-squares solution when no exact one-zone solution exists.
+    logteff_guess = min(max(math.log10(float(teff_guess)), logteff_bounds[0]), logteff_bounds[1])
+    logu_guess_c = min(max(float(logu_guess), logu_lo), logu_hi)
+    starts: List[Sequence[float]] = [
+        (logteff_guess, logu_guess_c),
+        (0.5 * (logteff_bounds[0] + logteff_bounds[1]), logu_guess_c),
+        (logteff_guess, 0.5 * (logu_lo + logu_hi)),
+        (logteff_bounds[0], logu_lo),
+        (logteff_bounds[0], logu_hi),
+        (logteff_bounds[1], logu_lo),
+        (logteff_bounds[1], logu_hi),
+        (0.5 * (logteff_bounds[0] + logteff_bounds[1]), logu_lo),
+        (0.5 * (logteff_bounds[0] + logteff_bounds[1]), logu_hi),
+    ]
+    best_x, best_r, best_cost, solver_nfev, method, _, solver_message = _solve_bounded_two_var(
+        residual_vec,
+        starts,
+        ([logteff_bounds[0], logu_lo], [logteff_bounds[1], logu_hi]),
+        max_nfev=max_nfev,
+    )
+    best_logteff = float(best_x[0])
+    best_logu = float(best_x[1])
     f_o2_model, f_he2_model, labels_o, labels_he, be_best = model_at(best_logteff, best_logu)
     max_abs_resid = max(abs(float(best_r[0])), abs(float(best_r[1])))
     success = bool(max_abs_resid <= float(tol))
     logu_best = float(best_logu)
     teff_best = 10.0 ** float(best_logteff)
     u_best = 10.0 ** logu_best
-    method = "nested_bounded_he_match_golden_teff"
-    message = method if success else f"{method}: best residual {max_abs_resid:.3g} exceeds tol={tol:g}"
+    method = "bounded_two_var_least_squares"
+    if success:
+        message = f"{method}: converged"
+    else:
+        message = f"{method}: no exact one-zone solution; best residual {max_abs_resid:.3g} exceeds tol={tol:g}"
+    if solver_message:
+        message = f"{message}; {solver_message}"
 
     def ratio(num: float, den: float) -> Optional[float]:
         return float(num) / float(den) if float(den) > 0.0 else None
@@ -5923,7 +5873,7 @@ def solve_teff_logu_from_o_he(
         message=message,
         cost=float(best_cost),
         residuals=(float(best_r[0]), float(best_r[1])),
-        nfev=max(int(eval_count), sum(getattr(be, "eval_count", 0) for be in teff_cache.values())),
+        nfev=max(int(eval_count), int(solver_nfev), sum(getattr(be, "eval_count", 0) for be in teff_cache.values())),
         te=float(te),
         ne=float(ne),
         n_h=nh,
@@ -5940,6 +5890,8 @@ def solve_teff_logu_from_o_he(
         helium_fractions=labels_he,
         diagnostics={
             "method": method,
+            "optimizer_method": str(method),
+            "optimizer_message": str(solver_message),
             "max_abs_residual": float(max_abs_resid),
             "residual_space": "log10[f/(1-f)]",
             "solver_argument": str(solver),

@@ -59,4 +59,4 @@ def test_pie_solve_teff_logu_from_o_he_user_call_shape():
     assert res.u is not None and res.u > 0.0
     assert res.f_o2_obs == pytest.approx(4.92764e-5 * 0 + 1.45255e-4 / (4.92764e-5 + 1.45255e-4))
     assert res.f_he2_obs == pytest.approx(1.028380e-1 / (4.571410e-2 + 1.028380e-1))
-    assert res.diagnostics["method"] == "nested_bounded_he_match_golden_teff"
+    assert res.diagnostics["method"] == "bounded_two_var_least_squares"

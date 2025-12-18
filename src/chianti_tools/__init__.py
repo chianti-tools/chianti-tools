@@ -95,7 +95,7 @@ from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_j
 from .pie import calc_icfs as calc_pie_icfs, calc_ion_fractions as calc_pie_ion_fractions, solve_teff_logu_from_o_he as solve_pie_teff_logu_from_o_he
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
-__version__ = "0.3.41"
+__version__ = "0.3.42"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with

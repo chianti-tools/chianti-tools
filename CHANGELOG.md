@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.42 — 2025-12-17
+
+- Improved `pie.solve_teff_logu_from_o_he(...)` to fit `Teff` and `logU` simultaneously with the existing bounded two-variable least-squares helper instead of forcing an exact He match at each trial `Teff`.
+- For cases with no exact one-zone blackbody solution, the returned result is now the true bounded least-squares compromise between the O and He adjacent-stage constraints.
+- Updated the Teff/logU solver diagnostic test to require the new direct optimizer method.
+
+
 ## v0.3.41 — 2025-12-16
 
 - Added `pie.solve_teff_logu_from_o_he(...)`, a robust one-zone blackbody PIE inverse solver that fits blackbody-equivalent `Teff` and `logU` from adjacent O/He ionic abundances: `O++/(O+ + O++)` and `He++/(He+ + He++)`.
