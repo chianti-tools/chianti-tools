@@ -2305,7 +2305,7 @@ print(res.f_o2_obs, res.f_o2_model)
 print(res.f_he2_obs, res.f_he2_model)
 \end{lstlisting}
 
-The companion diagnostic \texttt{pie.solve\_teff\_logu\_twozone\_from\_o\_he(...)} tests whether the same adjacent O/He ionic abundances can be represented by a two-zone blackbody PIE family.  For each sampled \texttt{Teff}, it scans \texttt{logU\_high} and solves for \texttt{logU\_low} plus \texttt{weight\_high} so that the mixed two-zone model matches \texttt{O++/O+} and \texttt{He++/He+}.  Because this two-zone problem is underconstrained by O and He alone, the result is not a unique \texttt{Teff}; it reports a representative member near \texttt{teff\_guess} and the sampled \texttt{Teff} range that admits valid solutions.
+The companion diagnostic \texttt{pie.solve\_teff\_logu\_twozone\_from\_o\_he(...)} tests whether the same adjacent O/He ionic abundances can be represented by a two-zone blackbody PIE family.  For each sampled \texttt{Teff}, it scans \texttt{logU\_high} and solves for \texttt{logU\_low} plus \texttt{weight\_high} so that the mixed two-zone model matches \texttt{O++/O+} and \texttt{He++/He+}.  Because this two-zone problem is underconstrained by O and He alone, the result is not a unique \texttt{Teff}.  Version 0.3.44 adds solver-derived representative choices: \texttt{representative="softest"}/\texttt{"minimum\_teff"} reports the lowest-temperature valid two-zone solution, \texttt{representative="regularized"} reports the minimum-complexity solution, and \texttt{representative="nearest\_guess"} preserves the earlier near-guess selection.  The result also reports the sampled \texttt{Teff} range that admits valid solutions.
 
 \begin{lstlisting}[language=Python]
 res2 = pie.solve_teff_logu_twozone_from_o_he(
@@ -2317,10 +2317,13 @@ res2 = pie.solve_teff_logu_twozone_from_o_he(
     he_plusplus=1.028380e-1,
     sed="blackbody",
     teff_guess=100000.0,
+    representative="softest",
 )
 
 print(res2.available)
+print(res2.selection_method)
 print(res2.teff_bb, res2.teff_min, res2.teff_max)
+print(res2.teff_bb_softest, res2.teff_bb_regularized)
 print(res2.logu_low, res2.logu_high, res2.weight_high)
 print(res2.f_o2_obs, res2.f_o2_model)
 print(res2.f_he2_obs, res2.f_he2_model)

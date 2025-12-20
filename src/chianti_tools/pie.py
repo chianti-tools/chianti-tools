@@ -4734,6 +4734,11 @@ class TeffLogUTwoZoneDiagnostic:
     logu_eff_weighted_log: Optional[float] = None
     weight_high: Optional[float] = None
     weight_low: Optional[float] = None
+    selection_method: str = ""
+    selection_score: Optional[float] = None
+    teff_bb_softest: Optional[float] = None
+    teff_bb_regularized: Optional[float] = None
+    teff_bb_nearest_guess: Optional[float] = None
     n_teff: int = 0
     n_teff_valid: int = 0
     n_valid_total: int = 0
@@ -5983,6 +5988,9 @@ def solve_teff_logu_twozone_from_o_he(
     hheo_grid_size: int = 501,
     heplusplus_mode: str = "exact",
     tol: float = 1.0e-3,
+    representative: str = "softest",
+    regularize_logu_separation: float = 1.0,
+    regularize_weight_balance: float = 1.0,
 ) -> TeffLogUTwoZoneDiagnostic:
     """Diagnose two-zone blackbody PIE solutions from adjacent O/He ions.
 
@@ -5996,8 +6004,12 @@ def solve_teff_logu_twozone_from_o_he(
     Because the two-zone problem has more degrees of freedom than the two O/He
     constraints, this function is intentionally a diagnostic rather than a
     unique inverse solver.  It reports all sampled effective temperatures that
-    admit at least one valid two-zone family member, and exposes a representative
-    solution near ``teff_guess``.
+    admit at least one valid two-zone family member.  The representative solution
+    is selected by ``representative``: ``"softest"``/``"minimum_teff"`` returns
+    the lowest-temperature valid member, ``"regularized"`` returns the valid
+    member with the smallest two-zone complexity penalty, and ``"nearest_guess"``
+    preserves the v0.3.43 behavior of selecting the valid sampled Teff closest
+    to ``teff_guess``.
 
     Parameters are intentionally parallel to :func:`solve_teff_logu_from_o_he`.
     The returned ``logu_eff_linear_u`` is a convenient single-number summary
@@ -6148,29 +6160,123 @@ def solve_teff_logu_twozone_from_o_he(
             },
         )
 
-    # Representative: choose the valid sampled Teff closest to the requested
-    # guess.  This makes the diagnostic stable when the whole interval is valid.
+    # Candidate representatives.  The full two-zone problem is underconstrained
+    # by adjacent O/He ions alone, so v0.3.44 exposes several solver-derived
+    # choices instead of pretending that the family has a unique Teff.
+    def _mixed_fractions_from_member(member: Mapping[str, Any]) -> Tuple[Mapping[str, float], Mapping[str, float], float, float, float, float]:
+        mixed_local = member.get("fractions") if isinstance(member.get("fractions"), Mapping) else {}
+        o_mix_local = mixed_local.get("O", {}) if isinstance(mixed_local, Mapping) else {}
+        he_mix_local = mixed_local.get("He", {}) if isinstance(mixed_local, Mapping) else {}
+        o1_local = _fraction_for_charge(o_mix_local, "O", 1) if isinstance(o_mix_local, Mapping) else 0.0
+        o2_local = _fraction_for_charge(o_mix_local, "O", 2) if isinstance(o_mix_local, Mapping) else 0.0
+        he1_local = _fraction_for_charge(he_mix_local, "He", 1) if isinstance(he_mix_local, Mapping) else 0.0
+        he2_local = _fraction_for_charge(he_mix_local, "He", 2) if isinstance(he_mix_local, Mapping) else 0.0
+        return o_mix_local, he_mix_local, o1_local, o2_local, he1_local, he2_local
+
+    logu_span = max(float(logu_bounds[1]) - float(logu_bounds[0]), 1.0e-12)
+    candidate_records: List[Dict[str, Any]] = []
+    for rec_parent in teff_records:
+        members = rec_parent.get("family", [])
+        if not isinstance(members, list) or not members:
+            members = [rec_parent.get("representative", {})]
+        for member0 in members:
+            if not isinstance(member0, Mapping):
+                continue
+            member = dict(member0)
+            try:
+                logu_low_c = float(member.get("logu_low", rec_parent.get("logu_low")))
+                logu_high_c = float(member.get("logu_high", rec_parent.get("logu_high")))
+                weight_high_c = float(member.get("weight_high", rec_parent.get("weight_high")))
+            except Exception:
+                continue
+            o_mix_c, he_mix_c, o1_c, o2_c, he1_c, he2_c = _mixed_fractions_from_member(member)
+            f_o2_c = o2_c / (o1_c + o2_c) if (o1_c + o2_c) > 0.0 else math.nan
+            f_he2_c = he2_c / (he1_c + he2_c) if (he1_c + he2_c) > 0.0 else math.nan
+            r_o_c = _safe_fraction_logit10(f_o2_c) - _safe_fraction_logit10(f_o2_obs) if math.isfinite(f_o2_c) else math.nan
+            r_he_c = _safe_fraction_logit10(f_he2_c) - _safe_fraction_logit10(f_he2_obs) if math.isfinite(f_he2_c) else math.nan
+            ion_chi_c = r_o_c * r_o_c + r_he_c * r_he_c if math.isfinite(r_o_c) and math.isfinite(r_he_c) else math.inf
+            sep_c = max(0.0, logu_high_c - logu_low_c)
+            sep_pen_c = (sep_c / logu_span) ** 2
+            w_pen_c = ((weight_high_c - 0.5) / 0.5) ** 2
+            reg_score_c = ion_chi_c + float(regularize_logu_separation) * sep_pen_c + float(regularize_weight_balance) * w_pen_c
+            u_low_c = 10.0 ** logu_low_c
+            u_high_c = 10.0 ** logu_high_c
+            candidate_records.append({
+                "teff_bb": float(rec_parent["teff_bb"]),
+                "logteff": float(rec_parent["logteff"]),
+                "logu_low": logu_low_c,
+                "logu_high": logu_high_c,
+                "weight_high": weight_high_c,
+                "weight_low": 1.0 - weight_high_c,
+                "logu_eff_linear_u": math.log10((1.0 - weight_high_c) * u_low_c + weight_high_c * u_high_c),
+                "logu_eff_weighted_log": (1.0 - weight_high_c) * logu_low_c + weight_high_c * logu_high_c,
+                "f_o2_model": float(f_o2_c),
+                "f_he2_model": float(f_he2_c),
+                "residuals": (float(r_o_c), float(r_he_c)),
+                "ion_chi2": float(ion_chi_c),
+                "regularized_score": float(reg_score_c),
+                "logu_separation": float(sep_c),
+                "logu_separation_penalty": float(sep_pen_c),
+                "weight_balance_penalty": float(w_pen_c),
+                "representative": member,
+                "parent": rec_parent,
+            })
+
+    if not candidate_records:
+        # Should not happen if teff_records is non-empty, but keep a clear error
+        # path for malformed/legacy family dictionaries.
+        return TeffLogUTwoZoneDiagnostic(
+            available=False,
+            success=False,
+            message="valid Teff records were found, but no representative candidates could be constructed",
+            n_teff=len(logt_values),
+            n_teff_valid=len(teff_records),
+            n_valid_total=sum(int(r.get("n_valid", 0)) for r in teff_records),
+            te=float(te),
+            ne=float(ne),
+            n_h=nh,
+            sed=sed,
+            f_o2_obs=float(f_o2_obs),
+            f_he2_obs=float(f_he2_obs),
+            o2_over_o1_obs=float(o_ratio_obs),
+            he2_over_he1_obs=float(he_ratio_obs),
+            diagnostics={"method": "twozone_teff_family_diagnostic", "failures": failures[:20]},
+        )
+
+    finite_candidates = [c for c in candidate_records if math.isfinite(float(c.get("regularized_score", math.inf)))] or candidate_records
+    exact_candidates = [c for c in finite_candidates if max(abs(float(c["residuals"][0])), abs(float(c["residuals"][1]))) <= float(tol)] or finite_candidates
     logt_guess = min(max(math.log10(float(teff_guess)), logt_lo), logt_hi)
-    rep_rec = min(teff_records, key=lambda r: abs(float(r["logteff"]) - logt_guess))
+    softest_rec = min(exact_candidates, key=lambda c: (float(c["teff_bb"]), float(c.get("regularized_score", math.inf))))
+    regularized_rec = min(exact_candidates, key=lambda c: (float(c.get("regularized_score", math.inf)), abs(float(c["logteff"]) - logt_guess)))
+    nearest_rec = min(exact_candidates, key=lambda c: (abs(float(c["logteff"]) - logt_guess), float(c.get("regularized_score", math.inf))))
+
+    rep_mode = str(representative or "softest").strip().lower().replace("-", "_")
+    if rep_mode in ("softest", "minimum_teff", "min_teff", "lower_bound"):
+        selected_rec = softest_rec
+        selection_method = "softest_valid_twozone_teff"
+    elif rep_mode in ("regularized", "minimum_complexity", "min_complexity"):
+        selected_rec = regularized_rec
+        selection_method = "regularized_minimum_complexity"
+    elif rep_mode in ("nearest_guess", "guess", "v0343"):
+        selected_rec = nearest_rec
+        selection_method = "nearest_teff_guess"
+    else:
+        raise ValueError("representative must be 'softest', 'regularized', or 'nearest_guess'")
+
+    rep_rec = selected_rec
     rep = dict(rep_rec.get("representative") or {})
-    mixed = rep.get("fractions") if isinstance(rep.get("fractions"), Mapping) else {}
-    o_mix = mixed.get("O", {}) if isinstance(mixed, Mapping) else {}
-    he_mix = mixed.get("He", {}) if isinstance(mixed, Mapping) else {}
-    o1 = _fraction_for_charge(o_mix, "O", 1) if isinstance(o_mix, Mapping) else 0.0
-    o2 = _fraction_for_charge(o_mix, "O", 2) if isinstance(o_mix, Mapping) else 0.0
-    he1 = _fraction_for_charge(he_mix, "He", 1) if isinstance(he_mix, Mapping) else 0.0
-    he2 = _fraction_for_charge(he_mix, "He", 2) if isinstance(he_mix, Mapping) else 0.0
-    f_o2_model = o2 / (o1 + o2) if (o1 + o2) > 0.0 else math.nan
-    f_he2_model = he2 / (he1 + he2) if (he1 + he2) > 0.0 else math.nan
-    r_o = _safe_fraction_logit10(f_o2_model) - _safe_fraction_logit10(f_o2_obs) if math.isfinite(f_o2_model) else math.nan
-    r_he = _safe_fraction_logit10(f_he2_model) - _safe_fraction_logit10(f_he2_obs) if math.isfinite(f_he2_model) else math.nan
+    o_mix, he_mix, o1, o2, he1, he2 = _mixed_fractions_from_member(rep)
+    f_o2_model = float(rep_rec["f_o2_model"])
+    f_he2_model = float(rep_rec["f_he2_model"])
+    r_o, r_he = float(rep_rec["residuals"][0]), float(rep_rec["residuals"][1])
     max_abs_resid = max(abs(r_o), abs(r_he)) if math.isfinite(r_o) and math.isfinite(r_he) else math.inf
     teff_valid = [float(r["teff_bb"]) for r in teff_records]
     n_valid_total = sum(int(r.get("n_valid", 0)) for r in teff_records)
     success = bool(max_abs_resid <= float(tol))
     msg = (
-        "two-zone diagnostic found valid O/He family members; Teff is not unique "
-        f"from O+/O++ and He+/He++ alone ({len(teff_records)} valid sampled Teff values)"
+        "two-zone diagnostic found valid O/He family members; Teff is selected by "
+        f"{selection_method}, but remains model/selection dependent "
+        f"({len(teff_records)} valid sampled Teff values)"
     )
 
     return TeffLogUTwoZoneDiagnostic(
@@ -6186,6 +6292,11 @@ def solve_teff_logu_twozone_from_o_he(
         logu_eff_weighted_log=float(rep_rec["logu_eff_weighted_log"]),
         weight_high=float(rep_rec["weight_high"]),
         weight_low=float(rep_rec["weight_low"]),
+        selection_method=selection_method,
+        selection_score=float(rep_rec.get("regularized_score", math.nan)),
+        teff_bb_softest=float(softest_rec["teff_bb"]),
+        teff_bb_regularized=float(regularized_rec["teff_bb"]),
+        teff_bb_nearest_guess=float(nearest_rec["teff_bb"]),
         n_teff=len(logt_values),
         n_teff_valid=len(teff_records),
         n_valid_total=int(n_valid_total),
@@ -6204,11 +6315,22 @@ def solve_teff_logu_twozone_from_o_he(
         he2_over_he1_model=float(he2 / he1) if he1 > 0.0 else None,
         oxygen_fractions={str(k): float(v) for k, v in dict(o_mix).items()} if isinstance(o_mix, Mapping) else {},
         helium_fractions={str(k): float(v) for k, v in dict(he_mix).items()} if isinstance(he_mix, Mapping) else {},
-        representative=rep_rec,
+        representative={
+            **{k: v for k, v in rep_rec.items() if k not in ("parent",)},
+            "selection_method": selection_method,
+        },
         family=teff_records,
         diagnostics={
             "method": "twozone_teff_family_diagnostic",
             "underdetermined": True,
+            "selection_method": selection_method,
+            "selection_score": float(rep_rec.get("regularized_score", math.nan)),
+            "representative_argument": str(representative),
+            "teff_bb_softest": float(softest_rec["teff_bb"]),
+            "teff_bb_regularized": float(regularized_rec["teff_bb"]),
+            "teff_bb_nearest_guess": float(nearest_rec["teff_bb"]),
+            "regularize_logu_separation": float(regularize_logu_separation),
+            "regularize_weight_balance": float(regularize_weight_balance),
             "residual_space": "log10[f/(1-f)]",
             "max_abs_residual": float(max_abs_resid),
             "teff_bounds": tuple(float(v) for v in teff_bounds),

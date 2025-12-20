@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v0.3.44 — 2025-12-19
+
+- Added solver-derived representative selection modes to `pie.solve_teff_logu_twozone_from_o_he(...)`: `representative="softest"`/`"minimum_teff"`, `representative="regularized"`, and `representative="nearest_guess"`.
+- The two-zone O/He diagnostic now reports `selection_method`, `selection_score`, `teff_bb_softest`, `teff_bb_regularized`, and `teff_bb_nearest_guess`, allowing a single Teff to be selected without using an empirical Teff value.
+- Updated `examples/pie_teff_logu_from_o_he.py` to use the softest valid two-zone Teff as the default solver-derived representative and to print both softest and regularized Teff diagnostics.
+- Added regression tests for the v0.3.44 two-zone representative-selection behavior and updated package metadata to `0.3.44`.
+
+
+## v0.3.43 — 2025-12-18
+
+- Added `pie.solve_teff_logu_twozone_from_o_he(...)`, a two-zone blackbody PIE Teff/logU family diagnostic for adjacent O/He ionic abundances.
+- Added the public `TeffLogUTwoZoneDiagnostic` result dataclass, including representative `Teff_BB`, `logU_low`, `logU_high`, high-zone weight, effective single-number logU summaries, sampled Teff range, residuals, and family diagnostics.
+- Updated `examples/pie_teff_logu_from_o_he.py` to print both the one-zone inverse solve and the new two-zone diagnostic.
+- Added regression tests for the two-zone O/He diagnostic and updated package/Sphinx version metadata to `0.3.43`.
+
 ## v0.3.42 — 2025-12-17
 
 - Improved `pie.solve_teff_logu_from_o_he(...)` to fit `Teff` and `logU` simultaneously with the existing bounded two-variable least-squares helper instead of forcing an exact He match at each trial `Teff`.

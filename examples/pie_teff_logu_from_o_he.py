@@ -61,6 +61,7 @@ res2 = pie.solve_teff_logu_twozone_from_o_he(
     logu_high_min=-4.0,
     logu_high_max=-2.0,
     n_high=13,
+    representative="softest",
     atomic_data_root=ATOMIC,
 )
 
@@ -69,8 +70,11 @@ print("---------------------------------------------")
 print(f"available    : {res2.available}")
 print(f"success      : {res2.success}")
 if res2.available:
+    print(f"selection    : {res2.selection_method}")
     print(f"Teff_BB rep  : {res2.teff_bb:.6g}")
     print(f"Teff_BB range: {res2.teff_min:.6g} -- {res2.teff_max:.6g}")
+    print(f"Teff_BB soft : {res2.teff_bb_softest:.6g}")
+    print(f"Teff_BB reg  : {res2.teff_bb_regularized:.6g}")
     print(f"logU_low     : {res2.logu_low:.6g}")
     print(f"logU_high    : {res2.logu_high:.6g}")
     print(f"logU_eff     : {res2.logu_eff_linear_u:.6g}  (linear-U weighted summary)")
@@ -80,6 +84,6 @@ if res2.available:
     print(f"residuals    : O={res2.residuals[0]:.3e}, He={res2.residuals[1]:.3e}")
     print(f"O++/(O+ + O++) obs/model   : {res2.f_o2_obs:.6f} / {res2.f_o2_model:.6f}")
     print(f"He++/(He+ + He++) obs/model: {res2.f_he2_obs:.6f} / {res2.f_he2_model:.6f}")
-    print("note         : Teff is a family diagnostic, not a unique two-zone inverse solution")
+    print("note         : Teff is selected without empirical Teff input; two-zone result remains model/selection dependent")
 else:
     print(f"note         : {res2.message}")

@@ -1965,7 +1965,7 @@ print(res.f_o2_obs, res.f_o2_model)
 print(res.f_he2_obs, res.f_he2_model)
 ```
 
-The companion diagnostic `pie.solve_teff_logu_twozone_from_o_he(...)` tests whether the same adjacent O/He ionic abundances can be represented by a two-zone blackbody PIE family.  For each sampled `Teff`, it scans `logU_high` and solves for `logU_low` plus `weight_high` so that the mixed two-zone model matches `O++/O+` and `He++/He+`.  Because this two-zone problem is underconstrained by O and He alone, the result is not a unique Teff; it reports a representative member near `teff_guess` and the sampled Teff range that admits valid solutions.
+The companion diagnostic `pie.solve_teff_logu_twozone_from_o_he(...)` tests whether the same adjacent O/He ionic abundances can be represented by a two-zone blackbody PIE family.  For each sampled `Teff`, it scans `logU_high` and solves for `logU_low` plus `weight_high` so that the mixed two-zone model matches `O++/O+` and `He++/He+`.  Because this two-zone problem is underconstrained by O and He alone, the result is not a unique Teff.  Version 0.3.44 adds solver-derived representative choices: `representative="softest"`/`"minimum_teff"` reports the lowest-temperature valid two-zone solution, `representative="regularized"` reports the minimum-complexity solution, and `representative="nearest_guess"` preserves the earlier near-guess selection.  The result also reports the sampled Teff range that admits valid solutions.
 
 ```python
 res2 = pie.solve_teff_logu_twozone_from_o_he(
@@ -1977,10 +1977,13 @@ res2 = pie.solve_teff_logu_twozone_from_o_he(
     he_plusplus=1.028380e-1,
     sed="blackbody",
     teff_guess=100000.0,
+    representative="softest",
 )
 
 print(res2.available)
+print(res2.selection_method)
 print(res2.teff_bb, res2.teff_min, res2.teff_max)
+print(res2.teff_bb_softest, res2.teff_bb_regularized)
 print(res2.logu_low, res2.logu_high, res2.weight_high)
 print(res2.f_o2_obs, res2.f_o2_model)
 print(res2.f_he2_obs, res2.f_he2_model)
