@@ -18,9 +18,17 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from chianti_tools import pie
+from chianti_tools import pie, diagnostics
 ATOMIC = ROOT / "atomic"
 
+# PB 6 emission-line benchmark from the Hbeta=100 dereddened line scale.
+# This is the Dopita--Meatheringham excitation-class Teff inferred from
+# nebular emission lines; it is different from the literature stellar-spectrum
+# Teff listed in table metadata for visible central stars.
+H_BETA = 100.0
+OIII_5007 = 1189.087
+HEII_4686 = 137.443
+STELLAR_SPECTRUM_TEFF = 103000.0
 
 res = pie.solve_teff_logu_from_o_he(
     te=11300.0,
@@ -34,6 +42,23 @@ res = pie.solve_teff_logu_from_o_he(
     logu_guess=-2.5,
     atomic_data_root=ATOMIC,
 )
+
+
+dm_ec = diagnostics.calc_ec(
+    hbeta=H_BETA,
+    oiii_5007=OIII_5007,
+    heii_4686=HEII_4686,
+    method="DM90",
+)
+dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
+
+print("Dopita--Meatheringham emission-line EC/Teff benchmark")
+print("-------------------------------------------------------")
+print(f"EC_DM90      : {dm_ec:.7g}")
+print(f"Teff_DM90 [K]: {dm_teff:.6g}")
+print(f"Teff_stellar : {STELLAR_SPECTRUM_TEFF:.6g}  (stellar-spectrum reference, not the EC result)")
+print("note         : DM90 is an emission-line excitation scale; it can exceed the visible stellar-spectrum Teff if an additional hard ionizing source is present.")
+print()
 
 print("One-zone blackbody PIE Teff/logU solve")
 print("---------------------------------------")
@@ -85,5 +110,6 @@ if res2.available:
     print(f"O++/(O+ + O++) obs/model   : {res2.f_o2_obs:.6f} / {res2.f_o2_model:.6f}")
     print(f"He++/(He+ + He++) obs/model: {res2.f_he2_obs:.6f} / {res2.f_he2_model:.6f}")
     print("note         : Teff is selected without empirical Teff input; two-zone result remains model/selection dependent")
+    print("note         : this O/He ionic-fraction diagnostic is not calibrated to reproduce the DM90 EC--Teff scale.")
 else:
     print(f"note         : {res2.message}")

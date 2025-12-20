@@ -903,6 +903,19 @@ log10(Teff/K) = 4.439 + 0.1174 EC - 0.00172 EC^2
 `calc_ec(..., return_info=True)` and `calc_teff(..., return_info=True)` return
 `DiagnosticResult` objects with the selected branch and formula in `result.info`.
 
+For PB 6, using the dereddened intensities `I(Hbeta)=100`,
+`I([O III] 5007)=1189.087`, and `I(He II 4686)=137.443`, the DM90
+high-excitation branch gives `EC=11.9355422` and
+`Teff=3.93737e5 K`.  This is the emission-line excitation-class temperature,
+not the stellar-spectrum temperature listed for the visible central star in
+Danehkar (2021).  A discrepancy between the two can be physically meaningful,
+for example if an additional hard ionizing source contributes to the nebular
+He II emission.
+
+The O/He ionic-fraction PIE Teff/logU diagnostics in `chianti_tools.pie` are
+therefore complementary to, but not calibrated to reproduce, the DM90 EC--Teff
+scale.  To compare with DM90, use the observed emission-line ratios directly
+through `diagnostics.calc_ec` and `diagnostics.calc_teff`.
 
 The combined convenience function returns both quantities:
 

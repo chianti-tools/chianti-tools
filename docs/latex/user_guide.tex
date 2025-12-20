@@ -1113,6 +1113,18 @@ The central-star temperature conversion is
 \texttt{calc\_teff(..., return\_info=True)} return
 \texttt{DiagnosticResult} objects with the selected branch and formula in
 \texttt{result.info}. 
+
+For PB 6, using the dereddened intensities $I({\rm H}\beta)=100$,
+$I([\mathrm{O\ III}]\,5007)=1189.087$, and
+$I(\mathrm{He\ II}\,4686)=137.443$, the DM90 high-excitation branch gives
+$EC=11.9355422$ and $T_{\rm eff}=3.93737\times10^5$ K.  This is the
+emission-line excitation-class temperature, not the stellar-spectrum
+temperature listed for the visible central star in Danehkar (2021).  A
+mismatch between the two may indicate that an additional hard ionizing source
+contributes to the nebular He II emission.  The O/He ionic-fraction PIE
+Teff/logU diagnostics are therefore complementary to, but not calibrated to
+reproduce, the DM90 EC--$T_{\rm eff}$ scale.
+
 The combined convenience function returns both quantities:
 \begin{lstlisting}[language=Python]
 teff, ec = diagnostics.calc_teff_ec(

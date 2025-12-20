@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.45 — 2025-12-20
+
+- Clarified the distinction between stellar-spectrum Teff values and Dopita--Meatheringham emission-line EC--Teff values in the PIE Teff/logU example and documentation.
+- Updated `examples/pie_teff_logu_from_o_he.py` to print the PB 6 DM90 emission-line benchmark (`EC=11.9355422`, `Teff=3.93737e5 K`) before the PIE O/He ionic-fraction diagnostics.
+- Added a regression test for the PB 6 DM90 EC--Teff benchmark and updated package metadata to `0.3.45`.
+
 ## v0.3.44 — 2025-12-19
 
 - Added solver-derived representative selection modes to `pie.solve_teff_logu_twozone_from_o_he(...)`: `representative="softest"`/`"minimum_teff"`, `representative="regularized"`, and `representative="nearest_guess"`.
