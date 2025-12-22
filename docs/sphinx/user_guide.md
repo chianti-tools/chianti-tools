@@ -529,6 +529,7 @@ Recommended solver choices are:
 - the Fortran90 backend is retained as an independent compiled validation backend.
 
 
+
 ### 3.8 Temperature diagnostics
 
 Temperature diagnostics solve for `Te` at a fixed density by matching an observed
@@ -950,7 +951,6 @@ F([O III]5007) = 763.00
 These helpers are part of `chianti_tools.diagnostics`, but lightweight wrappers
 are also available in `chianti_tools.icf` so future ICF workflows can call the
 same implementation without duplicating the EC calculation.
-
 
 ## 4. Recombination Lines: RLs
 
@@ -1978,7 +1978,7 @@ print(res.f_o2_obs, res.f_o2_model)
 print(res.f_he2_obs, res.f_he2_model)
 ```
 
-The companion diagnostic `pie.solve_teff_logu_twozone_from_o_he(...)` tests whether the same adjacent O/He ionic abundances can be represented by a two-zone blackbody PIE family.  For each sampled `Teff`, it scans `logU_high` and solves for `logU_low` plus `weight_high` so that the mixed two-zone model matches `O++/O+` and `He++/He+`.  Because this two-zone problem is underconstrained by O and He alone, the result is not a unique Teff.  Version 0.3.44 adds solver-derived representative choices: `representative="softest"`/`"minimum_teff"` reports the lowest-temperature valid two-zone solution, `representative="regularized"` reports the minimum-complexity solution, and `representative="nearest_guess"` preserves the earlier near-guess selection.  The result also reports the sampled Teff range that admits valid solutions.
+The companion diagnostic `pie.solve_teff_logu_twozone_from_o_he(...)` tests whether the same adjacent O/He ionic abundances can be represented by a two-zone blackbody PIE family.  For each sampled `Teff`, it scans `logU_high` and solves for `logU_low` plus `weight_high` so that the mixed two-zone model matches `O++/O+` and `He++/He+`.  Because this two-zone problem is underconstrained by O and He alone, the result is not a unique Teff.  Version 0.3.44 adds solver-derived representative choices: `representative="softest"`/`"minimum_teff"` reports the lowest-temperature valid two-zone solution, `representative="regularized"` reports the minimum-complexity solution, and `representative="nearest_guess"` preserves the earlier near-guess selection.  The result also reports the sampled Teff range that admits valid solutions.  In v0.3.46 the default Teff upper bound for these O/He PIE inverse diagnostics is 600,000 K, so PB 6-like Dopita--Meatheringham emission-line temperatures around 4e5 K are not artificially excluded by the solver interval.
 
 ```python
 res2 = pie.solve_teff_logu_twozone_from_o_he(
@@ -2023,7 +2023,7 @@ Oxygen one-zone photoionization-equilibrium fractions for O I--O IX from `exampl
 
 Alternatively, supply `q_h`, `radius`, and `n_h`; the code computes `U = Q(H)/(4*pi*r**2*n_H*c)`.  The main atomic data used by `pie.py` are Voronov-style collisional ionization fits, Badnell radiative recombination fits, high- and low-temperature dielectronic recombination fits from the Verner atomic-data pages, Verner & Yakovlev partial/subshell photoionization cross sections, and Verner et al. total ground-state photoionization cross sections.  The expected Verner data paths are `atomic/photo/verner96/` and `atomic/photo/verner95/`; older `atomic/heating/` paths are retained as backward-compatible fallbacks.
 
-### 5.7 CIE ion fractions from `chianti.ioneq`
+### 5.7 CIE ion fractions
 
 The `chianti_tools.cie` module reads the CHIANTI ionization-equilibrium file
 

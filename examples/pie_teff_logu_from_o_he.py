@@ -58,6 +58,7 @@ print(f"EC_DM90      : {dm_ec:.7g}")
 print(f"Teff_DM90 [K]: {dm_teff:.6g}")
 print(f"Teff_stellar : {STELLAR_SPECTRUM_TEFF:.6g}  (stellar-spectrum reference, not the EC result)")
 print("note         : DM90 is an emission-line excitation scale; it can exceed the visible stellar-spectrum Teff if an additional hard ionizing source is present.")
+print("note         : PIE Teff bounds below extend to 600,000 K so this benchmark is not excluded by the search interval.")
 print()
 
 print("One-zone blackbody PIE Teff/logU solve")
@@ -69,7 +70,7 @@ print(f"residuals    : O={res.residuals[0]:.3e}, He={res.residuals[1]:.3e}")
 print(f"O++/(O+ + O++) obs/model   : {res.f_o2_obs:.6f} / {res.f_o2_model:.6f}")
 print(f"He++/(He+ + He++) obs/model: {res.f_he2_obs:.6f} / {res.f_he2_model:.6f}")
 if not res.success:
-    print("note         : no exact one-zone solution was found within the default bounds")
+    print("note         : no exact one-zone solution was found within the configured bounds")
 
 print()
 res2 = pie.solve_teff_logu_twozone_from_o_he(
@@ -81,8 +82,8 @@ res2 = pie.solve_teff_logu_twozone_from_o_he(
     he_plusplus=1.028380e-1,
     sed="blackbody",
     teff_guess=100000.0,
-    teff_bounds=(30000.0, 300000.0),
-    n_teff=9,
+    teff_bounds=(30000.0, 600000.0),
+    n_teff=13,
     logu_high_min=-4.0,
     logu_high_max=-2.0,
     n_high=13,

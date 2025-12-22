@@ -5698,7 +5698,7 @@ def solve_teff_logu_from_o_he(
     sed: str = "blackbody",
     teff_guess: float = 100000.0,
     logu_guess: float = -2.5,
-    teff_bounds: Tuple[float, float] = (30000.0, 300000.0),
+    teff_bounds: Tuple[float, float] = (30000.0, 600000.0),
     logu_bounds: Tuple[float, float] = (-6.0, 0.0),
     n_h: Optional[float] = None,
     atomic_data_root: Optional[str | Path] = None,
@@ -5741,7 +5741,7 @@ def solve_teff_logu_from_o_he(
     teff_guess, logu_guess:
         Initial guess for the nonlinear inverse solver.
     teff_bounds, logu_bounds:
-        Bounds for the bounded least-squares solve.
+        Bounds for the bounded least-squares solve.  The default upper bound is 600,000 K so PB 6-like Dopita--Meatheringham emission-line temperatures are not artificially excluded.
     n_h:
         Hydrogen density used in the definition of ``U``.  Defaults to ``ne``.
     atomic_data_root:
@@ -5970,7 +5970,7 @@ def solve_teff_logu_twozone_from_o_he(
     he_plusplus: float,
     sed: str = "blackbody",
     teff_guess: float = 100000.0,
-    teff_bounds: Tuple[float, float] = (30000.0, 300000.0),
+    teff_bounds: Tuple[float, float] = (30000.0, 600000.0),
     n_teff: int = 13,
     logu_bounds: Tuple[float, float] = (-6.0, 0.0),
     logu_high_min: float = -4.0,

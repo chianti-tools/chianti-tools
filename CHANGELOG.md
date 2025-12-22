@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.46 — 2025-12-21
+
+- Raised the default `teff_bounds` upper limit in the O/He PIE Teff/logU inverse diagnostics from 300,000 K to 600,000 K, so PB 6-like Dopita--Meatheringham emission-line temperatures are not artificially excluded.
+- Updated `examples/pie_teff_logu_from_o_he.py` to use `teff_bounds=(30000.0, 600000.0)` and a denser two-zone Teff sampling for the DM90 comparison.
+- Added regression coverage verifying that the default O/He Teff/logU bounds now include the PB 6 DM90 benchmark temperature.
+
+
 ## v0.3.45 — 2025-12-20
 
 - Clarified the distinction between stellar-spectrum Teff values and Dopita--Meatheringham emission-line EC--Teff values in the PIE Teff/logU example and documentation.

@@ -418,6 +418,8 @@ Functions
 
 .. autofunction:: chianti_tools.icf.list_icf_schemes
 
+.. autofunction:: chianti_tools.icf.calc_dms14_abundance
+
 .. autofunction:: chianti_tools.icf.calc_ec
 
 .. autofunction:: chianti_tools.icf.calc_teff
@@ -450,6 +452,8 @@ Functions
 
 .. autofunction:: chianti_tools.icf.calc_cl_abundance
 
+.. autofunction:: chianti_tools.icf.calc_fe_abundance
+
 .. autofunction:: chianti_tools.icf.calc_c_abundance
 
 .. autofunction:: chianti_tools.icf.calc_c_orl_abundance
@@ -463,6 +467,8 @@ Functions
 .. autofunction:: chianti_tools.icf.calc_element_abundance
 
 .. autofunction:: chianti_tools.icf.calc_total_abundances
+
+.. autofunction:: chianti_tools.icf.calc_icfs
 
 .. autofunction:: chianti_tools.icf.calc_adf_mc
 
