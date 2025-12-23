@@ -4712,6 +4712,51 @@ class TeffLogUSolution:
 
 
 @dataclass
+class TeffLogULineRatioSolution:
+    """One-zone blackbody-PIE inverse solution from [O III]/Hbeta and He II/Hbeta.
+
+    Returned by :func:`solve_teff_logu_from_o3_he2_lines`.  This solves the
+    DM90-like emission-line inverse problem directly from nebular line ratios,
+    using atomic emissivities plus the one-zone PIE O and He ion fractions.
+    It is intentionally separate from the O/He ionic-fraction diagnostics.
+    """
+
+    teff_bb: Optional[float] = None
+    logu: Optional[float] = None
+    u: Optional[float] = None
+    success: bool = False
+    message: str = ""
+    cost: Optional[float] = None
+    residuals: Tuple[float, float] = (math.nan, math.nan)
+    nfev: int = 0
+    te: Optional[float] = None
+    ne: Optional[float] = None
+    n_h: Optional[float] = None
+    sed: str = "blackbody"
+    o_h: Optional[float] = None
+    he_h: Optional[float] = None
+    oiii_hbeta_obs: Optional[float] = None
+    heii4686_hbeta_obs: Optional[float] = None
+    oiii_hbeta_model: Optional[float] = None
+    heii4686_hbeta_model: Optional[float] = None
+    f_o2_model: Optional[float] = None
+    f_he2_model: Optional[float] = None
+    f_o2_required: Optional[float] = None
+    f_he2_required: Optional[float] = None
+    eps_hbeta: Optional[float] = None
+    eps_oiii_5007: Optional[float] = None
+    eps_heii_4686: Optional[float] = None
+    oxygen_fractions: Dict[str, float] = field(default_factory=dict)
+    helium_fractions: Dict[str, float] = field(default_factory=dict)
+    diagnostics: Dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def teff(self) -> Optional[float]:
+        """Alias for :attr:`teff_bb` for compatibility with generic callers."""
+        return self.teff_bb
+
+
+@dataclass
 class TeffLogUTwoZoneDiagnostic:
     """Two-zone blackbody-PIE diagnostic for O/He ionic fractions.
 
@@ -5687,6 +5732,317 @@ def _solve_bounded_two_var(
     return best_x, best_r, best_cost, best_nfev, method, best_cost < 1.0e-4, "; ".join(m for m in messages if m)
 
 
+
+def _resolve_o3_he2_line_ratios(
+    *,
+    hbeta: Optional[float],
+    oiii_5007: Optional[float],
+    heii_4686: Optional[float],
+    oiii_hbeta: Optional[float],
+    heii4686_hbeta: Optional[float],
+) -> Tuple[float, float]:
+    """Normalize either absolute Hbeta-scale fluxes or direct ratios."""
+    if oiii_hbeta is None:
+        if hbeta is None or oiii_5007 is None:
+            raise ValueError("supply either oiii_hbeta or both hbeta and oiii_5007")
+        if float(hbeta) <= 0.0:
+            raise ValueError("hbeta must be positive")
+        oiii_hbeta = float(oiii_5007) / float(hbeta)
+    if heii4686_hbeta is None:
+        if hbeta is None or heii_4686 is None:
+            raise ValueError("supply either heii4686_hbeta or both hbeta and heii_4686")
+        if float(hbeta) <= 0.0:
+            raise ValueError("hbeta must be positive")
+        heii4686_hbeta = float(heii_4686) / float(hbeta)
+    ro = float(oiii_hbeta)
+    rhe = float(heii4686_hbeta)
+    if ro <= 0.0 or rhe <= 0.0 or not math.isfinite(ro) or not math.isfinite(rhe):
+        raise ValueError("observed [O III]/Hbeta and He II/Hbeta ratios must be finite and positive")
+    return ro, rhe
+
+
+def _resolve_o3_he2_emissivities(
+    *,
+    te: float,
+    ne: float,
+    eps_hbeta: Optional[float] = None,
+    eps_oiii_5007: Optional[float] = None,
+    eps_heii_4686: Optional[float] = None,
+    chianti_root: Optional[str | Path] = None,
+    pop_solver: Optional[str] = None,
+    oiii_level_num: int = 5,
+) -> Tuple[float, float, float, Dict[str, Any]]:
+    """Return emissivity coefficients for Hbeta, [O III] 5007, and He II 4686.
+
+    The optional emissivity arguments are useful for tests, sensitivity studies,
+    or callers that have already computed emissivities.  If an emissivity is not
+    supplied, the routine calls the package recombination and CHIANTI CEL
+    helpers using the current configured data roots.
+    """
+    info: Dict[str, Any] = {}
+    if eps_hbeta is None:
+        from . import rc as _rc
+        eps_hbeta = float(_rc.calc_emiss_h_beta(float(te), float(ne)))
+        info["eps_hbeta_source"] = "rc.calc_emiss_h_beta"
+    else:
+        eps_hbeta = float(eps_hbeta)
+        info["eps_hbeta_source"] = "user"
+    if eps_heii_4686 is None:
+        from . import rc as _rc
+        eps_heii_4686 = float(_rc.calc_emiss_he_ii_rl(float(te), float(ne), wavelength=4686.0))
+        info["eps_heii_4686_source"] = "rc.calc_emiss_he_ii_rl"
+    else:
+        eps_heii_4686 = float(eps_heii_4686)
+        info["eps_heii_4686_source"] = "user"
+    if eps_oiii_5007 is None:
+        from . import emissivity as _emissivity
+        eps_oiii_5007 = float(_emissivity.calc_emissivity(
+            "o_iii",
+            temperature=float(te),
+            density=float(ne),
+            wave=5007.0,
+            root=str(chianti_root) if chianti_root is not None else None,
+            pop_solver=pop_solver,
+            level_num=int(oiii_level_num),
+        ))
+        info["eps_oiii_5007_source"] = "emissivity.calc_emissivity('o_iii', wave=5007)"
+    else:
+        eps_oiii_5007 = float(eps_oiii_5007)
+        info["eps_oiii_5007_source"] = "user"
+    if eps_hbeta <= 0.0 or eps_oiii_5007 <= 0.0 or eps_heii_4686 <= 0.0:
+        raise ValueError("line emissivity coefficients must be positive")
+    return eps_hbeta, eps_oiii_5007, eps_heii_4686, info
+
+
+def solve_teff_logu_from_o3_he2_lines(
+    *,
+    te: float,
+    ne: float,
+    hbeta: Optional[float] = None,
+    oiii_5007: Optional[float] = None,
+    heii_4686: Optional[float] = None,
+    oiii_hbeta: Optional[float] = None,
+    heii4686_hbeta: Optional[float] = None,
+    o_h: float = 4.9e-4,
+    he_h: float = 0.10,
+    sed: str = "blackbody",
+    teff_guess: float = 200000.0,
+    logu_guess: float = -2.5,
+    teff_bounds: Tuple[float, float] = (30000.0, 600000.0),
+    logu_bounds: Tuple[float, float] = (-6.0, 0.0),
+    n_h: Optional[float] = None,
+    atomic_data_root: Optional[str | Path] = None,
+    chianti_root: Optional[str | Path] = None,
+    pop_solver: Optional[str] = None,
+    eps_hbeta: Optional[float] = None,
+    eps_oiii_5007: Optional[float] = None,
+    eps_heii_4686: Optional[float] = None,
+    solver: str = "python",
+    charge_exchange: bool = False,
+    h_neutral_fraction: float = 0.0,
+    h_ionized_fraction: float = 1.0,
+    he_neutral_fraction: float = 0.0,
+    missing_rr_mode: str = "nearest_lower",
+    max_nfev: int = 300,
+    n_energy: int = 900,
+    tol: float = 1.0e-3,
+) -> TeffLogULineRatioSolution:
+    """Solve one-zone PIE ``Teff`` and ``logU`` from [O III]/Hbeta and He II/Hbeta.
+
+    This is the direct DM90-like emission-line inverse problem.  It is separate
+    from :func:`solve_teff_logu_from_o_he` and
+    :func:`solve_teff_logu_twozone_from_o_he`, which use O/He ionic abundances
+    and therefore answer a different diagnostic question.
+
+    The modeled ratios are
+
+    ``[O III] 5007 / Hbeta = (O/H) * f(O++) * eps_5007 / eps_Hbeta``
+
+    and
+
+    ``He II 4686 / Hbeta = (He/H) * f(He++) * eps_4686 / eps_Hbeta``.
+
+    The ionic fractions are computed by the same one-zone blackbody PIE
+    machinery as :func:`calc_ion_fractions`; line emissivities come from the
+    package recombination/CEL helpers unless explicitly supplied by the caller.
+    The returned temperature is a blackbody-equivalent PIE temperature, not the
+    empirical DM90 polynomial temperature itself.
+    """
+    if sed != "blackbody":
+        raise NotImplementedError("solve_teff_logu_from_o3_he2_lines currently supports only sed='blackbody'")
+    if te <= 0.0 or ne <= 0.0:
+        raise ValueError("te and ne must be positive")
+    if float(o_h) <= 0.0 or float(he_h) <= 0.0:
+        raise ValueError("o_h and he_h must be positive")
+    if teff_bounds[0] <= 0.0 or teff_bounds[1] <= teff_bounds[0]:
+        raise ValueError("teff_bounds must be positive and increasing")
+    if logu_bounds[1] <= logu_bounds[0]:
+        raise ValueError("logu_bounds must be increasing")
+
+    obs_oiii_hb, obs_heii_hb = _resolve_o3_he2_line_ratios(
+        hbeta=hbeta,
+        oiii_5007=oiii_5007,
+        heii_4686=heii_4686,
+        oiii_hbeta=oiii_hbeta,
+        heii4686_hbeta=heii4686_hbeta,
+    )
+    eps_hb, eps_o3, eps_he2, emiss_info = _resolve_o3_he2_emissivities(
+        te=float(te),
+        ne=float(ne),
+        eps_hbeta=eps_hbeta,
+        eps_oiii_5007=eps_oiii_5007,
+        eps_heii_4686=eps_heii_4686,
+        chianti_root=chianti_root,
+        pop_solver=pop_solver,
+    )
+    f_o2_required = obs_oiii_hb / (float(o_h) * eps_o3 / eps_hb)
+    f_he2_required = obs_heii_hb / (float(he_h) * eps_he2 / eps_hb)
+
+    nh = float(n_h) if n_h is not None else float(ne)
+    if nh <= 0.0:
+        raise ValueError("n_h must be positive")
+
+    rate_data = load_atomic_rate_data(atomic_data_root)
+    model_cache: Dict[Tuple[float, float], Tuple[float, float, float, float, Dict[str, float], Dict[str, float], HHeOPIEBackend]] = {}
+    teff_cache: Dict[float, HHeOPIEBackend] = {}
+    eval_count = 0
+
+    logteff_bounds = (math.log10(float(teff_bounds[0])), math.log10(float(teff_bounds[1])))
+    logu_lo, logu_hi = float(logu_bounds[0]), float(logu_bounds[1])
+
+    def backend_for_logteff(logteff: float) -> HHeOPIEBackend:
+        qlogt = round(float(logteff), 8)
+        be = teff_cache.get(qlogt)
+        if be is not None:
+            return be
+        be = HHeOPIEBackend(
+            teff=10.0 ** float(logteff),
+            te=float(te),
+            ne=float(ne),
+            n_h=nh,
+            rate_data=rate_data,
+            n_energy=int(n_energy),
+            missing_rr_mode=missing_rr_mode,
+            include_charge_exchange=bool(charge_exchange),
+            h_neutral_fraction=float(h_neutral_fraction),
+            h_ionized_fraction=float(h_ionized_fraction),
+            he_neutral=float(he_neutral_fraction),
+            he_plus=0.10,
+            backend=str(solver or "python"),
+            cpp_lib=None,
+        )
+        teff_cache[qlogt] = be
+        return be
+
+    def model_at(logteff: float, logu: float) -> Tuple[float, float, float, float, Dict[str, float], Dict[str, float], HHeOPIEBackend]:
+        nonlocal eval_count
+        key = (round(float(logteff), 8), round(float(logu), 8))
+        cached = model_cache.get(key)
+        if cached is not None:
+            return cached
+        eval_count += 1
+        be = backend_for_logteff(float(logteff))
+        fr = be.fractions_for(float(logu), ("O", "He"))
+        labels_o = fr["O"]
+        labels_he = fr["He"]
+        f_o2 = float(labels_o.get("O III", 0.0))
+        f_he2 = float(labels_he.get("He III", 0.0))
+        r_o = float(o_h) * f_o2 * eps_o3 / eps_hb
+        r_he = float(he_h) * f_he2 * eps_he2 / eps_hb
+        out = (r_o, r_he, f_o2, f_he2, labels_o, labels_he, be)
+        model_cache[key] = out
+        return out
+
+    target = (math.log10(obs_oiii_hb), math.log10(obs_heii_hb))
+
+    def residual_vec(x: Sequence[float]) -> Tuple[float, float]:
+        try:
+            r_o, r_he, *_ = model_at(float(x[0]), float(x[1]))
+            if r_o <= 0.0 or r_he <= 0.0:
+                return (100.0, 100.0)
+            return (math.log10(r_o) - target[0], math.log10(r_he) - target[1])
+        except Exception:
+            return (100.0, 100.0)
+
+    lg = min(max(math.log10(float(teff_guess)), logteff_bounds[0]), logteff_bounds[1])
+    ug = min(max(float(logu_guess), logu_lo), logu_hi)
+    starts = [
+        (lg, ug),
+        (logteff_bounds[0], ug),
+        (logteff_bounds[1], ug),
+        (0.5 * (logteff_bounds[0] + logteff_bounds[1]), ug),
+        (lg, logu_lo),
+        (lg, logu_hi),
+        (logteff_bounds[1], logu_hi),
+        (logteff_bounds[1], logu_lo),
+    ]
+    best_x, best_r, best_cost, solver_nfev, method_name, _, solver_message = _solve_bounded_two_var(
+        residual_vec,
+        starts,
+        ([logteff_bounds[0], logu_lo], [logteff_bounds[1], logu_hi]),
+        max_nfev=max_nfev,
+    )
+    best_logteff = float(best_x[0])
+    best_logu = float(best_x[1])
+    r_o_model, r_he_model, f_o2_model, f_he2_model, labels_o, labels_he, _be = model_at(best_logteff, best_logu)
+    max_abs_resid = max(abs(float(best_r[0])), abs(float(best_r[1])))
+    success = bool(max_abs_resid <= float(tol))
+    teff_best = 10.0 ** best_logteff
+    u_best = 10.0 ** best_logu
+    method = "bounded_two_var_line_ratio_least_squares"
+    if success:
+        message = f"{method}: converged"
+    else:
+        message = f"{method}: no exact one-zone line-ratio solution; best residual {max_abs_resid:.3g} exceeds tol={tol:g}"
+    if solver_message:
+        message = f"{message}; {solver_message}"
+
+    return TeffLogULineRatioSolution(
+        teff_bb=float(teff_best),
+        logu=float(best_logu),
+        u=float(u_best),
+        success=success,
+        message=message,
+        cost=float(best_cost),
+        residuals=(float(best_r[0]), float(best_r[1])),
+        nfev=max(int(eval_count), int(solver_nfev), sum(getattr(be, "eval_count", 0) for be in teff_cache.values())),
+        te=float(te),
+        ne=float(ne),
+        n_h=nh,
+        sed=sed,
+        o_h=float(o_h),
+        he_h=float(he_h),
+        oiii_hbeta_obs=float(obs_oiii_hb),
+        heii4686_hbeta_obs=float(obs_heii_hb),
+        oiii_hbeta_model=float(r_o_model),
+        heii4686_hbeta_model=float(r_he_model),
+        f_o2_model=float(f_o2_model),
+        f_he2_model=float(f_he2_model),
+        f_o2_required=float(f_o2_required),
+        f_he2_required=float(f_he2_required),
+        eps_hbeta=float(eps_hb),
+        eps_oiii_5007=float(eps_o3),
+        eps_heii_4686=float(eps_he2),
+        oxygen_fractions=labels_o,
+        helium_fractions=labels_he,
+        diagnostics={
+            "method": method,
+            "optimizer_method": str(method_name),
+            "optimizer_message": str(solver_message),
+            "max_abs_residual": float(max_abs_resid),
+            "residual_space": "log10(line_ratio)",
+            "solver_argument": str(solver),
+            "n_cached_models": len(model_cache),
+            "n_teff_cached": len(teff_cache),
+            "n_energy": int(n_energy),
+            "teff_bounds": tuple(float(v) for v in teff_bounds),
+            "logu_bounds": tuple(float(v) for v in logu_bounds),
+            "emissivity_info": emiss_info,
+            "dm90_like": True,
+            "ionic_fraction_required_warning": bool(f_o2_required > 1.0 or f_he2_required > 1.0),
+        },
+    )
+
 def solve_teff_logu_from_o_he(
     *,
     te: float,
@@ -6463,10 +6819,12 @@ __all__ = [
     "calc_icfs",
     "calc_ion_fractions",
     "solve_teff_logu_from_o_he",
+    "solve_teff_logu_from_o3_he2_lines",
     "solve_teff_logu_twozone_from_o_he",
     "IcfValue",
     "TwoZoneSolution",
     "TeffLogUSolution",
+    "TeffLogULineRatioSolution",
     "TeffLogUTwoZoneDiagnostic",
     "ValidityInfo",
     "PieIcfPublicResult",

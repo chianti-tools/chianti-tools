@@ -1957,6 +1957,30 @@ f_oiii = pie.calc_ion_fractions(
 
 Ion labels are normalized before parsing.  For example, `"O III"`, `"o iii"`, `"o_iii"`, `"O-III"`, `"OIII"`, and `"o3"` all refer to the same spectroscopic stage, and the same conventions apply to other ion stages such as `"O I"`/`"o1"` through `"O IX"`/`"o9"`.
 
+
+The line-ratio helper `pie.solve_teff_logu_from_o3_he2_lines(...)` is the appropriate PIE inverse solver for Dopita--Meatheringham-like comparisons, because it fits the nebular observables directly: `[O III] 5007/Hbeta` and `He II 4686/Hbeta`.  It combines CHIANTI [O III] CEL emissivities, H I and He II recombination emissivities, assumed `O/H` and `He/H`, and one-zone blackbody PIE ion fractions.  This function is intentionally separate from the O/He ionic-fraction diagnostics below.  The ionic-fraction diagnostics fit `O++/(O+ + O++)` and `He++/(He+ + He++)`; they are useful physical consistency checks, but they are not calibrated to reproduce the DM90 EC--Teff scale.
+
+```python
+res_line = pie.solve_teff_logu_from_o3_he2_lines(
+    te=11300.0,
+    ne=1800.0,
+    hbeta=100.0,
+    oiii_5007=1189.087,
+    heii_4686=137.443,
+    o_h=4.9e-4,
+    he_h=0.10,
+    sed="blackbody",
+    teff_guess=200000.0,
+    logu_guess=-2.5,
+)
+
+print(res_line.teff_bb)
+print(res_line.logu)
+print(res_line.oiii_hbeta_obs, res_line.oiii_hbeta_model)
+print(res_line.heii4686_hbeta_obs, res_line.heii4686_hbeta_model)
+print(res_line.f_o2_required, res_line.f_he2_required)
+```
+
 The inverse helper `pie.solve_teff_logu_from_o_he(...)` solves the one-zone problem in the opposite direction: given adjacent O and He ionic abundances, it returns the blackbody-equivalent `Teff` and `logU` that best reproduce `O++/(O+ + O++)` and `He++/(He+ + He++)`.  It uses the same blackbody PIE atomic-rate machinery as `calc_ion_fractions`, but fits `Teff` and `logU` simultaneously with a bounded two-variable least-squares solver rather than assuming `logU`.  The result should be interpreted as a one-zone blackbody-equivalent temperature; if `result.success` is false, no exact one-zone solution was found within the adopted bounds and the returned values are the best bounded least-squares compromise.
 
 ```python

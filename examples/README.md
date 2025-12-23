@@ -361,7 +361,7 @@ python examples/pie_mcmc_icf_abundance.py --nsample 2000 --ci 68
 
 ### PIE one-zone Teff/logU inversion
 
-`pie_teff_logu_from_o_he.py` demonstrates `pie.solve_teff_logu_from_o_he(...)`, which fits a one-zone blackbody-equivalent `Teff` and `logU` from adjacent O and He ionic abundances, and `pie.solve_teff_logu_twozone_from_o_he(...)`, which reports a two-zone Teff/logU family diagnostic when the one-zone model cannot match the supplied ions.  The example prints observed/model O++ and He++ adjacent-stage fractions, one-zone residuals, the selected two-zone representative method, the softest valid Teff, the regularized minimum-complexity Teff, `logU_low`, `logU_high`, and high-zone weight.
+`pie_teff_logu_from_o_he.py` compares three distinct Teff diagnostics: the Dopita--Meatheringham EC/Teff emission-line benchmark, the new `pie.solve_teff_logu_from_o3_he2_lines(...)` one-zone PIE line-ratio solver for `[O III] 5007/Hbeta` and `He II 4686/Hbeta`, and the O/He ionic-fraction diagnostics `pie.solve_teff_logu_from_o_he(...)` plus `pie.solve_teff_logu_twozone_from_o_he(...)`.  The example states explicitly that the O/He ionic-fraction diagnostics are physical consistency checks and are not calibrated to reproduce the DM90 EC--Teff scale.
 
 ```bash
 python examples/pie_teff_logu_from_o_he.py

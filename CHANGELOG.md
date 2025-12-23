@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.47 — 2025-12-22
+
+- Added `pie.solve_teff_logu_from_o3_he2_lines(...)`, a DM90-like one-zone PIE line-ratio inverse solver for `[O III] 5007/Hbeta` and `He II 4686/Hbeta`.
+- Added the public `TeffLogULineRatioSolution` result dataclass with observed/model line ratios, required/model O++ and He++ fractions, emissivities, residuals, and solver diagnostics.
+- Kept `pie.solve_teff_logu_twozone_from_o_he(...)` as an O/He ionic-fraction diagnostic and updated documentation to state explicitly that it is not calibrated to reproduce the DM90 EC--Teff scale.
+- Updated `examples/pie_teff_logu_from_o_he.py` so it prints the DM90 empirical benchmark, the new PIE line-ratio solver result, and the separate O/He ionic-fraction diagnostics.
+- Added regression tests for the line-ratio solver using emissivity overrides and updated package/Sphinx version metadata to `0.3.47`.
+
+
 ## v0.3.46 — 2025-12-21
 
 - Raised the default `teff_bounds` upper limit in the O/He PIE Teff/logU inverse diagnostics from 300,000 K to 600,000 K, so PB 6-like Dopita--Meatheringham emission-line temperatures are not artificially excluded.

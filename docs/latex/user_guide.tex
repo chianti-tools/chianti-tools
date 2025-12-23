@@ -2288,6 +2288,30 @@ f_oiii = pie.calc_ion_fractions(
 )
 \end{lstlisting}
 
+
+The line-ratio helper 	exttt{pie.solve	extunderscore teff	extunderscore logu	extunderscore from	extunderscore o3	extunderscore he2	extunderscore lines(...)} is the appropriate PIE inverse solver for Dopita--Meatheringham-like comparisons, because it fits the nebular observables directly: 	exttt{[O III] 5007/Hbeta} and 	exttt{He II 4686/Hbeta}.  It combines CHIANTI [O III] CEL emissivities, H I and He II recombination emissivities, assumed 	exttt{O/H} and 	exttt{He/H}, and one-zone blackbody PIE ion fractions.  This function is intentionally separate from the O/He ionic-fraction diagnostics below.  The ionic-fraction diagnostics fit 	exttt{O++/(O+ + O++)} and 	exttt{He++/(He+ + He++)}; they are useful physical consistency checks, but they are not calibrated to reproduce the DM90 EC--Teff scale.
+
+\begin{lstlisting}[language=Python]
+res_line = pie.solve_teff_logu_from_o3_he2_lines(
+    te=11300.0,
+    ne=1800.0,
+    hbeta=100.0,
+    oiii_5007=1189.087,
+    heii_4686=137.443,
+    o_h=4.9e-4,
+    he_h=0.10,
+    sed="blackbody",
+    teff_guess=200000.0,
+    logu_guess=-2.5,
+)
+
+print(res_line.teff_bb)
+print(res_line.logu)
+print(res_line.oiii_hbeta_obs, res_line.oiii_hbeta_model)
+print(res_line.heii4686_hbeta_obs, res_line.heii4686_hbeta_model)
+print(res_line.f_o2_required, res_line.f_he2_required)
+\end{lstlisting}
+
 The inverse helper \texttt{pie.solve_teff_logu_from_o_he(...)} solves the one-zone
 problem in the opposite direction: given adjacent O and He ionic abundances, it
 returns the blackbody-equivalent \texttt{Teff} and \texttt{logU} that best reproduce
