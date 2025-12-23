@@ -4743,6 +4743,12 @@ class TeffLogULineRatioSolution:
     f_he2_model: Optional[float] = None
     f_o2_required: Optional[float] = None
     f_he2_required: Optional[float] = None
+    o_h_min_required: Optional[float] = None
+    he_h_min_required: Optional[float] = None
+    oiii_hbeta_max_if_all_o2: Optional[float] = None
+    heii4686_hbeta_max_if_all_he2: Optional[float] = None
+    line_ratio_feasible_from_abundances: bool = True
+    infeasibility_reasons: Tuple[str, ...] = ()
     eps_hbeta: Optional[float] = None
     eps_oiii_5007: Optional[float] = None
     eps_heii_4686: Optional[float] = None
@@ -5895,8 +5901,27 @@ def solve_teff_logu_from_o3_he2_lines(
         chianti_root=chianti_root,
         pop_solver=pop_solver,
     )
-    f_o2_required = obs_oiii_hb / (float(o_h) * eps_o3 / eps_hb)
-    f_he2_required = obs_heii_hb / (float(he_h) * eps_he2 / eps_hb)
+    # Required ionic fractions if the observed line ratios are to be matched
+    # exactly for the adopted abundances and emissivities.  Values above unity
+    # are an immediate abundance/emissivity feasibility warning: even putting
+    # all of the element into the emitting ion would not produce the observed
+    # line/Hbeta ratio.
+    oiii_hbeta_max_if_all_o2 = float(o_h) * eps_o3 / eps_hb
+    heii4686_hbeta_max_if_all_he2 = float(he_h) * eps_he2 / eps_hb
+    f_o2_required = obs_oiii_hb / oiii_hbeta_max_if_all_o2
+    f_he2_required = obs_heii_hb / heii4686_hbeta_max_if_all_he2
+    o_h_min_required = obs_oiii_hb * eps_hb / eps_o3
+    he_h_min_required = obs_heii_hb * eps_hb / eps_he2
+    infeasibility_reasons: List[str] = []
+    if f_o2_required > 1.0:
+        infeasibility_reasons.append(
+            "[O III]/Hbeta requires f(O++) > 1 for the adopted O/H; increase o_h, change emissivities, or use a different model"
+        )
+    if f_he2_required > 1.0:
+        infeasibility_reasons.append(
+            "He II/Hbeta requires f(He++) > 1 for the adopted He/H; increase he_h, change emissivities, or use a different model"
+        )
+    line_ratio_feasible_from_abundances = not infeasibility_reasons
 
     nh = float(n_h) if n_h is not None else float(ne)
     if nh <= 0.0:
@@ -5992,6 +6017,12 @@ def solve_teff_logu_from_o3_he2_lines(
     method = "bounded_two_var_line_ratio_least_squares"
     if success:
         message = f"{method}: converged"
+    elif infeasibility_reasons:
+        message = (
+            f"{method}: no physical one-zone line-ratio solution for the adopted abundances; "
+            + "; ".join(infeasibility_reasons)
+            + f"; best residual {max_abs_resid:.3g} exceeds tol={tol:g}"
+        )
     else:
         message = f"{method}: no exact one-zone line-ratio solution; best residual {max_abs_resid:.3g} exceeds tol={tol:g}"
     if solver_message:
@@ -6020,6 +6051,12 @@ def solve_teff_logu_from_o3_he2_lines(
         f_he2_model=float(f_he2_model),
         f_o2_required=float(f_o2_required),
         f_he2_required=float(f_he2_required),
+        o_h_min_required=float(o_h_min_required),
+        he_h_min_required=float(he_h_min_required),
+        oiii_hbeta_max_if_all_o2=float(oiii_hbeta_max_if_all_o2),
+        heii4686_hbeta_max_if_all_he2=float(heii4686_hbeta_max_if_all_he2),
+        line_ratio_feasible_from_abundances=bool(line_ratio_feasible_from_abundances),
+        infeasibility_reasons=tuple(infeasibility_reasons),
         eps_hbeta=float(eps_hb),
         eps_oiii_5007=float(eps_o3),
         eps_heii_4686=float(eps_he2),
@@ -6040,6 +6077,12 @@ def solve_teff_logu_from_o3_he2_lines(
             "emissivity_info": emiss_info,
             "dm90_like": True,
             "ionic_fraction_required_warning": bool(f_o2_required > 1.0 or f_he2_required > 1.0),
+            "line_ratio_feasible_from_abundances": bool(line_ratio_feasible_from_abundances),
+            "infeasibility_reasons": tuple(infeasibility_reasons),
+            "o_h_min_required": float(o_h_min_required),
+            "he_h_min_required": float(he_h_min_required),
+            "oiii_hbeta_max_if_all_o2": float(oiii_hbeta_max_if_all_o2),
+            "heii4686_hbeta_max_if_all_he2": float(heii4686_hbeta_max_if_all_he2),
         },
     )
 

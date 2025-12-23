@@ -81,9 +81,44 @@ else:
     print(f"required f(O++) from lines   : {line_res.f_o2_required:.6g}")
     print(f"required f(He++) from lines  : {line_res.f_he2_required:.6g}")
     print(f"model f(O++), f(He++)        : {line_res.f_o2_model:.6g}, {line_res.f_he2_model:.6g}")
+    print(f"abundance feasible?          : {line_res.line_ratio_feasible_from_abundances}")
+    print(f"min O/H for [O III] ratio    : {line_res.o_h_min_required:.6g}")
+    print(f"min He/H for He II ratio     : {line_res.he_h_min_required:.6g}")
+    if line_res.infeasibility_reasons:
+        for reason in line_res.infeasibility_reasons:
+            print(f"warning      : {reason}")
     if not line_res.success:
         print("note         : no exact one-zone line-ratio solution was found for the adopted O/H, He/H, SED, and bounds")
     print("note         : this is the PIE solver intended for DM90-like line-ratio comparisons; it is not the empirical DM90 formula.")
+    print()
+
+    # Sensitivity check only: PB 6 and other Type-I / H-deficient PN systems can
+    # be He-rich.  A larger adopted He/H reduces the required He++ fraction and
+    # can move the one-zone blackbody line-ratio solution toward the DM90 scale.
+    line_res_he_rich = pie.solve_teff_logu_from_o3_he2_lines(
+        te=TE,
+        ne=NE,
+        hbeta=H_BETA,
+        oiii_5007=OIII_5007,
+        heii_4686=HEII_4686,
+        o_h=4.9e-4,
+        he_h=0.24,
+        sed="blackbody",
+        teff_guess=dm_teff,
+        logu_guess=-3.6,
+        teff_bounds=(30000.0, 600000.0),
+        atomic_data_root=ATOMIC,
+    )
+    print("One-zone blackbody PIE line-ratio sensitivity: He-rich case")
+    print("----------------------------------------------------------------")
+    print("adopted He/H : 0.24")
+    print(f"success      : {line_res_he_rich.success}")
+    print(f"Teff_BB [K]  : {line_res_he_rich.teff_bb:.6g}")
+    print(f"logU         : {line_res_he_rich.logu:.6g}")
+    print(f"residuals    : [O III]={line_res_he_rich.residuals[0]:.3e}, He II={line_res_he_rich.residuals[1]:.3e}")
+    print(f"[O III]5007/Hbeta obs/model : {line_res_he_rich.oiii_hbeta_obs:.6g} / {line_res_he_rich.oiii_hbeta_model:.6g}")
+    print(f"He II4686/Hbeta obs/model   : {line_res_he_rich.heii4686_hbeta_obs:.6g} / {line_res_he_rich.heii4686_hbeta_model:.6g}")
+    print("note         : this is an abundance-sensitivity check, not an empirical Teff input.")
     print()
 
 res = pie.solve_teff_logu_from_o_he(

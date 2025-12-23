@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.48 — 2025-12-23
+
+- Added abundance-feasibility diagnostics to `pie.solve_teff_logu_from_o3_he2_lines(...)`, including required ionic fractions, minimum `O/H` and `He/H`, maximum line/Hbeta ratios for all of the element in the emitting ion, and explicit infeasibility reasons when `f_required > 1`.
+- Updated `examples/pie_teff_logu_from_o_he.py` to print the new feasibility diagnostics and an illustrative He-rich line-ratio sensitivity case.
+- Updated Markdown/Sphinx/LaTeX docs and added regression tests for line-ratio feasibility reporting.
+
+
 ## v0.3.47 — 2025-12-22
 
 - Added `pie.solve_teff_logu_from_o3_he2_lines(...)`, a DM90-like one-zone PIE line-ratio inverse solver for `[O III] 5007/Hbeta` and `He II 4686/Hbeta`.
