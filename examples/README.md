@@ -361,8 +361,14 @@ python examples/pie_mcmc_icf_abundance.py --nsample 2000 --ci 68
 
 ### PIE one-zone Teff/logU inversion
 
-`pie_teff_logu_from_o_he.py` compares distinct Teff diagnostics: the Dopita--Meatheringham EC/Teff emission-line benchmark, the `pie.solve_teff_logu_from_o3_he2_lines(...)` one-zone PIE line-ratio solver for `[O III] 5007/Hbeta` and `He II 4686/Hbeta`, a He-rich abundance-sensitivity line-ratio case, and the O/He ionic-fraction diagnostics `pie.solve_teff_logu_from_o_he(...)` plus `pie.solve_teff_logu_twozone_from_o_he(...)`.  The example states explicitly that the O/He ionic-fraction diagnostics are physical consistency checks and are not calibrated to reproduce the DM90 EC--Teff scale.  It also prints line-ratio abundance-feasibility diagnostics, including the minimum He/H implied by the observed He II/Hbeta ratio.
+`pie_teff_logu_from_o_he.py` compares distinct Teff diagnostics: the Dopita--Meatheringham EC/Teff emission-line benchmark, the `pie.solve_teff_logu_from_o3_he2_lines(...)` one-zone PIE line-ratio solver for `[O III] 5007/Hbeta` and `He II 4686/Hbeta`, an explicitly labeled abundance-feasible He-rich diagnostic case, and optional O/He ionic-fraction diagnostics `pie.solve_teff_logu_from_o_he(...)` plus `pie.solve_teff_logu_twozone_from_o_he(...)`.  The example states explicitly that the O/He ionic-fraction diagnostics are physical consistency checks and are not calibrated to reproduce the DM90 EC--Teff scale.  It also prints line-ratio abundance-feasibility diagnostics, including the minimum He/H implied by the observed He II/Hbeta ratio.
 
 ```bash
 python examples/pie_teff_logu_from_o_he.py
+```
+
+`benchmark_pie_line_ratio_dm90_apjs257.py` benchmarks the one-zone blackbody PIE line-ratio solver against the Dopita--Meatheringham EC--Teff scale for objects in Danehkar (2021, ApJS, 257, 58).  It reads external CDS `table4.dat`, `table6.dat`, and `table13.dat`, extracts `[O III] 5007/Hbeta`, `He II 4686/Hbeta`, Te/ne, and object-specific O/H and He/H, then prints DM90 Teff, PIE Teff, feasibility flags, and the minimum He/H required by the observed He II/Hbeta ratio.  The O/He ionic-fraction diagnostics remain available in the package, but this benchmark tests the DM90-like line-ratio problem directly.
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py table4.dat table6.dat table13.dat
 ```

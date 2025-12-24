@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.49 — 2025-12-24
+
+- Renamed the PB 6 He-rich line-ratio example block to `One-zone blackbody PIE line-ratio solve: abundance-feasible He-rich case` and labeled `He/H = 0.24` as a diagnostic sensitivity value only.
+- Updated `examples/pie_teff_logu_from_o_he.py` so the clean default output emphasizes the DM90 benchmark and the PIE line-ratio solver; the O/He ionic-fraction one-zone/two-zone diagnostics remain available with `--include-ionic-diagnostics`.
+- Added `examples/benchmark_pie_line_ratio_dm90_apjs257.py`, which reads external Danehkar (2021) `table4.dat`, `table6.dat`, and `table13.dat` files and benchmarks the one-zone blackbody PIE line-ratio solver against the DM90 EC--Teff scale across objects with both [O III] 5007 and He II 4686.
+- Expanded the documentation to state that high-excitation nebulae with very large He II 4686/Hbeta are strongly controlled by the adopted He/H abundance, and that the solver reports the minimum He/H required before solving for Teff and logU.
+
+
 ## v0.3.48 — 2025-12-23
 
 - Added abundance-feasibility diagnostics to `pie.solve_teff_logu_from_o3_he2_lines(...)`, including required ionic fractions, minimum `O/H` and `He/H`, maximum line/Hbeta ratios for all of the element in the emitting ion, and explicit infeasibility reasons when `f_required > 1`.

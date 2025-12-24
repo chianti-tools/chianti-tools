@@ -1,18 +1,21 @@
-"""Compare DM90, PIE line-ratio, and O/He ionic-fraction Teff diagnostics.
+"""Compare DM90 and PIE line-ratio Teff diagnostics for PB 6.
 
 Run from the source tree with, for example:
 
     python examples/pie_teff_logu_from_o_he.py
 
 The DM90 benchmark uses the nebular emission-line excitation-class scale.  The
-new PIE line-ratio solver fits the same observable ratios, [O III] 5007/Hbeta
-and He II 4686/Hbeta, with atomic emissivities and one-zone blackbody PIE ion
-fractions.  The O/He ionic-fraction solvers are kept as separate diagnostics
-because they fit ionic abundances, not the DM90 line-ratio excitation scale.
+PIE line-ratio solver fits the same observable ratios, [O III] 5007/Hbeta and
+He II 4686/Hbeta, with atomic emissivities and one-zone blackbody PIE ion
+fractions.  The older O/He ionic-fraction solvers are kept in the package as
+separate diagnostics, but are not printed by default because they fit ionic
+abundances, not the DM90 line-ratio excitation scale.  Use
+``--include-ionic-diagnostics`` to print them.
 """
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 import sys
 
@@ -20,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from chianti_tools import pie, diagnostics
+
 ATOMIC = ROOT / "atomic"
 
 # PB 6 emission-line benchmark from the Hbeta=100 dereddened line scale.
@@ -31,47 +35,7 @@ TE = 11300.0
 NE = 1800.0
 
 
-dm_ec = diagnostics.calc_ec(
-    hbeta=H_BETA,
-    oiii_5007=OIII_5007,
-    heii_4686=HEII_4686,
-    method="DM90",
-)
-dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
-
-print("Dopita--Meatheringham emission-line EC/Teff benchmark")
-print("-------------------------------------------------------")
-print(f"EC_DM90      : {dm_ec:.7g}")
-print(f"Teff_DM90 [K]: {dm_teff:.6g}")
-print(f"Teff_stellar : {STELLAR_SPECTRUM_TEFF:.6g}  (stellar-spectrum reference, not the EC result)")
-print("note         : DM90 is an emission-line excitation scale; it can exceed the visible stellar-spectrum Teff if an additional hard ionizing source is present.")
-print()
-
-try:
-    line_res = pie.solve_teff_logu_from_o3_he2_lines(
-        te=TE,
-        ne=NE,
-        hbeta=H_BETA,
-        oiii_5007=OIII_5007,
-        heii_4686=HEII_4686,
-        o_h=4.9e-4,
-        he_h=0.10,
-        sed="blackbody",
-        teff_guess=dm_teff,
-        logu_guess=-2.5,
-        teff_bounds=(30000.0, 600000.0),
-        atomic_data_root=ATOMIC,
-    )
-except Exception as exc:
-    line_res = None
-    print("One-zone blackbody PIE line-ratio Teff/logU solve")
-    print("--------------------------------------------------")
-    print(f"available    : False")
-    print(f"note         : {exc}")
-    print()
-else:
-    print("One-zone blackbody PIE line-ratio Teff/logU solve")
-    print("--------------------------------------------------")
+def _print_line_ratio_result(line_res):
     print(f"success      : {line_res.success}")
     print(f"Teff_BB [K]  : {line_res.teff_bb:.6g}")
     print(f"logU         : {line_res.logu:.6g}")
@@ -89,102 +53,163 @@ else:
             print(f"warning      : {reason}")
     if not line_res.success:
         print("note         : no exact one-zone line-ratio solution was found for the adopted O/H, He/H, SED, and bounds")
-    print("note         : this is the PIE solver intended for DM90-like line-ratio comparisons; it is not the empirical DM90 formula.")
-    print()
 
-    # Sensitivity check only: PB 6 and other Type-I / H-deficient PN systems can
-    # be He-rich.  A larger adopted He/H reduces the required He++ fraction and
-    # can move the one-zone blackbody line-ratio solution toward the DM90 scale.
-    line_res_he_rich = pie.solve_teff_logu_from_o3_he2_lines(
-        te=TE,
-        ne=NE,
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--include-ionic-diagnostics",
+        action="store_true",
+        help="Also print the O/He ionic-fraction one-zone and two-zone diagnostics.",
+    )
+    args = parser.parse_args()
+
+    dm_ec = diagnostics.calc_ec(
         hbeta=H_BETA,
         oiii_5007=OIII_5007,
         heii_4686=HEII_4686,
-        o_h=4.9e-4,
-        he_h=0.24,
-        sed="blackbody",
-        teff_guess=dm_teff,
-        logu_guess=-3.6,
-        teff_bounds=(30000.0, 600000.0),
-        atomic_data_root=ATOMIC,
+        method="DM90",
     )
-    print("One-zone blackbody PIE line-ratio sensitivity: He-rich case")
-    print("----------------------------------------------------------------")
-    print("adopted He/H : 0.24")
-    print(f"success      : {line_res_he_rich.success}")
-    print(f"Teff_BB [K]  : {line_res_he_rich.teff_bb:.6g}")
-    print(f"logU         : {line_res_he_rich.logu:.6g}")
-    print(f"residuals    : [O III]={line_res_he_rich.residuals[0]:.3e}, He II={line_res_he_rich.residuals[1]:.3e}")
-    print(f"[O III]5007/Hbeta obs/model : {line_res_he_rich.oiii_hbeta_obs:.6g} / {line_res_he_rich.oiii_hbeta_model:.6g}")
-    print(f"He II4686/Hbeta obs/model   : {line_res_he_rich.heii4686_hbeta_obs:.6g} / {line_res_he_rich.heii4686_hbeta_model:.6g}")
-    print("note         : this is an abundance-sensitivity check, not an empirical Teff input.")
+    dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
+
+    print("Dopita--Meatheringham emission-line EC/Teff benchmark")
+    print("-------------------------------------------------------")
+    print(f"EC_DM90      : {dm_ec:.7g}")
+    print(f"Teff_DM90 [K]: {dm_teff:.6g}")
+    print(f"Teff_stellar : {STELLAR_SPECTRUM_TEFF:.6g}  (stellar-spectrum reference, not the EC result)")
+    print("note         : DM90 is an emission-line excitation scale; it can exceed the visible stellar-spectrum Teff if an additional hard ionizing source is present.")
     print()
 
-res = pie.solve_teff_logu_from_o_he(
-    te=TE,
-    ne=NE,
-    o_plus=4.92764e-5,
-    o_plusplus=1.45255e-4,
-    he_plus=4.571410e-2,
-    he_plusplus=1.028380e-1,
-    sed="blackbody",
-    teff_guess=100000.0,
-    logu_guess=-2.5,
-    atomic_data_root=ATOMIC,
-)
+    try:
+        line_res = pie.solve_teff_logu_from_o3_he2_lines(
+            te=TE,
+            ne=NE,
+            hbeta=H_BETA,
+            oiii_5007=OIII_5007,
+            heii_4686=HEII_4686,
+            o_h=4.9e-4,
+            he_h=0.10,
+            sed="blackbody",
+            teff_guess=dm_teff,
+            logu_guess=-2.5,
+            teff_bounds=(30000.0, 600000.0),
+            atomic_data_root=ATOMIC,
+        )
+    except Exception as exc:
+        line_res = None
+        print("One-zone blackbody PIE line-ratio Teff/logU solve")
+        print("--------------------------------------------------")
+        print("available    : False")
+        print(f"note         : {exc}")
+        print()
+    else:
+        print("One-zone blackbody PIE line-ratio Teff/logU solve")
+        print("--------------------------------------------------")
+        _print_line_ratio_result(line_res)
+        print("note         : this is the PIE solver intended for DM90-like line-ratio comparisons; it is not the empirical DM90 formula.")
+        print()
 
-print("One-zone blackbody PIE O/He ionic-fraction Teff/logU solve")
-print("------------------------------------------------------------")
-print(f"success      : {res.success}")
-print(f"Teff_BB [K]  : {res.teff_bb:.6g}")
-print(f"logU         : {res.logu:.6g}")
-print(f"residuals    : O={res.residuals[0]:.3e}, He={res.residuals[1]:.3e}")
-print(f"O++/(O+ + O++) obs/model   : {res.f_o2_obs:.6f} / {res.f_o2_model:.6f}")
-print(f"He++/(He+ + He++) obs/model: {res.f_he2_obs:.6f} / {res.f_he2_model:.6f}")
-if not res.success:
-    print("note         : no exact one-zone ionic-fraction solution was found within the configured bounds")
-print("note         : this diagnostic fits ionic fractions, not the DM90 line-ratio excitation scale.")
+        # Diagnostic only: PB 6 and other Type-I / H-deficient PN systems can be
+        # He-rich.  A larger adopted He/H reduces the required He++ fraction and
+        # can move the one-zone blackbody line-ratio solution toward the DM90
+        # scale.  This is not part of the final clean API output; it is an
+        # explicit abundance-sensitivity check in this example.
+        line_res_he_rich = pie.solve_teff_logu_from_o3_he2_lines(
+            te=TE,
+            ne=NE,
+            hbeta=H_BETA,
+            oiii_5007=OIII_5007,
+            heii_4686=HEII_4686,
+            o_h=4.9e-4,
+            he_h=0.24,
+            sed="blackbody",
+            teff_guess=dm_teff,
+            logu_guess=-3.6,
+            teff_bounds=(30000.0, 600000.0),
+            atomic_data_root=ATOMIC,
+        )
+        print("One-zone blackbody PIE line-ratio solve: abundance-feasible He-rich case")
+        print("--------------------------------------------------------------------------")
+        print("adopted He/H : 0.24  (diagnostic sensitivity value only)")
+        _print_line_ratio_result(line_res_he_rich)
+        print("note         : this is an abundance-sensitivity check, not an empirical Teff input.")
+        print()
 
-print()
-res2 = pie.solve_teff_logu_twozone_from_o_he(
-    te=TE,
-    ne=NE,
-    o_plus=4.92764e-5,
-    o_plusplus=1.45255e-4,
-    he_plus=4.571410e-2,
-    he_plusplus=1.028380e-1,
-    sed="blackbody",
-    teff_guess=100000.0,
-    teff_bounds=(30000.0, 600000.0),
-    n_teff=13,
-    logu_high_min=-4.0,
-    logu_high_max=-2.0,
-    n_high=13,
-    representative="softest",
-    atomic_data_root=ATOMIC,
-)
+    if not args.include_ionic_diagnostics:
+        print("O/He ionic-fraction diagnostics")
+        print("-------------------------------")
+        print("not printed by default; run with --include-ionic-diagnostics to show them")
+        print("note         : these diagnostics fit ionic fractions, not the DM90 line-ratio excitation scale.")
+        return
 
-print("Two-zone blackbody PIE O/He ionic-fraction diagnostic")
-print("-------------------------------------------------------")
-print(f"available    : {res2.available}")
-print(f"success      : {res2.success}")
-if res2.available:
-    print(f"selection    : {res2.selection_method}")
-    print(f"Teff_BB rep  : {res2.teff_bb:.6g}")
-    print(f"Teff_BB range: {res2.teff_min:.6g} -- {res2.teff_max:.6g}")
-    print(f"Teff_BB soft : {res2.teff_bb_softest:.6g}")
-    print(f"Teff_BB reg  : {res2.teff_bb_regularized:.6g}")
-    print(f"logU_low     : {res2.logu_low:.6g}")
-    print(f"logU_high    : {res2.logu_high:.6g}")
-    print(f"logU_eff     : {res2.logu_eff_linear_u:.6g}  (linear-U weighted summary)")
-    print(f"weight_high  : {res2.weight_high:.6g}")
-    print(f"n_Teff_valid : {res2.n_teff_valid} / {res2.n_teff}")
-    print(f"n_valid      : {res2.n_valid_total}")
-    print(f"residuals    : O={res2.residuals[0]:.3e}, He={res2.residuals[1]:.3e}")
-    print(f"O++/(O+ + O++) obs/model   : {res2.f_o2_obs:.6f} / {res2.f_o2_model:.6f}")
-    print(f"He++/(He+ + He++) obs/model: {res2.f_he2_obs:.6f} / {res2.f_he2_model:.6f}")
-    print("note         : Teff is selected without empirical Teff input; two-zone result remains model/selection dependent")
-    print("note         : this O/He ionic-fraction diagnostic is not calibrated to reproduce the DM90 EC--Teff scale.")
-else:
-    print(f"note         : {res2.message}")
+    res = pie.solve_teff_logu_from_o_he(
+        te=TE,
+        ne=NE,
+        o_plus=4.92764e-5,
+        o_plusplus=1.45255e-4,
+        he_plus=4.571410e-2,
+        he_plusplus=1.028380e-1,
+        sed="blackbody",
+        teff_guess=100000.0,
+        logu_guess=-2.5,
+        atomic_data_root=ATOMIC,
+    )
+
+    print("One-zone blackbody PIE O/He ionic-fraction Teff/logU solve")
+    print("------------------------------------------------------------")
+    print(f"success      : {res.success}")
+    print(f"Teff_BB [K]  : {res.teff_bb:.6g}")
+    print(f"logU         : {res.logu:.6g}")
+    print(f"residuals    : O={res.residuals[0]:.3e}, He={res.residuals[1]:.3e}")
+    print(f"O++/(O+ + O++) obs/model   : {res.f_o2_obs:.6f} / {res.f_o2_model:.6f}")
+    print(f"He++/(He+ + He++) obs/model: {res.f_he2_obs:.6f} / {res.f_he2_model:.6f}")
+    if not res.success:
+        print("note         : no exact one-zone ionic-fraction solution was found within the configured bounds")
+    print("note         : this diagnostic fits ionic fractions, not the DM90 line-ratio excitation scale.")
+
+    print()
+    res2 = pie.solve_teff_logu_twozone_from_o_he(
+        te=TE,
+        ne=NE,
+        o_plus=4.92764e-5,
+        o_plusplus=1.45255e-4,
+        he_plus=4.571410e-2,
+        he_plusplus=1.028380e-1,
+        sed="blackbody",
+        teff_guess=100000.0,
+        teff_bounds=(30000.0, 600000.0),
+        n_teff=13,
+        logu_high_min=-4.0,
+        logu_high_max=-2.0,
+        n_high=13,
+        representative="softest",
+        atomic_data_root=ATOMIC,
+    )
+
+    print("Two-zone blackbody PIE O/He ionic-fraction diagnostic")
+    print("-------------------------------------------------------")
+    print(f"available    : {res2.available}")
+    print(f"success      : {res2.success}")
+    if res2.available:
+        print(f"selection    : {res2.selection_method}")
+        print(f"Teff_BB rep  : {res2.teff_bb:.6g}")
+        print(f"Teff_BB range: {res2.teff_min:.6g} -- {res2.teff_max:.6g}")
+        print(f"Teff_BB soft : {res2.teff_bb_softest:.6g}")
+        print(f"Teff_BB reg  : {res2.teff_bb_regularized:.6g}")
+        print(f"logU_low     : {res2.logu_low:.6g}")
+        print(f"logU_high    : {res2.logu_high:.6g}")
+        print(f"logU_eff     : {res2.logu_eff_linear_u:.6g}  (linear-U weighted summary)")
+        print(f"weight_high  : {res2.weight_high:.6g}")
+        print(f"n_Teff_valid : {res2.n_teff_valid} / {res2.n_teff}")
+        print(f"n_valid      : {res2.n_valid_total}")
+        print(f"residuals    : O={res2.residuals[0]:.3e}, He={res2.residuals[1]:.3e}")
+        print(f"O++/(O+ + O++) obs/model   : {res2.f_o2_obs:.6f} / {res2.f_o2_model:.6f}")
+        print(f"He++/(He+ + He++) obs/model: {res2.f_he2_obs:.6f} / {res2.f_he2_model:.6f}")
+        print("note         : Teff is selected without empirical Teff input; two-zone result remains model/selection dependent")
+        print("note         : this O/He ionic-fraction diagnostic is not calibrated to reproduce the DM90 EC--Teff scale.")
+    else:
+        print(f"note         : {res2.message}")
+
+
+if __name__ == "__main__":
+    main()

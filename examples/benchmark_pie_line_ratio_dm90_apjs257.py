@@ -1,0 +1,191 @@
+"""Benchmark the PIE line-ratio Teff solver against DM90 for ApJS 257, 58.
+
+The script reads Danehkar (2021, ApJS, 257, 58) CDS tables and compares the
+empirical Dopita--Meatheringham EC--Teff scale with the one-zone blackbody PIE
+line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.
+
+Example:
+
+    python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+        /path/to/table4.dat /path/to/table6.dat /path/to/table13.dat
+
+The CDS data files are not distributed with chianti-tools; download them from
+J/ApJS/257/58.  The benchmark uses table13 He/H and CEL O/H by default, so very
+large He II/Hbeta cases are tested with their object-specific helium abundance
+instead of an arbitrary He-rich value.
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+from pathlib import Path
+import sys
+from typing import Dict, Iterable, Tuple
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from chianti_tools import diagnostics, pie
+
+
+def _parts(line: str) -> list[str]:
+    return [p.strip() for p in line.rstrip("\n").split("|")]
+
+
+def _read_lines_table4(path: Path) -> Dict[str, Dict[str, float]]:
+    out: Dict[str, Dict[str, float]] = {}
+    for row in path.read_text().splitlines():
+        p = _parts(row)
+        if len(p) < 9:
+            continue
+        name = p[1]
+        try:
+            lab = float(p[3])
+            inten = float(p[8])
+        except Exception:
+            continue
+        d = out.setdefault(name, {})
+        if p[4] == "[O III]" and abs(lab - 5006.84) <= 1.5:
+            d["oiii_5007"] = inten
+        elif p[4] == "He II" and abs(lab - 4685.68) <= 2.0:
+            d["heii_4686"] = inten
+    return out
+
+
+def _read_conditions_table6(path: Path) -> Dict[str, Dict[str, float]]:
+    out: Dict[str, Dict[str, float]] = {}
+    for row in path.read_text().splitlines():
+        p = _parts(row)
+        if len(p) < 6:
+            continue
+        name, typ, ion = p[1], p[2], p[3]
+        try:
+            val = float(p[5])
+        except Exception:
+            continue
+        d = out.setdefault(name, {})
+        if typ == "Te" and ion == "[O III]":
+            d["te"] = val
+        elif typ == "Te" and ion == "[N II]" and "te" not in d:
+            d["te"] = val
+        elif typ == "Ne" and ion == "[S II]":
+            d["ne"] = val
+        elif typ == "Ne" and ion == "[Ar IV]" and "ne" not in d:
+            d["ne"] = val
+    return out
+
+
+def _read_abundances_table13(path: Path) -> Dict[str, Dict[str, float]]:
+    out: Dict[str, Dict[str, float]] = {}
+    for row in path.read_text().splitlines():
+        p = _parts(row)
+        if len(p) < 6:
+            continue
+        name, ion, typ, icf = p[1], p[2], p[3], p[4]
+        try:
+            abund = float(p[5])
+        except Exception:
+            continue
+        d = out.setdefault(name, {})
+        if ion == "He/H" and typ == "ORL":
+            d["he_h"] = abund
+        elif ion == "O/H" and typ == "CEL" and icf == "KB94":
+            d["o_h"] = abund
+        elif ion == "O/H" and typ == "CEL" and "o_h" not in d:
+            d["o_h"] = abund
+    return out
+
+
+def _iter_objects(lines: Dict[str, Dict[str, float]]) -> Iterable[str]:
+    for name in sorted(lines):
+        d = lines[name]
+        if "oiii_5007" in d and "heii_4686" in d:
+            yield name
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("table4", type=Path, help="Danehkar (2021) table4.dat line intensities")
+    parser.add_argument("table6", type=Path, help="Danehkar (2021) table6.dat Te/ne diagnostics")
+    parser.add_argument("table13", type=Path, help="Danehkar (2021) table13.dat abundances")
+    parser.add_argument("--name", action="append", help="Restrict to one object name; may be given multiple times")
+    parser.add_argument("--limit", type=int, default=None, help="Maximum number of objects to solve")
+    parser.add_argument("--atomic-data-root", type=Path, default=ROOT / "atomic", help="PIE atomic-data root")
+    parser.add_argument("--o-h-default", type=float, default=4.9e-4, help="Fallback O/H if table13 has no CEL O/H")
+    parser.add_argument("--he-h-default", type=float, default=0.10, help="Fallback He/H if table13 has no ORL He/H")
+    parser.add_argument("--te-default", type=float, default=12000.0, help="Fallback Te if table6 has no Te")
+    parser.add_argument("--ne-default", type=float, default=1000.0, help="Fallback ne if table6 has no ne")
+    parser.add_argument("--n-energy", type=int, default=450, help="Photon-energy samples for each solver evaluation")
+    parser.add_argument("--max-nfev", type=int, default=180, help="Maximum nonlinear solver evaluations")
+    args = parser.parse_args()
+
+    lines = _read_lines_table4(args.table4)
+    cond = _read_conditions_table6(args.table6)
+    abund = _read_abundances_table13(args.table13)
+    wanted = set(args.name or [])
+
+    print("ApJS 257, 58 PIE line-ratio vs DM90 benchmark")
+    print("------------------------------------------------")
+    print("columns: object, DM90_Teff, PIE_Teff, PIE/DM90, success, feasible, He/H, min_He/H, O/H, logU")
+
+    rows = []
+    for name in _iter_objects(lines):
+        if wanted and name not in wanted:
+            continue
+        d = lines[name]
+        c = cond.get(name, {})
+        a = abund.get(name, {})
+        te = c.get("te", args.te_default)
+        ne = c.get("ne", args.ne_default)
+        o_h = a.get("o_h", args.o_h_default)
+        he_h = a.get("he_h", args.he_h_default)
+        dm_ec = diagnostics.calc_ec(
+            hbeta=100.0,
+            oiii_5007=d["oiii_5007"],
+            heii_4686=d["heii_4686"],
+            method="DM90",
+        )
+        dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
+        res = pie.solve_teff_logu_from_o3_he2_lines(
+            te=te,
+            ne=ne,
+            hbeta=100.0,
+            oiii_5007=d["oiii_5007"],
+            heii_4686=d["heii_4686"],
+            o_h=o_h,
+            he_h=he_h,
+            sed="blackbody",
+            teff_guess=min(max(float(dm_teff), 30000.0), 600000.0),
+            logu_guess=-3.0,
+            teff_bounds=(30000.0, 600000.0),
+            atomic_data_root=args.atomic_data_root,
+            n_energy=args.n_energy,
+            max_nfev=args.max_nfev,
+        )
+        ratio = res.teff_bb / dm_teff if dm_teff > 0 else math.nan
+        rows.append((name, dm_teff, res.teff_bb, ratio, res.success, res.line_ratio_feasible_from_abundances, he_h, res.he_h_min_required, o_h, res.logu))
+        print(
+            f"{name:13s} {dm_teff:10.0f} {res.teff_bb:10.0f} {ratio:8.3f} "
+            f"{str(res.success):>5s} {str(res.line_ratio_feasible_from_abundances):>5s} "
+            f"{he_h:8.4g} {res.he_h_min_required:9.4g} {o_h:8.4g} {res.logu:7.3f}"
+        )
+        if args.limit is not None and len(rows) >= args.limit:
+            break
+
+    if rows:
+        valid = [r for r in rows if r[4]]
+        feasible = [r for r in rows if r[5]]
+        print()
+        print(f"objects solved       : {len(rows)}")
+        print(f"abundance feasible   : {len(feasible)}")
+        print(f"successful PIE fits  : {len(valid)}")
+        if valid:
+            ratios = [r[3] for r in valid]
+            print(f"median PIE/DM90 among successful fits: {sorted(ratios)[len(ratios)//2]:.3f}")
+    else:
+        print("no objects with both [O III] 5007 and He II 4686 were found")
+
+
+if __name__ == "__main__":
+    main()
