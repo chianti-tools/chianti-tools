@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.50 — 2025-12-25
+
+- Updated the ApJS 257, 58 PIE line-ratio benchmark example comments to use local `table4.dat table6.dat table13.dat` filenames rather than `/path/to/...` placeholders.
+- Added explicit CDS/VizieR machine-readable table links to `benchmark_pie_line_ratio_dm90_apjs257.py`.
+- Documented that the PB 6 benchmark uses object-specific `He/H` from `table13.dat`, so its result is not expected to match the separate `He/H=0.24` diagnostic sensitivity example exactly.
+
+
 ## v0.3.49 — 2025-12-24
 
 - Renamed the PB 6 He-rich line-ratio example block to `One-zone blackbody PIE line-ratio solve: abundance-feasible He-rich case` and labeled `He/H = 0.24` as a diagnostic sensitivity value only.

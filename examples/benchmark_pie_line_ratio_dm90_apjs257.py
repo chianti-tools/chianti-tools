@@ -7,12 +7,20 @@ line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.
 Example:
 
     python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-        /path/to/table4.dat /path/to/table6.dat /path/to/table13.dat
+        table4.dat table6.dat table13.dat
 
-The CDS data files are not distributed with chianti-tools; download them from
-J/ApJS/257/58.  The benchmark uses table13 He/H and CEL O/H by default, so very
-large He II/Hbeta cases are tested with their object-specific helium abundance
-instead of an arbitrary He-rich value.
+The CDS/VizieR machine-readable tables associated with Danehkar (2021,
+ApJS, 257, 58) can be downloaded from:
+
+* https://doi.org/10.26093/cds/vizier.22570058
+* https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58
+
+The benchmark uses table13 He/H and CEL O/H by default, so very large
+He II/Hbeta cases are tested with their object-specific helium abundance
+instead of an arbitrary He-rich diagnostic value.  Therefore, the PB 6
+benchmark value can differ from the He-rich sensitivity example printed by
+pie_teff_logu_from_o_he.py, which deliberately uses He/H=0.24 only as a
+feasibility diagnostic.
 """
 
 from __future__ import annotations
