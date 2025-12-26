@@ -21,6 +21,14 @@ instead of an arbitrary He-rich diagnostic value.  Therefore, the PB 6
 benchmark value can differ from the He-rich sensitivity example printed by
 pie_teff_logu_from_o_he.py, which deliberately uses He/H=0.24 only as a
 feasibility diagnostic.
+
+To reproduce the same abundance assumptions as the PB 6 He-rich diagnostic
+example, use fixed abundances explicitly, e.g.
+
+    python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+        table4.dat table6.dat table13.dat --name "PB 6" \
+        --he-h-mode fixed --he-h-fixed 0.24 \
+        --o-h-mode fixed --o-h-fixed 4.9e-4
 """
 
 from __future__ import annotations
@@ -122,6 +130,20 @@ def main() -> None:
     parser.add_argument("--atomic-data-root", type=Path, default=ROOT / "atomic", help="PIE atomic-data root")
     parser.add_argument("--o-h-default", type=float, default=4.9e-4, help="Fallback O/H if table13 has no CEL O/H")
     parser.add_argument("--he-h-default", type=float, default=0.10, help="Fallback He/H if table13 has no ORL He/H")
+    parser.add_argument(
+        "--o-h-mode",
+        choices=("table13", "fixed"),
+        default="table13",
+        help="How to choose O/H: table13 object-specific CEL value, or a fixed value for sensitivity tests",
+    )
+    parser.add_argument("--o-h-fixed", type=float, default=4.9e-4, help="Fixed O/H used when --o-h-mode=fixed")
+    parser.add_argument(
+        "--he-h-mode",
+        choices=("table13", "fixed"),
+        default="table13",
+        help="How to choose He/H: table13 object-specific ORL value, or a fixed value for sensitivity tests",
+    )
+    parser.add_argument("--he-h-fixed", type=float, default=0.24, help="Fixed He/H used when --he-h-mode=fixed")
     parser.add_argument("--te-default", type=float, default=12000.0, help="Fallback Te if table6 has no Te")
     parser.add_argument("--ne-default", type=float, default=1000.0, help="Fallback ne if table6 has no ne")
     parser.add_argument("--n-energy", type=int, default=450, help="Photon-energy samples for each solver evaluation")
@@ -136,6 +158,9 @@ def main() -> None:
     print("ApJS 257, 58 PIE line-ratio vs DM90 benchmark")
     print("------------------------------------------------")
     print("columns: object, DM90_Teff, PIE_Teff, PIE/DM90, success, feasible, He/H, min_He/H, O/H, logU")
+    print(f"abundance mode: O/H={args.o_h_mode}, He/H={args.he_h_mode}")
+    if args.o_h_mode == "fixed" or args.he_h_mode == "fixed":
+        print("note: fixed abundances are sensitivity/diagnostic assumptions, not table13 object-specific abundances")
 
     rows = []
     for name in _iter_objects(lines):
@@ -146,8 +171,14 @@ def main() -> None:
         a = abund.get(name, {})
         te = c.get("te", args.te_default)
         ne = c.get("ne", args.ne_default)
-        o_h = a.get("o_h", args.o_h_default)
-        he_h = a.get("he_h", args.he_h_default)
+        if args.o_h_mode == "fixed":
+            o_h = args.o_h_fixed
+        else:
+            o_h = a.get("o_h", args.o_h_default)
+        if args.he_h_mode == "fixed":
+            he_h = args.he_h_fixed
+        else:
+            he_h = a.get("he_h", args.he_h_default)
         dm_ec = diagnostics.calc_ec(
             hbeta=100.0,
             oiii_5007=d["oiii_5007"],

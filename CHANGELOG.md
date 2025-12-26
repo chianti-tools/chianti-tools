@@ -1,5 +1,14 @@
 # CHANGELOG
 
+# v0.3.51 — 2025-12-25
+
+- Added explicit abundance-mode controls to `examples/benchmark_pie_line_ratio_dm90_apjs257.py`:
+  `--o-h-mode table13|fixed`, `--o-h-fixed`, `--he-h-mode table13|fixed`, and `--he-h-fixed`.
+- The benchmark now prints the active abundance mode and labels fixed-abundance runs as diagnostic sensitivity tests.
+- Added a commented PB 6 command showing how to reproduce the same abundance assumptions as the He-rich diagnostic example in `pie_teff_logu_from_o_he.py`.
+- Kept the default benchmark behavior unchanged: object-specific `table13.dat` CEL O/H and ORL He/H remain the physically preferred default.
+
+
 ## v0.3.50 — 2025-12-25
 
 - Updated the ApJS 257, 58 PIE line-ratio benchmark example comments to use local `table4.dat table6.dat table13.dat` filenames rather than `/path/to/...` placeholders.
