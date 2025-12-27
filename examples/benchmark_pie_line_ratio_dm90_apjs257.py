@@ -15,16 +15,12 @@ ApJS, 257, 58) can be downloaded from:
 * https://doi.org/10.26093/cds/vizier.22570058
 * https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58
 
-The benchmark now uses auto line-ratio abundances by default for the
-DM90-like comparison.  In auto mode the solver estimates missing O/H and/or
-He/H from the observed line ratios and target emitting-ion fractions before
-solving Teff/logU, so high-excitation objects do not require a manually chosen
-He/H value.  Object-specific table13 abundances remain available for a
-separate physical abundance-sensitivity check:
-
-    python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-        table4.dat table6.dat table13.dat --name "PB 6" \
-        --he-h-mode table13 --o-h-mode table13
+The benchmark uses physically derived ionic abundances by default.  It reads
+He+, He++, O+, and O++ from table13, then adopts
+``He/H = He+ + He++`` and the classical oxygen ICF
+``O/H = (O+ + O++) * (He/He+)**(2/3)`` before solving Teff/logU.
+The older target-fraction auto-abundance mode remains available only as a
+diagnostic sensitivity test.
 """
 
 from __future__ import annotations
@@ -100,8 +96,16 @@ def _read_abundances_table13(path: Path) -> Dict[str, Dict[str, float]]:
         except Exception:
             continue
         d = out.setdefault(name, {})
-        if ion == "He/H" and typ == "ORL":
+        if ion == "He^+/H" and typ == "ORL":
+            d["he_plus"] = abund
+        elif ion == "He^2+/H" and typ == "ORL":
+            d["he_plusplus"] = abund
+        elif ion == "He/H" and typ == "ORL":
             d["he_h"] = abund
+        elif ion == "O^+/H" and typ == "CEL":
+            d["o_plus"] = abund
+        elif ion == "O^2+/H" and typ == "CEL":
+            d["o_plusplus"] = abund
         elif ion == "O/H" and typ == "CEL" and icf == "KB94":
             d["o_h"] = abund
         elif ion == "O/H" and typ == "CEL" and "o_h" not in d:
@@ -128,16 +132,16 @@ def main() -> None:
     parser.add_argument("--he-h-default", type=float, default=0.10, help="Fallback He/H if table13 has no ORL He/H")
     parser.add_argument(
         "--o-h-mode",
-        choices=("auto", "table13", "fixed"),
-        default="auto",
-        help="How to choose O/H: auto from the line ratio, table13 object-specific CEL value, or a fixed value for sensitivity tests",
+        choices=("ionic_icf", "auto", "table13", "fixed"),
+        default="ionic_icf",
+        help="How to choose O/H: ionic_icf from table13 O+/O++ and He classical ICF, diagnostic auto from the line ratio, table13 total CEL value, or fixed",
     )
     parser.add_argument("--o-h-fixed", type=float, default=4.9e-4, help="Fixed O/H used when --o-h-mode=fixed")
     parser.add_argument(
         "--he-h-mode",
-        choices=("auto", "table13", "fixed"),
-        default="auto",
-        help="How to choose He/H: auto from the line ratio, table13 object-specific ORL value, or a fixed value for sensitivity tests",
+        choices=("ionic_sum", "auto", "table13", "fixed"),
+        default="ionic_sum",
+        help="How to choose He/H: ionic_sum from table13 He+ + He++, diagnostic auto from the line ratio, table13 total ORL value, or fixed",
     )
     parser.add_argument("--he-h-fixed", type=float, default=0.24, help="Fixed He/H used when --he-h-mode=fixed")
     parser.add_argument("--auto-f-o2-target", type=float, default=0.60, help="Target f(O++) used to infer O/H when --o-h-mode=auto")
@@ -157,10 +161,12 @@ def main() -> None:
     print("------------------------------------------------")
     print("columns: object, DM90_Teff, PIE_Teff, PIE/DM90, success, feasible, He/H, min_He/H, O/H, logU")
     print(f"abundance mode: O/H={args.o_h_mode}, He/H={args.he_h_mode}")
+    if args.o_h_mode == "ionic_icf" or args.he_h_mode == "ionic_sum":
+        print("note: default abundance mode uses table13 ionic abundances: He/H=He+ + He++, O/H=(O+ + O++)*(He/He+)^(2/3)")
     if args.o_h_mode == "auto" or args.he_h_mode == "auto":
         print(
-            f"note: auto abundances use target f(O++)={args.auto_f_o2_target:g}, "
-            f"f(He++)={args.auto_f_he2_target:g}; inferred abundances are reported below"
+            f"note: diagnostic auto abundances use target f(O++)={args.auto_f_o2_target:g}, "
+            f"f(He++)={args.auto_f_he2_target:g}; inferred abundances are diagnostic, not physical abundances"
         )
     if args.o_h_mode == "fixed" or args.he_h_mode == "fixed":
         print("note: fixed abundances are sensitivity/diagnostic assumptions, not table13 object-specific abundances")
@@ -174,18 +180,32 @@ def main() -> None:
         a = abund.get(name, {})
         te = c.get("te", args.te_default)
         ne = c.get("ne", args.ne_default)
-        if args.o_h_mode == "auto":
-            o_h = None
-        elif args.o_h_mode == "fixed":
-            o_h = args.o_h_fixed
-        else:
-            o_h = a.get("o_h", args.o_h_default)
-        if args.he_h_mode == "auto":
+        o_plus = a.get("o_plus")
+        o_plusplus = a.get("o_plusplus")
+        he_plus = a.get("he_plus")
+        he_plusplus = a.get("he_plusplus")
+        if args.he_h_mode == "ionic_sum":
+            if he_plus is not None and he_plusplus is not None:
+                he_h = he_plus + he_plusplus
+            else:
+                he_h = a.get("he_h", args.he_h_default)
+        elif args.he_h_mode == "auto":
             he_h = None
         elif args.he_h_mode == "fixed":
             he_h = args.he_h_fixed
         else:
             he_h = a.get("he_h", args.he_h_default)
+        if args.o_h_mode == "ionic_icf":
+            if o_plus is not None and o_plusplus is not None and he_plus is not None and he_h is not None and he_plus > 0.0:
+                o_h = (o_plus + o_plusplus) * (he_h / he_plus) ** (2.0 / 3.0)
+            else:
+                o_h = a.get("o_h", args.o_h_default)
+        elif args.o_h_mode == "auto":
+            o_h = None
+        elif args.o_h_mode == "fixed":
+            o_h = args.o_h_fixed
+        else:
+            o_h = a.get("o_h", args.o_h_default)
         dm_ec = diagnostics.calc_ec(
             hbeta=100.0,
             oiii_5007=d["oiii_5007"],
@@ -201,6 +221,10 @@ def main() -> None:
             heii_4686=d["heii_4686"],
             o_h=o_h,
             he_h=he_h,
+            o_plus=o_plus,
+            o_plusplus=o_plusplus,
+            he_plus=he_plus,
+            he_plusplus=he_plusplus,
             abundance_mode="auto" if (args.o_h_mode == "auto" or args.he_h_mode == "auto") else "fixed",
             auto_f_o2_target=args.auto_f_o2_target,
             auto_f_he2_target=args.auto_f_he2_target,

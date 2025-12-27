@@ -7,10 +7,11 @@ Run from the source tree with, for example:
 The DM90 benchmark uses the nebular emission-line excitation-class scale.  The
 PIE line-ratio solver fits the same observable ratios, [O III] 5007/Hbeta and
 He II 4686/Hbeta, with atomic emissivities and one-zone blackbody PIE ion
-fractions.  The older O/He ionic-fraction solvers are kept in the package as
-separate diagnostics, but are not printed by default because they fit ionic
-abundances, not the DM90 line-ratio excitation scale.  Use
-``--include-ionic-diagnostics`` to print them.
+fractions.  The clean PB 6 example derives He/H from He+ + He++ and O/H from
+the classical oxygen ICF, O/H=(O+ + O++)*(He/He+)**(2/3).  The older O/He
+ionic-fraction solvers are kept in the package as separate diagnostics, but
+are not printed by default because they fit ionic abundances, not the DM90
+line-ratio excitation scale.  Use ``--include-ionic-diagnostics`` to print them.
 """
 
 from __future__ import annotations
@@ -33,6 +34,12 @@ HEII_4686 = 137.443
 STELLAR_SPECTRUM_TEFF = 103000.0
 TE = 11300.0
 NE = 1800.0
+O_PLUS = 4.92764e-5
+O_PLUSPLUS = 1.45255e-4
+HE_PLUS = 4.571410e-2
+HE_PLUSPLUS = 1.028380e-1
+HE_H_ICF = HE_PLUS + HE_PLUSPLUS
+O_H_ICF = (O_PLUS + O_PLUSPLUS) * (HE_H_ICF / HE_PLUS) ** (2.0 / 3.0)
 
 
 def _print_line_ratio_result(line_res):
@@ -92,11 +99,13 @@ def main() -> None:
             hbeta=H_BETA,
             oiii_5007=OIII_5007,
             heii_4686=HEII_4686,
-            o_h=None,
-            he_h=None,
-            abundance_mode="auto",
-            auto_f_o2_target=0.60,
-            auto_f_he2_target=0.50,
+            o_h=O_H_ICF,
+            he_h=HE_H_ICF,
+            o_plus=O_PLUS,
+            o_plusplus=O_PLUSPLUS,
+            he_plus=HE_PLUS,
+            he_plusplus=HE_PLUSPLUS,
+            abundance_mode="fixed",
             sed="blackbody",
             teff_guess=dm_teff,
             logu_guess=-2.5,
@@ -105,19 +114,19 @@ def main() -> None:
         )
     except Exception as exc:
         line_res = None
-        print("One-zone blackbody PIE line-ratio Teff/logU solve: auto-abundance mode")
+        print("One-zone blackbody PIE line-ratio Teff/logU solve: ionic-ICF abundance mode")
         print("----------------------------------------------------------------")
         print("available    : False")
         print(f"note         : {exc}")
         print()
     else:
-        print("One-zone blackbody PIE line-ratio Teff/logU solve: auto-abundance mode")
+        print("One-zone blackbody PIE line-ratio Teff/logU solve: ionic-ICF abundance mode")
         print("----------------------------------------------------------------")
         _print_line_ratio_result(line_res)
-        print(f"auto O/H     : {line_res.o_h:.6g}  (target f(O++)={line_res.auto_f_o2_target:.3g})")
-        print(f"auto He/H    : {line_res.he_h:.6g}  (target f(He++)={line_res.auto_f_he2_target:.3g})")
+        print(f"adopted O/H  : {line_res.o_h:.6g}  (classical ICF from O+, O++, He+, He++)")
+        print(f"adopted He/H : {line_res.he_h:.6g}  (He+ + He++)")
         print("note         : this is the PIE solver intended for DM90-like line-ratio comparisons; it is not the empirical DM90 formula.")
-        print("note         : no user-supplied He/H is required in auto-abundance mode; the inferred abundance assumptions are reported.")
+        print("note         : the abundances are derived from PB 6 ionic abundances, not target-fraction auto normalization.")
         print()
 
         if args.include_he_rich_sensitivity:
@@ -157,10 +166,10 @@ def main() -> None:
     res = pie.solve_teff_logu_from_o_he(
         te=TE,
         ne=NE,
-        o_plus=4.92764e-5,
-        o_plusplus=1.45255e-4,
-        he_plus=4.571410e-2,
-        he_plusplus=1.028380e-1,
+        o_plus=O_PLUS,
+        o_plusplus=O_PLUSPLUS,
+        he_plus=HE_PLUS,
+        he_plusplus=HE_PLUSPLUS,
         sed="blackbody",
         teff_guess=100000.0,
         logu_guess=-2.5,
@@ -183,10 +192,10 @@ def main() -> None:
     res2 = pie.solve_teff_logu_twozone_from_o_he(
         te=TE,
         ne=NE,
-        o_plus=4.92764e-5,
-        o_plusplus=1.45255e-4,
-        he_plus=4.571410e-2,
-        he_plusplus=1.028380e-1,
+        o_plus=O_PLUS,
+        o_plusplus=O_PLUSPLUS,
+        he_plus=HE_PLUS,
+        he_plusplus=HE_PLUSPLUS,
         sed="blackbody",
         teff_guess=100000.0,
         teff_bounds=(30000.0, 600000.0),

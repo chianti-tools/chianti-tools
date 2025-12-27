@@ -1,5 +1,14 @@
 # CHANGELOG
 
+# v0.3.53 — 2025-12-26
+
+- Refactored the PIE [O III]/He II line-ratio solver documentation and diagnostics around physically supplied abundances.
+- Added `abundance_mode="ionic_icf"` support to `pie.solve_teff_logu_from_o3_he2_lines(...)`; when O+, O++, He+, and He++ are supplied, it derives `He/H = He+ + He++` and `O/H = (O+ + O++) * (He/He+)**(2/3)`.
+- The [O III] required ionic abundance path now prefers the public `diagnostics.calc_abundance("o_iii", ...)` interface when available, with an emissivity-ratio fallback for tests and custom overrides.
+- Updated `examples/pie_teff_logu_from_o_he.py` to use PB 6 ionic abundances and the classical oxygen ICF in the clean line-ratio example, instead of target-fraction auto abundance.
+- Updated the ApJS 257, 58 benchmark default abundance mode to use table13 ionic abundances (`He/H=He+ + He++`, classical oxygen ICF) and kept target-fraction auto mode only as an explicit diagnostic.
+
+
 # v0.3.52 — 2025-12-26
 
 - Added auto-abundance support to `pie.solve_teff_logu_from_o3_he2_lines(...)`: callers may pass `abundance_mode="auto"` with `o_h=None` and/or `he_h=None`, and the solver infers the missing abundance from the observed line ratio and target emitting-ion fraction before solving Teff/logU.

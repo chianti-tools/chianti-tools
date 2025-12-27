@@ -4736,6 +4736,9 @@ class TeffLogULineRatioSolution:
     o_h: Optional[float] = None
     he_h: Optional[float] = None
     abundance_mode: str = "fixed"
+    o2_required_abundance: Optional[float] = None
+    he2_required_abundance: Optional[float] = None
+    abundance_source: str = "fixed"
     o_h_was_auto: bool = False
     he_h_was_auto: bool = False
     auto_f_o2_target: Optional[float] = None
@@ -5836,6 +5839,10 @@ def solve_teff_logu_from_o3_he2_lines(
     heii4686_hbeta: Optional[float] = None,
     o_h: Optional[float] = 4.9e-4,
     he_h: Optional[float] = 0.10,
+    o_plus: Optional[float] = None,
+    o_plusplus: Optional[float] = None,
+    he_plus: Optional[float] = None,
+    he_plusplus: Optional[float] = None,
     abundance_mode: str = "fixed",
     auto_f_o2_target: float = 0.60,
     auto_f_he2_target: float = 0.50,
@@ -5880,13 +5887,12 @@ def solve_teff_logu_from_o3_he2_lines(
     machinery as :func:`calc_ion_fractions`; line emissivities come from the
     package recombination/CEL helpers unless explicitly supplied by the caller.
 
-    If ``abundance_mode="auto"`` or either ``o_h``/``he_h`` is ``None``, the
-    routine estimates any missing abundance from the observed line ratio before
-    the Teff/logU solve.  The auto estimate uses the minimum abundance required
-    by the line ratio divided by a target emitting-ion fraction: by default
-    ``f(O++)=0.60`` and ``f(He++)=0.50``.  This avoids requiring a user-supplied
-    He/H for high-excitation objects while still reporting the inferred
-    abundance assumptions.
+    If ``abundance_mode="ionic_icf"``, the routine uses supplied ionic
+    abundances to derive ``He/H = He+ + He++`` and the classical oxygen ICF
+    ``O/H = (O+ + O++) * (He/He+)**(2/3)`` before solving the line-ratio
+    inverse problem.  The legacy ``abundance_mode="auto"`` mode is retained as
+    a diagnostic target-fraction normalization, but it should not be used as a
+    physical abundance benchmark.
 
     The returned temperature is a blackbody-equivalent PIE temperature, not the
     empirical DM90 polynomial temperature itself.
@@ -5896,14 +5902,35 @@ def solve_teff_logu_from_o3_he2_lines(
     if te <= 0.0 or ne <= 0.0:
         raise ValueError("te and ne must be positive")
     abundance_mode_norm = str(abundance_mode or "fixed").lower()
-    if abundance_mode_norm not in ("fixed", "auto"):
-        raise ValueError("abundance_mode must be 'fixed' or 'auto'")
+    if abundance_mode_norm not in ("fixed", "auto", "target_fraction", "ionic_icf"):
+        raise ValueError("abundance_mode must be 'fixed', 'ionic_icf', or diagnostic 'auto'/'target_fraction'")
+    if abundance_mode_norm == "target_fraction":
+        abundance_mode_norm = "auto"
     if auto_f_o2_target <= 0.0 or auto_f_o2_target > 1.0:
         raise ValueError("auto_f_o2_target must be in (0, 1]")
     if auto_f_he2_target <= 0.0 or auto_f_he2_target > 1.0:
         raise ValueError("auto_f_he2_target must be in (0, 1]")
+    abundance_source = str(abundance_mode_norm)
+    if abundance_mode_norm == "ionic_icf":
+        required_names = {
+            "o_plus": o_plus,
+            "o_plusplus": o_plusplus,
+            "he_plus": he_plus,
+            "he_plusplus": he_plusplus,
+        }
+        for _name, _val in required_names.items():
+            if _val is None or not math.isfinite(float(_val)) or float(_val) < 0.0:
+                raise ValueError(f"{_name} must be a finite non-negative value in ionic_icf abundance mode")
+        if float(he_plus) <= 0.0:
+            raise ValueError("he_plus must be positive in ionic_icf abundance mode")
+        he_h = float(he_plus) + float(he_plusplus)
+        if he_h <= 0.0:
+            raise ValueError("He+ + He++ must be positive in ionic_icf abundance mode")
+        o_h = (float(o_plus) + float(o_plusplus)) * (he_h / float(he_plus)) ** (2.0 / 3.0)
+        abundance_source = "ionic_sum_he_classical_o_icf"
     if abundance_mode_norm == "fixed" and (o_h is None or he_h is None):
         abundance_mode_norm = "auto"
+        abundance_source = "target_fraction_auto"
     if abundance_mode_norm == "fixed" and (float(o_h) <= 0.0 or float(he_h) <= 0.0):
         raise ValueError("o_h and he_h must be positive in fixed abundance mode")
     if teff_bounds[0] <= 0.0 or teff_bounds[1] <= teff_bounds[0]:
@@ -5927,14 +5954,40 @@ def solve_teff_logu_from_o3_he2_lines(
         chianti_root=chianti_root,
         pop_solver=pop_solver,
     )
-    # Minimum abundances required if all of the element were in the emitting
-    # ion.  These are useful both as feasibility checks and as the basis for
-    # the optional auto-abundance mode.
-    o_h_min_required = obs_oiii_hb * eps_hb / eps_o3
+    # Required ionic abundances if the observed line ratios are interpreted
+    # with the package public abundance/emissivity APIs.  For [O III] we prefer
+    # diagnostics.calc_abundance(), which is the public CEL/Hbeta abundance
+    # interface used elsewhere in chianti-tools.  If the caller supplied custom
+    # emissivity overrides, or if the public call is unavailable, we fall back
+    # to the equivalent emissivity-ratio expression.  For He II we use the
+    # resolved Hbeta and He II recombination emissivities.
+    try:
+        if eps_hbeta is None and eps_oiii_5007 is None:
+            from . import diagnostics as _diagnostics
+            o_h_min_required = float(_diagnostics.calc_abundance(
+                "o_iii",
+                temperature=float(te),
+                density=float(ne),
+                line_flux=float(obs_oiii_hb) * 100.0,
+                hbeta_flux=100.0,
+                wave="5007",
+                level_num=5,
+                root=str(chianti_root) if chianti_root is not None else None,
+                pop_solver=pop_solver,
+            ))
+            emiss_info["o2_required_abundance_source"] = "diagnostics.calc_abundance('o_iii', wave='5007')"
+        else:
+            raise RuntimeError("custom emissivity overrides supplied")
+    except Exception as _exc:
+        o_h_min_required = obs_oiii_hb * eps_hb / eps_o3
+        emiss_info["o2_required_abundance_source"] = "emissivity_ratio_fallback"
+        emiss_info["o2_required_abundance_fallback_reason"] = str(_exc)
     he_h_min_required = obs_heii_hb * eps_hb / eps_he2
+    emiss_info["he2_required_abundance_source"] = "rc.calc_emiss_he_ii_rl / Hbeta emissivity"
     o_h_was_auto = bool(abundance_mode_norm == "auto" and o_h is None)
     he_h_was_auto = bool(abundance_mode_norm == "auto" and he_h is None)
     if abundance_mode_norm == "auto":
+        abundance_source = "target_fraction_auto"
         if o_h is None:
             o_h = o_h_min_required / float(auto_f_o2_target)
         if he_h is None:
@@ -6083,6 +6136,9 @@ def solve_teff_logu_from_o3_he2_lines(
         o_h=float(o_h),
         he_h=float(he_h),
         abundance_mode=str(abundance_mode_norm),
+        o2_required_abundance=float(o_h_min_required),
+        he2_required_abundance=float(he_h_min_required),
+        abundance_source=str(abundance_source),
         o_h_was_auto=bool(o_h_was_auto),
         he_h_was_auto=bool(he_h_was_auto),
         auto_f_o2_target=float(auto_f_o2_target),
@@ -6122,6 +6178,7 @@ def solve_teff_logu_from_o3_he2_lines(
             "dm90_like": True,
             "ionic_fraction_required_warning": bool(f_o2_required > 1.0 or f_he2_required > 1.0),
             "abundance_mode": str(abundance_mode_norm),
+            "abundance_source": str(abundance_source),
             "o_h_was_auto": bool(o_h_was_auto),
             "he_h_was_auto": bool(he_h_was_auto),
             "auto_f_o2_target": float(auto_f_o2_target),
