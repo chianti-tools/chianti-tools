@@ -4735,6 +4735,11 @@ class TeffLogULineRatioSolution:
     sed: str = "blackbody"
     o_h: Optional[float] = None
     he_h: Optional[float] = None
+    abundance_mode: str = "fixed"
+    o_h_was_auto: bool = False
+    he_h_was_auto: bool = False
+    auto_f_o2_target: Optional[float] = None
+    auto_f_he2_target: Optional[float] = None
     oiii_hbeta_obs: Optional[float] = None
     heii4686_hbeta_obs: Optional[float] = None
     oiii_hbeta_model: Optional[float] = None
@@ -5829,8 +5834,11 @@ def solve_teff_logu_from_o3_he2_lines(
     heii_4686: Optional[float] = None,
     oiii_hbeta: Optional[float] = None,
     heii4686_hbeta: Optional[float] = None,
-    o_h: float = 4.9e-4,
-    he_h: float = 0.10,
+    o_h: Optional[float] = 4.9e-4,
+    he_h: Optional[float] = 0.10,
+    abundance_mode: str = "fixed",
+    auto_f_o2_target: float = 0.60,
+    auto_f_he2_target: float = 0.50,
     sed: str = "blackbody",
     teff_guess: float = 200000.0,
     logu_guess: float = -2.5,
@@ -5871,6 +5879,15 @@ def solve_teff_logu_from_o3_he2_lines(
     The ionic fractions are computed by the same one-zone blackbody PIE
     machinery as :func:`calc_ion_fractions`; line emissivities come from the
     package recombination/CEL helpers unless explicitly supplied by the caller.
+
+    If ``abundance_mode="auto"`` or either ``o_h``/``he_h`` is ``None``, the
+    routine estimates any missing abundance from the observed line ratio before
+    the Teff/logU solve.  The auto estimate uses the minimum abundance required
+    by the line ratio divided by a target emitting-ion fraction: by default
+    ``f(O++)=0.60`` and ``f(He++)=0.50``.  This avoids requiring a user-supplied
+    He/H for high-excitation objects while still reporting the inferred
+    abundance assumptions.
+
     The returned temperature is a blackbody-equivalent PIE temperature, not the
     empirical DM90 polynomial temperature itself.
     """
@@ -5878,8 +5895,17 @@ def solve_teff_logu_from_o3_he2_lines(
         raise NotImplementedError("solve_teff_logu_from_o3_he2_lines currently supports only sed='blackbody'")
     if te <= 0.0 or ne <= 0.0:
         raise ValueError("te and ne must be positive")
-    if float(o_h) <= 0.0 or float(he_h) <= 0.0:
-        raise ValueError("o_h and he_h must be positive")
+    abundance_mode_norm = str(abundance_mode or "fixed").lower()
+    if abundance_mode_norm not in ("fixed", "auto"):
+        raise ValueError("abundance_mode must be 'fixed' or 'auto'")
+    if auto_f_o2_target <= 0.0 or auto_f_o2_target > 1.0:
+        raise ValueError("auto_f_o2_target must be in (0, 1]")
+    if auto_f_he2_target <= 0.0 or auto_f_he2_target > 1.0:
+        raise ValueError("auto_f_he2_target must be in (0, 1]")
+    if abundance_mode_norm == "fixed" and (o_h is None or he_h is None):
+        abundance_mode_norm = "auto"
+    if abundance_mode_norm == "fixed" and (float(o_h) <= 0.0 or float(he_h) <= 0.0):
+        raise ValueError("o_h and he_h must be positive in fixed abundance mode")
     if teff_bounds[0] <= 0.0 or teff_bounds[1] <= teff_bounds[0]:
         raise ValueError("teff_bounds must be positive and increasing")
     if logu_bounds[1] <= logu_bounds[0]:
@@ -5901,17 +5927,30 @@ def solve_teff_logu_from_o3_he2_lines(
         chianti_root=chianti_root,
         pop_solver=pop_solver,
     )
+    # Minimum abundances required if all of the element were in the emitting
+    # ion.  These are useful both as feasibility checks and as the basis for
+    # the optional auto-abundance mode.
+    o_h_min_required = obs_oiii_hb * eps_hb / eps_o3
+    he_h_min_required = obs_heii_hb * eps_hb / eps_he2
+    o_h_was_auto = bool(abundance_mode_norm == "auto" and o_h is None)
+    he_h_was_auto = bool(abundance_mode_norm == "auto" and he_h is None)
+    if abundance_mode_norm == "auto":
+        if o_h is None:
+            o_h = o_h_min_required / float(auto_f_o2_target)
+        if he_h is None:
+            he_h = he_h_min_required / float(auto_f_he2_target)
+    if float(o_h) <= 0.0 or float(he_h) <= 0.0:
+        raise ValueError("resolved o_h and he_h must be positive")
+
     # Required ionic fractions if the observed line ratios are to be matched
-    # exactly for the adopted abundances and emissivities.  Values above unity
-    # are an immediate abundance/emissivity feasibility warning: even putting
-    # all of the element into the emitting ion would not produce the observed
-    # line/Hbeta ratio.
+    # exactly for the adopted or auto-inferred abundances and emissivities.
+    # Values above unity are an immediate abundance/emissivity feasibility
+    # warning: even putting all of the element into the emitting ion would not
+    # produce the observed line/Hbeta ratio.
     oiii_hbeta_max_if_all_o2 = float(o_h) * eps_o3 / eps_hb
     heii4686_hbeta_max_if_all_he2 = float(he_h) * eps_he2 / eps_hb
     f_o2_required = obs_oiii_hb / oiii_hbeta_max_if_all_o2
     f_he2_required = obs_heii_hb / heii4686_hbeta_max_if_all_he2
-    o_h_min_required = obs_oiii_hb * eps_hb / eps_o3
-    he_h_min_required = obs_heii_hb * eps_hb / eps_he2
     infeasibility_reasons: List[str] = []
     if f_o2_required > 1.0:
         infeasibility_reasons.append(
@@ -6043,6 +6082,11 @@ def solve_teff_logu_from_o3_he2_lines(
         sed=sed,
         o_h=float(o_h),
         he_h=float(he_h),
+        abundance_mode=str(abundance_mode_norm),
+        o_h_was_auto=bool(o_h_was_auto),
+        he_h_was_auto=bool(he_h_was_auto),
+        auto_f_o2_target=float(auto_f_o2_target),
+        auto_f_he2_target=float(auto_f_he2_target),
         oiii_hbeta_obs=float(obs_oiii_hb),
         heii4686_hbeta_obs=float(obs_heii_hb),
         oiii_hbeta_model=float(r_o_model),
@@ -6077,6 +6121,11 @@ def solve_teff_logu_from_o3_he2_lines(
             "emissivity_info": emiss_info,
             "dm90_like": True,
             "ionic_fraction_required_warning": bool(f_o2_required > 1.0 or f_he2_required > 1.0),
+            "abundance_mode": str(abundance_mode_norm),
+            "o_h_was_auto": bool(o_h_was_auto),
+            "he_h_was_auto": bool(he_h_was_auto),
+            "auto_f_o2_target": float(auto_f_o2_target),
+            "auto_f_he2_target": float(auto_f_he2_target),
             "line_ratio_feasible_from_abundances": bool(line_ratio_feasible_from_abundances),
             "infeasibility_reasons": tuple(infeasibility_reasons),
             "o_h_min_required": float(o_h_min_required),

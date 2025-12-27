@@ -62,6 +62,11 @@ def main() -> None:
         action="store_true",
         help="Also print the O/He ionic-fraction one-zone and two-zone diagnostics.",
     )
+    parser.add_argument(
+        "--include-he-rich-sensitivity",
+        action="store_true",
+        help="Also print the older fixed He/H=0.24 abundance-sensitivity diagnostic.",
+    )
     args = parser.parse_args()
 
     dm_ec = diagnostics.calc_ec(
@@ -87,8 +92,11 @@ def main() -> None:
             hbeta=H_BETA,
             oiii_5007=OIII_5007,
             heii_4686=HEII_4686,
-            o_h=4.9e-4,
-            he_h=0.10,
+            o_h=None,
+            he_h=None,
+            abundance_mode="auto",
+            auto_f_o2_target=0.60,
+            auto_f_he2_target=0.50,
             sed="blackbody",
             teff_guess=dm_teff,
             logu_guess=-2.5,
@@ -97,24 +105,28 @@ def main() -> None:
         )
     except Exception as exc:
         line_res = None
-        print("One-zone blackbody PIE line-ratio Teff/logU solve")
-        print("--------------------------------------------------")
+        print("One-zone blackbody PIE line-ratio Teff/logU solve: auto-abundance mode")
+        print("----------------------------------------------------------------")
         print("available    : False")
         print(f"note         : {exc}")
         print()
     else:
-        print("One-zone blackbody PIE line-ratio Teff/logU solve")
-        print("--------------------------------------------------")
+        print("One-zone blackbody PIE line-ratio Teff/logU solve: auto-abundance mode")
+        print("----------------------------------------------------------------")
         _print_line_ratio_result(line_res)
+        print(f"auto O/H     : {line_res.o_h:.6g}  (target f(O++)={line_res.auto_f_o2_target:.3g})")
+        print(f"auto He/H    : {line_res.he_h:.6g}  (target f(He++)={line_res.auto_f_he2_target:.3g})")
         print("note         : this is the PIE solver intended for DM90-like line-ratio comparisons; it is not the empirical DM90 formula.")
+        print("note         : no user-supplied He/H is required in auto-abundance mode; the inferred abundance assumptions are reported.")
         print()
 
-        # Diagnostic only: PB 6 and other Type-I / H-deficient PN systems can be
-        # He-rich.  A larger adopted He/H reduces the required He++ fraction and
-        # can move the one-zone blackbody line-ratio solution toward the DM90
-        # scale.  This is not part of the final clean API output; it is an
-        # explicit abundance-sensitivity check in this example.
-        line_res_he_rich = pie.solve_teff_logu_from_o3_he2_lines(
+        if args.include_he_rich_sensitivity:
+            # Diagnostic only: PB 6 and other Type-I / H-deficient PN systems can be
+            # He-rich.  A larger adopted He/H reduces the required He++ fraction and
+            # can move the one-zone blackbody line-ratio solution toward the DM90
+            # scale.  This is not part of the final clean API output; it is an
+            # explicit abundance-sensitivity check in this example.
+            line_res_he_rich = pie.solve_teff_logu_from_o3_he2_lines(
             te=TE,
             ne=NE,
             hbeta=H_BETA,
@@ -128,12 +140,12 @@ def main() -> None:
             teff_bounds=(30000.0, 600000.0),
             atomic_data_root=ATOMIC,
         )
-        print("One-zone blackbody PIE line-ratio solve: abundance-feasible He-rich case")
-        print("--------------------------------------------------------------------------")
-        print("adopted He/H : 0.24  (diagnostic sensitivity value only)")
-        _print_line_ratio_result(line_res_he_rich)
-        print("note         : this is an abundance-sensitivity check, not an empirical Teff input.")
-        print()
+            print("One-zone blackbody PIE line-ratio solve: abundance-feasible He-rich case")
+            print("--------------------------------------------------------------------------")
+            print("adopted He/H : 0.24  (diagnostic sensitivity value only)")
+            _print_line_ratio_result(line_res_he_rich)
+            print("note         : this is an abundance-sensitivity check, not an empirical Teff input.")
+            print()
 
     if not args.include_ionic_diagnostics:
         print("O/He ionic-fraction diagnostics")

@@ -15,20 +15,16 @@ ApJS, 257, 58) can be downloaded from:
 * https://doi.org/10.26093/cds/vizier.22570058
 * https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58
 
-The benchmark uses table13 He/H and CEL O/H by default, so very large
-He II/Hbeta cases are tested with their object-specific helium abundance
-instead of an arbitrary He-rich diagnostic value.  Therefore, the PB 6
-benchmark value can differ from the He-rich sensitivity example printed by
-pie_teff_logu_from_o_he.py, which deliberately uses He/H=0.24 only as a
-feasibility diagnostic.
-
-To reproduce the same abundance assumptions as the PB 6 He-rich diagnostic
-example, use fixed abundances explicitly, e.g.
+The benchmark now uses auto line-ratio abundances by default for the
+DM90-like comparison.  In auto mode the solver estimates missing O/H and/or
+He/H from the observed line ratios and target emitting-ion fractions before
+solving Teff/logU, so high-excitation objects do not require a manually chosen
+He/H value.  Object-specific table13 abundances remain available for a
+separate physical abundance-sensitivity check:
 
     python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
         table4.dat table6.dat table13.dat --name "PB 6" \
-        --he-h-mode fixed --he-h-fixed 0.24 \
-        --o-h-mode fixed --o-h-fixed 4.9e-4
+        --he-h-mode table13 --o-h-mode table13
 """
 
 from __future__ import annotations
@@ -132,18 +128,20 @@ def main() -> None:
     parser.add_argument("--he-h-default", type=float, default=0.10, help="Fallback He/H if table13 has no ORL He/H")
     parser.add_argument(
         "--o-h-mode",
-        choices=("table13", "fixed"),
-        default="table13",
-        help="How to choose O/H: table13 object-specific CEL value, or a fixed value for sensitivity tests",
+        choices=("auto", "table13", "fixed"),
+        default="auto",
+        help="How to choose O/H: auto from the line ratio, table13 object-specific CEL value, or a fixed value for sensitivity tests",
     )
     parser.add_argument("--o-h-fixed", type=float, default=4.9e-4, help="Fixed O/H used when --o-h-mode=fixed")
     parser.add_argument(
         "--he-h-mode",
-        choices=("table13", "fixed"),
-        default="table13",
-        help="How to choose He/H: table13 object-specific ORL value, or a fixed value for sensitivity tests",
+        choices=("auto", "table13", "fixed"),
+        default="auto",
+        help="How to choose He/H: auto from the line ratio, table13 object-specific ORL value, or a fixed value for sensitivity tests",
     )
     parser.add_argument("--he-h-fixed", type=float, default=0.24, help="Fixed He/H used when --he-h-mode=fixed")
+    parser.add_argument("--auto-f-o2-target", type=float, default=0.60, help="Target f(O++) used to infer O/H when --o-h-mode=auto")
+    parser.add_argument("--auto-f-he2-target", type=float, default=0.50, help="Target f(He++) used to infer He/H when --he-h-mode=auto")
     parser.add_argument("--te-default", type=float, default=12000.0, help="Fallback Te if table6 has no Te")
     parser.add_argument("--ne-default", type=float, default=1000.0, help="Fallback ne if table6 has no ne")
     parser.add_argument("--n-energy", type=int, default=450, help="Photon-energy samples for each solver evaluation")
@@ -159,6 +157,11 @@ def main() -> None:
     print("------------------------------------------------")
     print("columns: object, DM90_Teff, PIE_Teff, PIE/DM90, success, feasible, He/H, min_He/H, O/H, logU")
     print(f"abundance mode: O/H={args.o_h_mode}, He/H={args.he_h_mode}")
+    if args.o_h_mode == "auto" or args.he_h_mode == "auto":
+        print(
+            f"note: auto abundances use target f(O++)={args.auto_f_o2_target:g}, "
+            f"f(He++)={args.auto_f_he2_target:g}; inferred abundances are reported below"
+        )
     if args.o_h_mode == "fixed" or args.he_h_mode == "fixed":
         print("note: fixed abundances are sensitivity/diagnostic assumptions, not table13 object-specific abundances")
 
@@ -171,11 +174,15 @@ def main() -> None:
         a = abund.get(name, {})
         te = c.get("te", args.te_default)
         ne = c.get("ne", args.ne_default)
-        if args.o_h_mode == "fixed":
+        if args.o_h_mode == "auto":
+            o_h = None
+        elif args.o_h_mode == "fixed":
             o_h = args.o_h_fixed
         else:
             o_h = a.get("o_h", args.o_h_default)
-        if args.he_h_mode == "fixed":
+        if args.he_h_mode == "auto":
+            he_h = None
+        elif args.he_h_mode == "fixed":
             he_h = args.he_h_fixed
         else:
             he_h = a.get("he_h", args.he_h_default)
@@ -194,6 +201,9 @@ def main() -> None:
             heii_4686=d["heii_4686"],
             o_h=o_h,
             he_h=he_h,
+            abundance_mode="auto" if (args.o_h_mode == "auto" or args.he_h_mode == "auto") else "fixed",
+            auto_f_o2_target=args.auto_f_o2_target,
+            auto_f_he2_target=args.auto_f_he2_target,
             sed="blackbody",
             teff_guess=min(max(float(dm_teff), 30000.0), 600000.0),
             logu_guess=-3.0,
@@ -203,11 +213,13 @@ def main() -> None:
             max_nfev=args.max_nfev,
         )
         ratio = res.teff_bb / dm_teff if dm_teff > 0 else math.nan
-        rows.append((name, dm_teff, res.teff_bb, ratio, res.success, res.line_ratio_feasible_from_abundances, he_h, res.he_h_min_required, o_h, res.logu))
+        o_h_out = float(res.o_h) if res.o_h is not None else math.nan
+        he_h_out = float(res.he_h) if res.he_h is not None else math.nan
+        rows.append((name, dm_teff, res.teff_bb, ratio, res.success, res.line_ratio_feasible_from_abundances, he_h_out, res.he_h_min_required, o_h_out, res.logu))
         print(
             f"{name:13s} {dm_teff:10.0f} {res.teff_bb:10.0f} {ratio:8.3f} "
             f"{str(res.success):>5s} {str(res.line_ratio_feasible_from_abundances):>5s} "
-            f"{he_h:8.4g} {res.he_h_min_required:9.4g} {o_h:8.4g} {res.logu:7.3f}"
+            f"{he_h_out:8.4g} {res.he_h_min_required:9.4g} {o_h_out:8.4g} {res.logu:7.3f}"
         )
         if args.limit is not None and len(rows) >= args.limit:
             break
