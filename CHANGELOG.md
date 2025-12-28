@@ -1,6 +1,12 @@
 # CHANGELOG
 
-# v0.3.53 — 2025-12-26
+## v0.3.54 — 2025-12-28
+
+- Updated `examples/pie_teff_logu_from_o_he.py` to use the PB 6 table6 [O III] CEL temperature, `Te=14220 K`, for the line-ratio benchmark instead of the older hard-coded `11300 K` value. This makes the standalone PB 6 example consistent with `benchmark_pie_line_ratio_dm90_apjs257.py` for the same line ratios, density, and ionic-ICF abundances.
+- Added an explicit printed `adopted Te` line in the standalone example and documented that the line-ratio PIE result depends on the adopted electron temperature because [O III] 5007 is a collisionally excited line.
+
+
+# v0.3.53 — 2025-12-27
 
 - Refactored the PIE [O III]/He II line-ratio solver documentation and diagnostics around physically supplied abundances.
 - Added `abundance_mode="ionic_icf"` support to `pie.solve_teff_logu_from_o3_he2_lines(...)`; when O+, O++, He+, and He++ are supplied, it derives `He/H = He+ + He++` and `O/H = (O+ + O++) * (He/He+)**(2/3)`.
@@ -9,14 +15,14 @@
 - Updated the ApJS 257, 58 benchmark default abundance mode to use table13 ionic abundances (`He/H=He+ + He++`, classical oxygen ICF) and kept target-fraction auto mode only as an explicit diagnostic.
 
 
-# v0.3.52 — 2025-12-26
+# v0.3.52 — 2025-12-27
 
 - Added auto-abundance support to `pie.solve_teff_logu_from_o3_he2_lines(...)`: callers may pass `abundance_mode="auto"` with `o_h=None` and/or `he_h=None`, and the solver infers the missing abundance from the observed line ratio and target emitting-ion fraction before solving Teff/logU.
 - Updated `examples/pie_teff_logu_from_o_he.py` so the clean default line-ratio example no longer requires a manually supplied `He/H=0.24`; the fixed He-rich case is now printed only with `--include-he-rich-sensitivity`.
 - Updated `examples/benchmark_pie_line_ratio_dm90_apjs257.py` with `--o-h-mode auto` and `--he-h-mode auto` defaults for DM90-like comparisons, while retaining `table13` and `fixed` modes for abundance-sensitivity checks.
 
 
-# v0.3.51 — 2025-12-25
+# v0.3.51 — 2025-12-26
 
 - Added explicit abundance-mode controls to `examples/benchmark_pie_line_ratio_dm90_apjs257.py`:
   `--o-h-mode table13|fixed`, `--o-h-fixed`, `--he-h-mode table13|fixed`, and `--he-h-fixed`.

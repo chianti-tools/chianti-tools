@@ -32,7 +32,10 @@ H_BETA = 100.0
 OIII_5007 = 1189.087
 HEII_4686 = 137.443
 STELLAR_SPECTRUM_TEFF = 103000.0
-TE = 11300.0
+# Use the PB 6 [O III] CEL temperature from table6 for the [O III]/Hbeta line-ratio benchmark.
+# Earlier versions used 11300 K here, which made this standalone example inconsistent
+# with benchmark_pie_line_ratio_dm90_apjs257.py.
+TE = 14220.0
 NE = 1800.0
 O_PLUS = 4.92764e-5
 O_PLUSPLUS = 1.45255e-4
@@ -123,6 +126,7 @@ def main() -> None:
         print("One-zone blackbody PIE line-ratio Teff/logU solve: ionic-ICF abundance mode")
         print("----------------------------------------------------------------")
         _print_line_ratio_result(line_res)
+        print(f"adopted Te   : {TE:.6g} K  ([O III] CEL temperature used for this one-temperature benchmark)")
         print(f"adopted O/H  : {line_res.o_h:.6g}  (classical ICF from O+, O++, He+, He++)")
         print(f"adopted He/H : {line_res.he_h:.6g}  (He+ + He++)")
         print("note         : this is the PIE solver intended for DM90-like line-ratio comparisons; it is not the empirical DM90 formula.")
