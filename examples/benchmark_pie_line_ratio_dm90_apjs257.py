@@ -2,7 +2,7 @@
 
 The script reads Danehkar (2021, ApJS, 257, 58) CDS tables and compares the
 empirical Dopita--Meatheringham EC--Teff scale with the one-zone blackbody PIE
-line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it solves only objects with a detected/positive He II line; use --include-zero-heii to list objects with missing or zero He II 4686 as DM90-only / not-constrained PIE rows.
+line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it solves only objects with a detected/positive He II line.  With --include-zero-heii, missing or zero He II 4686 objects are solved in an OIII-only fallback mode at a fixed logU, because [O III]/Hbeta alone cannot determine both Teff and logU.
 
 Example:
 
@@ -30,7 +30,7 @@ import argparse
 import math
 from pathlib import Path
 import sys
-from typing import Dict, Iterable, Tuple
+from typing import Dict, Iterable, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -133,6 +133,104 @@ def _iter_objects(lines: Dict[str, Dict[str, float]], *, include_zero_heii: bool
             yield name
 
 
+def _required_o2_abundance(*, te: float, ne: float, oiii_hbeta: float) -> float:
+    """Return O++/H+ required by [O III] 5007/Hbeta using public API."""
+    try:
+        return float(diagnostics.calc_abundance(
+            "o_iii",
+            temperature=float(te),
+            density=float(ne),
+            line_flux=float(oiii_hbeta) * 100.0,
+            hbeta_flux=100.0,
+            wave="5007",
+            level_num=5,
+        ))
+    except TypeError:
+        return float(diagnostics.calc_abundance(
+            "o_iii",
+            temperature=float(te),
+            density=float(ne),
+            line_flux=float(oiii_hbeta) * 100.0,
+            wave="5007",
+            level_num=5,
+        ))
+
+
+def _solve_o3_only_fixed_logu(
+    *,
+    te: float,
+    ne: float,
+    oiii_hbeta: float,
+    o_h: float,
+    logu: float,
+    teff_bounds: tuple[float, float],
+    atomic_data_root: Path,
+    n_energy: int,
+) -> tuple[float, float, bool, float]:
+    """Solve Teff from [O III]/Hbeta at fixed logU.
+
+    This is a conditional OIII-only fallback used when He II 4686 is absent.
+    It is not a two-unknown inverse solution: logU is fixed by the caller, and
+    the reported Teff is conditional on that choice.
+    """
+    if o_h <= 0.0:
+        return math.nan, math.nan, False, math.nan
+    o2_req = _required_o2_abundance(te=te, ne=ne, oiii_hbeta=oiii_hbeta)
+    f_req = o2_req / float(o_h)
+    if not math.isfinite(f_req) or f_req <= 0.0 or f_req > 1.0:
+        return math.nan, f_req, False, math.nan
+
+    lo, hi = math.log10(float(teff_bounds[0])), math.log10(float(teff_bounds[1]))
+
+    def f_model(logt: float) -> float:
+        try:
+            return float(pie.calc_ion_fractions(
+                "O III",
+                te=float(te),
+                ne=float(ne),
+                logu=float(logu),
+                teff=10.0 ** float(logt),
+                atomic_data_root=atomic_data_root,
+                solver="python",
+            ))
+        except Exception:
+            return math.nan
+
+    def score(logt: float) -> float:
+        fm = f_model(logt)
+        if not math.isfinite(fm) or fm <= 0.0:
+            return 1.0e6
+        return (math.log10(fm) - math.log10(f_req)) ** 2
+
+    # Coarse scan first, because f(O++) can be non-monotonic with Teff.
+    n_scan = 90
+    xs = [lo + (hi - lo) * i / (n_scan - 1) for i in range(n_scan)]
+    vals = [(score(x), x) for x in xs]
+    vals = [(v, x) for v, x in vals if math.isfinite(v)]
+    if not vals:
+        return math.nan, f_req, False, math.nan
+    vals.sort()
+    best_score, best_x = vals[0]
+
+    # Refine locally if scipy is available.
+    try:
+        from scipy.optimize import minimize_scalar
+        step = (hi - lo) / (n_scan - 1)
+        a = max(lo, best_x - 2.0 * step)
+        b = min(hi, best_x + 2.0 * step)
+        opt = minimize_scalar(score, bounds=(a, b), method="bounded", options={"xatol": 2e-4})
+        if opt.success and float(opt.fun) <= best_score:
+            best_x = float(opt.x)
+            best_score = float(opt.fun)
+    except Exception:
+        pass
+
+    fm = f_model(best_x)
+    resid = math.log10(fm) - math.log10(f_req) if fm > 0.0 else math.nan
+    success = bool(math.isfinite(resid) and abs(resid) <= 5.0e-3)
+    return 10.0 ** best_x, f_req, success, resid
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("table4", type=Path, help="Danehkar (2021) table4.dat line intensities")
@@ -166,7 +264,13 @@ def main() -> None:
     parser.add_argument(
         "--include-zero-heii",
         action="store_true",
-        help="Also list objects with missing or zero He II 4686. These get DM90 values but are marked as not uniquely constrained by the two-ratio PIE solver.",
+        help="Also include objects with missing or zero He II 4686. These are solved with an OIII-only fallback at fixed logU.",
+    )
+    parser.add_argument(
+        "--zero-heii-logu",
+        type=float,
+        default=-3.0,
+        help="Fixed logU used by the OIII-only fallback for missing/zero He II rows.",
     )
     args = parser.parse_args()
 
@@ -233,19 +337,29 @@ def main() -> None:
         )
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
         if heii <= 0.0:
-            # With He II=0 the two-ratio PIE inverse problem is no longer a
-            # two-constraint Teff/logU solve.  There is only the [O III]/Hbeta
-            # constraint plus an upper-limit/non-detection on He II, so many
-            # Teff/logU combinations can satisfy the observation.  We still
-            # print the DM90 value for comparison, but do not report a unique
-            # PIE Teff.
+            # With He II=0 the two-line PIE inverse problem becomes underconstrained.
+            # We therefore provide a conditional OIII-only fallback by fixing logU
+            # and solving Teff from [O III] 5007/Hbeta.  The result is useful for
+            # comparing all DM90 rows, but it is conditional on --zero-heii-logu.
             he_h_display = he_h if he_h is not None else a.get("he_h", args.he_h_default)
             o_h_display = o_h if o_h is not None else a.get("o_h", args.o_h_default)
-            rows.append((name, dm_teff, math.nan, math.nan, False, True, float(he_h_display), 0.0, float(o_h_display), math.nan, "zero_HeII_no_unique_PIE"))
+            pie_teff, _f_req_o2, ok_o3, _resid_o3 = _solve_o3_only_fixed_logu(
+                te=te,
+                ne=ne,
+                oiii_hbeta=float(d["oiii_5007"]) / 100.0,
+                o_h=float(o_h_display),
+                logu=float(args.zero_heii_logu),
+                teff_bounds=(30000.0, 600000.0),
+                atomic_data_root=args.atomic_data_root,
+                n_energy=args.n_energy,
+            )
+            ratio = pie_teff / dm_teff if ok_o3 and dm_teff > 0.0 else math.nan
+            status = "o3_only_fixed_logu" if ok_o3 else "o3_only_no_fit"
+            rows.append((name, dm_teff, pie_teff, ratio, ok_o3, True, float(he_h_display), 0.0, float(o_h_display), float(args.zero_heii_logu), status))
             print(
-                f"{name:13s} {heii/100.0:8.4g} {dm_teff:10.0f} {math.nan:10.0f} {math.nan:8.3f} "
-                f"{str(False):>5s} {str(True):>5s} "
-                f"{float(he_h_display):8.4g} {0.0:9.4g} {float(o_h_display):8.4g} {math.nan:7.3f} zero_HeII_no_unique_PIE"
+                f"{name:13s} {heii/100.0:8.4g} {dm_teff:10.0f} {pie_teff:10.0f} {ratio:8.3f} "
+                f"{str(ok_o3):>5s} {str(True):>5s} "
+                f"{float(he_h_display):8.4g} {0.0:9.4g} {float(o_h_display):8.4g} {float(args.zero_heii_logu):7.3f} {status}"
             )
             if args.limit is not None and len(rows) >= args.limit:
                 break
@@ -289,14 +403,14 @@ def main() -> None:
     if rows:
         valid = [r for r in rows if r[4]]
         feasible = [r for r in rows if r[5]]
-        zero_heii_rows = [r for r in rows if len(r) > 10 and r[10] == "zero_HeII_no_unique_PIE"]
+        zero_heii_rows = [r for r in rows if len(r) > 10 and str(r[10]).startswith("o3_only_")]
         print()
         print(f"objects solved       : {len(rows)}")
         print(f"abundance feasible   : {len(feasible)}")
         print(f"successful PIE fits  : {len(valid)}")
         if zero_heii_rows:
-            print(f"zero-HeII DM90-only rows: {len(zero_heii_rows)}")
-            print("note: zero-HeII rows have no unique one-zone PIE Teff/logU because [O III]/Hbeta alone is degenerate with logU.")
+            print(f"zero-HeII OIII-only rows: {len(zero_heii_rows)}")
+            print(f"note: zero-HeII rows use an OIII-only fallback with fixed logU={args.zero_heii_logu:g}; these Teff values are conditional on that assumption.")
         if valid:
             ratios = [r[3] for r in valid]
             print(f"median PIE/DM90 among successful fits: {sorted(ratios)[len(ratios)//2]:.3f}")
