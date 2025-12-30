@@ -2,7 +2,7 @@
 
 The script reads Danehkar (2021, ApJS, 257, 58) CDS tables and compares the
 empirical Dopita--Meatheringham EC--Teff scale with the one-zone blackbody PIE
-line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.
+line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it solves only objects with a detected/positive He II line; use --include-zero-heii to list objects with missing or zero He II 4686 as DM90-only / not-constrained PIE rows.
 
 Example:
 
@@ -20,7 +20,8 @@ He+, He++, O+, and O++ from table13, then adopts
 ``He/H = He+ + He++`` and the classical oxygen ICF
 ``O/H = (O+ + O++) * (He/He+)**(2/3)`` before solving Teff/logU.
 The older target-fraction auto-abundance mode remains available only as a
-diagnostic sensitivity test.
+diagnostic sensitivity test; fixed He/H=0.24 only as a diagnostic sensitivity
+assumption and not as a table13 object-specific abundance.
 """
 
 from __future__ import annotations
@@ -113,10 +114,22 @@ def _read_abundances_table13(path: Path) -> Dict[str, Dict[str, float]]:
     return out
 
 
-def _iter_objects(lines: Dict[str, Dict[str, float]]) -> Iterable[str]:
+def _iter_objects(lines: Dict[str, Dict[str, float]], *, include_zero_heii: bool = False) -> Iterable[str]:
+    """Iterate benchmark objects.
+
+    By default, require a positive He II 4686 measurement because the PIE
+    Teff/logU line-ratio inverse problem needs both [O III]/Hbeta and
+    He II/Hbeta.  With include_zero_heii=True, also list objects with no
+    He II 4686 entry (treated as He II=0) or a non-positive He II value.
+    These rows get a DM90 EC/Teff value but are marked as not uniquely
+    constrained for the two-ratio PIE solver.
+    """
     for name in sorted(lines):
         d = lines[name]
-        if "oiii_5007" in d and "heii_4686" in d:
+        if "oiii_5007" not in d:
+            continue
+        heii = float(d.get("heii_4686", 0.0))
+        if heii > 0.0 or include_zero_heii:
             yield name
 
 
@@ -150,6 +163,11 @@ def main() -> None:
     parser.add_argument("--ne-default", type=float, default=1000.0, help="Fallback ne if table6 has no ne")
     parser.add_argument("--n-energy", type=int, default=450, help="Photon-energy samples for each solver evaluation")
     parser.add_argument("--max-nfev", type=int, default=180, help="Maximum nonlinear solver evaluations")
+    parser.add_argument(
+        "--include-zero-heii",
+        action="store_true",
+        help="Also list objects with missing or zero He II 4686. These get DM90 values but are marked as not uniquely constrained by the two-ratio PIE solver.",
+    )
     args = parser.parse_args()
 
     lines = _read_lines_table4(args.table4)
@@ -159,7 +177,7 @@ def main() -> None:
 
     print("ApJS 257, 58 PIE line-ratio vs DM90 benchmark")
     print("------------------------------------------------")
-    print("columns: object, DM90_Teff, PIE_Teff, PIE/DM90, success, feasible, He/H, min_He/H, O/H, logU")
+    print("columns: object, HeII/Hb, DM90_Teff, PIE_Teff, PIE/DM90, success, feasible, He/H, min_He/H, O/H, logU, status")
     print(f"abundance mode: O/H={args.o_h_mode}, He/H={args.he_h_mode}")
     if args.o_h_mode == "ionic_icf" or args.he_h_mode == "ionic_sum":
         print("note: default abundance mode uses table13 ionic abundances: He/H=He+ + He++, O/H=(O+ + O++)*(He/He+)^(2/3)")
@@ -172,7 +190,7 @@ def main() -> None:
         print("note: fixed abundances are sensitivity/diagnostic assumptions, not table13 object-specific abundances")
 
     rows = []
-    for name in _iter_objects(lines):
+    for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
         if wanted and name not in wanted:
             continue
         d = lines[name]
@@ -206,19 +224,38 @@ def main() -> None:
             o_h = args.o_h_fixed
         else:
             o_h = a.get("o_h", args.o_h_default)
+        heii = float(d.get("heii_4686", 0.0))
         dm_ec = diagnostics.calc_ec(
             hbeta=100.0,
             oiii_5007=d["oiii_5007"],
-            heii_4686=d["heii_4686"],
+            heii_4686=heii,
             method="DM90",
         )
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
+        if heii <= 0.0:
+            # With He II=0 the two-ratio PIE inverse problem is no longer a
+            # two-constraint Teff/logU solve.  There is only the [O III]/Hbeta
+            # constraint plus an upper-limit/non-detection on He II, so many
+            # Teff/logU combinations can satisfy the observation.  We still
+            # print the DM90 value for comparison, but do not report a unique
+            # PIE Teff.
+            he_h_display = he_h if he_h is not None else a.get("he_h", args.he_h_default)
+            o_h_display = o_h if o_h is not None else a.get("o_h", args.o_h_default)
+            rows.append((name, dm_teff, math.nan, math.nan, False, True, float(he_h_display), 0.0, float(o_h_display), math.nan, "zero_HeII_no_unique_PIE"))
+            print(
+                f"{name:13s} {heii/100.0:8.4g} {dm_teff:10.0f} {math.nan:10.0f} {math.nan:8.3f} "
+                f"{str(False):>5s} {str(True):>5s} "
+                f"{float(he_h_display):8.4g} {0.0:9.4g} {float(o_h_display):8.4g} {math.nan:7.3f} zero_HeII_no_unique_PIE"
+            )
+            if args.limit is not None and len(rows) >= args.limit:
+                break
+            continue
         res = pie.solve_teff_logu_from_o3_he2_lines(
             te=te,
             ne=ne,
             hbeta=100.0,
             oiii_5007=d["oiii_5007"],
-            heii_4686=d["heii_4686"],
+            heii_4686=heii,
             o_h=o_h,
             he_h=he_h,
             o_plus=o_plus,
@@ -239,11 +276,12 @@ def main() -> None:
         ratio = res.teff_bb / dm_teff if dm_teff > 0 else math.nan
         o_h_out = float(res.o_h) if res.o_h is not None else math.nan
         he_h_out = float(res.he_h) if res.he_h is not None else math.nan
-        rows.append((name, dm_teff, res.teff_bb, ratio, res.success, res.line_ratio_feasible_from_abundances, he_h_out, res.he_h_min_required, o_h_out, res.logu))
+        status = "fit" if res.success else "no_exact_fit"
+        rows.append((name, dm_teff, res.teff_bb, ratio, res.success, res.line_ratio_feasible_from_abundances, he_h_out, res.he_h_min_required, o_h_out, res.logu, status))
         print(
-            f"{name:13s} {dm_teff:10.0f} {res.teff_bb:10.0f} {ratio:8.3f} "
+            f"{name:13s} {heii/100.0:8.4g} {dm_teff:10.0f} {res.teff_bb:10.0f} {ratio:8.3f} "
             f"{str(res.success):>5s} {str(res.line_ratio_feasible_from_abundances):>5s} "
-            f"{he_h_out:8.4g} {res.he_h_min_required:9.4g} {o_h_out:8.4g} {res.logu:7.3f}"
+            f"{he_h_out:8.4g} {res.he_h_min_required:9.4g} {o_h_out:8.4g} {res.logu:7.3f} {status}"
         )
         if args.limit is not None and len(rows) >= args.limit:
             break
@@ -251,15 +289,19 @@ def main() -> None:
     if rows:
         valid = [r for r in rows if r[4]]
         feasible = [r for r in rows if r[5]]
+        zero_heii_rows = [r for r in rows if len(r) > 10 and r[10] == "zero_HeII_no_unique_PIE"]
         print()
         print(f"objects solved       : {len(rows)}")
         print(f"abundance feasible   : {len(feasible)}")
         print(f"successful PIE fits  : {len(valid)}")
+        if zero_heii_rows:
+            print(f"zero-HeII DM90-only rows: {len(zero_heii_rows)}")
+            print("note: zero-HeII rows have no unique one-zone PIE Teff/logU because [O III]/Hbeta alone is degenerate with logU.")
         if valid:
             ratios = [r[3] for r in valid]
             print(f"median PIE/DM90 among successful fits: {sorted(ratios)[len(ratios)//2]:.3f}")
     else:
-        print("no objects with both [O III] 5007 and He II 4686 were found")
+        print("no objects with [O III] 5007 were found")
 
 
 if __name__ == "__main__":

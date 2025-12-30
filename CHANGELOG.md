@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.55 — 2025-12-29
+
+- Added `--include-zero-heii` to `examples/benchmark_pie_line_ratio_dm90_apjs257.py`. The benchmark can now list objects with missing or zero He II 4686 by treating `He II 4686/Hbeta = 0` for the DM90 EC calculation.
+- Zero-HeII rows are reported as `zero_HeII_no_unique_PIE` instead of forcing a one-zone PIE Teff/logU solution, because [O III]/Hbeta alone leaves Teff and logU degenerate and He II=0 is an upper-limit/non-detection constraint rather than a positive second line-ratio constraint.
+- Added `HeII/Hb` and `status` columns to the ApJS benchmark output so positive-HeII fits and zero-HeII DM90-only rows can be distinguished clearly.
+
 ## v0.3.54 — 2025-12-28
 
 - Updated `examples/pie_teff_logu_from_o_he.py` to use the PB 6 table6 [O III] CEL temperature, `Te=14220 K`, for the line-ratio benchmark instead of the older hard-coded `11300 K` value. This makes the standalone PB 6 example consistent with `benchmark_pie_line_ratio_dm90_apjs257.py` for the same line ratios, density, and ionic-ICF abundances.

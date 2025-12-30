@@ -367,7 +367,7 @@ python examples/pie_mcmc_icf_abundance.py --nsample 2000 --ci 68
 python examples/pie_teff_logu_from_o_he.py
 ```
 
-`benchmark_pie_line_ratio_dm90_apjs257.py` benchmarks the one-zone blackbody PIE line-ratio solver against the Dopita--Meatheringham EC--Teff scale for objects in Danehkar (2021, ApJS, 257, 58).  It reads external CDS `table4.dat`, `table6.dat`, and `table13.dat`, extracts `[O III] 5007/Hbeta`, `He II 4686/Hbeta`, Te/ne, and object-specific O/H and He/H, then prints DM90 Teff, PIE Teff, feasibility flags, and the minimum He/H required by the observed He II/Hbeta ratio.  The O/He ionic-fraction diagnostics remain available in the package, but this benchmark tests the DM90-like line-ratio problem directly.  The PB 6 benchmark uses object-specific `He/H` from `table13.dat`, so it is not expected to match the separate `He/H=0.24` diagnostic sensitivity example exactly.
+`benchmark_pie_line_ratio_dm90_apjs257.py` benchmarks the one-zone blackbody PIE line-ratio solver against the Dopita--Meatheringham EC--Teff scale for objects in Danehkar (2021, ApJS, 257, 58).  It reads external CDS `table4.dat`, `table6.dat`, and `table13.dat`, extracts `[O III] 5007/Hbeta`, `He II 4686/Hbeta`, Te/ne, and object-specific O/H and He/H, then prints DM90 Teff, PIE Teff, feasibility flags, and the minimum He/H required by the observed He II/Hbeta ratio.  The O/He ionic-fraction diagnostics remain available in the package, but this benchmark tests the DM90-like line-ratio problem directly.  The PB 6 benchmark uses object-specific `He/H` from `table13.dat`, so it is not expected to match the separate `He/H=0.24` diagnostic sensitivity example exactly.  Use `--include-zero-heii` to also list objects with missing or zero He II 4686; those rows are reported as `zero_HeII_no_unique_PIE` because [O III]/Hbeta alone cannot determine a unique one-zone PIE Teff/logU.
 
 CDS/VizieR machine-readable tables:
 
@@ -377,3 +377,9 @@ CDS/VizieR machine-readable tables:
 ```bash
 python examples/benchmark_pie_line_ratio_dm90_apjs257.py table4.dat table6.dat table13.dat
 ```
+To include objects with no detected He II 4686 line in the DM90 comparison table:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py table4.dat table6.dat table13.dat --include-zero-heii
+```
+
