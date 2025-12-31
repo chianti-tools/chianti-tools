@@ -2,7 +2,7 @@
 
 The script reads Danehkar (2021, ApJS, 257, 58) CDS tables and compares the
 empirical Dopita--Meatheringham EC--Teff scale with the one-zone blackbody PIE
-line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it now includes objects with missing or zero He II 4686 and solves them in an OIII-only fallback mode at a fixed logU, because [O III]/Hbeta alone cannot determine both Teff and logU.  Use --no-include-zero-heii to restrict the benchmark to positive-He II objects.
+line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it now includes objects with missing or zero He II 4686 and solves them in an OIII-only fallback mode at a fixed logU, because [O III]/Hbeta alone cannot determine both Teff and logU.  The zero-HeII fallback chooses the softest matching Teff branch by default so lower [O III]/Hbeta rows are not accidentally assigned a hotter high-Teff branch.  Use --zero-heii-branch best to recover the previous global closest-fit branch selection, and use --no-include-zero-heii to restrict the benchmark to positive-He II objects.
 
 Example:
 
@@ -165,12 +165,20 @@ def _solve_o3_only_fixed_logu(
     teff_bounds: tuple[float, float],
     atomic_data_root: Path,
     n_energy: int,
+    branch: str = "softest",
 ) -> tuple[float, float, bool, float]:
     """Solve Teff from [O III]/Hbeta at fixed logU.
 
     This is a conditional OIII-only fallback used when He II 4686 is absent.
     It is not a two-unknown inverse solution: logU is fixed by the caller, and
     the reported Teff is conditional on that choice.
+
+    The O++ fraction as a function of Teff at fixed logU can be non-monotonic.
+    For zero-He II rows the physically appropriate default is the *softest*
+    branch: the lowest-temperature solution that reaches the required O++
+    fraction.  This avoids selecting an artificially hot, high-Teff branch when
+    the same [O III]/Hbeta constraint can be matched by a cooler ionizing source.
+    Use branch="best" to recover the previous global closest-fit behavior.
     """
     if o_h <= 0.0:
         return math.nan, math.nan, False, math.nan
@@ -180,6 +188,7 @@ def _solve_o3_only_fixed_logu(
         return math.nan, f_req, False, math.nan
 
     lo, hi = math.log10(float(teff_bounds[0])), math.log10(float(teff_bounds[1]))
+    log_f_req = math.log10(f_req)
 
     def f_model(logt: float) -> float:
         try:
@@ -195,34 +204,69 @@ def _solve_o3_only_fixed_logu(
         except Exception:
             return math.nan
 
-    def score(logt: float) -> float:
+    def g(logt: float) -> float:
         fm = f_model(logt)
         if not math.isfinite(fm) or fm <= 0.0:
+            return math.nan
+        return math.log10(fm) - log_f_req
+
+    def score(logt: float) -> float:
+        gg = g(logt)
+        if not math.isfinite(gg):
             return 1.0e6
-        return (math.log10(fm) - math.log10(f_req)) ** 2
+        return gg * gg
 
     # Coarse scan first, because f(O++) can be non-monotonic with Teff.
-    n_scan = 90
+    # The default softest-branch mode chooses the first valid crossing in
+    # increasing Teff, rather than the global closest minimum on a hotter branch.
+    n_scan = 140
     xs = [lo + (hi - lo) * i / (n_scan - 1) for i in range(n_scan)]
-    vals = [(score(x), x) for x in xs]
-    vals = [(v, x) for v, x in vals if math.isfinite(v)]
-    if not vals:
+    gs = [(x, g(x)) for x in xs]
+    valid = [(x, y) for x, y in gs if math.isfinite(y)]
+    if not valid:
         return math.nan, f_req, False, math.nan
-    vals.sort()
-    best_score, best_x = vals[0]
 
-    # Refine locally if scipy is available.
-    try:
-        from scipy.optimize import minimize_scalar
-        step = (hi - lo) / (n_scan - 1)
-        a = max(lo, best_x - 2.0 * step)
-        b = min(hi, best_x + 2.0 * step)
-        opt = minimize_scalar(score, bounds=(a, b), method="bounded", options={"xatol": 2e-4})
-        if opt.success and float(opt.fun) <= best_score:
-            best_x = float(opt.x)
-            best_score = float(opt.fun)
-    except Exception:
-        pass
+    best_x = None
+    if branch == "softest":
+        # Exact/near-exact grid hit first.
+        for x, y in valid:
+            if abs(y) <= 5.0e-3:
+                best_x = x
+                break
+        # First sign change gives the lowest-temperature branch.
+        if best_x is None:
+            for (x0, y0), (x1, y1) in zip(valid[:-1], valid[1:]):
+                if y0 == 0.0:
+                    best_x = x0
+                    break
+                if y0 * y1 < 0.0:
+                    try:
+                        from scipy.optimize import brentq
+                        best_x = float(brentq(g, x0, x1, xtol=2.0e-4, maxiter=80))
+                    except Exception:
+                        # Linear interpolation in log-Teff is sufficient as a fallback.
+                        frac = abs(y0) / (abs(y0) + abs(y1))
+                        best_x = x0 + (x1 - x0) * frac
+                    break
+
+    # Previous/global behavior, or fallback if the softest branch was not found.
+    if best_x is None:
+        vals = [(score(x), x) for x in xs]
+        vals = [(v, x) for v, x in vals if math.isfinite(v)]
+        if not vals:
+            return math.nan, f_req, False, math.nan
+        vals.sort()
+        best_score, best_x = vals[0]
+        try:
+            from scipy.optimize import minimize_scalar
+            step = (hi - lo) / (n_scan - 1)
+            a = max(lo, best_x - 2.0 * step)
+            b = min(hi, best_x + 2.0 * step)
+            opt = minimize_scalar(score, bounds=(a, b), method="bounded", options={"xatol": 2e-4})
+            if opt.success and float(opt.fun) <= best_score:
+                best_x = float(opt.x)
+        except Exception:
+            pass
 
     fm = f_model(best_x)
     resid = math.log10(fm) - math.log10(f_req) if fm > 0.0 else math.nan
@@ -279,6 +323,12 @@ def main() -> None:
         type=float,
         default=-3.0,
         help="Fixed logU used by the OIII-only fallback for missing/zero He II rows.",
+    )
+    parser.add_argument(
+        "--zero-heii-branch",
+        choices=("softest", "best"),
+        default="softest",
+        help="Branch selector for zero-HeII OIII-only rows: softest chooses the lowest-Teff matching branch; best chooses the global closest fit.",
     )
     args = parser.parse_args()
 
@@ -360,6 +410,7 @@ def main() -> None:
                 teff_bounds=(30000.0, 600000.0),
                 atomic_data_root=args.atomic_data_root,
                 n_energy=args.n_energy,
+                branch=args.zero_heii_branch,
             )
             ratio = pie_teff / dm_teff if ok_o3 and dm_teff > 0.0 else math.nan
             status = "o3_only_fixed_logu" if ok_o3 else "o3_only_no_fit"
@@ -419,7 +470,7 @@ def main() -> None:
         print(f"successful PIE fits  : {len(valid)}")
         if zero_heii_rows:
             print(f"zero-HeII OIII-only rows: {len(zero_heii_rows)}")
-            print(f"note: zero-HeII rows are included by default and use an OIII-only fallback with fixed logU={args.zero_heii_logu:g}; these Teff values are conditional on that assumption.")
+            print(f"note: zero-HeII rows are included by default and use an OIII-only fallback with fixed logU={args.zero_heii_logu:g} and branch={args.zero_heii_branch}; these Teff values are conditional on those assumptions.")
         if valid:
             ratios = [r[3] for r in valid]
             print(f"median PIE/DM90 among successful fits: {sorted(ratios)[len(ratios)//2]:.3f}")
