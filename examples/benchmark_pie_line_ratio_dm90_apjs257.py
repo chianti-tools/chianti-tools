@@ -2,7 +2,7 @@
 
 The script reads Danehkar (2021, ApJS, 257, 58) CDS tables and compares the
 empirical Dopita--Meatheringham EC--Teff scale with the one-zone blackbody PIE
-line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it now includes objects with missing or zero He II 4686 and solves them in an OIII-only fallback mode at a fixed logU, because [O III]/Hbeta alone cannot determine both Teff and logU.  The zero-HeII fallback chooses the softest matching Teff branch by default so lower [O III]/Hbeta rows are not accidentally assigned a hotter high-Teff branch.  Use --zero-heii-branch best to recover the previous global closest-fit branch selection, and use --no-include-zero-heii to restrict the benchmark to positive-He II objects.
+line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it now includes objects with missing or zero He II 4686 and solves them in an conditional OIII-only PIE solve mode at a fixed logU, because [O III]/Hbeta alone cannot determine both Teff and logU.  The zero-HeII fallback chooses the softest matching Teff branch by default so lower [O III]/Hbeta rows are not accidentally assigned a hotter high-Teff branch.  Use --zero-heii-branch best to recover the previous global closest-fit branch selection, and use --no-include-zero-heii to restrict the benchmark to positive-He II objects.
 
 Example:
 
@@ -155,7 +155,7 @@ def _required_o2_abundance(*, te: float, ne: float, oiii_hbeta: float) -> float:
         ))
 
 
-def _solve_o3_only_fixed_logu(
+def _solve_o3_only_pie_fixed_logu(
     *,
     te: float,
     ne: float,
@@ -169,7 +169,7 @@ def _solve_o3_only_fixed_logu(
 ) -> tuple[float, float, bool, float]:
     """Solve Teff from [O III]/Hbeta at fixed logU.
 
-    This is a conditional OIII-only fallback used when He II 4686 is absent.
+    This is a conditional conditional OIII-only PIE solve used when He II 4686 is absent.
     It is not a two-unknown inverse solution: logU is fixed by the caller, and
     the reported Teff is conditional on that choice.
 
@@ -228,26 +228,28 @@ def _solve_o3_only_fixed_logu(
 
     best_x = None
     if branch == "softest":
-        # Exact/near-exact grid hit first.
-        for x, y in valid:
-            if abs(y) <= 5.0e-3:
-                best_x = x
+        # First sign change gives the lowest-temperature PIE branch.  Do not
+        # pre-select a near-exact grid point anywhere in the scan: f(O++) at
+        # fixed logU can be non-monotonic with Teff, and a hot branch can land
+        # closer to the requested fraction than the physically softer crossing.
+        # For HeII non-detections the appropriate default is therefore the
+        # first crossing reached as Teff increases from the lower bound.
+        for (x0, y0), (x1, y1) in zip(valid[:-1], valid[1:]):
+            if y0 == 0.0:
+                best_x = x0
                 break
-        # First sign change gives the lowest-temperature branch.
-        if best_x is None:
-            for (x0, y0), (x1, y1) in zip(valid[:-1], valid[1:]):
-                if y0 == 0.0:
-                    best_x = x0
-                    break
-                if y0 * y1 < 0.0:
-                    try:
-                        from scipy.optimize import brentq
-                        best_x = float(brentq(g, x0, x1, xtol=2.0e-4, maxiter=80))
-                    except Exception:
-                        # Linear interpolation in log-Teff is sufficient as a fallback.
-                        frac = abs(y0) / (abs(y0) + abs(y1))
-                        best_x = x0 + (x1 - x0) * frac
-                    break
+            if y0 * y1 < 0.0:
+                try:
+                    from scipy.optimize import brentq
+                    best_x = float(brentq(g, x0, x1, xtol=2.0e-4, maxiter=80))
+                except Exception:
+                    # Linear interpolation in log-Teff is sufficient as a fallback.
+                    frac = abs(y0) / (abs(y0) + abs(y1))
+                    best_x = x0 + (x1 - x0) * frac
+                break
+        # If the lower-bound grid point itself is already a valid match, keep it.
+        if best_x is None and valid and abs(valid[0][1]) <= 5.0e-3:
+            best_x = valid[0][0]
 
     # Previous/global behavior, or fallback if the softest branch was not found.
     if best_x is None:
@@ -310,7 +312,7 @@ def main() -> None:
         dest="include_zero_heii",
         action="store_true",
         default=True,
-        help="Include objects with missing or zero He II 4686. This is the default; these rows are solved with an OIII-only fallback at fixed logU.",
+        help="Include objects with missing or zero He II 4686. This is the default; these rows are solved with an conditional OIII-only PIE solve at fixed logU.",
     )
     zero_group.add_argument(
         "--no-include-zero-heii",
@@ -322,13 +324,13 @@ def main() -> None:
         "--zero-heii-logu",
         type=float,
         default=-3.0,
-        help="Fixed logU used by the OIII-only fallback for missing/zero He II rows.",
+        help="Fixed logU used by the conditional OIII-only PIE solve for missing/zero He II rows.",
     )
     parser.add_argument(
         "--zero-heii-branch",
         choices=("softest", "best"),
         default="softest",
-        help="Branch selector for zero-HeII OIII-only rows: softest chooses the lowest-Teff matching branch; best chooses the global closest fit.",
+        help="Branch selector for zero-HeII OIII-only PIE rows: softest chooses the lowest-Teff matching branch; best chooses the global closest fit.",
     )
     args = parser.parse_args()
 
@@ -396,12 +398,12 @@ def main() -> None:
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
         if heii <= 0.0:
             # With He II=0 the two-line PIE inverse problem becomes underconstrained.
-            # We therefore provide a conditional OIII-only fallback by fixing logU
+            # We therefore provide a conditional conditional OIII-only PIE solve by fixing logU
             # and solving Teff from [O III] 5007/Hbeta.  The result is useful for
             # comparing all DM90 rows, but it is conditional on --zero-heii-logu.
             he_h_display = he_h if he_h is not None else a.get("he_h", args.he_h_default)
             o_h_display = o_h if o_h is not None else a.get("o_h", args.o_h_default)
-            pie_teff, _f_req_o2, ok_o3, _resid_o3 = _solve_o3_only_fixed_logu(
+            pie_teff, _f_req_o2, ok_o3, _resid_o3 = _solve_o3_only_pie_fixed_logu(
                 te=te,
                 ne=ne,
                 oiii_hbeta=float(d["oiii_5007"]) / 100.0,
@@ -413,7 +415,7 @@ def main() -> None:
                 branch=args.zero_heii_branch,
             )
             ratio = pie_teff / dm_teff if ok_o3 and dm_teff > 0.0 else math.nan
-            status = "o3_only_fixed_logu" if ok_o3 else "o3_only_no_fit"
+            status = "o3_only_pie_fixed_logu" if ok_o3 else "o3_only_pie_no_fit"
             oiii_hb = float(d["oiii_5007"]) / 100.0
             rows.append((name, dm_teff, pie_teff, ratio, ok_o3, True, float(he_h_display), 0.0, float(o_h_display), float(args.zero_heii_logu), status))
             print(
@@ -469,8 +471,8 @@ def main() -> None:
         print(f"abundance feasible   : {len(feasible)}")
         print(f"successful PIE fits  : {len(valid)}")
         if zero_heii_rows:
-            print(f"zero-HeII OIII-only rows: {len(zero_heii_rows)}")
-            print(f"note: zero-HeII rows are included by default and use an OIII-only fallback with fixed logU={args.zero_heii_logu:g} and branch={args.zero_heii_branch}; these Teff values are conditional on those assumptions.")
+            print(f"zero-HeII OIII-only PIE rows: {len(zero_heii_rows)}")
+            print(f"note: zero-HeII rows are included by default and use an conditional OIII-only PIE solve with fixed logU={args.zero_heii_logu:g} and branch={args.zero_heii_branch}; these Teff values are conditional on those assumptions.")
         if valid:
             ratios = [r[3] for r in valid]
             print(f"median PIE/DM90 among successful fits: {sorted(ratios)[len(ratios)//2]:.3f}")
