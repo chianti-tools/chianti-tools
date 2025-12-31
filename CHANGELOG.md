@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.57 — 2025-12-30
+
+- Made zero-He II rows included by default in `examples/benchmark_pie_line_ratio_dm90_apjs257.py`; use `--no-include-zero-heii` to restrict to positive-He II rows.
+- Added OIII/Hbeta and required `f(O++)` diagnostic columns to the ApJS PIE-vs-DM90 benchmark so OIII-only fixed-logU rows can be inspected directly.
+- Clarified that zero-He II PIE temperatures are conditional fixed-logU OIII-only fallback values, not full two-ratio Teff/logU solutions.
+
+
 ## v0.3.55 — 2025-12-29
 
 - Added `--include-zero-heii` to `examples/benchmark_pie_line_ratio_dm90_apjs257.py`. The benchmark can now list objects with missing or zero He II 4686 by treating `He II 4686/Hbeta = 0` for the DM90 EC calculation.

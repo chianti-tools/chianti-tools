@@ -2,7 +2,7 @@
 
 The script reads Danehkar (2021, ApJS, 257, 58) CDS tables and compares the
 empirical Dopita--Meatheringham EC--Teff scale with the one-zone blackbody PIE
-line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it solves only objects with a detected/positive He II line.  With --include-zero-heii, missing or zero He II 4686 objects are solved in an OIII-only fallback mode at a fixed logU, because [O III]/Hbeta alone cannot determine both Teff and logU.
+line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it now includes objects with missing or zero He II 4686 and solves them in an OIII-only fallback mode at a fixed logU, because [O III]/Hbeta alone cannot determine both Teff and logU.  Use --no-include-zero-heii to restrict the benchmark to positive-He II objects.
 
 Example:
 
@@ -114,15 +114,14 @@ def _read_abundances_table13(path: Path) -> Dict[str, Dict[str, float]]:
     return out
 
 
-def _iter_objects(lines: Dict[str, Dict[str, float]], *, include_zero_heii: bool = False) -> Iterable[str]:
+def _iter_objects(lines: Dict[str, Dict[str, float]], *, include_zero_heii: bool = True) -> Iterable[str]:
     """Iterate benchmark objects.
 
-    By default, require a positive He II 4686 measurement because the PIE
-    Teff/logU line-ratio inverse problem needs both [O III]/Hbeta and
-    He II/Hbeta.  With include_zero_heii=True, also list objects with no
-    He II 4686 entry (treated as He II=0) or a non-positive He II value.
-    These rows get a DM90 EC/Teff value but are marked as not uniquely
-    constrained for the two-ratio PIE solver.
+    By default, include objects with no He II 4686 entry (treated as He II=0)
+    or a non-positive He II value.  Positive-He II rows use the two-ratio
+    Teff/logU inverse solver.  Zero-He II rows use the OIII-only fixed-logU
+    fallback and are marked as conditional results.  Set include_zero_heii=False
+    to benchmark only the positive-He II sample.
     """
     for name in sorted(lines):
         d = lines[name]
@@ -261,10 +260,19 @@ def main() -> None:
     parser.add_argument("--ne-default", type=float, default=1000.0, help="Fallback ne if table6 has no ne")
     parser.add_argument("--n-energy", type=int, default=450, help="Photon-energy samples for each solver evaluation")
     parser.add_argument("--max-nfev", type=int, default=180, help="Maximum nonlinear solver evaluations")
-    parser.add_argument(
+    zero_group = parser.add_mutually_exclusive_group()
+    zero_group.add_argument(
         "--include-zero-heii",
+        dest="include_zero_heii",
         action="store_true",
-        help="Also include objects with missing or zero He II 4686. These are solved with an OIII-only fallback at fixed logU.",
+        default=True,
+        help="Include objects with missing or zero He II 4686. This is the default; these rows are solved with an OIII-only fallback at fixed logU.",
+    )
+    zero_group.add_argument(
+        "--no-include-zero-heii",
+        dest="include_zero_heii",
+        action="store_false",
+        help="Restrict the benchmark to objects with positive He II 4686 detections.",
     )
     parser.add_argument(
         "--zero-heii-logu",
@@ -281,7 +289,7 @@ def main() -> None:
 
     print("ApJS 257, 58 PIE line-ratio vs DM90 benchmark")
     print("------------------------------------------------")
-    print("columns: object, HeII/Hb, DM90_Teff, PIE_Teff, PIE/DM90, success, feasible, He/H, min_He/H, O/H, logU, status")
+    print("columns: object, HeII/Hb, OIII/Hb, DM90_Teff, PIE_Teff, PIE/DM90, success, feasible, He/H, min_He/H, O/H, fO2_req, logU, status")
     print(f"abundance mode: O/H={args.o_h_mode}, He/H={args.he_h_mode}")
     if args.o_h_mode == "ionic_icf" or args.he_h_mode == "ionic_sum":
         print("note: default abundance mode uses table13 ionic abundances: He/H=He+ + He++, O/H=(O+ + O++)*(He/He+)^(2/3)")
@@ -355,11 +363,12 @@ def main() -> None:
             )
             ratio = pie_teff / dm_teff if ok_o3 and dm_teff > 0.0 else math.nan
             status = "o3_only_fixed_logu" if ok_o3 else "o3_only_no_fit"
+            oiii_hb = float(d["oiii_5007"]) / 100.0
             rows.append((name, dm_teff, pie_teff, ratio, ok_o3, True, float(he_h_display), 0.0, float(o_h_display), float(args.zero_heii_logu), status))
             print(
-                f"{name:13s} {heii/100.0:8.4g} {dm_teff:10.0f} {pie_teff:10.0f} {ratio:8.3f} "
+                f"{name:13s} {heii/100.0:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {pie_teff:10.0f} {ratio:8.3f} "
                 f"{str(ok_o3):>5s} {str(True):>5s} "
-                f"{float(he_h_display):8.4g} {0.0:9.4g} {float(o_h_display):8.4g} {float(args.zero_heii_logu):7.3f} {status}"
+                f"{float(he_h_display):8.4g} {0.0:9.4g} {float(o_h_display):8.4g} {_f_req_o2:8.4g} {float(args.zero_heii_logu):7.3f} {status}"
             )
             if args.limit is not None and len(rows) >= args.limit:
                 break
@@ -393,9 +402,9 @@ def main() -> None:
         status = "fit" if res.success else "no_exact_fit"
         rows.append((name, dm_teff, res.teff_bb, ratio, res.success, res.line_ratio_feasible_from_abundances, he_h_out, res.he_h_min_required, o_h_out, res.logu, status))
         print(
-            f"{name:13s} {heii/100.0:8.4g} {dm_teff:10.0f} {res.teff_bb:10.0f} {ratio:8.3f} "
+            f"{name:13s} {heii/100.0:8.4g} {float(d['oiii_5007'])/100.0:8.4g} {dm_teff:10.0f} {res.teff_bb:10.0f} {ratio:8.3f} "
             f"{str(res.success):>5s} {str(res.line_ratio_feasible_from_abundances):>5s} "
-            f"{he_h_out:8.4g} {res.he_h_min_required:9.4g} {o_h_out:8.4g} {res.logu:7.3f} {status}"
+            f"{he_h_out:8.4g} {res.he_h_min_required:9.4g} {o_h_out:8.4g} {res.f_o2_required:8.4g} {res.logu:7.3f} {status}"
         )
         if args.limit is not None and len(rows) >= args.limit:
             break
@@ -410,7 +419,7 @@ def main() -> None:
         print(f"successful PIE fits  : {len(valid)}")
         if zero_heii_rows:
             print(f"zero-HeII OIII-only rows: {len(zero_heii_rows)}")
-            print(f"note: zero-HeII rows use an OIII-only fallback with fixed logU={args.zero_heii_logu:g}; these Teff values are conditional on that assumption.")
+            print(f"note: zero-HeII rows are included by default and use an OIII-only fallback with fixed logU={args.zero_heii_logu:g}; these Teff values are conditional on that assumption.")
         if valid:
             ratios = [r[3] for r in valid]
             print(f"median PIE/DM90 among successful fits: {sorted(ratios)[len(ratios)//2]:.3f}")
