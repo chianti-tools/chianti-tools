@@ -1,5 +1,23 @@
 # CHANGELOG
 
+# v0.3.60 — 2025-12-31
+
+- Changed zero-He II handling in `examples/benchmark_pie_line_ratio_dm90_apjs257.py`: zero or missing He II 4686 rows are now treated by default as He II non-detections with a configurable He II/Hbeta upper-limit target, and the same PIE line-ratio solver solves both `Teff` and `logU`.
+- Added `--zero-heii-mode upper-limit|fixed-logu` and `--zero-heii-upper-hbeta`; `fixed-logu` preserves the older conditional OIII-only diagnostic.
+- Updated benchmark notes/status labels so zero-HeII rows are no longer described as fixed-logU results in the default mode.
+
+## v0.3.59 — 2025-12-31
+
+- Fixed the zero-HeII conditional OIII-only PIE branch selector in
+  `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.  The softest-branch
+  mode now chooses the first low-temperature PIE crossing of the required
+  O++ fraction instead of accepting near-exact grid hits on hotter branches.
+  This avoids non-physical branch jumps for rows such as Hb 4 (S-knot) and
+  M 1-32 when He II 4686 is absent.
+- Clarified benchmark wording: zero-HeII rows use a conditional OIII-only PIE
+  solve at fixed logU, not a DM90-style empirical OIII-only calibration.
+
+
 ## v0.3.57 — 2025-12-30
 
 - Made zero-He II rows included by default in `examples/benchmark_pie_line_ratio_dm90_apjs257.py`; use `--no-include-zero-heii` to restrict to positive-He II rows.
