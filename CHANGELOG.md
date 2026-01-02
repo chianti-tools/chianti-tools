@@ -1,5 +1,13 @@
 # CHANGELOG
 
+# v0.3.62 — 2026-01-02
+
+- Changed the default zero-He II handling in `examples/benchmark_pie_line_ratio_dm90_apjs257.py` to `--zero-heii-mode dm90-logu`.
+- In the new default mode, rows with He II 4686/Hbeta = 0 use the empirical DM90 Teff as a temperature anchor and solve the PIE logU required to reproduce [O III] 5007/Hbeta.
+- This provides a DM90-anchored benchmark logU for OIII-only objects without pretending that OIII/Hbeta alone gives an independent Teff/logU solution.
+- Kept `--zero-heii-mode degenerate`, `upper-limit`, and `fixed-logu` as diagnostic modes.
+
+
 # v0.3.61 — 2026-01-01
 
 - Changed the ApJS 257, 58 PIE line-ratio benchmark zero-He II default handling.
