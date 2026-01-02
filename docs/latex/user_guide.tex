@@ -3735,3 +3735,6 @@ python examples/pb6_mcmc_abundance_analysis.py \
     --nsample 10000 --sample-distribution uniform --ci 90
 \end{verbatim}
 
+
+
+Note for the ApJS 257, 58 PIE benchmark: objects with He II 4686/Hbeta = 0 are included by default, but the default benchmark does not report a single PIE_Teff/logU for those rows. [O III] 5007/Hbeta alone provides only one detected constraint for the two PIE unknowns Teff and logU, so their default status is `zero_HeII_degenerate`. The `--zero-heii-mode upper-limit` and `--zero-heii-mode fixed-logu` options are available only as conditional diagnostics.

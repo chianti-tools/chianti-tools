@@ -383,3 +383,6 @@ To include objects with no detected He II 4686 line in the DM90 comparison table
 python examples/benchmark_pie_line_ratio_dm90_apjs257.py table4.dat table6.dat table13.dat --include-zero-heii
 ```
 
+
+
+Note for the ApJS 257, 58 PIE benchmark: objects with He II 4686/Hbeta = 0 are included by default, but the default benchmark does not report a single PIE_Teff/logU for those rows. [O III] 5007/Hbeta alone provides only one detected constraint for the two PIE unknowns Teff and logU, so their default status is `zero_HeII_degenerate`. The `--zero-heii-mode upper-limit` and `--zero-heii-mode fixed-logu` options are available only as conditional diagnostics.

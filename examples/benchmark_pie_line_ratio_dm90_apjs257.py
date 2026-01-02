@@ -2,7 +2,7 @@
 
 The script reads Danehkar (2021, ApJS, 257, 58) CDS tables and compares the
 empirical Dopita--Meatheringham EC--Teff scale with the one-zone blackbody PIE
-line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it now includes objects with missing or zero He II 4686.  Zero-HeII rows are treated as He II non-detections: the PIE solver fits [O III]/Hbeta while using a small configurable He II/Hbeta upper-limit target, so both Teff and logU are solved rather than fixing logU.  Use --zero-heii-mode fixed-logu to recover the older conditional OIII-only fixed-logU diagnostic, and use --no-include-zero-heii to restrict the benchmark to positive-He II objects.
+line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it includes objects with missing or zero He II 4686, but it does not report a single PIE_Teff for those rows: with He II/Hbeta=0 there is only one detected line-ratio constraint for the two PIE unknowns Teff and logU, so the physically honest default status is degenerate/no unique solution.  Optional --zero-heii-mode upper-limit and --zero-heii-mode fixed-logu remain available as explicitly conditional diagnostics, and --no-include-zero-heii restricts the benchmark to positive-He II objects.
 
 Example:
 
@@ -119,11 +119,11 @@ def _iter_objects(lines: Dict[str, Dict[str, float]], *, include_zero_heii: bool
 
     By default, include objects with no He II 4686 entry (treated as He II=0)
     or a non-positive He II value.  Positive-He II rows use the two-ratio
-    Teff/logU inverse solver.  Zero-He II rows are included as He II
-    non-detections by default: the benchmark supplies a small He II/Hbeta
-    upper-limit target to the same PIE line-ratio solver, so both Teff and logU
-    are solved.  Set include_zero_heii=False to benchmark only the positive-He II
-    sample.
+    Teff/logU inverse solver.  Zero-He II rows are included by default for the
+    DM90 comparison table, but the default benchmark marks their PIE result as
+    degenerate/no unique solution because [O III]/Hbeta alone cannot determine
+    both Teff and logU.  Set include_zero_heii=False to benchmark only the
+    positive-He II sample.
     """
     for name in sorted(lines):
         d = lines[name]
@@ -369,7 +369,7 @@ def main() -> None:
         dest="include_zero_heii",
         action="store_true",
         default=True,
-        help="Include objects with missing or zero He II 4686. This is the default; these rows are solved as He II upper-limit/non-detection PIE cases unless --zero-heii-mode=fixed-logu is requested.",
+        help="Include objects with missing or zero He II 4686. This is the default; by default these rows are marked degenerate/no unique PIE_Teff unless an explicit conditional --zero-heii-mode is requested.",
     )
     zero_group.add_argument(
         "--no-include-zero-heii",
@@ -379,9 +379,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--zero-heii-mode",
-        choices=("upper-limit", "fixed-logu"),
-        default="upper-limit",
-        help="How to solve missing/zero He II rows. The default upper-limit mode lets the PIE solver fit Teff and logU using [O III]/Hbeta plus a He II non-detection upper-limit target. fixed-logu recovers the older conditional OIII-only PIE diagnostic.",
+        choices=("degenerate", "upper-limit", "fixed-logu"),
+        default="degenerate",
+        help="How to handle missing/zero He II rows. The default degenerate mode prints DM90 values but no single PIE_Teff/logU because [O III]/Hbeta alone is underconstrained. upper-limit and fixed-logu are conditional diagnostic modes only.",
     )
     parser.add_argument(
         "--zero-heii-upper-hbeta",
@@ -469,10 +469,27 @@ def main() -> None:
             he_h_display = he_h if he_h is not None else a.get("he_h", args.he_h_default)
             o_h_display = o_h if o_h is not None else a.get("o_h", args.o_h_default)
             oiii_hb = float(d["oiii_5007"]) / 100.0
-            if args.zero_heii_mode == "upper-limit":
-                # Treat zero He II as a non-detection.  This supplies the second
-                # PIE constraint as an upper-limit target and lets logU be solved
-                # by the same line-ratio solver used for positive-HeII rows.
+            if args.zero_heii_mode == "degenerate":
+                # Physically honest default: with He II/Hbeta=0 there is no
+                # second positive line-ratio constraint.  [O III]/Hbeta alone
+                # cannot determine both Teff and logU in the PIE model.
+                try:
+                    _f_req_o2 = _required_o2_abundance(te=te, ne=ne, oiii_hbeta=oiii_hb) / float(o_h_display)
+                except Exception:
+                    _f_req_o2 = math.nan
+                status = "zero_HeII_degenerate"
+                pie_teff = math.nan
+                ratio = math.nan
+                rows.append((name, dm_teff, pie_teff, ratio, False, True, float(he_h_display), 0.0, float(o_h_display), math.nan, status))
+                print(
+                    f"{name:13s} {heii/100.0:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {'nan':>10s} {'nan':>8s} "
+                    f"{str(False):>5s} {str(True):>5s} "
+                    f"{float(he_h_display):8.4g} {0.0:9.4g} {float(o_h_display):8.4g} {_f_req_o2:8.4g} {'nan':>7s} {status}"
+                )
+            elif args.zero_heii_mode == "upper-limit":
+                # Conditional diagnostic: treat zero He II as a non-detection.
+                # This supplies an assumed upper-limit target and lets logU be
+                # solved by the same line-ratio solver used for positive-HeII rows.
                 res0 = _solve_o3_heii_upper_limit_pie(
                     te=te,
                     ne=ne,
@@ -564,15 +581,17 @@ def main() -> None:
     if rows:
         valid = [r for r in rows if r[4]]
         feasible = [r for r in rows if r[5]]
-        zero_heii_rows = [r for r in rows if len(r) > 10 and (str(r[10]).startswith("o3_only_") or str(r[10]).startswith("heii_upper_limit_"))]
+        zero_heii_rows = [r for r in rows if len(r) > 10 and (str(r[10]).startswith("zero_HeII_") or str(r[10]).startswith("o3_only_") or str(r[10]).startswith("heii_upper_limit_"))]
         print()
         print(f"objects solved       : {len(rows)}")
         print(f"abundance feasible   : {len(feasible)}")
         print(f"successful PIE fits  : {len(valid)}")
         if zero_heii_rows:
             print(f"zero-HeII PIE rows   : {len(zero_heii_rows)}")
-            if args.zero_heii_mode == "upper-limit":
-                print(f"note: zero-HeII rows are included by default and treated as He II non-detections with HeII/Hbeta upper-limit target={args.zero_heii_upper_hbeta:g}; Teff and logU are solved by the PIE line-ratio solver and remain conditional on that upper limit.")
+            if args.zero_heii_mode == "degenerate":
+                print("note: zero-HeII rows are included by default but no single PIE_Teff/logU is reported; [O III]/Hbeta alone is degenerate with logU. Use --zero-heii-mode upper-limit or fixed-logu only for conditional diagnostics.")
+            elif args.zero_heii_mode == "upper-limit":
+                print(f"note: zero-HeII rows are treated as He II non-detections with HeII/Hbeta upper-limit target={args.zero_heii_upper_hbeta:g}; Teff and logU are conditional on that assumed upper limit.")
             else:
                 print(f"note: zero-HeII rows use the legacy conditional OIII-only PIE solve with fixed logU={args.zero_heii_logu:g} and branch={args.zero_heii_branch}; these Teff values are conditional on those assumptions.")
         if valid:

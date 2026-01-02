@@ -1,10 +1,19 @@
 # CHANGELOG
 
+# v0.3.61 — 2026-01-01
+
+- Changed the ApJS 257, 58 PIE line-ratio benchmark zero-He II default handling.
+- Objects with missing or zero He II 4686 are still included by default, but the benchmark no longer reports a single PIE_Teff/logU for them by default.
+- The default status is now `zero_HeII_degenerate`, because [O III] 5007/Hbeta alone cannot determine both Teff and logU in the PIE inverse problem.
+- Kept `--zero-heii-mode upper-limit` and `--zero-heii-mode fixed-logu` as explicitly conditional diagnostic modes.
+
+
 # v0.3.60 — 2025-12-31
 
 - Changed zero-He II handling in `examples/benchmark_pie_line_ratio_dm90_apjs257.py`: zero or missing He II 4686 rows are now treated by default as He II non-detections with a configurable He II/Hbeta upper-limit target, and the same PIE line-ratio solver solves both `Teff` and `logU`.
 - Added `--zero-heii-mode upper-limit|fixed-logu` and `--zero-heii-upper-hbeta`; `fixed-logu` preserves the older conditional OIII-only diagnostic.
 - Updated benchmark notes/status labels so zero-HeII rows are no longer described as fixed-logU results in the default mode.
+
 
 ## v0.3.59 — 2025-12-31
 
