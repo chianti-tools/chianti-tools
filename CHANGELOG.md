@@ -1,5 +1,13 @@
 # CHANGELOG
 
+# v0.3.63
+
+- Updated `examples/benchmark_pie_line_ratio_dm90_apjs257.py` so the default benchmark is internally consistent for zero- and positive-He II rows.
+- Added `--positive-heii-mode {dm90-logu,independent-pie}`. The default `dm90-logu` anchors `PIE_Teff` to the empirical DM90 Teff for positive-He II rows as well, then solves the PIE `logU` from `[O III] 5007/Hbeta`.
+- Kept the previous experimental independent one-zone two-line PIE fit available with `--positive-heii-mode independent-pie`.
+- Added a note that the default benchmark is a DM90-anchored PIE logU calibration, not an independent PIE Teff replacement.
+
+
 # v0.3.62 — 2026-01-02
 
 - Changed the default zero-He II handling in `examples/benchmark_pie_line_ratio_dm90_apjs257.py` to `--zero-heii-mode dm90-logu`.
