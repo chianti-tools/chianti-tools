@@ -2,7 +2,7 @@
 
 The script reads Danehkar (2021, ApJS, 257, 58) CDS tables and compares the
 empirical Dopita--Meatheringham EC--Teff scale with the one-zone blackbody PIE
-line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta.  By default it includes objects with missing or zero He II 4686 and uses a DM90-anchored PIE calibration for all rows: the empirical DM90 Teff is treated as the temperature anchor and the PIE solver finds the logU that reproduces [O III] 5007/Hbeta. This makes the benchmark internally consistent for zero- and positive-He II rows. The independent one-zone blackbody two-line fit remains available with --positive-heii-mode independent-pie for diagnostic comparison. Optional --zero-heii-mode degenerate, upper-limit, and fixed-logu remain available as diagnostics, and --no-include-zero-heii restricts the benchmark to positive-He II objects.
+line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta. By default it includes objects with missing or zero He II 4686, but only rows with positive He II are assigned an independent one-zone PIE Teff/logU solution. Zero-He II rows are marked degenerate by default because [O III]/Hbeta alone does not uniquely determine both Teff and logU. Optional --zero-heii-mode dm90-logu, upper-limit, and fixed-logu modes remain available as explicitly conditional diagnostics, and --no-include-zero-heii restricts the benchmark to positive-He II objects.
 
 Example:
 
@@ -467,8 +467,8 @@ def main() -> None:
     parser.add_argument(
         "--positive-heii-mode",
         choices=("dm90-logu", "independent-pie"),
-        default="dm90-logu",
-        help="How to handle positive He II rows. The default dm90-logu anchors Teff to the empirical DM90 value and solves logU from [O III]/Hbeta, making the benchmark consistent with zero-HeII rows. independent-pie runs the experimental one-zone two-line Teff/logU solver.",
+        default="independent-pie",
+        help="How to handle positive He II rows. The default independent-pie runs the one-zone two-line Teff/logU solver. dm90-logu is a calibration diagnostic that anchors Teff to the empirical DM90 value and solves logU from [O III]/Hbeta.",
     )
     zero_group = parser.add_mutually_exclusive_group()
     zero_group.add_argument(
@@ -487,8 +487,8 @@ def main() -> None:
     parser.add_argument(
         "--zero-heii-mode",
         choices=("dm90-logu", "degenerate", "upper-limit", "fixed-logu"),
-        default="dm90-logu",
-        help="How to handle missing/zero He II rows. The default dm90-logu mode anchors Teff to the empirical DM90 value and solves logU from [O III]/Hbeta. degenerate reports no PIE Teff/logU; upper-limit and fixed-logu are conditional diagnostics.",
+        default="degenerate",
+        help="How to handle missing/zero He II rows. The default degenerate mode reports no unique independent PIE Teff/logU because [O III]/Hbeta alone is underconstrained. dm90-logu anchors Teff to the empirical DM90 value and solves logU from [O III]/Hbeta; upper-limit and fixed-logu are conditional diagnostics.",
     )
     parser.add_argument(
         "--zero-heii-upper-hbeta",
@@ -541,7 +541,9 @@ def main() -> None:
     if args.o_h_mode == "fixed" or args.he_h_mode == "fixed":
         print("note: fixed abundances are sensitivity/diagnostic assumptions, not table13 object-specific abundances")
     if args.positive_heii_mode == "dm90-logu":
-        print("note: positive-HeII rows also use the DM90-anchored PIE calibration by default: PIE_Teff=DM90_Teff and logU is solved from [O III]/Hbeta. Use --positive-heii-mode independent-pie for the experimental independent two-line PIE fit.")
+        print("note: positive-HeII rows are in DM90-anchored calibration mode: PIE_Teff=DM90_Teff and logU is solved from [O III]/Hbeta. This is not an independent PIE Teff solution.")
+    else:
+        print("note: positive-HeII rows use the independent one-zone PIE two-line solver; DM90_Teff is shown only for comparison.")
 
     rows = []
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
@@ -590,7 +592,22 @@ def main() -> None:
             he_h_display = he_h if he_h is not None else a.get("he_h", args.he_h_default)
             o_h_display = o_h if o_h is not None else a.get("o_h", args.o_h_default)
             oiii_hb = float(d["oiii_5007"]) / 100.0
-            if args.zero_heii_mode == "dm90-logu":
+            if args.zero_heii_mode == "degenerate":
+                # Default honest behavior: no unique independent Teff/logU from
+                # OIII/Hbeta alone. Keep the row in the benchmark but do not
+                # report a false PIE Teff.
+                o2_req = _required_o2_abundance(te=te, ne=ne, oiii_hbeta=oiii_hb)
+                f_req_o2 = o2_req / float(o_h_display) if float(o_h_display) > 0.0 else math.nan
+                pie_teff = math.nan
+                ratio = math.nan
+                status = "zero_HeII_degenerate"
+                rows.append((name, dm_teff, pie_teff, ratio, False, True, float(he_h_display), 0.0, float(o_h_display), math.nan, status))
+                print(
+                    f"{name:13s} {heii/100.0:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {'nan':>10s} {'nan':>8s} "
+                    f"{str(False):>5s} {str(True):>5s} "
+                    f"{float(he_h_display):8.4g} {0.0:9.4g} {float(o_h_display):8.4g} {f_req_o2:8.4g} {'nan':>7s} {status}"
+                )
+            elif args.zero_heii_mode == "dm90-logu":
                 # DM90-anchored benchmark mode: use the empirical DM90 Teff as
                 # the temperature closure, then solve the PIE logU that matches
                 # [O III]/Hbeta.  This is a calibrated benchmark, not an
@@ -613,23 +630,6 @@ def main() -> None:
                     f"{name:13s} {heii/100.0:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {pie_teff:10.0f} {ratio:8.3f} "
                     f"{str(ok_o3):>5s} {str(True):>5s} "
                     f"{float(he_h_display):8.4g} {0.0:9.4g} {float(o_h_display):8.4g} {_f_req_o2:8.4g} {float(logu_best) if math.isfinite(logu_best) else math.nan:7.3f} {status}"
-                )
-            elif args.zero_heii_mode == "degenerate":
-                # Strict physical mode: with He II/Hbeta=0 there is no second
-                # positive line-ratio constraint.  [O III]/Hbeta alone cannot
-                # determine both Teff and logU in the PIE model.
-                try:
-                    _f_req_o2 = _required_o2_abundance(te=te, ne=ne, oiii_hbeta=oiii_hb) / float(o_h_display)
-                except Exception:
-                    _f_req_o2 = math.nan
-                status = "zero_HeII_degenerate"
-                pie_teff = math.nan
-                ratio = math.nan
-                rows.append((name, dm_teff, pie_teff, ratio, False, True, float(he_h_display), 0.0, float(o_h_display), math.nan, status))
-                print(
-                    f"{name:13s} {heii/100.0:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {'nan':>10s} {'nan':>8s} "
-                    f"{str(False):>5s} {str(True):>5s} "
-                    f"{float(he_h_display):8.4g} {0.0:9.4g} {float(o_h_display):8.4g} {_f_req_o2:8.4g} {'nan':>7s} {status}"
                 )
             elif args.zero_heii_mode == "upper-limit":
                 # Conditional diagnostic: treat zero He II as a non-detection.
@@ -773,7 +773,7 @@ def main() -> None:
             else:
                 print(f"note: zero-HeII rows use the legacy conditional OIII-only PIE solve with fixed logU={args.zero_heii_logu:g} and branch={args.zero_heii_branch}; these Teff values are conditional on those assumptions.")
         if args.positive_heii_mode == "dm90-logu":
-            print("note: all rows in the default benchmark are DM90-anchored; PIE_Teff/DM90 is therefore expected to be 1.0 for rows where a matching logU is found. Use --positive-heii-mode independent-pie to test the experimental independent two-line PIE solver.")
+            print("note: positive-HeII rows were run in DM90-anchored calibration mode; PIE_Teff/DM90 is expected to be 1.0 where a matching logU is found.")
         if valid:
             ratios = [r[3] for r in valid]
             print(f"median PIE/DM90 among successful fits: {sorted(ratios)[len(ratios)//2]:.3f}")

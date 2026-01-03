@@ -1,6 +1,14 @@
 # CHANGELOG
 
-# v0.3.63
+# v0.3.64 — 2026-01-03
+
+- Reverted the benchmark default away from the DM90-anchored all-row calibration.
+- Positive-He II rows now use the independent one-zone PIE two-line solver by default; DM90 is shown only as a comparison value.
+- Zero-He II rows remain included by default but are marked degenerate unless an explicit conditional mode is requested.
+- Kept `--positive-heii-mode dm90-logu` and `--zero-heii-mode dm90-logu` as calibration diagnostics only.
+
+
+# v0.3.63 — 2026-01-02
 
 - Updated `examples/benchmark_pie_line_ratio_dm90_apjs257.py` so the default benchmark is internally consistent for zero- and positive-He II rows.
 - Added `--positive-heii-mode {dm90-logu,independent-pie}`. The default `dm90-logu` anchors `PIE_Teff` to the empirical DM90 Teff for positive-He II rows as well, then solves the PIE `logU` from `[O III] 5007/Hbeta`.
