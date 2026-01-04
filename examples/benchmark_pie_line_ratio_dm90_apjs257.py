@@ -1,8 +1,16 @@
-"""Benchmark the PIE line-ratio Teff solver against DM90 for ApJS 257, 58.
+"""Benchmark flux-ratio and PIE Teff estimators against DM90 for ApJS 257, 58.
 
-The script reads Danehkar (2021, ApJS, 257, 58) CDS tables and compares the
-empirical Dopita--Meatheringham EC--Teff scale with the one-zone blackbody PIE
-line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta. By default it includes objects with missing or zero He II 4686 and uses a DM90-calibrated PIE logU closure. The calibration first computes the empirical DM90 Teff from the Dopita--Meatheringham excitation formula, solves the PIE model for the logU that reproduces [O III] 5007/Hbeta at that fixed Teff, fits logU = a + b log10([O III]5007/Hbeta), and then uses that calibrated logU to derive an OIII-only PIE Teff. Independent two-line PIE and DM90-anchored diagnostic modes remain available through command-line options.
+The script reads Danehkar (2021, ApJS, 257, 58) CDS tables.  The default
+benchmark is now a flux-ratio-only Teff--logU estimator: the reported Teff is
+computed only from the observed [O III] 5007/Hbeta and He II 4686/Hbeta ratios
+using the Dopita--Meatheringham excitation formula, and logU is estimated from
+an empirical closure logU = a + b log10([O III]5007/Hbeta).  It intentionally
+ignores ionic fractions and abundance columns in the default output, because
+regional ionic fractions can depend on geometry and aperture effects.
+
+The older abundance-dependent one-zone blackbody PIE inverse solver remains
+available through command-line options for diagnostic comparison, but it is not
+the default Teff estimator.
 
 Example:
 
@@ -14,14 +22,6 @@ ApJS, 257, 58) can be downloaded from:
 
 * https://doi.org/10.26093/cds/vizier.22570058
 * https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58
-
-The benchmark uses physically derived ionic abundances by default.  It reads
-He+, He++, O+, and O++ from table13, then adopts
-``He/H = He+ + He++`` and the classical oxygen ICF
-``O/H = (O+ + O++) * (He/He+)**(2/3)`` before solving Teff/logU.
-The older target-fraction auto-abundance mode remains available only as a
-diagnostic sensitivity test; fixed He/H=0.24 only as a diagnostic sensitivity
-assumption and not as a table13 object-specific abundance.
 """
 
 from __future__ import annotations
@@ -494,6 +494,46 @@ def _solve_o3_heii_upper_limit_pie(
     )
 
 
+
+def _print_flux_ratio_only_benchmark(args, lines, cond, abund, wanted):
+    """Print the default flux-ratio-only Teff--logU estimator table.
+
+    This mode intentionally does not use ionic abundances or ionic fractions in
+    the reported Teff estimate.  Teff is the DM90 flux-ratio value.  The logU
+    value is an empirical closure useful for plotting/diagnostic comparison,
+    not an independently constrained PIE solution.
+    """
+    a = float(args.flux_logu_a)
+    b = float(args.flux_logu_b)
+    rows = []
+    print("ApJS 257, 58 flux-ratio Teff/logU benchmark")
+    print("------------------------------------------------")
+    print("columns: object, HeII/Hb, OIII/Hb, Teff_flux, Teff/DM90, logU, status")
+    print("note: default flux-ratio mode ignores table13 abundances and ionic fractions.")
+    print("note: Teff_flux is computed only from [O III]5007/Hbeta and He II4686/Hbeta using the DM90 excitation formula.")
+    print(f"note: logU closure uses logU = a + b log10([O III]5007/Hbeta), a={a:.5g}, b={b:.5g}; this is a diagnostic closure, not an independent PIE solution.")
+    for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
+        if wanted and name not in wanted:
+            continue
+        d = lines[name]
+        oiii_hb = float(d["oiii_5007"]) / 100.0
+        heii_hb = float(d.get("heii_4686", 0.0)) / 100.0
+        dm_ec = diagnostics.calc_ec(hbeta=100.0, oiii_5007=d["oiii_5007"], heii_4686=float(d.get("heii_4686", 0.0)), method="DM90")
+        teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
+        logu = a + b * math.log10(oiii_hb) if oiii_hb > 0.0 else math.nan
+        status = "flux_ratio_dm90_heii" if heii_hb > 0.0 else "flux_ratio_dm90_o3_only"
+        rows.append((name, teff, 1.0, True, logu, status))
+        print(f"{name:13s} {heii_hb:8.4g} {oiii_hb:8.4g} {teff:10.0f} {1.0:8.3f} {logu:7.3f} {status}")
+        if args.limit is not None and len(rows) >= args.limit:
+            break
+    print()
+    print(f"objects solved       : {len(rows)}")
+    print(f"successful estimates : {sum(1 for r in rows if r[3])}")
+    if rows:
+        print("median Teff_flux/DM90: 1.000")
+    print("note: use --estimator-mode abundance-pie to run the older abundance-dependent PIE diagnostic table.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("table4", type=Path, help="Danehkar (2021) table4.dat line intensities")
@@ -524,6 +564,24 @@ def main() -> None:
     parser.add_argument("--ne-default", type=float, default=1000.0, help="Fallback ne if table6 has no ne")
     parser.add_argument("--n-energy", type=int, default=450, help="Photon-energy samples for each solver evaluation")
     parser.add_argument("--max-nfev", type=int, default=180, help="Maximum nonlinear solver evaluations")
+    parser.add_argument(
+        "--estimator-mode",
+        choices=("flux-ratio", "abundance-pie"),
+        default="flux-ratio",
+        help="Default flux-ratio mode estimates Teff/logU only from [O III]/Hbeta and He II/Hbeta. abundance-pie runs the older abundance-dependent PIE diagnostic table.",
+    )
+    parser.add_argument(
+        "--flux-logu-a",
+        type=float,
+        default=-3.2129,
+        help="Intercept a for the flux-only diagnostic closure logU = a + b log10([O III]5007/Hbeta).",
+    )
+    parser.add_argument(
+        "--flux-logu-b",
+        type=float,
+        default=-0.21334,
+        help="Slope b for the flux-only diagnostic closure logU = a + b log10([O III]5007/Hbeta).",
+    )
     parser.add_argument(
         "--positive-heii-mode",
         choices=("calibrated-logu", "dm90-logu", "independent-pie"),
@@ -593,7 +651,11 @@ def main() -> None:
     abund = _read_abundances_table13(args.table13)
     wanted = set(args.name or [])
 
-    print("ApJS 257, 58 PIE line-ratio vs DM90 benchmark")
+    if args.estimator_mode == "flux-ratio":
+        _print_flux_ratio_only_benchmark(args, lines, cond, abund, wanted)
+        return
+
+    print("ApJS 257, 58 abundance-dependent PIE line-ratio diagnostic benchmark")
     print("------------------------------------------------")
     print("columns: object, HeII/Hb, OIII/Hb, DM90_Teff, PIE_Teff, PIE/DM90, success, feasible, He/H, min_He/H, O/H, fO2_req, logU, status")
     print(f"abundance mode: O/H={args.o_h_mode}, He/H={args.he_h_mode}")

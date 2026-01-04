@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.66 - Flux-ratio-only Teff/logU benchmark default — 2026-01-04
+
+- Changed `examples/benchmark_pie_line_ratio_dm90_apjs257.py` default output to a flux-ratio-only estimator.
+- The default Teff estimate now depends only on `[O III] 5007/Hbeta` and `He II 4686/Hbeta`, using the DM90 excitation formula.
+- The default benchmark no longer uses table13 ionic abundances, derived ionic fractions, or `f(O++)` in the reported Teff estimate, avoiding geometry/aperture-dependent ion-fraction effects.
+- Added `--estimator-mode abundance-pie` to recover the previous abundance-dependent PIE diagnostic table.
+- Added configurable diagnostic closure coefficients `--flux-logu-a` and `--flux-logu-b` for `logU = a + b log10([O III]5007/Hbeta)`.
+
 # v0.3.65 — 2026-01-03
 
 - Added a DM90-calibrated logU relation mode to the ApJS 257, 58 PIE benchmark.
