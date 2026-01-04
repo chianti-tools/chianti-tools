@@ -1,5 +1,12 @@
 # CHANGELOG
 
+# v0.3.65 — 2026-01-03
+
+- Added a DM90-calibrated logU relation mode to the ApJS 257, 58 PIE benchmark.
+- The benchmark can now fit logU = a + b log10([O III]5007/Hbeta) by anchoring Teff to the DM90 excitation formula, then use the calibrated logU closure to derive OIII-only PIE Teff values.
+- Added calibrated-logu handling for both zero- and positive-HeII benchmark rows while keeping independent-pie and DM90-logu diagnostic modes available.
+
+
 # v0.3.64 — 2026-01-03
 
 - Reverted the benchmark default away from the DM90-anchored all-row calibration.

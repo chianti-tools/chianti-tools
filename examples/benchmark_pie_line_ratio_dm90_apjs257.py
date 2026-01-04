@@ -2,7 +2,7 @@
 
 The script reads Danehkar (2021, ApJS, 257, 58) CDS tables and compares the
 empirical Dopita--Meatheringham EC--Teff scale with the one-zone blackbody PIE
-line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta. By default it includes objects with missing or zero He II 4686, but only rows with positive He II are assigned an independent one-zone PIE Teff/logU solution. Zero-He II rows are marked degenerate by default because [O III]/Hbeta alone does not uniquely determine both Teff and logU. Optional --zero-heii-mode dm90-logu, upper-limit, and fixed-logu modes remain available as explicitly conditional diagnostics, and --no-include-zero-heii restricts the benchmark to positive-He II objects.
+line-ratio inverse solver based on [O III] 5007/Hbeta and He II 4686/Hbeta. By default it includes objects with missing or zero He II 4686 and uses a DM90-calibrated PIE logU closure. The calibration first computes the empirical DM90 Teff from the Dopita--Meatheringham excitation formula, solves the PIE model for the logU that reproduces [O III] 5007/Hbeta at that fixed Teff, fits logU = a + b log10([O III]5007/Hbeta), and then uses that calibrated logU to derive an OIII-only PIE Teff. Independent two-line PIE and DM90-anchored diagnostic modes remain available through command-line options.
 
 Example:
 
@@ -113,6 +113,66 @@ def _read_abundances_table13(path: Path) -> Dict[str, Dict[str, float]]:
             d["o_h"] = abund
     return out
 
+
+
+def _adopt_abundances(
+    a: Dict[str, float],
+    *,
+    o_h_mode: str,
+    he_h_mode: str,
+    o_h_default: float,
+    he_h_default: float,
+    o_h_fixed: float,
+    he_h_fixed: float,
+) -> tuple[Optional[float], Optional[float], Optional[float], Optional[float], Optional[float], Optional[float]]:
+    """Return adopted O/H and He/H plus the underlying ionic abundances."""
+    o_plus = a.get("o_plus")
+    o_plusplus = a.get("o_plusplus")
+    he_plus = a.get("he_plus")
+    he_plusplus = a.get("he_plusplus")
+
+    if he_h_mode == "ionic_sum":
+        if he_plus is not None and he_plusplus is not None:
+            he_h: Optional[float] = he_plus + he_plusplus
+        else:
+            he_h = a.get("he_h", he_h_default)
+    elif he_h_mode == "auto":
+        he_h = None
+    elif he_h_mode == "fixed":
+        he_h = he_h_fixed
+    else:
+        he_h = a.get("he_h", he_h_default)
+
+    if o_h_mode == "ionic_icf":
+        if o_plus is not None and o_plusplus is not None and he_plus is not None and he_h is not None and he_plus > 0.0:
+            o_h: Optional[float] = (o_plus + o_plusplus) * (he_h / he_plus) ** (2.0 / 3.0)
+        else:
+            o_h = a.get("o_h", o_h_default)
+    elif o_h_mode == "auto":
+        o_h = None
+    elif o_h_mode == "fixed":
+        o_h = o_h_fixed
+    else:
+        o_h = a.get("o_h", o_h_default)
+
+    return o_h, he_h, o_plus, o_plusplus, he_plus, he_plusplus
+
+
+def _fit_logu_o3_relation(points: list[tuple[float, float]]) -> tuple[float, float, float]:
+    """Fit logU = a + b log10([O III]5007/Hbeta)."""
+    if len(points) < 2:
+        return math.nan, math.nan, math.nan
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    xbar = sum(xs) / len(xs)
+    ybar = sum(ys) / len(ys)
+    den = sum((x - xbar) ** 2 for x in xs)
+    if den <= 0.0:
+        return math.nan, math.nan, math.nan
+    b = sum((x - xbar) * (y - ybar) for x, y in points) / den
+    a = ybar - b * xbar
+    rms = math.sqrt(sum((y - (a + b * x)) ** 2 for x, y in points) / max(1, len(points) - 2)) if len(points) > 2 else 0.0
+    return float(a), float(b), float(rms)
 
 def _iter_objects(lines: Dict[str, Dict[str, float]], *, include_zero_heii: bool = True) -> Iterable[str]:
     """Iterate benchmark objects.
@@ -466,9 +526,9 @@ def main() -> None:
     parser.add_argument("--max-nfev", type=int, default=180, help="Maximum nonlinear solver evaluations")
     parser.add_argument(
         "--positive-heii-mode",
-        choices=("dm90-logu", "independent-pie"),
-        default="independent-pie",
-        help="How to handle positive He II rows. The default independent-pie runs the one-zone two-line Teff/logU solver. dm90-logu is a calibration diagnostic that anchors Teff to the empirical DM90 value and solves logU from [O III]/Hbeta.",
+        choices=("calibrated-logu", "dm90-logu", "independent-pie"),
+        default="calibrated-logu",
+        help="How to handle positive He II rows. The default calibrated-logu uses a DM90-calibrated logU relation and then derives PIE_Teff from [O III]/Hbeta. independent-pie runs the one-zone two-line Teff/logU solver. dm90-logu anchors Teff to the empirical DM90 value and solves logU from [O III]/Hbeta.",
     )
     zero_group = parser.add_mutually_exclusive_group()
     zero_group.add_argument(
@@ -486,9 +546,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--zero-heii-mode",
-        choices=("dm90-logu", "degenerate", "upper-limit", "fixed-logu"),
-        default="degenerate",
-        help="How to handle missing/zero He II rows. The default degenerate mode reports no unique independent PIE Teff/logU because [O III]/Hbeta alone is underconstrained. dm90-logu anchors Teff to the empirical DM90 value and solves logU from [O III]/Hbeta; upper-limit and fixed-logu are conditional diagnostics.",
+        choices=("calibrated-logu", "dm90-logu", "degenerate", "upper-limit", "fixed-logu"),
+        default="calibrated-logu",
+        help="How to handle missing/zero He II rows. The default calibrated-logu uses a DM90-calibrated logU relation and then derives PIE_Teff from [O III]/Hbeta. degenerate reports no unique independent PIE Teff/logU. dm90-logu anchors Teff to the empirical DM90 value and solves logU from [O III]/Hbeta; upper-limit and fixed-logu are conditional diagnostics.",
     )
     parser.add_argument(
         "--zero-heii-upper-hbeta",
@@ -512,7 +572,13 @@ def main() -> None:
         "--zero-heii-logu-max",
         type=float,
         default=0.0,
-        help="Upper logU bound used by --zero-heii-mode=dm90-logu.",
+        help="Upper logU bound used by --zero-heii-mode=dm90-logu and the DM90 logU calibration.",
+    )
+    parser.add_argument(
+        "--calibrated-logu-min-points",
+        type=int,
+        default=4,
+        help="Minimum number of successful DM90-anchored logU points required to fit the calibrated relation logU = a + b log10([O III]/Hbeta).",
     )
     parser.add_argument(
         "--zero-heii-branch",
@@ -540,10 +606,64 @@ def main() -> None:
         )
     if args.o_h_mode == "fixed" or args.he_h_mode == "fixed":
         print("note: fixed abundances are sensitivity/diagnostic assumptions, not table13 object-specific abundances")
+    if args.positive_heii_mode == "calibrated-logu" or args.zero_heii_mode == "calibrated-logu":
+        print("note: calibrated-logu mode first anchors Teff to the DM90 formula to fit logU = a + b log10([O III]/Hbeta), then derives PIE_Teff from [O III]/Hbeta using that calibrated logU closure.")
     if args.positive_heii_mode == "dm90-logu":
         print("note: positive-HeII rows are in DM90-anchored calibration mode: PIE_Teff=DM90_Teff and logU is solved from [O III]/Hbeta. This is not an independent PIE Teff solution.")
-    else:
+    elif args.positive_heii_mode == "independent-pie":
         print("note: positive-HeII rows use the independent one-zone PIE two-line solver; DM90_Teff is shown only for comparison.")
+
+    logu_cal_a = math.nan
+    logu_cal_b = math.nan
+    logu_cal_rms = math.nan
+    logu_cal_points: list[tuple[float, float]] = []
+    need_calibrated_logu = args.zero_heii_mode == "calibrated-logu" or args.positive_heii_mode == "calibrated-logu"
+    if need_calibrated_logu:
+        for cname in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
+            if wanted and cname not in wanted:
+                continue
+            cd = lines[cname]
+            cc = cond.get(cname, {})
+            ca = abund.get(cname, {})
+            cte = cc.get("te", args.te_default)
+            cne = cc.get("ne", args.ne_default)
+            co_h, _che_h, _co_plus, _co_plusplus, _che_plus, _che_plusplus = _adopt_abundances(
+                ca,
+                o_h_mode=args.o_h_mode,
+                he_h_mode=args.he_h_mode,
+                o_h_default=args.o_h_default,
+                he_h_default=args.he_h_default,
+                o_h_fixed=args.o_h_fixed,
+                he_h_fixed=args.he_h_fixed,
+            )
+            if co_h is None or co_h <= 0.0:
+                continue
+            coiii_hb = float(cd["oiii_5007"]) / 100.0
+            if coiii_hb <= 0.0:
+                continue
+            cheii = float(cd.get("heii_4686", 0.0))
+            c_ec = diagnostics.calc_ec(hbeta=100.0, oiii_5007=cd["oiii_5007"], heii_4686=cheii, method="DM90")
+            c_dm_teff = diagnostics.calc_teff(ec=c_ec, method="DM90")
+            clogu, _cf_req, cok, _cresid = _solve_logu_at_fixed_teff_from_o3(
+                te=cte,
+                ne=cne,
+                oiii_hbeta=coiii_hb,
+                o_h=float(co_h),
+                teff=float(c_dm_teff),
+                logu_bounds=(float(args.zero_heii_logu_min), float(args.zero_heii_logu_max)),
+                atomic_data_root=args.atomic_data_root,
+                n_energy=args.n_energy,
+            )
+            if cok and math.isfinite(clogu):
+                logu_cal_points.append((math.log10(coiii_hb), float(clogu)))
+        if len(logu_cal_points) >= int(args.calibrated_logu_min_points):
+            logu_cal_a, logu_cal_b, logu_cal_rms = _fit_logu_o3_relation(logu_cal_points)
+        print(
+            f"calibrated logU relation: logU = a + b log10([O III]5007/Hbeta); "
+            f"a={logu_cal_a:.5g}, b={logu_cal_b:.5g}, rms={logu_cal_rms:.4g}, n={len(logu_cal_points)}"
+        )
+        if not math.isfinite(logu_cal_a) or not math.isfinite(logu_cal_b):
+            print("warning: calibrated-logu relation could not be fitted; rows needing it will be marked no_calibrated_logu")
 
     rows = []
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
@@ -554,32 +674,15 @@ def main() -> None:
         a = abund.get(name, {})
         te = c.get("te", args.te_default)
         ne = c.get("ne", args.ne_default)
-        o_plus = a.get("o_plus")
-        o_plusplus = a.get("o_plusplus")
-        he_plus = a.get("he_plus")
-        he_plusplus = a.get("he_plusplus")
-        if args.he_h_mode == "ionic_sum":
-            if he_plus is not None and he_plusplus is not None:
-                he_h = he_plus + he_plusplus
-            else:
-                he_h = a.get("he_h", args.he_h_default)
-        elif args.he_h_mode == "auto":
-            he_h = None
-        elif args.he_h_mode == "fixed":
-            he_h = args.he_h_fixed
-        else:
-            he_h = a.get("he_h", args.he_h_default)
-        if args.o_h_mode == "ionic_icf":
-            if o_plus is not None and o_plusplus is not None and he_plus is not None and he_h is not None and he_plus > 0.0:
-                o_h = (o_plus + o_plusplus) * (he_h / he_plus) ** (2.0 / 3.0)
-            else:
-                o_h = a.get("o_h", args.o_h_default)
-        elif args.o_h_mode == "auto":
-            o_h = None
-        elif args.o_h_mode == "fixed":
-            o_h = args.o_h_fixed
-        else:
-            o_h = a.get("o_h", args.o_h_default)
+        o_h, he_h, o_plus, o_plusplus, he_plus, he_plusplus = _adopt_abundances(
+            a,
+            o_h_mode=args.o_h_mode,
+            he_h_mode=args.he_h_mode,
+            o_h_default=args.o_h_default,
+            he_h_default=args.he_h_default,
+            o_h_fixed=args.o_h_fixed,
+            he_h_fixed=args.he_h_fixed,
+        )
         heii = float(d.get("heii_4686", 0.0))
         dm_ec = diagnostics.calc_ec(
             hbeta=100.0,
@@ -592,7 +695,41 @@ def main() -> None:
             he_h_display = he_h if he_h is not None else a.get("he_h", args.he_h_default)
             o_h_display = o_h if o_h is not None else a.get("o_h", args.o_h_default)
             oiii_hb = float(d["oiii_5007"]) / 100.0
-            if args.zero_heii_mode == "degenerate":
+            if args.zero_heii_mode == "calibrated-logu":
+                o2_req = _required_o2_abundance(te=te, ne=ne, oiii_hbeta=oiii_hb)
+                f_req_o2 = o2_req / float(o_h_display) if float(o_h_display) > 0.0 else math.nan
+                if math.isfinite(logu_cal_a) and math.isfinite(logu_cal_b) and oiii_hb > 0.0:
+                    logu_cal = float(logu_cal_a + logu_cal_b * math.log10(oiii_hb))
+                    pie_teff, _f_req_o2, ok_o3, _resid_o3 = _solve_o3_only_pie_fixed_logu(
+                        te=te,
+                        ne=ne,
+                        oiii_hbeta=oiii_hb,
+                        o_h=float(o_h_display),
+                        logu=logu_cal,
+                        teff_bounds=(30000.0, 600000.0),
+                        atomic_data_root=args.atomic_data_root,
+                        n_energy=args.n_energy,
+                        branch="softest",
+                    )
+                    ratio = pie_teff / dm_teff if ok_o3 and dm_teff > 0.0 else math.nan
+                    status = "o3_calibrated_logu" if ok_o3 else "o3_calibrated_logu_no_fit"
+                    rows.append((name, dm_teff, pie_teff, ratio, ok_o3, True, float(he_h_display), 0.0, float(o_h_display), logu_cal, status))
+                    print(
+                        f"{name:13s} {heii/100.0:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {pie_teff:10.0f} {ratio:8.3f} "
+                        f"{str(ok_o3):>5s} {str(True):>5s} "
+                        f"{float(he_h_display):8.4g} {0.0:9.4g} {float(o_h_display):8.4g} {f_req_o2:8.4g} {logu_cal:7.3f} {status}"
+                    )
+                else:
+                    pie_teff = math.nan
+                    ratio = math.nan
+                    status = "no_calibrated_logu"
+                    rows.append((name, dm_teff, pie_teff, ratio, False, True, float(he_h_display), 0.0, float(o_h_display), math.nan, status))
+                    print(
+                        f"{name:13s} {heii/100.0:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {'nan':>10s} {'nan':>8s} "
+                        f"{str(False):>5s} {str(True):>5s} "
+                        f"{float(he_h_display):8.4g} {0.0:9.4g} {float(o_h_display):8.4g} {f_req_o2:8.4g} {'nan':>7s} {status}"
+                    )
+            elif args.zero_heii_mode == "degenerate":
                 # Default honest behavior: no unique independent Teff/logU from
                 # OIII/Hbeta alone. Keep the row in the benchmark but do not
                 # report a false PIE Teff.
@@ -688,7 +825,48 @@ def main() -> None:
                 break
             continue
         oiii_hb = float(d["oiii_5007"]) / 100.0
-        if args.positive_heii_mode == "dm90-logu":
+        if args.positive_heii_mode == "calibrated-logu":
+            o_h_display = o_h if o_h is not None else a.get("o_h", args.o_h_default)
+            he_h_display = he_h if he_h is not None else a.get("he_h", args.he_h_default)
+            he_h_min_required = _required_he2_abundance(te=te, ne=ne, heii_hbeta=heii / 100.0)
+            f_req_o2 = math.nan
+            try:
+                f_req_o2 = _required_o2_abundance(te=te, ne=ne, oiii_hbeta=oiii_hb) / float(o_h_display)
+            except Exception:
+                pass
+            feasible = bool(math.isfinite(f_req_o2) and f_req_o2 <= 1.0 and (not math.isfinite(he_h_min_required) or float(he_h_display) >= he_h_min_required))
+            if math.isfinite(logu_cal_a) and math.isfinite(logu_cal_b) and oiii_hb > 0.0:
+                logu_cal = float(logu_cal_a + logu_cal_b * math.log10(oiii_hb))
+                pie_teff, _f_req_o2, ok_o3, _resid_o3 = _solve_o3_only_pie_fixed_logu(
+                    te=te,
+                    ne=ne,
+                    oiii_hbeta=oiii_hb,
+                    o_h=float(o_h_display),
+                    logu=logu_cal,
+                    teff_bounds=(30000.0, 600000.0),
+                    atomic_data_root=args.atomic_data_root,
+                    n_energy=args.n_energy,
+                    branch="softest",
+                )
+                ratio = pie_teff / dm_teff if ok_o3 and dm_teff > 0.0 else math.nan
+                status = "o3_calibrated_logu" if ok_o3 else "o3_calibrated_logu_no_fit"
+                rows.append((name, dm_teff, pie_teff, ratio, ok_o3, feasible, float(he_h_display), float(he_h_min_required) if math.isfinite(he_h_min_required) else math.nan, float(o_h_display), logu_cal, status))
+                print(
+                    f"{name:13s} {heii/100.0:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {pie_teff:10.0f} {ratio:8.3f} "
+                    f"{str(ok_o3):>5s} {str(feasible):>5s} "
+                    f"{float(he_h_display):8.4g} {float(he_h_min_required) if math.isfinite(he_h_min_required) else math.nan:9.4g} {float(o_h_display):8.4g} {f_req_o2:8.4g} {logu_cal:7.3f} {status}"
+                )
+            else:
+                pie_teff = math.nan
+                ratio = math.nan
+                status = "no_calibrated_logu"
+                rows.append((name, dm_teff, pie_teff, ratio, False, feasible, float(he_h_display), float(he_h_min_required) if math.isfinite(he_h_min_required) else math.nan, float(o_h_display), math.nan, status))
+                print(
+                    f"{name:13s} {heii/100.0:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {'nan':>10s} {'nan':>8s} "
+                    f"{str(False):>5s} {str(feasible):>5s} "
+                    f"{float(he_h_display):8.4g} {float(he_h_min_required) if math.isfinite(he_h_min_required) else math.nan:9.4g} {float(o_h_display):8.4g} {f_req_o2:8.4g} {'nan':>7s} {status}"
+                )
+        elif args.positive_heii_mode == "dm90-logu":
             # DM90-anchored benchmark mode for positive-HeII rows as well:
             # use the empirical DM90 Teff as the temperature closure, then
             # solve the PIE logU required to reproduce [O III]/Hbeta. This
@@ -757,14 +935,16 @@ def main() -> None:
     if rows:
         valid = [r for r in rows if r[4]]
         feasible = [r for r in rows if r[5]]
-        zero_heii_rows = [r for r in rows if len(r) > 10 and (str(r[10]).startswith("zero_HeII_") or str(r[10]).startswith("o3_only_") or str(r[10]).startswith("heii_upper_limit_") or str(r[10]).startswith("dm90_teff_"))]
+        zero_heii_rows = [r for r in rows if len(r) > 10 and (str(r[10]).startswith("zero_HeII_") or str(r[10]).startswith("o3_only_") or str(r[10]).startswith("o3_calibrated_") or str(r[10]).startswith("heii_upper_limit_") or str(r[10]).startswith("dm90_teff_"))]
         print()
         print(f"objects solved       : {len(rows)}")
         print(f"abundance feasible   : {len(feasible)}")
         print(f"successful PIE fits  : {len(valid)}")
         if zero_heii_rows:
             print(f"zero-HeII PIE rows   : {len(zero_heii_rows)}")
-            if args.zero_heii_mode == "dm90-logu":
+            if args.zero_heii_mode == "calibrated-logu":
+                print("note: calibrated-logu rows use logU = a + b log10([O III]/Hbeta), where a and b were fitted by anchoring Teff to the DM90 formula and solving logU from [O III]/Hbeta. PIE_Teff is then derived from the PIE OIII constraint at that calibrated logU.")
+            elif args.zero_heii_mode == "dm90-logu":
                 print("note: zero-HeII rows use a DM90-anchored PIE calibration: PIE_Teff is set to the empirical DM90 Teff, and logU is solved from [O III]/Hbeta. This is a benchmark calibration, not an independent OIII-only Teff prediction.")
             elif args.zero_heii_mode == "degenerate":
                 print("note: zero-HeII rows are included by default but no single independent PIE_Teff/logU is reported; [O III]/Hbeta alone is degenerate with logU. Use --zero-heii-mode dm90-logu for the DM90-anchored calibration, or upper-limit/fixed-logu for conditional diagnostics.")
@@ -772,7 +952,9 @@ def main() -> None:
                 print(f"note: zero-HeII rows are treated as He II non-detections with HeII/Hbeta upper-limit target={args.zero_heii_upper_hbeta:g}; Teff and logU are conditional on that assumed upper limit.")
             else:
                 print(f"note: zero-HeII rows use the legacy conditional OIII-only PIE solve with fixed logU={args.zero_heii_logu:g} and branch={args.zero_heii_branch}; these Teff values are conditional on those assumptions.")
-        if args.positive_heii_mode == "dm90-logu":
+        if args.positive_heii_mode == "calibrated-logu":
+            print("note: positive-HeII rows were run with the same DM90-calibrated logU closure by default. Use --positive-heii-mode independent-pie to test the fully independent two-line PIE solver.")
+        elif args.positive_heii_mode == "dm90-logu":
             print("note: positive-HeII rows were run in DM90-anchored calibration mode; PIE_Teff/DM90 is expected to be 1.0 where a matching logU is found.")
         if valid:
             ratios = [r[3] for r in valid]
