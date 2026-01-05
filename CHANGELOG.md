@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.67 - PIE-derived flux-proxy Teff estimator default — 2026-01-04
+
+- Added a default `pie-proxy` benchmark mode for `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.
+- The default estimator now derives `PIE_Teff` by fitting a calibrated one-zone PIE flux-proxy model to `[O III] 5007/Hbeta` and `He II 4686/Hbeta`.
+- The default estimator does not use table13 ionic abundances or derived ionic fractions as Teff inputs, avoiding geometry-dependent shell/knot abundance effects.
+- Kept `--estimator-mode flux-ratio` for the pure DM90 formula table and `--estimator-mode abundance-pie` for the older abundance-dependent physical diagnostic.
+
 ## v0.3.66 - Flux-ratio-only Teff/logU benchmark default — 2026-01-04
 
 - Changed `examples/benchmark_pie_line_ratio_dm90_apjs257.py` default output to a flux-ratio-only estimator.

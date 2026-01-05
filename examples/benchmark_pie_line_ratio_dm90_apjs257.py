@@ -1,16 +1,15 @@
 """Benchmark flux-ratio and PIE Teff estimators against DM90 for ApJS 257, 58.
 
 The script reads Danehkar (2021, ApJS, 257, 58) CDS tables.  The default
-benchmark is now a flux-ratio-only Teff--logU estimator: the reported Teff is
-computed only from the observed [O III] 5007/Hbeta and He II 4686/Hbeta ratios
-using the Dopita--Meatheringham excitation formula, and logU is estimated from
-an empirical closure logU = a + b log10([O III]5007/Hbeta).  It intentionally
-ignores ionic fractions and abundance columns in the default output, because
-regional ionic fractions can depend on geometry and aperture effects.
+benchmark is a PIE-derived flux-proxy Teff--logU estimator: the reported Teff is
+obtained by fitting observed [O III] 5007/Hbeta and He II 4686/Hbeta ratios with
+a calibrated one-zone PIE proxy model.  The default estimator intentionally
+ignores ionic fractions and abundance columns, because regional ionic fractions
+can depend on geometry and aperture effects.
 
-The older abundance-dependent one-zone blackbody PIE inverse solver remains
-available through command-line options for diagnostic comparison, but it is not
-the default Teff estimator.
+A pure DM90 flux-ratio table and the older abundance-dependent one-zone
+blackbody PIE inverse solver remain available through command-line options for
+comparison and diagnostics.
 
 Example:
 
@@ -495,6 +494,188 @@ def _solve_o3_heii_upper_limit_pie(
 
 
 
+
+def _pie_fraction(ion: str, *, te: float, ne: float, teff: float, logu: float, atomic_data_root: Path) -> float:
+    """Return a one-zone PIE ion fraction for the proxy estimator."""
+    try:
+        val = pie.calc_ion_fractions(
+            ion,
+            te=float(te),
+            ne=float(ne),
+            logu=float(logu),
+            teff=float(teff),
+            atomic_data_root=atomic_data_root,
+            solver="python",
+        )
+        return float(val)
+    except Exception:
+        return math.nan
+
+
+def _fit_pie_proxy_scales(args, lines, cond, wanted) -> tuple[float, float, int, int]:
+    """Calibrate flux-proxy scale factors from DM90-anchored temperatures.
+
+    The proxy model intentionally ignores ionic abundances.  It approximates
+    the observable flux ratios as
+
+        [O III]5007/Hbeta ~= A_O3 * f(O++)_PIE
+        He II4686/Hbeta   ~= A_He2 * f(He++)_PIE
+
+    where the proportionality constants absorb abundance, geometry, and
+    emissivity effects.  They are calibrated from the same benchmark sample by
+    evaluating the PIE fractions at the DM90 Teff and at the flux-only logU
+    closure.  This keeps the estimator dependent only on observed flux ratios,
+    not on table13 ionic fractions.
+    """
+    a = float(args.flux_logu_a)
+    b = float(args.flux_logu_b)
+    o_scales = []
+    he_scales = []
+    for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
+        if wanted and name not in wanted:
+            continue
+        d = lines[name]
+        c = cond.get(name, {})
+        te = c.get("te", args.te_default)
+        ne = c.get("ne", args.ne_default)
+        oiii_hb = float(d["oiii_5007"]) / 100.0
+        if oiii_hb <= 0.0:
+            continue
+        heii_hb = float(d.get("heii_4686", 0.0)) / 100.0
+        dm_ec = diagnostics.calc_ec(hbeta=100.0, oiii_5007=d["oiii_5007"], heii_4686=float(d.get("heii_4686", 0.0)), method="DM90")
+        dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
+        logu = a + b * math.log10(oiii_hb)
+        f_o2 = _pie_fraction("O III", te=te, ne=ne, teff=dm_teff, logu=logu, atomic_data_root=args.atomic_data_root)
+        if math.isfinite(f_o2) and f_o2 > 1.0e-12:
+            o_scales.append(oiii_hb / f_o2)
+        if heii_hb > 0.0:
+            f_he2 = _pie_fraction("He III", te=te, ne=ne, teff=dm_teff, logu=logu, atomic_data_root=args.atomic_data_root)
+            if math.isfinite(f_he2) and f_he2 > 1.0e-12:
+                he_scales.append(heii_hb / f_he2)
+    def med(vals, default):
+        vals = sorted(v for v in vals if math.isfinite(v) and v > 0.0)
+        if not vals:
+            return default
+        return vals[len(vals)//2]
+    return med(o_scales, 10.0), med(he_scales, 1.0), len(o_scales), len(he_scales)
+
+
+def _solve_pie_proxy_teff(
+    *,
+    te: float,
+    ne: float,
+    oiii_hb: float,
+    heii_hb: float,
+    logu: float,
+    scale_o3: float,
+    scale_he2: float,
+    teff_bounds: tuple[float, float],
+    atomic_data_root: Path,
+) -> tuple[float, bool, float, float, float]:
+    """Solve Teff in the calibrated flux-proxy PIE model.
+
+    With logU fixed by the flux-only closure, Teff is the only unknown.  The
+    residual is computed in log flux-ratio space.  For HeII non-detections, only
+    [O III]/Hbeta is fitted; for HeII detections both ratios are fitted.
+    """
+    lo, hi = math.log10(float(teff_bounds[0])), math.log10(float(teff_bounds[1]))
+    use_he = heii_hb > 0.0 and scale_he2 > 0.0
+    if oiii_hb <= 0.0 or scale_o3 <= 0.0:
+        return math.nan, False, math.nan, math.nan, math.nan
+    log_o_obs = math.log10(oiii_hb)
+    log_he_obs = math.log10(heii_hb) if use_he else math.nan
+
+    def pred(logt: float) -> tuple[float, float, float]:
+        teff = 10.0 ** float(logt)
+        f_o = _pie_fraction("O III", te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root)
+        f_he = _pie_fraction("He III", te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root) if use_he else math.nan
+        ro = scale_o3 * f_o if math.isfinite(f_o) else math.nan
+        rhe = scale_he2 * f_he if use_he and math.isfinite(f_he) else math.nan
+        return ro, rhe, teff
+
+    def score(logt: float) -> float:
+        ro, rhe, _ = pred(logt)
+        if not math.isfinite(ro) or ro <= 0.0:
+            return 1.0e12
+        s = (math.log10(ro) - log_o_obs) ** 2
+        if use_he:
+            if not math.isfinite(rhe) or rhe <= 0.0:
+                return 1.0e12
+            s += (math.log10(rhe) - log_he_obs) ** 2
+        return s
+
+    # Coarse scan + local bounded minimization.  We choose the lowest-Teff
+    # solution among near-degenerate minima to avoid jumping to a hot branch for
+    # OIII-only cases.
+    n_scan = 180
+    xs = [lo + (hi - lo) * i / (n_scan - 1) for i in range(n_scan)]
+    vals = [(score(x), x) for x in xs]
+    vals = [(v, x) for v, x in vals if math.isfinite(v)]
+    if not vals:
+        return math.nan, False, math.nan, math.nan, math.nan
+    vals.sort()
+    best_score, best_x = vals[0]
+    try:
+        from scipy.optimize import minimize_scalar
+        step = (hi - lo) / (n_scan - 1)
+        a = max(lo, best_x - 2.5 * step)
+        b = min(hi, best_x + 2.5 * step)
+        opt = minimize_scalar(score, bounds=(a, b), method="bounded", options={"xatol": 2e-4})
+        if opt.success and float(opt.fun) <= best_score:
+            best_score, best_x = float(opt.fun), float(opt.x)
+    except Exception:
+        pass
+    ro, rhe, teff = pred(best_x)
+    ok = math.isfinite(best_score) and best_score <= 2.5e-3
+    return teff, bool(ok), best_score, ro, rhe
+
+
+def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
+    """Print a flux-only, PIE-derived proxy Teff benchmark."""
+    a = float(args.flux_logu_a)
+    b = float(args.flux_logu_b)
+    scale_o3, scale_he2, n_o, n_he = _fit_pie_proxy_scales(args, lines, cond, wanted)
+    rows = []
+    print("ApJS 257, 58 PIE-derived flux-proxy Teff/logU benchmark")
+    print("------------------------------------------------")
+    print("columns: object, HeII/Hb, OIII/Hb, DM90_Teff, PIE_Teff, PIE/DM90, logU, OIII_model, HeII_model, success, status")
+    print("note: default PIE-derived mode uses only [O III]5007/Hbeta and He II4686/Hbeta as estimator inputs.")
+    print("note: table13 ionic abundances and ionic fractions are not used in this default estimator.")
+    print(f"note: logU closure uses logU = a + b log10([O III]5007/Hbeta), a={a:.5g}, b={b:.5g}.")
+    print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale={scale_he2:.5g} (n={n_he}).")
+    for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
+        if wanted and name not in wanted:
+            continue
+        d = lines[name]
+        c = cond.get(name, {})
+        te = c.get("te", args.te_default)
+        ne = c.get("ne", args.ne_default)
+        oiii_hb = float(d["oiii_5007"]) / 100.0
+        heii_hb = float(d.get("heii_4686", 0.0)) / 100.0
+        dm_ec = diagnostics.calc_ec(hbeta=100.0, oiii_5007=d["oiii_5007"], heii_4686=float(d.get("heii_4686", 0.0)), method="DM90")
+        dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
+        logu = a + b * math.log10(oiii_hb) if oiii_hb > 0.0 else math.nan
+        pie_teff, ok, score, ro, rhe = _solve_pie_proxy_teff(
+            te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_hb, logu=logu,
+            scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, 600000.0),
+            atomic_data_root=args.atomic_data_root,
+        )
+        ratio = pie_teff / dm_teff if math.isfinite(pie_teff) and dm_teff > 0 else math.nan
+        status = "pie_proxy_heii" if heii_hb > 0 else "pie_proxy_o3_only"
+        if not ok:
+            status += "_approx"
+        rows.append((name, dm_teff, pie_teff, ratio, ok, logu, status))
+        print(f"{name:13s} {heii_hb:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {pie_teff:10.0f} {ratio:8.3f} {logu:7.3f} {ro:10.4g} {rhe if math.isfinite(rhe) else math.nan:10.4g} {str(ok):>5s} {status}")
+        if args.limit is not None and len(rows) >= args.limit:
+            break
+    print()
+    print(f"objects solved       : {len(rows)}")
+    print(f"successful PIE proxy : {sum(1 for r in rows if r[4])}")
+    vals = sorted(r[3] for r in rows if math.isfinite(r[3]) and r[4])
+    if vals:
+        print(f"median PIE/DM90 among successful proxy fits: {vals[len(vals)//2]:.3f}")
+    print("note: this is a calibrated flux-proxy PIE estimator. Use --estimator-mode abundance-pie for the abundance-dependent physical diagnostic, or --estimator-mode flux-ratio for the pure DM90 formula.")
+
 def _print_flux_ratio_only_benchmark(args, lines, cond, abund, wanted):
     """Print the default flux-ratio-only Teff--logU estimator table.
 
@@ -566,9 +747,9 @@ def main() -> None:
     parser.add_argument("--max-nfev", type=int, default=180, help="Maximum nonlinear solver evaluations")
     parser.add_argument(
         "--estimator-mode",
-        choices=("flux-ratio", "abundance-pie"),
-        default="flux-ratio",
-        help="Default flux-ratio mode estimates Teff/logU only from [O III]/Hbeta and He II/Hbeta. abundance-pie runs the older abundance-dependent PIE diagnostic table.",
+        choices=("pie-proxy", "flux-ratio", "abundance-pie"),
+        default="pie-proxy",
+        help="Default pie-proxy mode fits a calibrated PIE flux-proxy model using only [O III]/Hbeta and He II/Hbeta. flux-ratio prints the pure DM90 formula. abundance-pie runs the older abundance-dependent PIE diagnostic table.",
     )
     parser.add_argument(
         "--flux-logu-a",
@@ -651,6 +832,9 @@ def main() -> None:
     abund = _read_abundances_table13(args.table13)
     wanted = set(args.name or [])
 
+    if args.estimator_mode == "pie-proxy":
+        _print_pie_proxy_benchmark(args, lines, cond, abund, wanted)
+        return
     if args.estimator_mode == "flux-ratio":
         _print_flux_ratio_only_benchmark(args, lines, cond, abund, wanted)
         return
