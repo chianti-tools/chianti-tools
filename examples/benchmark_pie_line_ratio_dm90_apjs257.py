@@ -512,7 +512,7 @@ def _pie_fraction(ion: str, *, te: float, ne: float, teff: float, logu: float, a
         return math.nan
 
 
-def _fit_pie_proxy_scales(args, lines, cond, wanted) -> tuple[float, float, int, int]:
+def _fit_pie_proxy_scales(args, lines, cond, wanted) -> tuple[float, float, int, int, float, float, float]:
     """Calibrate flux-proxy scale factors from DM90-anchored temperatures.
 
     The proxy model intentionally ignores ionic abundances.  It approximates
@@ -522,22 +522,23 @@ def _fit_pie_proxy_scales(args, lines, cond, wanted) -> tuple[float, float, int,
         He II4686/Hbeta   ~= A_He2 * f(He++)_PIE
 
     where the proportionality constants absorb abundance, geometry, and
-    emissivity effects.  They are calibrated from the same benchmark sample by
-    evaluating the PIE fractions at the DM90 Teff and at the flux-only logU
-    closure.  This keeps the estimator dependent only on observed flux ratios,
-    not on table13 ionic fractions.
+    emissivity effects.  A single global He II scale is too crude for the
+    high-He II objects, so v0.3.69 can optionally use a log-linear He II scale
+    calibration, log10(A_He2)=c+d log10(HeII/Hbeta), while still using only the
+    observed flux ratios as inputs.
     """
     a = float(args.flux_logu_a)
     b = float(args.flux_logu_b)
     o_scales = []
     he_scales = []
+    he_scale_points = []
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
         if wanted and name not in wanted:
             continue
         d = lines[name]
-        c = cond.get(name, {})
-        te = c.get("te", args.te_default)
-        ne = c.get("ne", args.ne_default)
+        cnd = cond.get(name, {})
+        te = cnd.get("te", args.te_default)
+        ne = cnd.get("ne", args.ne_default)
         oiii_hb = float(d["oiii_5007"]) / 100.0
         if oiii_hb <= 0.0:
             continue
@@ -551,13 +552,36 @@ def _fit_pie_proxy_scales(args, lines, cond, wanted) -> tuple[float, float, int,
         if heii_hb > 0.0:
             f_he2 = _pie_fraction("He III", te=te, ne=ne, teff=dm_teff, logu=logu, atomic_data_root=args.atomic_data_root)
             if math.isfinite(f_he2) and f_he2 > 1.0e-12:
-                he_scales.append(heii_hb / f_he2)
+                scale = heii_hb / f_he2
+                he_scales.append(scale)
+                if scale > 0.0:
+                    he_scale_points.append((math.log10(heii_hb), math.log10(scale)))
     def med(vals, default):
         vals = sorted(v for v in vals if math.isfinite(v) and v > 0.0)
         if not vals:
             return default
         return vals[len(vals)//2]
-    return med(o_scales, 10.0), med(he_scales, 1.0), len(o_scales), len(he_scales)
+    he_med = med(he_scales, 1.0)
+    he_c = math.log10(he_med) if he_med > 0 else 0.0
+    he_d = 0.0
+    he_rms = math.nan
+    if len(he_scale_points) >= 3:
+        xs = [x for x, _y in he_scale_points]
+        ys = [y for _x, y in he_scale_points]
+        xb = sum(xs)/len(xs); yb = sum(ys)/len(ys)
+        den = sum((x-xb)**2 for x in xs)
+        if den > 0.0:
+            he_d = sum((x-xb)*(y-yb) for x,y in he_scale_points)/den
+            he_c = yb - he_d*xb
+            he_rms = math.sqrt(sum((y-(he_c+he_d*x))**2 for x,y in he_scale_points)/max(1,len(he_scale_points)-2))
+    return med(o_scales, 10.0), he_med, len(o_scales), len(he_scales), float(he_c), float(he_d), float(he_rms)
+
+
+def _heii_proxy_scale(heii_hb: float, *, median_scale: float, c: float, d: float, mode: str) -> float:
+    """Return the He II flux-proxy scale for the requested calibration mode."""
+    if heii_hb > 0.0 and mode == "logfit" and math.isfinite(c) and math.isfinite(d):
+        return 10.0 ** (c + d * math.log10(heii_hb))
+    return median_scale
 
 
 def _solve_pie_proxy_teff(
@@ -634,7 +658,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     """Print a flux-only, PIE-derived proxy Teff benchmark."""
     a = float(args.flux_logu_a)
     b = float(args.flux_logu_b)
-    scale_o3, scale_he2, n_o, n_he = _fit_pie_proxy_scales(args, lines, cond, wanted)
+    scale_o3, scale_he2_median, n_o, n_he, he_c, he_d, he_rms = _fit_pie_proxy_scales(args, lines, cond, wanted)
     rows = []
     print("ApJS 257, 58 PIE-derived flux-proxy Teff/logU benchmark")
     print("------------------------------------------------")
@@ -642,7 +666,9 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     print("note: default PIE-derived mode uses only [O III]5007/Hbeta and He II4686/Hbeta as estimator inputs.")
     print("note: table13 ionic abundances and ionic fractions are not used in this default estimator.")
     print(f"note: monotonic logU closure uses logU = a + b log10([O III]5007/Hbeta), a={a:.5g}, b={b:.5g}.")
-    print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale={scale_he2:.5g} (n={n_he}).")
+    print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
+    if args.proxy_heii_scale_mode == "logfit":
+        print(f"note: He II proxy scale uses log10(A_He2)=c+d log10(HeII/Hbeta), c={he_c:.5g}, d={he_d:.5g}, rms={he_rms:.3g}; this reduces bias in high-HeII objects such as M 3-30.")
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
         if wanted and name not in wanted:
             continue
@@ -655,6 +681,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         dm_ec = diagnostics.calc_ec(hbeta=100.0, oiii_5007=d["oiii_5007"], heii_4686=float(d.get("heii_4686", 0.0)), method="DM90")
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
         logu = a + b * math.log10(oiii_hb) if oiii_hb > 0.0 else math.nan
+        scale_he2 = _heii_proxy_scale(heii_hb, median_scale=scale_he2_median, c=he_c, d=he_d, mode=args.proxy_heii_scale_mode)
         pie_teff, ok, score, ro, rhe = _solve_pie_proxy_teff(
             te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_hb, logu=logu,
             scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, 600000.0),
@@ -750,6 +777,12 @@ def main() -> None:
         choices=("pie-proxy", "flux-ratio", "abundance-pie"),
         default="pie-proxy",
         help="Default pie-proxy mode fits a calibrated PIE flux-proxy model using only [O III]/Hbeta and He II/Hbeta. flux-ratio prints the pure DM90 formula. abundance-pie runs the older abundance-dependent PIE diagnostic table.",
+    )
+    parser.add_argument(
+        "--proxy-heii-scale-mode",
+        choices=("logfit", "median"),
+        default="logfit",
+        help="He II scale calibration used by --estimator-mode=pie-proxy. logfit uses a flux-ratio-dependent scale and reduces high-HeII bias; median uses the older single global scale.",
     )
     parser.add_argument(
         "--flux-logu-a",
