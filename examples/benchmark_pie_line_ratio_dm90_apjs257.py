@@ -641,7 +641,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     print("columns: object, HeII/Hb, OIII/Hb, DM90_Teff, PIE_Teff, PIE/DM90, logU, OIII_model, HeII_model, success, status")
     print("note: default PIE-derived mode uses only [O III]5007/Hbeta and He II4686/Hbeta as estimator inputs.")
     print("note: table13 ionic abundances and ionic fractions are not used in this default estimator.")
-    print(f"note: logU closure uses logU = a + b log10([O III]5007/Hbeta), a={a:.5g}, b={b:.5g}.")
+    print(f"note: monotonic logU closure uses logU = a + b log10([O III]5007/Hbeta), a={a:.5g}, b={b:.5g}.")
     print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale={scale_he2:.5g} (n={n_he}).")
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
         if wanted and name not in wanted:
@@ -692,7 +692,7 @@ def _print_flux_ratio_only_benchmark(args, lines, cond, abund, wanted):
     print("columns: object, HeII/Hb, OIII/Hb, Teff_flux, Teff/DM90, logU, status")
     print("note: default flux-ratio mode ignores table13 abundances and ionic fractions.")
     print("note: Teff_flux is computed only from [O III]5007/Hbeta and He II4686/Hbeta using the DM90 excitation formula.")
-    print(f"note: logU closure uses logU = a + b log10([O III]5007/Hbeta), a={a:.5g}, b={b:.5g}; this is a diagnostic closure, not an independent PIE solution.")
+    print(f"note: monotonic logU closure uses logU = a + b log10([O III]5007/Hbeta), a={a:.5g}, b={b:.5g}; this is a diagnostic closure, not an independent PIE solution.")
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
         if wanted and name not in wanted:
             continue
@@ -754,14 +754,14 @@ def main() -> None:
     parser.add_argument(
         "--flux-logu-a",
         type=float,
-        default=-3.2129,
-        help="Intercept a for the flux-only diagnostic closure logU = a + b log10([O III]5007/Hbeta).",
+        default=-3.6393,
+        help="Intercept a for the monotonic flux-only diagnostic closure logU = a + b log10([O III]5007/Hbeta). Default preserves logU≈-3.43 at [O III]/Hbeta≈10.",
     )
     parser.add_argument(
         "--flux-logu-b",
         type=float,
-        default=-0.21334,
-        help="Slope b for the flux-only diagnostic closure logU = a + b log10([O III]5007/Hbeta).",
+        default=0.21334,
+        help="Slope b for the monotonic flux-only diagnostic closure logU = a + b log10([O III]5007/Hbeta). Default is positive so higher [O III]/Hbeta gives higher logU.",
     )
     parser.add_argument(
         "--positive-heii-mode",
@@ -826,6 +826,9 @@ def main() -> None:
         help="Branch selector used only by --zero-heii-mode=fixed-logu: softest chooses the lowest-Teff matching branch; best chooses the global closest fit.",
     )
     args = parser.parse_args()
+
+    if args.flux_logu_b < 0.0:
+        print("warning: --flux-logu-b is negative; this makes logU decrease with increasing [O III]/Hbeta and is usually not recommended for the flux-proxy estimator.")
 
     lines = _read_lines_table4(args.table4)
     cond = _read_conditions_table6(args.table6)

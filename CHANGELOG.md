@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.68 - Monotonic flux-logU closure default — 2026-01-05
+
+- Corrected the default flux-ratio/proxy diagnostic logU closure so that higher `[O III]5007/Hbeta` gives higher `logU`.
+- Changed the default closure from the previous negative-slope relation to `logU = -3.6393 + 0.21334 log10([O III]5007/Hbeta)`, preserving approximately the same normalization near `[O III]/Hbeta ≈ 10` while enforcing the physically expected monotonic trend.
+- Added a runtime warning when users explicitly pass a negative `--flux-logu-b` slope.
+
+
 ## v0.3.67 - PIE-derived flux-proxy Teff estimator default — 2026-01-04
 
 - Added a default `pie-proxy` benchmark mode for `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.
