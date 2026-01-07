@@ -644,11 +644,62 @@ def _solve_pie_proxy_teff(
             s += (math.log10(rhe) - log_he_obs) ** 2
         return s
 
-    # Coarse scan + local bounded minimization.  We choose the lowest-Teff
-    # solution among near-degenerate minima to avoid jumping to a hot branch for
-    # OIII-only cases.
-    n_scan = 180
+    # Coarse scan + local bounded minimization.  For OIII-only rows, the
+    # proxy response can be multi-valued in Teff: the same [O III]/Hbeta may
+    # occur on a cool branch and again on a hot branch.  In the absence of a
+    # He II hardness constraint, choose the first low-temperature crossing of
+    # the OIII residual rather than the global minimum.  This prevents rows
+    # like Hb 4 (S-knot) from jumping to an unphysical hot branch.
+    n_scan = 240
     xs = [lo + (hi - lo) * i / (n_scan - 1) for i in range(n_scan)]
+
+    if not use_he:
+        def g(logt: float) -> float:
+            ro, _rhe, _teff = pred(logt)
+            if not math.isfinite(ro) or ro <= 0.0:
+                return math.nan
+            return math.log10(ro) - log_o_obs
+
+        g_prev = g(xs[0])
+        x_prev = xs[0]
+        best_x = None
+        best_score = math.inf
+        # Exact/near-exact low-grid hit first.
+        if math.isfinite(g_prev):
+            best_x = x_prev
+            best_score = g_prev * g_prev
+        for x in xs[1:]:
+            gx = g(x)
+            if not math.isfinite(gx):
+                x_prev, g_prev = x, gx
+                continue
+            # Update the best low-temperature point only until we find the
+            # first crossing.
+            sc = gx * gx
+            if sc < best_score:
+                best_x, best_score = x, sc
+            if math.isfinite(g_prev) and g_prev * gx <= 0.0:
+                try:
+                    from scipy.optimize import brentq
+                    root = brentq(g, x_prev, x, xtol=2e-4, rtol=2e-4, maxiter=80)
+                    best_x = float(root)
+                    best_score = score(best_x)
+                except Exception:
+                    # Keep the better endpoint of the first sign-change interval.
+                    if abs(g_prev) <= abs(gx):
+                        best_x = x_prev
+                        best_score = g_prev * g_prev
+                    else:
+                        best_x = x
+                        best_score = gx * gx
+                break
+            x_prev, g_prev = x, gx
+        if best_x is None:
+            return math.nan, False, math.nan, math.nan, math.nan
+        ro, rhe, teff = pred(best_x)
+        ok = math.isfinite(best_score) and best_score <= 2.5e-3
+        return teff, bool(ok), best_score, ro, rhe
+
     vals = [(score(x), x) for x in xs]
     vals = [(v, x) for v, x in vals if math.isfinite(v)]
     if not vals:

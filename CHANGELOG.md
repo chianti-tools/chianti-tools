@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# v0.3.71 — 2026-01-07
+
+- Fixed the flux-proxy OIII-only Teff branch selection in `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.
+- For rows without He II, the proxy now selects the first low-temperature PIE crossing of the [O III]/Hbeta residual instead of the global minimum. This prevents multi-valued O++ responses from jumping to a hot branch, e.g. Hb 4 (S-knot).
+- He II-detected rows still use the joint OIII+HeII proxy objective.
+
 ## v0.3.70 - PIE flux-proxy HeII hardness closure — 2026-01-06
 
 - Updated `examples/benchmark_pie_line_ratio_dm90_apjs257.py` so the default PIE-derived flux-proxy estimator uses a piecewise logU closure:
