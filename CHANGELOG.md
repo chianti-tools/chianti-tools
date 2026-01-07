@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v0.3.70 - PIE flux-proxy HeII hardness closure — 2026-01-06
+
+- Updated `examples/benchmark_pie_line_ratio_dm90_apjs257.py` so the default PIE-derived flux-proxy estimator uses a piecewise logU closure:
+  - HeII = 0: `logU = a + b log10([O III]5007/Hbeta)`.
+  - HeII > 0: `logU = a + b log10([O III]5007/Hbeta) + c log10(1 + HeII4686/Hbeta)`.
+- Added `--flux-logu-heii-c` with default `0.60`; set it to `0` to recover the older OIII-only closure for all objects.
+- Added `--proxy-teff-max` with default `300000 K`; flux-proxy minima requiring hotter values are reported as capped/approximate rather than accepted as physically reliable stellar temperatures.
+- Clarified benchmark output notes so the default flux-proxy mode remains a PIE-derived estimator using only observed [O III]/Hbeta and He II/Hbeta flux ratios, while avoiding unphysical very-hot solutions for high-HeII objects.
+
+
+# v0.3.69 — 2026-01-06
+
+- Refined the default PIE flux-proxy benchmark for high-He II objects.
+- Added `--proxy-heii-scale-mode={logfit,median}` to `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.
+- The default `logfit` mode calibrates the He II proxy scale as `log10(A_He2)=c+d log10(HeII/Hbeta)` instead of using one global median scale. This reduces bias in high-He II objects such as M 3-30 while keeping the default estimator dependent only on [O III]/Hbeta and He II/Hbeta flux ratios.
+- Kept `--proxy-heii-scale-mode median` to reproduce the previous v0.3.68 behavior.
+
+
 ## v0.3.68 - Monotonic flux-logU closure default — 2026-01-05
 
 - Corrected the default flux-ratio/proxy diagnostic logU closure so that higher `[O III]5007/Hbeta` gives higher `logU`.

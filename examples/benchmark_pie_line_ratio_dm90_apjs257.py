@@ -545,7 +545,7 @@ def _fit_pie_proxy_scales(args, lines, cond, wanted) -> tuple[float, float, int,
         heii_hb = float(d.get("heii_4686", 0.0)) / 100.0
         dm_ec = diagnostics.calc_ec(hbeta=100.0, oiii_5007=d["oiii_5007"], heii_4686=float(d.get("heii_4686", 0.0)), method="DM90")
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
-        logu = a + b * math.log10(oiii_hb)
+        logu = _flux_proxy_logu(args, oiii_hb=oiii_hb, heii_hb=heii_hb)
         f_o2 = _pie_fraction("O III", te=te, ne=ne, teff=dm_teff, logu=logu, atomic_data_root=args.atomic_data_root)
         if math.isfinite(f_o2) and f_o2 > 1.0e-12:
             o_scales.append(oiii_hb / f_o2)
@@ -582,6 +582,22 @@ def _heii_proxy_scale(heii_hb: float, *, median_scale: float, c: float, d: float
     if heii_hb > 0.0 and mode == "logfit" and math.isfinite(c) and math.isfinite(d):
         return 10.0 ** (c + d * math.log10(heii_hb))
     return median_scale
+
+
+def _flux_proxy_logu(args, *, oiii_hb: float, heii_hb: float) -> float:
+    """Return the flux-only logU closure used by the PIE proxy estimator.
+
+    The OIII-only part is retained for objects without He II.  When He II is
+    detected, v0.3.70 adds a positive hardness term so high-HeII objects are not
+    forced to compensate solely by increasing Teff.  The closure still uses only
+    the observed flux ratios, not table13 ionic fractions or abundances.
+    """
+    if oiii_hb <= 0.0:
+        return math.nan
+    logu = float(args.flux_logu_a) + float(args.flux_logu_b) * math.log10(float(oiii_hb))
+    if heii_hb > 0.0:
+        logu += float(args.flux_logu_heii_c) * math.log10(1.0 + float(heii_hb))
+    return float(logu)
 
 
 def _solve_pie_proxy_teff(
@@ -665,7 +681,9 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     print("columns: object, HeII/Hb, OIII/Hb, DM90_Teff, PIE_Teff, PIE/DM90, logU, OIII_model, HeII_model, success, status")
     print("note: default PIE-derived mode uses only [O III]5007/Hbeta and He II4686/Hbeta as estimator inputs.")
     print("note: table13 ionic abundances and ionic fractions are not used in this default estimator.")
-    print(f"note: monotonic logU closure uses logU = a + b log10([O III]5007/Hbeta), a={a:.5g}, b={b:.5g}.")
+    print(f"note: monotonic OIII logU closure uses logU = a + b log10([O III]5007/Hbeta), a={a:.5g}, b={b:.5g} for HeII=0.")
+    print(f"note: for HeII detections, logU adds + c log10(1+HeII/Hbeta), c={args.flux_logu_heii_c:.5g}; this raises logU for hard spectra and avoids forcing Teff to unphysical values.")
+    print(f"note: proxy Teff upper bound is {args.proxy_teff_max:.0f} K; hotter minima are marked approximate/capped rather than accepted as physical fits.")
     print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
     if args.proxy_heii_scale_mode == "logfit":
         print(f"note: He II proxy scale uses log10(A_He2)=c+d log10(HeII/Hbeta), c={he_c:.5g}, d={he_d:.5g}, rms={he_rms:.3g}; this reduces bias in high-HeII objects such as M 3-30.")
@@ -680,16 +698,18 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         heii_hb = float(d.get("heii_4686", 0.0)) / 100.0
         dm_ec = diagnostics.calc_ec(hbeta=100.0, oiii_5007=d["oiii_5007"], heii_4686=float(d.get("heii_4686", 0.0)), method="DM90")
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
-        logu = a + b * math.log10(oiii_hb) if oiii_hb > 0.0 else math.nan
+        logu = _flux_proxy_logu(args, oiii_hb=oiii_hb, heii_hb=heii_hb)
         scale_he2 = _heii_proxy_scale(heii_hb, median_scale=scale_he2_median, c=he_c, d=he_d, mode=args.proxy_heii_scale_mode)
         pie_teff, ok, score, ro, rhe = _solve_pie_proxy_teff(
             te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_hb, logu=logu,
-            scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, 600000.0),
+            scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
             atomic_data_root=args.atomic_data_root,
         )
         ratio = pie_teff / dm_teff if math.isfinite(pie_teff) and dm_teff > 0 else math.nan
         status = "pie_proxy_heii" if heii_hb > 0 else "pie_proxy_o3_only"
-        if not ok:
+        if math.isfinite(pie_teff) and pie_teff >= 0.995 * float(args.proxy_teff_max) and not ok:
+            status += "_capped"
+        elif not ok:
             status += "_approx"
         rows.append((name, dm_teff, pie_teff, ratio, ok, logu, status))
         print(f"{name:13s} {heii_hb:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {pie_teff:10.0f} {ratio:8.3f} {logu:7.3f} {ro:10.4g} {rhe if math.isfinite(rhe) else math.nan:10.4g} {str(ok):>5s} {status}")
@@ -797,6 +817,18 @@ def main() -> None:
         help="Slope b for the monotonic flux-only diagnostic closure logU = a + b log10([O III]5007/Hbeta). Default is positive so higher [O III]/Hbeta gives higher logU.",
     )
     parser.add_argument(
+        "--flux-logu-heii-c",
+        type=float,
+        default=0.60,
+        help="Hardness coefficient c added for He II detections in the PIE-proxy closure: logU += c log10(1 + HeII4686/Hbeta). Set to 0 to recover the v0.3.68 OIII-only closure for all objects.",
+    )
+    parser.add_argument(
+        "--proxy-teff-max",
+        type=float,
+        default=300000.0,
+        help="Physical upper Teff bound for the default flux-proxy PIE estimator. Rows that need hotter solutions are marked capped/approximate rather than accepted as reliable physical fits.",
+    )
+    parser.add_argument(
         "--positive-heii-mode",
         choices=("calibrated-logu", "dm90-logu", "independent-pie"),
         default="calibrated-logu",
@@ -862,6 +894,10 @@ def main() -> None:
 
     if args.flux_logu_b < 0.0:
         print("warning: --flux-logu-b is negative; this makes logU decrease with increasing [O III]/Hbeta and is usually not recommended for the flux-proxy estimator.")
+    if args.flux_logu_heii_c < 0.0:
+        print("warning: --flux-logu-heii-c is negative; this makes logU decrease as He II/Hbeta increases and is usually not recommended for HeII-detected objects.")
+    if args.proxy_teff_max > 350000.0:
+        print("warning: --proxy-teff-max is above 350000 K; very hot proxy solutions should be treated as diagnostic rather than physical stellar Teff.")
 
     lines = _read_lines_table4(args.table4)
     cond = _read_conditions_table6(args.table6)
