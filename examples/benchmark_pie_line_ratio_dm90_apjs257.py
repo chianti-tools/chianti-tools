@@ -543,19 +543,20 @@ def _fit_pie_proxy_scales(args, lines, cond, wanted) -> tuple[float, float, int,
         if oiii_hb <= 0.0:
             continue
         heii_hb = float(d.get("heii_4686", 0.0)) / 100.0
+        heii_fit_hb = heii_hb if heii_hb >= float(args.proxy_heii_detection_limit) else 0.0
         dm_ec = diagnostics.calc_ec(hbeta=100.0, oiii_5007=d["oiii_5007"], heii_4686=float(d.get("heii_4686", 0.0)), method="DM90")
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
-        logu = _flux_proxy_logu(args, oiii_hb=oiii_hb, heii_hb=heii_hb)
+        logu = _flux_proxy_logu(args, oiii_hb=oiii_hb, heii_hb=heii_fit_hb)
         f_o2 = _pie_fraction("O III", te=te, ne=ne, teff=dm_teff, logu=logu, atomic_data_root=args.atomic_data_root)
         if math.isfinite(f_o2) and f_o2 > 1.0e-12:
             o_scales.append(oiii_hb / f_o2)
-        if heii_hb > 0.0:
+        if heii_fit_hb > 0.0:
             f_he2 = _pie_fraction("He III", te=te, ne=ne, teff=dm_teff, logu=logu, atomic_data_root=args.atomic_data_root)
             if math.isfinite(f_he2) and f_he2 > 1.0e-12:
-                scale = heii_hb / f_he2
+                scale = heii_fit_hb / f_he2
                 he_scales.append(scale)
                 if scale > 0.0:
-                    he_scale_points.append((math.log10(heii_hb), math.log10(scale)))
+                    he_scale_points.append((math.log10(heii_fit_hb), math.log10(scale)))
     def med(vals, default):
         vals = sorted(v for v in vals if math.isfinite(v) and v > 0.0)
         if not vals:
@@ -595,7 +596,7 @@ def _flux_proxy_logu(args, *, oiii_hb: float, heii_hb: float) -> float:
     if oiii_hb <= 0.0:
         return math.nan
     logu = float(args.flux_logu_a) + float(args.flux_logu_b) * math.log10(float(oiii_hb))
-    if heii_hb > 0.0:
+    if heii_hb >= float(args.proxy_heii_detection_limit):
         logu += float(args.flux_logu_heii_c) * math.log10(1.0 + float(heii_hb))
     return float(logu)
 
@@ -733,7 +734,8 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     print("note: default PIE-derived mode uses only [O III]5007/Hbeta and He II4686/Hbeta as estimator inputs.")
     print("note: table13 ionic abundances and ionic fractions are not used in this default estimator.")
     print(f"note: monotonic OIII logU closure uses logU = a + b log10([O III]5007/Hbeta), a={a:.5g}, b={b:.5g} for HeII=0.")
-    print(f"note: for HeII detections, logU adds + c log10(1+HeII/Hbeta), c={args.flux_logu_heii_c:.5g}; this raises logU for hard spectra and avoids forcing Teff to unphysical values.")
+    print(f"note: weak He II detections with HeII/Hbeta < {args.proxy_heii_detection_limit:.5g} are treated as OIII-only in the default proxy; this avoids over-weighting marginal He II lines.")
+    print(f"note: for HeII detections above that limit, logU adds + c log10(1+HeII/Hbeta), c={args.flux_logu_heii_c:.5g}.")
     print(f"note: proxy Teff upper bound is {args.proxy_teff_max:.0f} K; hotter minima are marked approximate/capped rather than accepted as physical fits.")
     print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
     if args.proxy_heii_scale_mode == "logfit":
@@ -747,17 +749,23 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         ne = c.get("ne", args.ne_default)
         oiii_hb = float(d["oiii_5007"]) / 100.0
         heii_hb = float(d.get("heii_4686", 0.0)) / 100.0
+        heii_fit_hb = heii_hb if heii_hb >= float(args.proxy_heii_detection_limit) else 0.0
         dm_ec = diagnostics.calc_ec(hbeta=100.0, oiii_5007=d["oiii_5007"], heii_4686=float(d.get("heii_4686", 0.0)), method="DM90")
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
-        logu = _flux_proxy_logu(args, oiii_hb=oiii_hb, heii_hb=heii_hb)
-        scale_he2 = _heii_proxy_scale(heii_hb, median_scale=scale_he2_median, c=he_c, d=he_d, mode=args.proxy_heii_scale_mode)
+        logu = _flux_proxy_logu(args, oiii_hb=oiii_hb, heii_hb=heii_fit_hb)
+        scale_he2 = _heii_proxy_scale(heii_fit_hb, median_scale=scale_he2_median, c=he_c, d=he_d, mode=args.proxy_heii_scale_mode)
         pie_teff, ok, score, ro, rhe = _solve_pie_proxy_teff(
-            te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_hb, logu=logu,
+            te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu=logu,
             scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
             atomic_data_root=args.atomic_data_root,
         )
         ratio = pie_teff / dm_teff if math.isfinite(pie_teff) and dm_teff > 0 else math.nan
-        status = "pie_proxy_heii" if heii_hb > 0 else "pie_proxy_o3_only"
+        if heii_fit_hb > 0:
+            status = "pie_proxy_heii"
+        elif heii_hb > 0:
+            status = "pie_proxy_weak_heii_as_o3_only"
+        else:
+            status = "pie_proxy_o3_only"
         if math.isfinite(pie_teff) and pie_teff >= 0.995 * float(args.proxy_teff_max) and not ok:
             status += "_capped"
         elif not ok:
@@ -852,8 +860,8 @@ def main() -> None:
     parser.add_argument(
         "--proxy-heii-scale-mode",
         choices=("logfit", "median"),
-        default="logfit",
-        help="He II scale calibration used by --estimator-mode=pie-proxy. logfit uses a flux-ratio-dependent scale and reduces high-HeII bias; median uses the older single global scale.",
+        default="median",
+        help="He II scale calibration used by --estimator-mode=pie-proxy. median reproduces the more stable v0.3.68-style behavior; logfit is a diagnostic high-HeII correction.",
     )
     parser.add_argument(
         "--flux-logu-a",
@@ -870,8 +878,14 @@ def main() -> None:
     parser.add_argument(
         "--flux-logu-heii-c",
         type=float,
-        default=0.60,
-        help="Hardness coefficient c added for He II detections in the PIE-proxy closure: logU += c log10(1 + HeII4686/Hbeta). Set to 0 to recover the v0.3.68 OIII-only closure for all objects.",
+        default=0.0,
+        help="Optional hardness coefficient c added for strong He II detections in the PIE-proxy closure: logU += c log10(1 + HeII4686/Hbeta). Default 0 restores the more stable v0.3.68 OIII-only logU closure; try 0.3--0.6 as a diagnostic.",
+    )
+    parser.add_argument(
+        "--proxy-heii-detection-limit",
+        type=float,
+        default=0.02,
+        help="He II/Hbeta threshold for the flux-proxy estimator. Positive He II below this value is treated as a non-detection/OIII-only row. Default 0.02 helps weak lines such as Sa 3-107, NGC 6567, and NGC 6578 avoid spurious two-ratio solutions.",
     )
     parser.add_argument(
         "--proxy-teff-max",

@@ -1,10 +1,19 @@
 # CHANGELOG
 
+## v0.3.72 — 2026-01-08
+
+- Added a default weak-He II detection threshold for the PIE flux-proxy benchmark: `He II 4686/Hbeta < 0.02` is treated as OIII-only.
+- Restored the more stable v0.3.68-style default flux-proxy behavior by setting the He II hardness closure coefficient to zero by default and using the median He II proxy scale by default.
+- Added `--proxy-heii-detection-limit` for controlling weak-He II treatment.
+- Kept `--flux-logu-heii-c` and `--proxy-heii-scale-mode logfit` as explicit diagnostics for strong-HeII/two-ratio closure experiments.
+
+
 # v0.3.71 — 2026-01-07
 
 - Fixed the flux-proxy OIII-only Teff branch selection in `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.
 - For rows without He II, the proxy now selects the first low-temperature PIE crossing of the [O III]/Hbeta residual instead of the global minimum. This prevents multi-valued O++ responses from jumping to a hot branch, e.g. Hb 4 (S-knot).
 - He II-detected rows still use the joint OIII+HeII proxy objective.
+
 
 ## v0.3.70 - PIE flux-proxy HeII hardness closure — 2026-01-06
 
