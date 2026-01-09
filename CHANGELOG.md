@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.73 — 2026-01-09
+
+- Added a strong-HeII/low-OIII two-zone branch to the default flux-proxy PIE estimator.
+- The new branch targets objects such as M 3-30, where a one-zone proxy can drive Teff to the physical cap because He II is strong while [O III]/Hbeta is modest.
+- The OIII zone keeps the monotonic OIII-based logU closure, while the HeII zone solves a separate logU together with Teff.
+- Added CLI options `--proxy-strong-heii-limit`, `--proxy-low-oiii-strong-heii-limit`, `--no-proxy-strong-heii-twozone`.
+
 ## v0.3.72 — 2026-01-08
 
 - Added a default weak-He II detection threshold for the PIE flux-proxy benchmark: `He II 4686/Hbeta < 0.02` is treated as OIII-only.

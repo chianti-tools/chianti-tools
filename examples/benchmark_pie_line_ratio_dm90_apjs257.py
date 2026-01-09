@@ -722,6 +722,88 @@ def _solve_pie_proxy_teff(
     return teff, bool(ok), best_score, ro, rhe
 
 
+
+def _solve_pie_proxy_teff_twozone_low_o3(
+    *,
+    te: float,
+    ne: float,
+    oiii_hb: float,
+    heii_hb: float,
+    logu_low: float,
+    scale_o3: float,
+    scale_he2: float,
+    teff_bounds: tuple[float, float],
+    logu_high_bounds: tuple[float, float],
+    atomic_data_root: Path,
+) -> tuple[float, float, bool, float, float, float]:
+    """Two-zone proxy for strong-HeII, low-OIII objects.
+
+    The standard one-zone proxy can force very high Teff when He II is strong
+    but [O III]/Hbeta is modest, as in M 3-30.  In this diagnostic branch the
+    [O III] ratio is matched by a low-ionization zone with logU fixed by the
+    OIII closure, while He II is matched by a separate higher-ionization zone
+    whose logU is solved together with Teff.  The estimator still uses only the
+    two observed flux ratios as inputs; it does not use table13 ionic fractions.
+    """
+    if oiii_hb <= 0.0 or heii_hb <= 0.0 or scale_o3 <= 0.0 or scale_he2 <= 0.0:
+        return math.nan, math.nan, False, math.nan, math.nan, math.nan
+    log_o_obs = math.log10(oiii_hb)
+    log_he_obs = math.log10(heii_hb)
+    logt_lo, logt_hi = math.log10(float(teff_bounds[0])), math.log10(float(teff_bounds[1]))
+    u_lo, u_hi = float(logu_high_bounds[0]), float(logu_high_bounds[1])
+    # The high-ionization zone should not have lower U than the OIII zone.
+    u_lo = max(u_lo, float(logu_low))
+    if u_lo >= u_hi:
+        u_lo = float(logu_high_bounds[0])
+
+    def pred(logt: float, logu_high: float) -> tuple[float, float, float]:
+        teff = 10.0 ** float(logt)
+        f_o = _pie_fraction("O III", te=te, ne=ne, teff=teff, logu=logu_low, atomic_data_root=atomic_data_root)
+        f_he = _pie_fraction("He III", te=te, ne=ne, teff=teff, logu=logu_high, atomic_data_root=atomic_data_root)
+        ro = scale_o3 * f_o if math.isfinite(f_o) else math.nan
+        rhe = scale_he2 * f_he if math.isfinite(f_he) else math.nan
+        return ro, rhe, teff
+
+    def score(logt: float, logu_high: float) -> float:
+        ro, rhe, _teff = pred(logt, logu_high)
+        if not math.isfinite(ro) or ro <= 0.0 or not math.isfinite(rhe) or rhe <= 0.0:
+            return 1.0e12
+        s = (math.log10(ro) - log_o_obs) ** 2 + (math.log10(rhe) - log_he_obs) ** 2
+        # Weak regularization: prefer the smallest high-zone separation that works.
+        if math.isfinite(logu_low):
+            s += 2.5e-3 * max(0.0, logu_high - logu_low) ** 2
+        return s
+
+    # Coarse 2-D search followed by local optimization if scipy is available.
+    nt, nu = 70, 60
+    best = (math.inf, math.nan, math.nan)
+    for i in range(nt):
+        lt = logt_lo + (logt_hi - logt_lo) * i / max(1, nt - 1)
+        for j in range(nu):
+            lu = u_lo + (u_hi - u_lo) * j / max(1, nu - 1)
+            sc = score(lt, lu)
+            if math.isfinite(sc) and sc < best[0]:
+                best = (sc, lt, lu)
+    best_score, best_logt, best_logu = best
+    if not math.isfinite(best_score):
+        return math.nan, math.nan, False, math.nan, math.nan, math.nan
+    try:
+        from scipy.optimize import minimize
+        step_t = (logt_hi - logt_lo) / max(1, nt - 1)
+        step_u = (u_hi - u_lo) / max(1, nu - 1)
+        bounds = [
+            (max(logt_lo, best_logt - 3.0 * step_t), min(logt_hi, best_logt + 3.0 * step_t)),
+            (max(u_lo, best_logu - 3.0 * step_u), min(u_hi, best_logu + 3.0 * step_u)),
+        ]
+        opt = minimize(lambda x: score(float(x[0]), float(x[1])), x0=[best_logt, best_logu], bounds=bounds, method="Nelder-Mead")
+        if opt.success and float(opt.fun) <= best_score:
+            best_score, best_logt, best_logu = float(opt.fun), float(opt.x[0]), float(opt.x[1])
+    except Exception:
+        pass
+    ro, rhe, teff = pred(best_logt, best_logu)
+    ok = math.isfinite(best_score) and best_score <= 2.5e-3
+    return teff, float(best_logu), bool(ok), best_score, ro, rhe
+
 def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     """Print a flux-only, PIE-derived proxy Teff benchmark."""
     a = float(args.flux_logu_a)
@@ -737,6 +819,8 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     print(f"note: weak He II detections with HeII/Hbeta < {args.proxy_heii_detection_limit:.5g} are treated as OIII-only in the default proxy; this avoids over-weighting marginal He II lines.")
     print(f"note: for HeII detections above that limit, logU adds + c log10(1+HeII/Hbeta), c={args.flux_logu_heii_c:.5g}.")
     print(f"note: proxy Teff upper bound is {args.proxy_teff_max:.0f} K; hotter minima are marked approximate/capped rather than accepted as physical fits.")
+    if args.proxy_strong_heii_twozone:
+        print(f"note: strong-HeII/low-OIII objects with HeII/Hbeta >= {args.proxy_strong_heii_limit:.5g} and [O III]/Hbeta <= {args.proxy_low_oiii_strong_heii_limit:.5g} use a two-zone proxy: OIII zone logU from the OIII closure, HeII-zone logU solved by PIE.")
     print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
     if args.proxy_heii_scale_mode == "logfit":
         print(f"note: He II proxy scale uses log10(A_He2)=c+d log10(HeII/Hbeta), c={he_c:.5g}, d={he_d:.5g}, rms={he_rms:.3g}; this reduces bias in high-HeII objects such as M 3-30.")
@@ -754,13 +838,29 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
         logu = _flux_proxy_logu(args, oiii_hb=oiii_hb, heii_hb=heii_fit_hb)
         scale_he2 = _heii_proxy_scale(heii_fit_hb, median_scale=scale_he2_median, c=he_c, d=he_d, mode=args.proxy_heii_scale_mode)
-        pie_teff, ok, score, ro, rhe = _solve_pie_proxy_teff(
-            te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu=logu,
-            scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
-            atomic_data_root=args.atomic_data_root,
+        use_twozone = (
+            bool(args.proxy_strong_heii_twozone)
+            and heii_fit_hb >= float(args.proxy_strong_heii_limit)
+            and oiii_hb <= float(args.proxy_low_oiii_strong_heii_limit)
         )
+        if use_twozone:
+            pie_teff, logu_high, ok, score, ro, rhe = _solve_pie_proxy_teff_twozone_low_o3(
+                te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu_low=logu,
+                scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
+                logu_high_bounds=(logu, 0.0), atomic_data_root=args.atomic_data_root,
+            )
+            if math.isfinite(logu_high):
+                logu = logu_high
+        else:
+            pie_teff, ok, score, ro, rhe = _solve_pie_proxy_teff(
+                te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu=logu,
+                scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
+                atomic_data_root=args.atomic_data_root,
+            )
         ratio = pie_teff / dm_teff if math.isfinite(pie_teff) and dm_teff > 0 else math.nan
-        if heii_fit_hb > 0:
+        if use_twozone:
+            status = "pie_proxy_heii_lowo3_twozone"
+        elif heii_fit_hb > 0:
             status = "pie_proxy_heii"
         elif heii_hb > 0:
             status = "pie_proxy_weak_heii_as_o3_only"
@@ -880,6 +980,30 @@ def main() -> None:
         type=float,
         default=0.0,
         help="Optional hardness coefficient c added for strong He II detections in the PIE-proxy closure: logU += c log10(1 + HeII4686/Hbeta). Default 0 restores the more stable v0.3.68 OIII-only logU closure; try 0.3--0.6 as a diagnostic.",
+    )
+    parser.add_argument(
+        "--proxy-strong-heii-limit",
+        type=float,
+        default=0.5,
+        help="Strong-He II threshold for enabling the optional two-zone low-OIII proxy branch. Default 0.5 targets cases such as M 3-30 without affecting weak-HeII rows.",
+    )
+    parser.add_argument(
+        "--proxy-low-oiii-strong-heii-limit",
+        type=float,
+        default=8.0,
+        help="[O III]5007/Hbeta upper threshold for the strong-HeII two-zone proxy branch. Default 8.0 targets high-HeII, modest-OIII objects such as M 3-30, while leaving PB 6 and Th 2-A on the standard branch.",
+    )
+    parser.add_argument(
+        "--proxy-strong-heii-twozone",
+        action="store_true",
+        default=True,
+        help="Use a two-zone flux proxy for strong-HeII/low-OIII objects. Enabled by default.",
+    )
+    parser.add_argument(
+        "--no-proxy-strong-heii-twozone",
+        dest="proxy_strong_heii_twozone",
+        action="store_false",
+        help="Disable the strong-HeII/low-OIII two-zone proxy branch and use the standard one-zone proxy for all HeII detections.",
     )
     parser.add_argument(
         "--proxy-heii-detection-limit",
