@@ -820,7 +820,9 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     print(f"note: for HeII detections above that limit, logU adds + c log10(1+HeII/Hbeta), c={args.flux_logu_heii_c:.5g}.")
     print(f"note: proxy Teff upper bound is {args.proxy_teff_max:.0f} K; hotter minima are marked approximate/capped rather than accepted as physical fits.")
     if args.proxy_strong_heii_twozone:
-        print(f"note: strong-HeII/low-OIII objects with HeII/Hbeta >= {args.proxy_strong_heii_limit:.5g} and [O III]/Hbeta <= {args.proxy_low_oiii_strong_heii_limit:.5g} use a two-zone proxy: OIII zone logU from the OIII closure, HeII-zone logU solved by PIE.")
+        print(f"note: experimental strong-HeII/low-OIII two-zone proxy is enabled for HeII/Hbeta >= {args.proxy_strong_heii_limit:.5g} and [O III]/Hbeta <= {args.proxy_low_oiii_strong_heii_limit:.5g}; it is slow and diagnostic only.")
+    else:
+        print("note: experimental strong-HeII/low-OIII two-zone proxy is disabled by default; capped high-HeII rows are reported as no reliable physical solution below the Teff cap.")
     print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
     if args.proxy_heii_scale_mode == "logfit":
         print(f"note: He II proxy scale uses log10(A_He2)=c+d log10(HeII/Hbeta), c={he_c:.5g}, d={he_d:.5g}, rms={he_rms:.3g}; this reduces bias in high-HeII objects such as M 3-30.")
@@ -857,7 +859,6 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
                 scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
                 atomic_data_root=args.atomic_data_root,
             )
-        ratio = pie_teff / dm_teff if math.isfinite(pie_teff) and dm_teff > 0 else math.nan
         if use_twozone:
             status = "pie_proxy_heii_lowo3_twozone"
         elif heii_fit_hb > 0:
@@ -866,12 +867,21 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
             status = "pie_proxy_weak_heii_as_o3_only"
         else:
             status = "pie_proxy_o3_only"
-        if math.isfinite(pie_teff) and pie_teff >= 0.995 * float(args.proxy_teff_max) and not ok:
-            status += "_capped"
+
+        capped = bool(math.isfinite(pie_teff) and pie_teff >= 0.995 * float(args.proxy_teff_max) and not ok)
+        if capped:
+            status += "_no_physical_solution_below_cap"
         elif not ok:
             status += "_approx"
-        rows.append((name, dm_teff, pie_teff, ratio, ok, logu, status))
-        print(f"{name:13s} {heii_hb:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {pie_teff:10.0f} {ratio:8.3f} {logu:7.3f} {ro:10.4g} {rhe if math.isfinite(rhe) else math.nan:10.4g} {str(ok):>5s} {status}")
+
+        pie_teff_out = pie_teff
+        if capped and not bool(args.show_capped_teff):
+            pie_teff_out = math.nan
+        ratio = pie_teff_out / dm_teff if math.isfinite(pie_teff_out) and dm_teff > 0 else math.nan
+        rows.append((name, dm_teff, pie_teff_out, ratio, ok and not capped, logu, status))
+        teff_str = f"{pie_teff_out:10.0f}" if math.isfinite(pie_teff_out) else f"{math.nan:10.0f}"
+        ratio_str = f"{ratio:8.3f}" if math.isfinite(ratio) else f"{math.nan:8.3f}"
+        print(f"{name:13s} {heii_hb:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {teff_str} {ratio_str} {logu:7.3f} {ro:10.4g} {rhe if math.isfinite(rhe) else math.nan:10.4g} {str(ok and not capped):>5s} {status}")
         if args.limit is not None and len(rows) >= args.limit:
             break
     print()
@@ -996,14 +1006,14 @@ def main() -> None:
     parser.add_argument(
         "--proxy-strong-heii-twozone",
         action="store_true",
-        default=True,
-        help="Use a two-zone flux proxy for strong-HeII/low-OIII objects. Enabled by default.",
+        default=False,
+        help="Enable the experimental two-zone flux proxy for strong-HeII/low-OIII objects. Disabled by default because it is slow and did not improve M 3-30 in validation.",
     )
     parser.add_argument(
         "--no-proxy-strong-heii-twozone",
         dest="proxy_strong_heii_twozone",
         action="store_false",
-        help="Disable the strong-HeII/low-OIII two-zone proxy branch and use the standard one-zone proxy for all HeII detections.",
+        help="Disable the experimental strong-HeII/low-OIII two-zone proxy branch. This is the default.",
     )
     parser.add_argument(
         "--proxy-heii-detection-limit",
@@ -1016,6 +1026,12 @@ def main() -> None:
         type=float,
         default=300000.0,
         help="Physical upper Teff bound for the default flux-proxy PIE estimator. Rows that need hotter solutions are marked capped/approximate rather than accepted as reliable physical fits.",
+    )
+    parser.add_argument(
+        "--show-capped-teff",
+        action="store_true",
+        default=False,
+        help="Display the numerical Teff value for capped/non-converged proxy rows. By default capped rows print PIE_Teff=nan to avoid treating the upper bound as a physical solution.",
     )
     parser.add_argument(
         "--positive-heii-mode",

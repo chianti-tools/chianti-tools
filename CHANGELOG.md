@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.74 — 2026-01-10
+
+- Disabled the experimental strong-HeII/low-OIII two-zone proxy branch by default because it was slow and did not improve M 3-30 validation. It remains available with `--proxy-strong-heii-twozone`.
+- Capped/non-converged high-HeII proxy rows now print `PIE_Teff=nan` by default rather than reporting the upper Teff bound as a physical solution. Use `--show-capped-teff` to display the numerical capped value for diagnostics.
+- Clarified benchmark notes for high-HeII rows that require hotter solutions than the configured physical proxy cap.
+
+
 ## v0.3.73 — 2026-01-09
 
 - Added a strong-HeII/low-OIII two-zone branch to the default flux-proxy PIE estimator.
