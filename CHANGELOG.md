@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.76 — 2026-01-12
+
+- Made `--proxy-twozone-on-fail` conservative in `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.
+- The automatic two-zone fallback is now attempted only for He II rows whose one-zone proxy reaches the Teff cap / no-physical-solution criterion, instead of all approximate He II rows.
+- Added `--proxy-twozone-on-approx` for optional diagnostic use on ordinary approximate one-zone fits.
+- This keeps Hb 4 shell, IC 1297, PB 6, and Th 2-A on the one-zone branch by default, while still allowing M 3-30-like capped rows to attempt the two-zone fallback.
+
+
 ## v0.3.75 — 2026-01-11
 
 - Added `--proxy-twozone-on-fail` to `examples/benchmark_pie_line_ratio_dm90_apjs257.py` for the default PIE flux-proxy benchmark.

@@ -958,7 +958,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     if args.proxy_strong_heii_twozone:
         print(f"note: experimental strong-HeII/low-OIII two-zone proxy is enabled for HeII/Hbeta >= {args.proxy_strong_heii_limit:.5g} and [O III]/Hbeta <= {args.proxy_low_oiii_strong_heii_limit:.5g}; it is slow and diagnostic only.")
     else:
-        print("note: --proxy-twozone-on-fail is enabled by default: if a one-zone HeII fit fails or hits the Teff cap, a bounded two-zone flux decomposition is attempted with logU_low from the OIII closure and solved Teff, logU_high, weight_high.")
+        print("note: --proxy-twozone-on-fail is enabled by default, but it is conservative: it is attempted only for HeII rows whose one-zone proxy hits the Teff cap / no-physical-solution criterion. Ordinary approximate one-zone fits stay one-zone unless --proxy-twozone-on-approx is set.")
     print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
     if args.proxy_heii_scale_mode == "logfit":
         print(f"note: He II proxy scale uses log10(A_He2)=c+d log10(HeII/Hbeta), c={he_c:.5g}, d={he_d:.5g}, rms={he_rms:.3g}; this reduces bias in high-HeII objects such as M 3-30.")
@@ -986,16 +986,24 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         logu_high = math.nan
         weight_high = math.nan
         onezone_capped = bool(math.isfinite(pie_teff) and pie_teff >= 0.995 * float(args.proxy_teff_max) and not ok)
-        use_twozone = bool(args.proxy_twozone_on_fail) and heii_fit_hb > 0.0 and (onezone_capped or not ok)
+        use_twozone = bool(args.proxy_twozone_on_fail) and heii_fit_hb > 0.0 and (onezone_capped or (bool(args.proxy_twozone_on_approx) and not ok))
         if use_twozone:
             tz_teff, tz_logu_high, tz_weight, tz_ok, tz_score, tz_ro, tz_rhe = _solve_pie_proxy_teff_twozone_weighted_on_fail(
                 te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu_low=logu,
                 scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
                 atomic_data_root=args.atomic_data_root, max_nfev=int(args.proxy_twozone_max_nfev),
             )
-            # Accept the two-zone fallback if it gives a better residual, or if
-            # the one-zone result was capped and the two-zone result is finite.
-            if math.isfinite(tz_teff) and (tz_ok or onezone_capped or (math.isfinite(tz_score) and tz_score < score)):
+            # Accept the two-zone fallback conservatively.  In the default mode
+            # it is only invoked for capped/no-physical-solution one-zone rows;
+            # for optional --proxy-twozone-on-approx, also require a genuine
+            # improvement in the flux residual.
+            accept_tz = False
+            if math.isfinite(tz_teff):
+                if onezone_capped:
+                    accept_tz = bool(tz_ok or (math.isfinite(tz_score) and (not math.isfinite(score) or tz_score < score)))
+                elif bool(args.proxy_twozone_on_approx):
+                    accept_tz = bool(tz_ok and math.isfinite(tz_score) and tz_score < score)
+            if accept_tz:
                 pie_teff, ok, score, ro, rhe = tz_teff, tz_ok, tz_score, tz_ro, tz_rhe
                 logu_high = tz_logu_high
                 weight_high = tz_weight
@@ -1160,13 +1168,19 @@ def main() -> None:
         dest="proxy_twozone_on_fail",
         action="store_true",
         default=True,
-        help="When a one-zone HeII proxy fit fails or hits the Teff cap, try a bounded two-zone flux decomposition with fixed logU_low and solved Teff, logU_high, weight_high. Enabled by default.",
+        help="When a one-zone HeII proxy fit hits the Teff cap / no-physical-solution criterion, try a bounded two-zone flux decomposition with fixed logU_low and solved Teff, logU_high, weight_high. Enabled by default. Ordinary approximate fits are not retried unless --proxy-twozone-on-approx is set.",
     )
     parser.add_argument(
         "--no-proxy-twozone-on-fail",
         dest="proxy_twozone_on_fail",
         action="store_false",
         help="Disable the automatic two-zone-on-fail fallback for HeII proxy rows.",
+    )
+    parser.add_argument(
+        "--proxy-twozone-on-approx",
+        action="store_true",
+        default=False,
+        help="Also try the two-zone-on-fail fallback for ordinary approximate HeII one-zone rows. Disabled by default; the default fallback is restricted to capped/no-physical-solution rows such as M 3-30.",
     )
     parser.add_argument(
         "--proxy-twozone-max-nfev",
