@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.75 — 2026-01-11
+
+- Added `--proxy-twozone-on-fail` to `examples/benchmark_pie_line_ratio_dm90_apjs257.py` for the default PIE flux-proxy benchmark.
+- When a one-zone He II proxy fit fails or hits the physical Teff cap, the benchmark now attempts a bounded two-zone flux decomposition with fixed `logU_low = a + b log10([O III]5007/Hbeta)` and solved `Teff`, `logU_high`, and `weight_high`.
+- Added `logU_high` and `weight_high` benchmark columns; they are populated only for two-zone fallback rows and printed as `nan` otherwise.
+- Added `--no-proxy-twozone-on-fail` and `--proxy-twozone-max-nfev` for diagnostics/performance control.
+
+
 ## v0.3.74 — 2026-01-10
 
 - Disabled the experimental strong-HeII/low-OIII two-zone proxy branch by default because it was slow and did not improve M 3-30 validation. It remains available with `--proxy-strong-heii-twozone`.

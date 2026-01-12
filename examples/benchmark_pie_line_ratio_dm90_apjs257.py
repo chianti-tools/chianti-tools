@@ -804,6 +804,142 @@ def _solve_pie_proxy_teff_twozone_low_o3(
     ok = math.isfinite(best_score) and best_score <= 2.5e-3
     return teff, float(best_logu), bool(ok), best_score, ro, rhe
 
+
+
+def _solve_pie_proxy_teff_twozone_weighted_on_fail(
+    *,
+    te: float,
+    ne: float,
+    oiii_hb: float,
+    heii_hb: float,
+    logu_low: float,
+    scale_o3: float,
+    scale_he2: float,
+    teff_bounds: tuple[float, float],
+    atomic_data_root: Path,
+    max_nfev: int = 120,
+) -> tuple[float, float, float, bool, float, float, float]:
+    """Weighted two-zone flux proxy used when the one-zone proxy fails.
+
+    The low/intermediate zone has logU fixed by the monotonic OIII closure.
+    The fallback solves only
+
+        Teff, logU_high, weight_high
+
+    with bounds
+
+        teff_bounds[0] <= Teff <= teff_bounds[1]
+        logU_low <= logU_high <= 0
+        0 <= weight_high <= 1
+
+    and models the observed flux ratios as Hbeta-weighted sums of two PIE
+    zones.  This keeps the estimator flux-ratio based and avoids the slow,
+    unconstrained two-zone experiments used in earlier test versions.
+    """
+    if oiii_hb <= 0.0 or heii_hb <= 0.0 or scale_o3 <= 0.0 or scale_he2 <= 0.0:
+        return math.nan, math.nan, math.nan, False, math.nan, math.nan, math.nan
+    if not math.isfinite(logu_low):
+        return math.nan, math.nan, math.nan, False, math.nan, math.nan, math.nan
+
+    log_o_obs = math.log10(float(oiii_hb))
+    log_he_obs = math.log10(float(heii_hb))
+    logt_lo = math.log10(float(teff_bounds[0]))
+    logt_hi = math.log10(float(teff_bounds[1]))
+    u_lo = float(logu_low)
+    u_hi = 0.0
+    if u_lo >= u_hi:
+        return math.nan, math.nan, math.nan, False, math.nan, math.nan, math.nan
+
+    # Small per-call cache: optimization repeatedly evaluates nearby points.
+    cache: dict[tuple[str, float, float], float] = {}
+
+    def frac(ion: str, logt: float, logu: float) -> float:
+        key = (ion, round(float(logt), 5), round(float(logu), 5))
+        if key in cache:
+            return cache[key]
+        val = _pie_fraction(ion, te=te, ne=ne, teff=10.0 ** float(logt), logu=float(logu), atomic_data_root=atomic_data_root)
+        cache[key] = val
+        return val
+
+    def pred_from_x(x) -> tuple[float, float, float, float, float]:
+        logt = float(x[0])
+        logu_high = float(x[1])
+        w = float(x[2])
+        w = min(1.0, max(0.0, w))
+        f_o_low = frac("O III", logt, u_lo)
+        f_o_high = frac("O III", logt, logu_high)
+        f_he_low = frac("He III", logt, u_lo)
+        f_he_high = frac("He III", logt, logu_high)
+        if not all(math.isfinite(v) for v in (f_o_low, f_o_high, f_he_low, f_he_high)):
+            return math.nan, math.nan, 10.0 ** logt, logu_high, w
+        ro = scale_o3 * ((1.0 - w) * f_o_low + w * f_o_high)
+        rhe = scale_he2 * ((1.0 - w) * f_he_low + w * f_he_high)
+        return ro, rhe, 10.0 ** logt, logu_high, w
+
+    def residuals(x) -> list[float]:
+        ro, rhe, _teff, logu_high, w = pred_from_x(x)
+        if not math.isfinite(ro) or ro <= 0.0 or not math.isfinite(rhe) or rhe <= 0.0:
+            return [1.0e3, 1.0e3, 1.0, 1.0]
+        res = [
+            math.log10(ro) - log_o_obs,
+            math.log10(rhe) - log_he_obs,
+        ]
+        # Mild regularization to keep the fallback stable, not dominant.
+        # Prefer a modest high-zone contribution and avoid unnecessarily high U.
+        res.append(0.06 * w)
+        res.append(0.03 * max(0.0, logu_high - u_lo))
+        return res
+
+    # Try several deterministic starts.  This is much faster than a full 3-D grid
+    # and avoids one bad local minimum dominating M 3-30-like rows.
+    starts = []
+    for teff0 in (70000.0, 100000.0, 150000.0, 220000.0):
+        lt = min(logt_hi, max(logt_lo, math.log10(teff0)))
+        for du in (0.4, 1.0, 2.0):
+            lu = min(u_hi, max(u_lo, u_lo + du))
+            for w in (0.15, 0.35, 0.65):
+                starts.append([lt, lu, w])
+
+    best_x = None
+    best_score = math.inf
+    try:
+        from scipy.optimize import least_squares
+        bounds = ([logt_lo, u_lo, 0.0], [logt_hi, u_hi, 1.0])
+        for x0 in starts:
+            opt = least_squares(
+                residuals,
+                x0=x0,
+                bounds=bounds,
+                max_nfev=int(max_nfev),
+                xtol=2.0e-4,
+                ftol=2.0e-4,
+                gtol=2.0e-4,
+            )
+            score = float(sum(r * r for r in residuals(opt.x)))
+            if math.isfinite(score) and score < best_score:
+                best_score = score
+                best_x = [float(v) for v in opt.x]
+    except Exception:
+        # Lightweight fallback grid, intentionally coarse.
+        for lt in [logt_lo + (logt_hi - logt_lo) * i / 24 for i in range(25)]:
+            for lu in [u_lo + (u_hi - u_lo) * j / 20 for j in range(21)]:
+                for w in (0.1, 0.25, 0.5, 0.75):
+                    x = [lt, lu, w]
+                    score = float(sum(r * r for r in residuals(x)))
+                    if math.isfinite(score) and score < best_score:
+                        best_score = score
+                        best_x = x
+
+    if best_x is None:
+        return math.nan, math.nan, math.nan, False, math.nan, math.nan, math.nan
+    ro, rhe, teff, logu_high, w = pred_from_x(best_x)
+    # Use the actual two fitted flux residuals for success, not the regularizers.
+    fit_score = math.inf
+    if math.isfinite(ro) and ro > 0.0 and math.isfinite(rhe) and rhe > 0.0:
+        fit_score = (math.log10(ro) - log_o_obs) ** 2 + (math.log10(rhe) - log_he_obs) ** 2
+    ok = bool(math.isfinite(fit_score) and fit_score <= 2.5e-3)
+    return float(teff), float(logu_high), float(w), ok, float(fit_score), float(ro), float(rhe)
+
 def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     """Print a flux-only, PIE-derived proxy Teff benchmark."""
     a = float(args.flux_logu_a)
@@ -812,7 +948,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     rows = []
     print("ApJS 257, 58 PIE-derived flux-proxy Teff/logU benchmark")
     print("------------------------------------------------")
-    print("columns: object, HeII/Hb, OIII/Hb, DM90_Teff, PIE_Teff, PIE/DM90, logU, OIII_model, HeII_model, success, status")
+    print("columns: object, HeII/Hb, OIII/Hb, DM90_Teff, PIE_Teff, PIE/DM90, logU, logU_high, weight_high, OIII_model, HeII_model, success, status")
     print("note: default PIE-derived mode uses only [O III]5007/Hbeta and He II4686/Hbeta as estimator inputs.")
     print("note: table13 ionic abundances and ionic fractions are not used in this default estimator.")
     print(f"note: monotonic OIII logU closure uses logU = a + b log10([O III]5007/Hbeta), a={a:.5g}, b={b:.5g} for HeII=0.")
@@ -822,7 +958,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     if args.proxy_strong_heii_twozone:
         print(f"note: experimental strong-HeII/low-OIII two-zone proxy is enabled for HeII/Hbeta >= {args.proxy_strong_heii_limit:.5g} and [O III]/Hbeta <= {args.proxy_low_oiii_strong_heii_limit:.5g}; it is slow and diagnostic only.")
     else:
-        print("note: experimental strong-HeII/low-OIII two-zone proxy is disabled by default; capped high-HeII rows are reported as no reliable physical solution below the Teff cap.")
+        print("note: --proxy-twozone-on-fail is enabled by default: if a one-zone HeII fit fails or hits the Teff cap, a bounded two-zone flux decomposition is attempted with logU_low from the OIII closure and solved Teff, logU_high, weight_high.")
     print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
     if args.proxy_heii_scale_mode == "logfit":
         print(f"note: He II proxy scale uses log10(A_He2)=c+d log10(HeII/Hbeta), c={he_c:.5g}, d={he_d:.5g}, rms={he_rms:.3g}; this reduces bias in high-HeII objects such as M 3-30.")
@@ -840,27 +976,31 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
         logu = _flux_proxy_logu(args, oiii_hb=oiii_hb, heii_hb=heii_fit_hb)
         scale_he2 = _heii_proxy_scale(heii_fit_hb, median_scale=scale_he2_median, c=he_c, d=he_d, mode=args.proxy_heii_scale_mode)
-        use_twozone = (
-            bool(args.proxy_strong_heii_twozone)
-            and heii_fit_hb >= float(args.proxy_strong_heii_limit)
-            and oiii_hb <= float(args.proxy_low_oiii_strong_heii_limit)
+        # First try the one-zone proxy.  If it fails or lands on the Teff cap,
+        # optionally fall back to the requested weighted two-zone decomposition.
+        pie_teff, ok, score, ro, rhe = _solve_pie_proxy_teff(
+            te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu=logu,
+            scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
+            atomic_data_root=args.atomic_data_root,
         )
+        logu_high = math.nan
+        weight_high = math.nan
+        onezone_capped = bool(math.isfinite(pie_teff) and pie_teff >= 0.995 * float(args.proxy_teff_max) and not ok)
+        use_twozone = bool(args.proxy_twozone_on_fail) and heii_fit_hb > 0.0 and (onezone_capped or not ok)
         if use_twozone:
-            pie_teff, logu_high, ok, score, ro, rhe = _solve_pie_proxy_teff_twozone_low_o3(
+            tz_teff, tz_logu_high, tz_weight, tz_ok, tz_score, tz_ro, tz_rhe = _solve_pie_proxy_teff_twozone_weighted_on_fail(
                 te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu_low=logu,
                 scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
-                logu_high_bounds=(logu, 0.0), atomic_data_root=args.atomic_data_root,
+                atomic_data_root=args.atomic_data_root, max_nfev=int(args.proxy_twozone_max_nfev),
             )
-            if math.isfinite(logu_high):
-                logu = logu_high
-        else:
-            pie_teff, ok, score, ro, rhe = _solve_pie_proxy_teff(
-                te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu=logu,
-                scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
-                atomic_data_root=args.atomic_data_root,
-            )
-        if use_twozone:
-            status = "pie_proxy_heii_lowo3_twozone"
+            # Accept the two-zone fallback if it gives a better residual, or if
+            # the one-zone result was capped and the two-zone result is finite.
+            if math.isfinite(tz_teff) and (tz_ok or onezone_capped or (math.isfinite(tz_score) and tz_score < score)):
+                pie_teff, ok, score, ro, rhe = tz_teff, tz_ok, tz_score, tz_ro, tz_rhe
+                logu_high = tz_logu_high
+                weight_high = tz_weight
+        if math.isfinite(logu_high):
+            status = "pie_proxy_twozone_on_fail"
         elif heii_fit_hb > 0:
             status = "pie_proxy_heii"
         elif heii_hb > 0:
@@ -878,10 +1018,10 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         if capped and not bool(args.show_capped_teff):
             pie_teff_out = math.nan
         ratio = pie_teff_out / dm_teff if math.isfinite(pie_teff_out) and dm_teff > 0 else math.nan
-        rows.append((name, dm_teff, pie_teff_out, ratio, ok and not capped, logu, status))
+        rows.append((name, dm_teff, pie_teff_out, ratio, ok and not capped, logu, status, logu_high, weight_high))
         teff_str = f"{pie_teff_out:10.0f}" if math.isfinite(pie_teff_out) else f"{math.nan:10.0f}"
         ratio_str = f"{ratio:8.3f}" if math.isfinite(ratio) else f"{math.nan:8.3f}"
-        print(f"{name:13s} {heii_hb:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {teff_str} {ratio_str} {logu:7.3f} {ro:10.4g} {rhe if math.isfinite(rhe) else math.nan:10.4g} {str(ok and not capped):>5s} {status}")
+        print(f"{name:13s} {heii_hb:8.4g} {oiii_hb:8.4g} {dm_teff:10.0f} {teff_str} {ratio_str} {logu:7.3f} {logu_high if math.isfinite(logu_high) else math.nan:9.3f} {weight_high if math.isfinite(weight_high) else math.nan:11.3f} {ro:10.4g} {rhe if math.isfinite(rhe) else math.nan:10.4g} {str(ok and not capped):>5s} {status}")
         if args.limit is not None and len(rows) >= args.limit:
             break
     print()
@@ -1014,6 +1154,25 @@ def main() -> None:
         dest="proxy_strong_heii_twozone",
         action="store_false",
         help="Disable the experimental strong-HeII/low-OIII two-zone proxy branch. This is the default.",
+    )
+    parser.add_argument(
+        "--proxy-twozone-on-fail",
+        dest="proxy_twozone_on_fail",
+        action="store_true",
+        default=True,
+        help="When a one-zone HeII proxy fit fails or hits the Teff cap, try a bounded two-zone flux decomposition with fixed logU_low and solved Teff, logU_high, weight_high. Enabled by default.",
+    )
+    parser.add_argument(
+        "--no-proxy-twozone-on-fail",
+        dest="proxy_twozone_on_fail",
+        action="store_false",
+        help="Disable the automatic two-zone-on-fail fallback for HeII proxy rows.",
+    )
+    parser.add_argument(
+        "--proxy-twozone-max-nfev",
+        type=int,
+        default=100,
+        help="Maximum function evaluations per start for the bounded two-zone-on-fail least-squares solver.",
     )
     parser.add_argument(
         "--proxy-heii-detection-limit",
