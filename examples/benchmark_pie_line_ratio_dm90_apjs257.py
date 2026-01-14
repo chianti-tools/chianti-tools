@@ -835,6 +835,10 @@ def _solve_pie_proxy_teff_twozone_weighted_on_fail(
     and models the observed flux ratios as Hbeta-weighted sums of two PIE
     zones.  This keeps the estimator flux-ratio based and avoids the slow,
     unconstrained two-zone experiments used in earlier test versions.
+
+    The fallback is accepted by the benchmark only when it gives an actual
+    two-ratio match.  Approximate low-temperature local minima are intentionally
+    rejected because they are misleading for M 3-30-like cases.
     """
     if oiii_hb <= 0.0 or heii_hb <= 0.0 or scale_o3 <= 0.0 or scale_he2 <= 0.0:
         return math.nan, math.nan, math.nan, False, math.nan, math.nan, math.nan
@@ -958,7 +962,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     if args.proxy_strong_heii_twozone:
         print(f"note: experimental strong-HeII/low-OIII two-zone proxy is enabled for HeII/Hbeta >= {args.proxy_strong_heii_limit:.5g} and [O III]/Hbeta <= {args.proxy_low_oiii_strong_heii_limit:.5g}; it is slow and diagnostic only.")
     else:
-        print("note: --proxy-twozone-on-fail is enabled by default, but it is conservative: it is attempted only for HeII rows whose one-zone proxy hits the Teff cap / no-physical-solution criterion. Ordinary approximate one-zone fits stay one-zone unless --proxy-twozone-on-approx is set.")
+        print("note: --proxy-twozone-on-fail is enabled by default, but it is strict: it is attempted only for capped HeII rows and accepted only if the two-zone decomposition matches both flux ratios. Otherwise the capped one-zone row remains reported as no physical solution below the Teff cap.")
     print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
     if args.proxy_heii_scale_mode == "logfit":
         print(f"note: He II proxy scale uses log10(A_He2)=c+d log10(HeII/Hbeta), c={he_c:.5g}, d={he_d:.5g}, rms={he_rms:.3g}; this reduces bias in high-HeII objects such as M 3-30.")
@@ -1000,7 +1004,11 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
             accept_tz = False
             if math.isfinite(tz_teff):
                 if onezone_capped:
-                    accept_tz = bool(tz_ok or (math.isfinite(tz_score) and (not math.isfinite(score) or tz_score < score)))
+                    # A capped one-zone fit is not by itself enough reason to
+                    # accept a low-temperature, approximate two-zone local
+                    # minimum.  Accept the fallback only when the two-zone
+                    # flux decomposition actually matches both flux ratios.
+                    accept_tz = bool(tz_ok)
                 elif bool(args.proxy_twozone_on_approx):
                     accept_tz = bool(tz_ok and math.isfinite(tz_score) and tz_score < score)
             if accept_tz:

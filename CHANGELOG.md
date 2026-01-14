@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.77 — 2026-01-13
+
+- Tightened the `--proxy-twozone-on-fail` benchmark fallback.
+- The weighted two-zone decomposition is still attempted for capped strong-HeII one-zone rows, but it is now accepted only if it actually matches both observed flux ratios.
+- Approximate two-zone local minima, such as the misleading low-temperature M 3-30 solution near 100,000 K, are rejected and the row remains reported as no reliable physical solution below the Teff cap.
+- Updated benchmark notes to describe the strict two-zone fallback behavior
+
+
 ## v0.3.76 — 2026-01-12
 
 - Made `--proxy-twozone-on-fail` conservative in `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.
