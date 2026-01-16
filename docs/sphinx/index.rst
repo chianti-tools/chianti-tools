@@ -8,3 +8,4 @@ chianti-tools documentation
    user_guide
    api_reference
    validation_report
+   teff_pie_methods

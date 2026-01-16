@@ -1,0 +1,97 @@
+\section{PIE Effective-Temperature Estimators from [O III]/H$\beta$ and He II/H$\beta$}
+
+This note describes the line-ratio effective-temperature estimators used by
+\texttt{examples/benchmark\_pie\_line\_ratio\_dm90\_apjs257.py}.  The estimator
+uses the observed flux ratios
+\begin{equation}
+R_{\rm O3}=I([O\,{\sc iii}]\,5007)/I(H\beta),
+\end{equation}
+and
+\begin{equation}
+R_{\rm He2}=I({\rm He\,{\sc ii}}\,4686)/I(H\beta).
+\end{equation}
+The default benchmark estimator is a calibrated flux-proxy PIE estimator.  It
+uses only these two flux ratios as estimator inputs; it does not use ionic
+abundances or ionic fractions from abundance tables in the default temperature
+estimate.
+
+\subsection{DM90 comparison temperature}
+
+The benchmark prints the Dopita--Meatheringham excitation-class temperature for
+comparison.  For rows without He II,
+\begin{equation}
+EC = 0.45 R_{\rm O3},
+\end{equation}
+while for rows with He II,
+\begin{equation}
+EC = 5.54\left(R_{\rm He2}+0.78\right).
+\end{equation}
+The empirical temperature is
+\begin{equation}
+\log_{10} T_{\rm eff,DM90}
+=4.439+0.1174 EC-0.00172 EC^2 .
+\end{equation}
+This value is not used as the default PIE temperature; it is a comparison value.
+
+\subsection{Flux-proxy PIE model}
+
+The default estimator approximates the flux ratios as scaled PIE ion fractions,
+\begin{equation}
+R_{\rm O3}^{\rm model}=A_{\rm O3}\,f_{\rm PIE}(O^{++};T_{\rm eff},\log U),
+\end{equation}
+\begin{equation}
+R_{\rm He2}^{\rm model}=A_{\rm He2}\,f_{\rm PIE}(He^{++};T_{\rm eff},\log U).
+\end{equation}
+The constants $A_{\rm O3}$ and $A_{\rm He2}$ absorb abundance, emissivity,
+aperture, and geometric effects in this flux-ratio-only estimator.  They are
+calibrated from the benchmark sample and printed by the script.
+
+The ionization parameter is closed using
+\begin{equation}
+\log U = a + b\log_{10}R_{\rm O3},
+\end{equation}
+with default coefficients
+\begin{equation}
+a=-3.6393,\qquad b=0.21334 .
+\end{equation}
+Weak He II detections below the default threshold $R_{\rm He2}<0.02$ are treated
+as O III-only rows.
+
+\subsection{Joint one-zone solution}
+
+For rows with usable He II, the joint one-zone temperature is found by minimizing
+\begin{equation}
+\chi^2(T_{\rm eff}) =
+\left[\log_{10}R_{\rm O3}^{\rm model}-\log_{10}R_{\rm O3}^{\rm obs}\right]^2+
+\left[\log_{10}R_{\rm He2}^{\rm model}-\log_{10}R_{\rm He2}^{\rm obs}\right]^2
+\end{equation}
+at the flux-closure value of $\log U$.  The programmatic output names are
+\texttt{teff} for the joint PIE temperature and \texttt{logu} for the associated
+ionization parameter.
+
+\subsection{Split-line diagnostics}
+
+For rows with usable He II, the benchmark also reports the split-line diagnostics
+\texttt{teff\_o3}, \texttt{logu\_o3}, \texttt{teff\_heii}, and
+\texttt{logu\_heii}.  They solve
+\begin{equation}
+R_{\rm O3}^{\rm model}(T_{\rm eff,O3},\log U_{\rm O3})=R_{\rm O3}^{\rm obs},
+\end{equation}
+\begin{equation}
+R_{\rm He2}^{\rm model}(T_{\rm eff,He2},\log U_{\rm He2})=R_{\rm He2}^{\rm obs}.
+\end{equation}
+In the default one-zone benchmark,
+\begin{equation}
+\log U_{\rm O3}=\log U_{\rm He2}=\log U.
+\end{equation}
+The split-line temperatures are diagnostics and should not replace the joint
+\texttt{PIE\_Teff}.  Disagreement between \texttt{Teff\_O3} and
+\texttt{Teff\_HeII} indicates one-zone tension.
+
+\subsection{O III-only rows and optional two-zone diagnostics}
+
+For rows with no usable He II, the reported temperature is the O III-only
+low-branch solution.  The benchmark remains a one-zone estimator by default.
+Optional two-zone fallback quantities are diagnostic only; use
+\texttt{--show-twozone-details} to print \texttt{logU\_high} and
+\texttt{weight\_high}.

@@ -386,3 +386,14 @@ python examples/benchmark_pie_line_ratio_dm90_apjs257.py table4.dat table6.dat t
 
 
 Note for the ApJS 257, 58 PIE benchmark: objects with He II 4686/Hbeta = 0 are included by default, but the default benchmark does not report a single PIE_Teff/logU for those rows. [O III] 5007/Hbeta alone provides only one detected constraint for the two PIE unknowns Teff and logU, so their default status is `zero_HeII_degenerate`. The `--zero-heii-mode upper-limit` and `--zero-heii-mode fixed-logu` options are available only as conditional diagnostics.
+
+### PIE Teff/logU benchmark from [O III] and He II
+
+`benchmark_pie_line_ratio_dm90_apjs257.py` benchmarks the flux-proxy PIE Teff/logU estimator against the Danehkar (2021, ApJS, 257, 58) line tables:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat
+```
+
+The default table reports the joint one-zone `PIE_Teff`/`logU` plus split-line diagnostics `Teff_O3`/`logU_O3` and `Teff_HeII`/`logU_HeII` when He II is usable.  Optional two-zone details are hidden by default; add `--show-twozone-details` to print `logU_high` and `weight_high` for diagnostic fallback rows.

@@ -3738,3 +3738,28 @@ python examples/pb6_mcmc_abundance_analysis.py \
 
 
 Note for the ApJS 257, 58 PIE benchmark: objects with He II 4686/Hbeta = 0 are included by default, but the default benchmark does not report a single PIE_Teff/logU for those rows. [O III] 5007/Hbeta alone provides only one detected constraint for the two PIE unknowns Teff and logU, so their default status is `zero_HeII_degenerate`. The `--zero-heii-mode upper-limit` and `--zero-heii-mode fixed-logu` options are available only as conditional diagnostics.
+
+\subsection{PIE Teff/logU estimators from [O III]/H$\beta$ and He II/H$\beta$}
+
+The benchmark script \texttt{examples/benchmark\_pie\_line\_ratio\_dm90\_apjs257.py}
+keeps the flux-ratio effective-temperature estimator separate from the
+abundance-dependent PIE diagnostic.  The default benchmark reports a one-zone,
+flux-proxy PIE estimate using only [O III] 5007/H$\beta$ and He II 4686/H$\beta$
+as estimator inputs.  Table13 ionic abundances and ionic fractions are not used
+in the default \texttt{PIE\_Teff} estimate.
+
+For rows with usable He II, the table reports three temperature constraints:
+\texttt{PIE\_Teff}, the joint one-zone proxy solution using both [O III] and He
+II; \texttt{Teff\_O3}, the one-zone solution using [O III] alone; and
+\texttt{Teff\_HeII}, the one-zone solution using He II alone.  The corresponding
+ionization parameters are \texttt{logU}, \texttt{logU\_O3}, and
+\texttt{logU\_HeII}.  In the default one-zone proxy, \texttt{logU\_O3} and
+\texttt{logU\_HeII} are equal to the flux-closure \texttt{logU}; they are printed
+separately so downstream code can keep the joint and split-line diagnostics
+distinct.
+
+Two-zone diagnostic columns, such as \texttt{logU\_high} and
+\texttt{weight\_high}, are no longer printed by default.  Use
+\texttt{--show-twozone-details} when explicitly inspecting optional two-zone
+fallback rows.  A detailed derivation is provided in
+\texttt{docs/teff\_pie\_methods.md} and \texttt{docs/latex/teff\_pie\_methods.tex}.

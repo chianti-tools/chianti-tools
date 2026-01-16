@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## v0.3.90 - PIE flux-proxy Teff/logU documentation and output cleanup — 2026-01-15
+
+- Updated `benchmark_pie_line_ratio_dm90_apjs257.py` so the default table reports joint one-zone `PIE_Teff`/`logU` plus split-line diagnostics `Teff_O3`/`logU_O3` and `Teff_HeII`/`logU_HeII`.
+- Removed `logU_high` and `weight_high` from the default benchmark table; two-zone diagnostic columns are available only with `--show-twozone-details`.
+- Clarified that two-zone fallback is not part of the default reported one-zone Teff workflow.
+- Added detailed Markdown and LaTeX method notes for the [O III]/Hbeta and He II/Hbeta Teff estimators.
+
+## v0.3.79 — 2026-01-15
+
+- Updated `examples/benchmark_pie_line_ratio_dm90_apjs257.py` so He II rows report three separate Teff diagnostics instead of allowing split-line diagnostics to replace the joint one-zone result.
+- `PIE_Teff` now remains the joint one-zone flux-proxy solution/attempt from both [O III] and He II when available.
+- `Teff_O3` and `Teff_HeII` are reported as independent one-line diagnostics for He II rows and are used to label tension, not to overwrite `PIE_Teff`.
+- Revised split-line CLI help and output notes to clarify that split-line values are diagnostics rather than fallbacks.
+
+
+## v0.3.78 — 2026-01-14
+
+- Added split-line fallback diagnostics for failed/capped one-zone HeII proxy rows in `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.
+- The benchmark now prints `Teff_O3` and `Teff_HeII` columns when available.
+- For failed one-zone HeII rows, the script separately solves one-zone proxy Teff from [O III] alone and from He II alone at the same flux-closure logU.
+- A fallback PIE_Teff is accepted only when the OIII-only and HeII-only Teff constraints agree within `--proxy-split-agree-dex` (default 0.15 dex); otherwise the row remains unresolved and the split diagnostics reveal the tension.
+
+
 ## v0.3.77 — 2026-01-13
 
 - Tightened the `--proxy-twozone-on-fail` benchmark fallback.
