@@ -169,3 +169,13 @@ fallbacks are diagnostic only and are not printed by default.  Use
 `--show-twozone-details` to display `logU_high` and `weight_high` columns for
 those diagnostic rows.
 
+## Implementation note: evaluation cache
+
+The benchmark implementation caches repeated PIE proxy evaluations of the form
+
+```text
+f_ion(Teff, logU; Te, ne)
+```
+
+for the O++ and He++ proxy fractions.  This cache is an implementation detail and does not change the mathematical estimator.  It avoids recomputing the same one-zone PIE fractions during scale calibration, joint Teff minimization, and split-line diagnostics.  The command-line option `--timing` reports wall time and cache statistics, while `--no-pie-eval-cache` disables the cache for validation.
+

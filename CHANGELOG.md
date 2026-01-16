@@ -1,11 +1,20 @@
 # CHANGELOG
 
-## v0.3.90 - PIE flux-proxy Teff/logU documentation and output cleanup — 2026-01-15
+## v0.3.81 - PIE Teff/logU evaluation cache and benchmark timing — 2026-01-16
+
+- Added a lightweight Python cache for repeated one-zone PIE proxy evaluations in `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.
+- The cache is keyed by ion, Te, ne, Teff, logU, and atomic-data root, with configurable log-space rounding via `--pie-cache-digits`.
+- Added `--timing` to print benchmark wall time and PIE cache hit/miss statistics.
+- Added `--no-pie-eval-cache` for validation/profiling runs without caching.
+
+
+## v0.3.80 - PIE flux-proxy Teff/logU documentation and output cleanup — 2026-01-15
 
 - Updated `benchmark_pie_line_ratio_dm90_apjs257.py` so the default table reports joint one-zone `PIE_Teff`/`logU` plus split-line diagnostics `Teff_O3`/`logU_O3` and `Teff_HeII`/`logU_HeII`.
 - Removed `logU_high` and `weight_high` from the default benchmark table; two-zone diagnostic columns are available only with `--show-twozone-details`.
 - Clarified that two-zone fallback is not part of the default reported one-zone Teff workflow.
 - Added detailed Markdown and LaTeX method notes for the [O III]/Hbeta and He II/Hbeta Teff estimators.
+
 
 ## v0.3.79 — 2026-01-15
 

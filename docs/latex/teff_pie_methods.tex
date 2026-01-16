@@ -95,3 +95,19 @@ low-branch solution.  The benchmark remains a one-zone estimator by default.
 Optional two-zone fallback quantities are diagnostic only; use
 \texttt{--show-twozone-details} to print \texttt{logU\_high} and
 \texttt{weight\_high}.
+
+\subsection{Benchmark timing and PIE evaluation cache}
+
+The ApJS 257, 58 Teff benchmark uses a lightweight in-memory Python cache for
+repeated PIE proxy evaluations of
+\begin{equation}
+  f_{\rm ion}(T_{\rm eff}, \log U; T_e, n_e),
+\end{equation}
+for the O$^{++}$ and He$^{++}$ proxy fractions.  The cache is local to one
+script execution and does not change the estimator equations.  It reduces
+repeated calls during scale calibration, joint one-zone minimization, and
+split-line diagnostics.  Runtime and cache statistics can be printed with
+\texttt{--timing}.  The option \texttt{--no-pie-eval-cache} disables the cache
+for validation, and \texttt{--pie-cache-digits} controls the log-space rounding
+used in the cache key.
+

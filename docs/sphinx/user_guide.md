@@ -3100,3 +3100,15 @@ For rows with usable He II, the table reports three temperature constraints: `PI
 Two-zone diagnostic columns (`logU_high`, `weight_high`) are no longer printed by default.  Use `--show-twozone-details` when explicitly inspecting optional two-zone fallback rows.
 
 A detailed derivation and method description is available in `docs/teff_pie_methods.md` and `docs/latex/teff_pie_methods.tex`.
+
+### PIE Teff benchmark cache and timing
+
+The ApJS 257, 58 Teff benchmark supports a lightweight Python cache for repeated one-zone PIE proxy evaluations.  The cache is enabled by default and is local to a single script run.  To print runtime and cache statistics, use:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat --timing
+```
+
+The cache key uses rounded `log10(Teff)`, `logU`, `Te`, and `ne` values.  The default rounding is controlled by `--pie-cache-digits 5`.  For validation or profiling without caching, use `--no-pie-eval-cache`.
+

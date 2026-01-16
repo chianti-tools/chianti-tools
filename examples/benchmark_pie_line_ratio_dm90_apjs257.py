@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import time
 from pathlib import Path
 import sys
 from typing import Dict, Iterable, Optional, Tuple
@@ -35,6 +36,93 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from chianti_tools import diagnostics, pie
+
+
+# -----------------------------------------------------------------------------
+# Lightweight Python cache for PIE Teff/logU proxy evaluations.
+#
+# The benchmark repeatedly asks for the same one-zone PIE fractions, especially
+# during scale calibration, split-line diagnostics, and local optimizer probes.
+# Caching here avoids repeated scalar calls to pie.calc_ion_fractions while
+# preserving the pure-Python fallback path.  The key is rounded in log-space so
+# nearby optimizer calls can share values without changing benchmark-level
+# precision materially.
+# -----------------------------------------------------------------------------
+_PIE_EVAL_CACHE: dict[tuple[object, ...], float] = {}
+_PIE_EVAL_CACHE_STATS = {"hits": 0, "misses": 0, "disabled": 0}
+_PIE_EVAL_CACHE_ENABLED = True
+_PIE_EVAL_CACHE_DIGITS = 5
+
+
+def _reset_pie_eval_cache(*, enabled: bool = True, digits: int = 5) -> None:
+    global _PIE_EVAL_CACHE_ENABLED, _PIE_EVAL_CACHE_DIGITS
+    _PIE_EVAL_CACHE.clear()
+    _PIE_EVAL_CACHE_STATS["hits"] = 0
+    _PIE_EVAL_CACHE_STATS["misses"] = 0
+    _PIE_EVAL_CACHE_STATS["disabled"] = 0
+    _PIE_EVAL_CACHE_ENABLED = bool(enabled)
+    _PIE_EVAL_CACHE_DIGITS = max(2, int(digits))
+
+
+def _pie_eval_cache_info() -> tuple[int, int, int, int]:
+    """Return cache hits, misses, disabled evaluations, and current size."""
+    return (
+        int(_PIE_EVAL_CACHE_STATS["hits"]),
+        int(_PIE_EVAL_CACHE_STATS["misses"]),
+        int(_PIE_EVAL_CACHE_STATS["disabled"]),
+        len(_PIE_EVAL_CACHE),
+    )
+
+
+def _rounded_log10(value: float, digits: int) -> float:
+    try:
+        v = float(value)
+        if v <= 0.0 or not math.isfinite(v):
+            return math.nan
+        return round(math.log10(v), digits)
+    except Exception:
+        return math.nan
+
+
+def _pie_eval_cache_key(
+    ion: str,
+    *,
+    te: float,
+    ne: float,
+    teff: float,
+    logu: float,
+    atomic_data_root: Path,
+) -> tuple[object, ...]:
+    digits = _PIE_EVAL_CACHE_DIGITS
+    return (
+        str(ion),
+        _rounded_log10(te, max(3, digits - 1)),
+        _rounded_log10(ne, max(3, digits - 1)),
+        _rounded_log10(teff, digits),
+        round(float(logu), digits),
+        str(Path(atomic_data_root)),
+    )
+
+
+def _print_timing_report(args, start_time: float) -> None:
+    if not bool(getattr(args, "timing", False)):
+        return
+    elapsed = time.perf_counter() - start_time
+    hits, misses, disabled, size = _pie_eval_cache_info()
+    total = hits + misses
+    hit_rate = hits / total if total else 0.0
+    print()
+    print("Timing / PIE cache")
+    print("------------------")
+    print(f"elapsed wall time : {elapsed:.3f} s")
+    print(f"PIE cache enabled : {bool(_PIE_EVAL_CACHE_ENABLED)}")
+    print(f"PIE cache digits  : {_PIE_EVAL_CACHE_DIGITS}")
+    print(f"PIE cache hits    : {hits}")
+    print(f"PIE cache misses  : {misses}")
+    print(f"PIE cache size    : {size}")
+    print(f"PIE cache hit rate: {hit_rate:.3f}")
+    if disabled:
+        print(f"PIE evals uncached: {disabled}")
 
 
 def _parts(line: str) -> list[str]:
@@ -496,7 +584,22 @@ def _solve_o3_heii_upper_limit_pie(
 
 
 def _pie_fraction(ion: str, *, te: float, ne: float, teff: float, logu: float, atomic_data_root: Path) -> float:
-    """Return a one-zone PIE ion fraction for the proxy estimator."""
+    """Return a one-zone PIE ion fraction for the proxy estimator.
+
+    This function is the hot scalar kernel for the flux-proxy Teff benchmark.
+    v0.3.81 adds a lightweight Python cache keyed by ion, Te, ne, Teff, logU,
+    and atomic-data root.  The cache is deliberately local to one script run so
+    changing atomic data or solver options cannot leave stale values on disk.
+    """
+    if not _PIE_EVAL_CACHE_ENABLED:
+        _PIE_EVAL_CACHE_STATS["disabled"] += 1
+    else:
+        key = _pie_eval_cache_key(ion, te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root)
+        cached = _PIE_EVAL_CACHE.get(key)
+        if cached is not None:
+            _PIE_EVAL_CACHE_STATS["hits"] += 1
+            return cached
+
     try:
         val = pie.calc_ion_fractions(
             ion,
@@ -507,9 +610,14 @@ def _pie_fraction(ion: str, *, te: float, ne: float, teff: float, logu: float, a
             atomic_data_root=atomic_data_root,
             solver="python",
         )
-        return float(val)
+        out = float(val)
     except Exception:
-        return math.nan
+        out = math.nan
+
+    if _PIE_EVAL_CACHE_ENABLED:
+        _PIE_EVAL_CACHE[key] = out
+        _PIE_EVAL_CACHE_STATS["misses"] += 1
+    return out
 
 
 def _fit_pie_proxy_scales(args, lines, cond, wanted) -> tuple[float, float, int, int, float, float, float]:
@@ -1249,6 +1357,9 @@ def main() -> None:
     parser.add_argument("--ne-default", type=float, default=1000.0, help="Fallback ne if table6 has no ne")
     parser.add_argument("--n-energy", type=int, default=450, help="Photon-energy samples for each solver evaluation")
     parser.add_argument("--max-nfev", type=int, default=180, help="Maximum nonlinear solver evaluations")
+    parser.add_argument("--timing", action="store_true", default=False, help="Print elapsed runtime and PIE Teff/logU evaluation-cache statistics at the end of the benchmark")
+    parser.add_argument("--no-pie-eval-cache", action="store_true", default=False, help="Disable the Python cache for repeated PIE Teff/logU proxy evaluations")
+    parser.add_argument("--pie-cache-digits", type=int, default=5, help="Round log10(Teff), logU, Te, and ne to this many digits in the PIE evaluation-cache key. Default 5")
     parser.add_argument(
         "--estimator-mode",
         choices=("pie-proxy", "flux-ratio", "abundance-pie"),
@@ -1433,6 +1544,8 @@ def main() -> None:
         help="Branch selector used only by --zero-heii-mode=fixed-logu: softest chooses the lowest-Teff matching branch; best chooses the global closest fit.",
     )
     args = parser.parse_args()
+    start_time = time.perf_counter()
+    _reset_pie_eval_cache(enabled=not bool(args.no_pie_eval_cache), digits=int(args.pie_cache_digits))
 
     if args.flux_logu_b < 0.0:
         print("warning: --flux-logu-b is negative; this makes logU decrease with increasing [O III]/Hbeta and is usually not recommended for the flux-proxy estimator.")
@@ -1448,9 +1561,11 @@ def main() -> None:
 
     if args.estimator_mode == "pie-proxy":
         _print_pie_proxy_benchmark(args, lines, cond, abund, wanted)
+        _print_timing_report(args, start_time)
         return
     if args.estimator_mode == "flux-ratio":
         _print_flux_ratio_only_benchmark(args, lines, cond, abund, wanted)
+        _print_timing_report(args, start_time)
         return
 
     print("ApJS 257, 58 abundance-dependent PIE line-ratio diagnostic benchmark")
@@ -1821,6 +1936,7 @@ def main() -> None:
             print(f"median PIE/DM90 among successful fits: {sorted(ratios)[len(ratios)//2]:.3f}")
     else:
         print("no objects with [O III] 5007 were found")
+    _print_timing_report(args, start_time)
 
 
 if __name__ == "__main__":

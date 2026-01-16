@@ -3763,3 +3763,19 @@ Two-zone diagnostic columns, such as \texttt{logU\_high} and
 \texttt{--show-twozone-details} when explicitly inspecting optional two-zone
 fallback rows.  A detailed derivation is provided in
 \texttt{docs/teff\_pie\_methods.md} and \texttt{docs/latex/teff\_pie\_methods.tex}.
+
+\subsection{Benchmark timing and PIE evaluation cache}
+
+The ApJS 257, 58 Teff benchmark uses a lightweight in-memory Python cache for
+repeated PIE proxy evaluations of
+\begin{equation}
+  f_{\rm ion}(T_{\rm eff}, \log U; T_e, n_e),
+\end{equation}
+for the O$^{++}$ and He$^{++}$ proxy fractions.  The cache is local to one
+script execution and does not change the estimator equations.  It reduces
+repeated calls during scale calibration, joint one-zone minimization, and
+split-line diagnostics.  Runtime and cache statistics can be printed with
+\texttt{--timing}.  The option \texttt{--no-pie-eval-cache} disables the cache
+for validation, and \texttt{--pie-cache-digits} controls the log-space rounding
+used in the cache key.
+
