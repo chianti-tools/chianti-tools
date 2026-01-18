@@ -119,9 +119,7 @@ For He II rows, the benchmark also reports two one-line diagnostics:
 
 ```text
 Teff_O3    -> teff_o3
-logU_O3    -> logu_o3
 Teff_HeII  -> teff_heii
-logU_HeII  -> logu_heii
 ```
 
 These are computed at the same flux-closure ionization parameter used for the
@@ -159,7 +157,7 @@ R_{\rm O3}^{\rm model}(T_{\rm eff,O3},\log U_{\rm O3}) = R_{\rm O3}^{\rm obs}
 
 using the low-temperature branch of the PIE response.  The reported `PIE_Teff`
 for O III-only rows is therefore the O III-only value.  No independent He II
-constraint exists for those rows, so `Teff_HeII` and `logU_HeII` are not
+constraint exists for those rows, so `Teff_HeII` is not
 reported.
 
 ## Optional two-zone diagnostics

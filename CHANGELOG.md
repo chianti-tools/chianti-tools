@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.82 - Vectorized/grid PIE Teff proxy solver — 2026-01-16
+
+- Removed redundant the redundant split-line logU columns columns from `examples/benchmark_pie_line_ratio_dm90_apjs257.py`; the split-line diagnostics use the same flux-closure `logU` as the joint one-zone proxy.
+- Added a cached coarse Teff-grid path for the flux-proxy solver.  The benchmark now reuses one O++/He++ Teff grid for the joint, OIII-only, and HeII-only solves at a given `(Te, ne, logU)`.
+- Added `--proxy-grid-size` to control the coarse grid size and `--no-proxy-local-refine` to disable scalar local refinement after the grid search.
+- Extended `--timing` output with PIE grid-cache hit/miss statistics.
+- Updated Markdown and LaTeX documentation for the simplified benchmark columns and grid solver controls.
+
+
 ## v0.3.81 - PIE Teff/logU evaluation cache and benchmark timing — 2026-01-16
 
 - Added a lightweight Python cache for repeated one-zone PIE proxy evaluations in `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.

@@ -396,7 +396,7 @@ python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
     table4.dat table6.dat table13.dat
 ```
 
-The default table reports the joint one-zone `PIE_Teff`/`logU` plus split-line diagnostics `Teff_O3`/`logU_O3` and `Teff_HeII`/`logU_HeII` when He II is usable.  Optional two-zone details are hidden by default; add `--show-twozone-details` to print `logU_high` and `weight_high` for diagnostic fallback rows.
+The default table reports the joint one-zone `PIE_Teff`/`logU` plus split-line diagnostics `Teff_O3` and `Teff_HeII` when He II is usable.  The split diagnostics use the same flux-closure `logU`, so separate the redundant split-line logU columns columns are not printed.  Optional two-zone details are hidden by default; add `--show-twozone-details` to print `logU_high` and `weight_high` for diagnostic fallback rows.
 
 Timing and cache diagnostics can be enabled with:
 

@@ -3101,7 +3101,7 @@ For rows with usable He II, the table reports three temperature constraints:
 - `Teff_O3`: the one-zone solution using `[O III]` alone;
 - `Teff_HeII`: the one-zone solution using He II alone.
 
-The corresponding ionization parameters are `logU`, `logU_O3`, and `logU_HeII`.  In the default one-zone proxy, `logU_O3` and `logU_HeII` are equal to the flux-closure `logU`; they are printed separately so downstream code can keep the joint and split-line diagnostics distinct.
+A single `logU` column is printed because `Teff_O3` and `Teff_HeII` use the same flux-closure ionization parameter as the joint one-zone proxy.
 
 Two-zone diagnostic columns (`logU_high`, `weight_high`) are no longer printed by default.  Use `--show-twozone-details` when explicitly inspecting optional two-zone fallback rows.
 
@@ -3117,4 +3117,6 @@ python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
 ```
 
 The cache key uses rounded `log10(Teff)`, `logU`, `Te`, and `ne` values.  The default rounding is controlled by `--pie-cache-digits 5`.  For validation or profiling without caching, use `--no-pie-eval-cache`.
+
+In v0.3.82, the flux-proxy solver uses a cached coarse Teff grid before optional local refinement.  The grid is shared by the joint, `[O III]`-only, and He II-only solves at the same `(Te, ne, logU)`.  Use `--proxy-grid-size` to change the grid resolution and `--no-proxy-local-refine` to disable the final scalar refinement step.
 
