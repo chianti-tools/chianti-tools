@@ -60,6 +60,33 @@ _PIE_EVAL_CACHE_DIGITS = 5
 _PIE_GRID_CACHE: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
 _PIE_GRID_CACHE_STATS = {"hits": 0, "misses": 0}
 _PIE_BACKEND_USED = {"requested": "python", "effective": "python", "cpp_fallbacks": 0}
+_PROFILE_TIMERS: dict[str, list[float]] = {}
+
+
+class _ProfileTimer:
+    """Tiny context manager used by --profile-timing."""
+
+    def __init__(self, name: str):
+        self.name = str(name)
+        self.t0 = 0.0
+
+    def __enter__(self):
+        self.t0 = time.perf_counter()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        elapsed = time.perf_counter() - self.t0
+        calls, total = _PROFILE_TIMERS.get(self.name, [0.0, 0.0])
+        _PROFILE_TIMERS[self.name] = [calls + 1.0, total + elapsed]
+        return False
+
+
+def _profile_timer(name: str) -> _ProfileTimer:
+    return _ProfileTimer(name)
+
+
+def _reset_profile_timers() -> None:
+    _PROFILE_TIMERS.clear()
 
 
 def _reset_pie_eval_cache(*, enabled: bool = True, digits: int = 5) -> None:
@@ -142,6 +169,13 @@ def _print_timing_report(args, start_time: float) -> None:
     print(f"cpp fallbacks     : {_PIE_BACKEND_USED.get('cpp_fallbacks', 0)}")
     if disabled:
         print(f"PIE evals uncached: {disabled}")
+    if bool(getattr(args, "profile_timing", False)) and _PROFILE_TIMERS:
+        print()
+        print("Profile timing")
+        print("--------------")
+        for name, (calls, seconds) in sorted(_PROFILE_TIMERS.items(), key=lambda kv: kv[1][1], reverse=True):
+            avg = seconds / calls if calls else 0.0
+            print(f"{name:32s} {seconds:10.3f} s  calls={int(calls):5d}  avg={avg:.5f} s")
 
 
 def _parts(line: str) -> list[str]:
@@ -716,16 +750,17 @@ def _pie_fraction_grid(
         _PIE_GRID_CACHE_STATS["hits"] += 1
         return cached
 
-    logt = np.linspace(lo, hi, int(n_grid), dtype=float)
-    teffs = np.power(10.0, logt)
-    fo = np.array([
-        _pie_fraction("O III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
-        for t in teffs
-    ], dtype=float)
-    fhe = np.array([
-        _pie_fraction("He III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
-        for t in teffs
-    ], dtype=float)
+    with _profile_timer("build PIE Teff grid"):
+        logt = np.linspace(lo, hi, int(n_grid), dtype=float)
+        teffs = np.power(10.0, logt)
+        fo = np.array([
+            _pie_fraction("O III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
+            for t in teffs
+        ], dtype=float)
+        fhe = np.array([
+            _pie_fraction("He III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
+            for t in teffs
+        ], dtype=float)
     out = (logt, fo, fhe)
     _PIE_GRID_CACHE[key] = out
     _PIE_GRID_CACHE_STATS["misses"] += 1
@@ -753,8 +788,9 @@ def _fit_pie_proxy_scales(args, lines, cond, wanted) -> tuple[float, float, int,
     he_scales = []
     he_scale_points = []
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
-        if wanted and name not in wanted:
-            continue
+        with _profile_timer("solve benchmark row"):
+            if wanted and name not in wanted:
+                continue
         d = lines[name]
         cnd = cond.get(name, {})
         te = cnd.get("te", args.te_default)
@@ -965,17 +1001,21 @@ def _solve_pie_proxy_teff(
     best_score = float(residual[best_idx])
     best_x = float(logt_grid[best_idx])
 
-    if bool(local_refine):
-        try:
-            from scipy.optimize import minimize_scalar
-            step = float((hi - lo) / max(1, len(logt_grid) - 1))
-            a = max(lo, best_x - 2.5 * step)
-            b = min(hi, best_x + 2.5 * step)
-            opt = minimize_scalar(score, bounds=(a, b), method="bounded", options={"xatol": 2e-4})
-            if opt.success and float(opt.fun) <= best_score:
-                best_score, best_x = float(opt.fun), float(opt.x)
-        except Exception:
-            pass
+    # v0.3.84: local scalar refinement is optional and is skipped when the
+    # coarse-grid minimum is on a Teff bound.  Bound minima are typically
+    # capped/no-solution cases, so refining them only wastes time.
+    if bool(local_refine) and 0 < best_idx < (len(logt_grid) - 1):
+        with _profile_timer("local scalar refinement"):
+            try:
+                from scipy.optimize import minimize_scalar
+                step = float((hi - lo) / max(1, len(logt_grid) - 1))
+                a = max(lo, best_x - 2.5 * step)
+                b = min(hi, best_x + 2.5 * step)
+                opt = minimize_scalar(score, bounds=(a, b), method="bounded", options={"xatol": 2e-4})
+                if opt.success and float(opt.fun) <= best_score:
+                    best_score, best_x = float(opt.fun), float(opt.x)
+            except Exception:
+                pass
     ro, rhe, teff = pred(best_x)
     ok = math.isfinite(best_score) and best_score <= 2.5e-3
     return teff, bool(ok), best_score, ro, rhe
@@ -1282,7 +1322,8 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     """Print a flux-only, PIE-derived proxy Teff benchmark."""
     a = float(args.flux_logu_a)
     b = float(args.flux_logu_b)
-    scale_o3, scale_he2_median, n_o, n_he, he_c, he_d, he_rms = _fit_pie_proxy_scales(args, lines, cond, wanted)
+    with _profile_timer("calibrate proxy scales"):
+        scale_o3, scale_he2_median, n_o, n_he, he_c, he_d, he_rms = _fit_pie_proxy_scales(args, lines, cond, wanted)
     rows = []
     print("ApJS 257, 58 PIE-derived flux-proxy Teff/logU benchmark")
     print("------------------------------------------------")
@@ -1304,6 +1345,10 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         if args.proxy_split_on_fail:
             print(f"note: HeII rows get split-line diagnostics: Teff_O3 from [O III] alone and Teff_HeII from He II alone. These diagnostics do not replace the joint PIE_Teff/logU.")
     print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
+    if args.proxy_local_refine:
+        print("note: local scalar refinement is enabled after the coarse Teff grid; capped/bound-grid minima skip refinement automatically.")
+    else:
+        print("note: local scalar refinement is disabled by default; use --proxy-local-refine for slower local polishing near grid minima.")
     print(f"note: PIE proxy backend requested by --solver is {args.solver!r}; use --timing to see effective backend and fallback counts.")
     if args.proxy_heii_scale_mode == "logfit":
         print(f"note: He II proxy scale uses log10(A_He2)=c+d log10(HeII/Hbeta), c={he_c:.5g}, d={he_d:.5g}, rms={he_rms:.3g}; this reduces bias in high-HeII objects such as M 3-30.")
@@ -1327,7 +1372,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
             te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu=logu,
             scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
             atomic_data_root=args.atomic_data_root,
-            grid_size=int(args.proxy_grid_size), local_refine=not bool(args.no_proxy_local_refine),
+            grid_size=int(args.proxy_grid_size), local_refine=bool(args.proxy_local_refine),
             solver=args.solver, pie_cpp_lib=args.pie_cpp_lib,
         )
         logu_high = math.nan
@@ -1384,13 +1429,13 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
                 te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=0.0, logu=logu,
                 scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
                 atomic_data_root=args.atomic_data_root,
-                grid_size=int(args.proxy_grid_size), local_refine=not bool(args.no_proxy_local_refine),
+                grid_size=int(args.proxy_grid_size), local_refine=bool(args.proxy_local_refine),
             )
             teff_heii_only, he_ok, _he_score, _rhe_he = _solve_heii_only_proxy_teff(
                 te=te, ne=ne, heii_hb=heii_fit_hb, logu=logu,
                 scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
                 atomic_data_root=args.atomic_data_root,
-                grid_size=int(args.proxy_grid_size), local_refine=not bool(args.no_proxy_local_refine),
+                grid_size=int(args.proxy_grid_size), local_refine=bool(args.proxy_local_refine),
             )
             if o3_ok and he_ok and math.isfinite(teff_o3_only) and math.isfinite(teff_heii_only):
                 sep = abs(math.log10(teff_o3_only) - math.log10(teff_heii_only))
@@ -1502,7 +1547,9 @@ def main() -> None:
     parser.add_argument("--no-pie-eval-cache", action="store_true", default=False, help="Disable the Python cache for repeated PIE Teff/logU proxy evaluations")
     parser.add_argument("--pie-cache-digits", type=int, default=5, help="Round log10(Teff), logU, Te, and ne to this many digits in the PIE evaluation-cache key. Default 5")
     parser.add_argument("--proxy-grid-size", type=int, default=120, help="Coarse Teff grid size for vectorized/grid flux-proxy solvers. Default 120; v0.3.81 scalar scans used 240 points")
-    parser.add_argument("--no-proxy-local-refine", action="store_true", default=False, help="Disable local scalar refinement after the coarse vectorized/grid Teff search")
+    parser.add_argument("--proxy-local-refine", dest="proxy_local_refine", action="store_true", default=False, help="Enable local scalar refinement after the coarse vectorized/grid Teff search. Disabled by default in v0.3.84 for faster benchmark runs.")
+    parser.add_argument("--no-proxy-local-refine", dest="proxy_local_refine", action="store_false", help="Disable local scalar refinement after the coarse vectorized/grid Teff search. This is the default in v0.3.84.")
+    parser.add_argument("--profile-timing", action="store_true", default=False, help="Print coarse profile timing by benchmark phase. Implies --timing-style output at the end.")
     parser.add_argument(
         "--estimator-mode",
         choices=("pie-proxy", "flux-ratio", "abundance-pie"),
@@ -1688,7 +1735,13 @@ def main() -> None:
     )
     args = parser.parse_args()
     start_time = time.perf_counter()
+    if bool(getattr(args, "profile_timing", False)):
+        args.timing = True
+    _reset_profile_timers()
     _reset_pie_eval_cache(enabled=not bool(args.no_pie_eval_cache), digits=int(args.pie_cache_digits))
+    _PIE_BACKEND_USED["requested"] = str(args.solver)
+    _PIE_BACKEND_USED["effective"] = "python"
+    _PIE_BACKEND_USED["cpp_fallbacks"] = 0
 
     if args.flux_logu_b < 0.0:
         print("warning: --flux-logu-b is negative; this makes logU decrease with increasing [O III]/Hbeta and is usually not recommended for the flux-proxy estimator.")
@@ -1697,9 +1750,10 @@ def main() -> None:
     if args.proxy_teff_max > 350000.0:
         print("warning: --proxy-teff-max is above 350000 K; very hot proxy solutions should be treated as diagnostic rather than physical stellar Teff.")
 
-    lines = _read_lines_table4(args.table4)
-    cond = _read_conditions_table6(args.table6)
-    abund = _read_abundances_table13(args.table13)
+    with _profile_timer("read input tables"):
+        lines = _read_lines_table4(args.table4)
+        cond = _read_conditions_table6(args.table6)
+        abund = _read_abundances_table13(args.table13)
     wanted = set(args.name or [])
 
     if args.estimator_mode == "pie-proxy":

@@ -190,3 +190,23 @@ python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
 
 The timing report prints the requested backend, effective backend, C++ fallback count, scalar cache statistics, and Teff-grid cache statistics.  The C++ backend currently accelerates optional batched proxy-model arithmetic and the existing PIE adjacent-chain kernels; the high-level branch selection, weak-HeII handling, split-line diagnostics, and status labels remain in Python.
 
+
+### PIE Teff benchmark profiling and local refinement (v0.3.84)
+
+The ApJS 257, 58 PIE Teff benchmark now disables local scalar refinement by default for faster benchmark runs.  The default solver uses the cached coarse Teff grid; enable local polishing only when needed:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --proxy-local-refine
+```
+
+The benchmark also supports coarse profiling:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --solver auto --timing --profile-timing
+```
+
+The timing report lists elapsed wall time, cache/grid statistics, the requested and effective backend, C++ fallback counts, and phase-level timers such as table reading, proxy-scale calibration, Teff-grid construction, and local scalar refinement.  Local refinement is skipped automatically when the coarse-grid minimum is on a Teff bound, since these are usually capped/no-physical-solution cases.
