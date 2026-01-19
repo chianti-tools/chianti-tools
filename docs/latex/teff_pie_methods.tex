@@ -111,3 +111,26 @@ split-line diagnostics.  Runtime and cache statistics can be printed with
 for validation, and \texttt{--pie-cache-digits} controls the log-space rounding
 used in the cache key.
 
+\subsection*{PIE Teff solver backend selection (v0.3.83)}
+
+The ApJS 257, 58 Teff benchmark accepts \texttt{--solver python},
+\texttt{--solver cpp}, or \texttt{--solver auto} for the flux-proxy PIE
+Teff--logU evaluations.  The default \texttt{python} option preserves the
+reference v0.3.82 NumPy/Python behavior.  The \texttt{cpp} option requests the
+optional \texttt{libctpie.so} backend built from
+\texttt{src/chianti\_tools/cpp/ct\_pie\_backend.cpp}; \texttt{auto} tries the
+C++ backend and falls back to Python if the library is unavailable.  Use
+\texttt{--pie-cpp-lib /path/to/libctpie.so} to select a specific shared
+library.
+
+\begin{verbatim}
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat --solver auto --timing
+\end{verbatim}
+
+The timing report prints the requested backend, effective backend, C++ fallback
+count, scalar cache statistics, and Teff-grid cache statistics.  The C++ backend
+currently accelerates optional batched proxy-model arithmetic and the existing
+PIE adjacent-chain kernels; the high-level branch selection, weak-HeII handling,
+split-line diagnostics, and status labels remain in Python.
+

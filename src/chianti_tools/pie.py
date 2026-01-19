@@ -6964,9 +6964,68 @@ def calc_ion_fractions(
     return labels
 
 
+def eval_teff_logu_proxy_many_cpp(
+    f_o2: Sequence[float],
+    f_he2: Sequence[float],
+    *,
+    scale_o3: float,
+    scale_he2: float,
+    pie_cpp_lib: Optional[str | Path] = None,
+) -> Tuple[List[float], List[float]]:
+    """Apply flux-proxy scales with the optional ``ct_pie_backend`` library.
+
+    This helper is intentionally small: Python still computes the PIE ion
+    fractions and controls the Teff/logU solver, while the optional C++ backend
+    performs the batched proxy-model arithmetic when available.  It is used by
+    benchmark/proxy solvers through ``solver='cpp'`` or ``solver='auto'`` and is
+    safe to ignore when ``libctpie.so`` is not built.
+    """
+    if len(f_o2) != len(f_he2):
+        raise ValueError("f_o2 and f_he2 must have the same length")
+    n = len(f_o2)
+    if n == 0:
+        return [], []
+    cpp_path = find_ctpie_library(pie_cpp_lib)
+    if cpp_path is None:
+        raise FileNotFoundError("libctpie.so was not found")
+    lib = ctypes.CDLL(str(cpp_path))
+    if not hasattr(lib, "ctpie_eval_teff_logu_proxy_many"):
+        raise RuntimeError("libctpie does not export ctpie_eval_teff_logu_proxy_many")
+    fn = lib.ctpie_eval_teff_logu_proxy_many
+    fn.argtypes = [
+        ctypes.c_int,
+        ctypes.POINTER(ctypes.c_double),
+        ctypes.POINTER(ctypes.c_double),
+        ctypes.c_double,
+        ctypes.c_double,
+        ctypes.POINTER(ctypes.c_double),
+        ctypes.POINTER(ctypes.c_double),
+    ]
+    fn.restype = ctypes.c_int
+    arr_t = ctypes.c_double * n
+    o_arr = arr_t(*[float(x) for x in f_o2])
+    h_arr = arr_t(*[float(x) for x in f_he2])
+    out_o = arr_t(*([0.0] * n))
+    out_h = arr_t(*([0.0] * n))
+    ierr = fn(
+        ctypes.c_int(n),
+        o_arr,
+        h_arr,
+        ctypes.c_double(float(scale_o3)),
+        ctypes.c_double(float(scale_he2)),
+        out_o,
+        out_h,
+    )
+    if ierr != 0:
+        raise RuntimeError(f"ctpie_eval_teff_logu_proxy_many failed with code {ierr}")
+    return [float(out_o[i]) for i in range(n)], [float(out_h[i]) for i in range(n)]
+
+
+
 __all__ = [
     "calc_icfs",
     "calc_ion_fractions",
+    "eval_teff_logu_proxy_many_cpp",
     "solve_teff_logu_from_o_he",
     "solve_teff_logu_from_o3_he2_lines",
     "solve_teff_logu_twozone_from_o_he",

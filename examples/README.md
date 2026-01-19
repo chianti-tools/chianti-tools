@@ -407,3 +407,16 @@ python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
 
 The one-run Python PIE evaluation cache is enabled by default.  Use `--no-pie-eval-cache` to compare uncached timing or `--pie-cache-digits` to change cache-key rounding.
 
+### PIE Teff solver backend selection (v0.3.83)
+
+The ApJS 257, 58 Teff benchmark accepts `--solver python`, `--solver cpp`, or `--solver auto` for the flux-proxy PIE Teff/logU evaluations.  The default `python` option preserves the reference v0.3.82 NumPy/Python behavior.  The `cpp` option requests the optional `libctpie.so` backend built from `src/chianti_tools/cpp/ct_pie_backend.cpp`; `auto` tries the C++ backend and falls back to Python if the library is unavailable.  Use `--pie-cpp-lib /path/to/libctpie.so` to select a specific shared library.
+
+Example:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat --solver auto --timing
+```
+
+The timing report prints the requested backend, effective backend, C++ fallback count, scalar cache statistics, and Teff-grid cache statistics.  The C++ backend currently accelerates optional batched proxy-model arithmetic and the existing PIE adjacent-chain kernels; the high-level branch selection, weak-HeII handling, split-line diagnostics, and status labels remain in Python.
+

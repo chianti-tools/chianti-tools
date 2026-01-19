@@ -1,6 +1,14 @@
 # CHANGELOG
 
-## v0.3.82 - Vectorized/grid PIE Teff proxy solver — 2026-01-16
+## v0.3.83 - Optional C++ backend selector for PIE Teff proxy evaluations — 2026-01-18
+
+- Added `--solver {python,cpp,auto}` to `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.  The default `python` path preserves the v0.3.82 behavior; `cpp` requests the optional `libctpie.so` backend; `auto` tries C++ and falls back to Python.
+- Added `--pie-cpp-lib` to point to a specific optional `libctpie.so` build.
+- Added timing output fields showing the requested backend, effective backend, C++ fallback count, and grid-cache statistics.
+- Added `pie.eval_teff_logu_proxy_many_cpp(...)`, a small Python wrapper for an optional batched C++ proxy-model helper.
+- Added `ctpie_eval_teff_logu_proxy_many(...)` to `ct_pie_backend.cpp`.  The C++ helper applies calibrated proxy scales to batched O++/He++ fractions, while Python still controls atomic-data loading, branch selection, and Teff/logU solver logic.
+
+## v0.3.82 - Vectorized/grid PIE Teff proxy solver — 2026-01-17
 
 - Removed redundant the redundant split-line logU columns columns from `examples/benchmark_pie_line_ratio_dm90_apjs257.py`; the split-line diagnostics use the same flux-closure `logU` as the joint one-zone proxy.
 - Added a cached coarse Teff-grid path for the flux-proxy solver.  The benchmark now reuses one O++/He++ Teff grid for the joint, OIII-only, and HeII-only solves at a given `(Te, ne, logU)`.

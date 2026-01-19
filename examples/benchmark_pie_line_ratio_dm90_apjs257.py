@@ -59,6 +59,7 @@ _PIE_EVAL_CACHE_DIGITS = 5
 # split-line solves at the same (Te, ne, logU, Teff bounds).
 _PIE_GRID_CACHE: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
 _PIE_GRID_CACHE_STATS = {"hits": 0, "misses": 0}
+_PIE_BACKEND_USED = {"requested": "python", "effective": "python", "cpp_fallbacks": 0}
 
 
 def _reset_pie_eval_cache(*, enabled: bool = True, digits: int = 5) -> None:
@@ -133,6 +134,12 @@ def _print_timing_report(args, start_time: float) -> None:
     print(f"PIE cache misses  : {misses}")
     print(f"PIE cache size    : {size}")
     print(f"PIE cache hit rate: {hit_rate:.3f}")
+    print(f"PIE grid hits     : {ghits}")
+    print(f"PIE grid misses   : {gmisses}")
+    print(f"PIE grid size     : {len(_PIE_GRID_CACHE)}")
+    print(f"solver requested  : {_PIE_BACKEND_USED.get('requested', 'python')}")
+    print(f"solver effective  : {_PIE_BACKEND_USED.get('effective', 'python')}")
+    print(f"cpp fallbacks     : {_PIE_BACKEND_USED.get('cpp_fallbacks', 0)}")
     if disabled:
         print(f"PIE evals uncached: {disabled}")
 
@@ -595,7 +602,17 @@ def _solve_o3_heii_upper_limit_pie(
 
 
 
-def _pie_fraction(ion: str, *, te: float, ne: float, teff: float, logu: float, atomic_data_root: Path) -> float:
+def _pie_fraction(
+    ion: str,
+    *,
+    te: float,
+    ne: float,
+    teff: float,
+    logu: float,
+    atomic_data_root: Path,
+    solver: str = "python",
+    pie_cpp_lib: str | Path | None = None,
+) -> float:
     """Return a one-zone PIE ion fraction for the proxy estimator.
 
     This function is the hot scalar kernel for the flux-proxy Teff benchmark.
@@ -606,23 +623,50 @@ def _pie_fraction(ion: str, *, te: float, ne: float, teff: float, logu: float, a
     if not _PIE_EVAL_CACHE_ENABLED:
         _PIE_EVAL_CACHE_STATS["disabled"] += 1
     else:
-        key = _pie_eval_cache_key(ion, te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root)
+        key = _pie_eval_cache_key(ion + ":" + str(solver), te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root)
         cached = _PIE_EVAL_CACHE.get(key)
         if cached is not None:
             _PIE_EVAL_CACHE_STATS["hits"] += 1
             return cached
 
     try:
-        val = pie.calc_ion_fractions(
-            ion,
-            te=float(te),
-            ne=float(ne),
-            logu=float(logu),
-            teff=float(teff),
-            atomic_data_root=atomic_data_root,
-            solver="python",
-        )
-        out = float(val)
+        requested = (solver or "python").lower()
+        if requested not in {"python", "cpp", "auto"}:
+            requested = "python"
+        call_solver = "cpp" if requested in {"cpp", "auto"} else "python"
+        try:
+            val = pie.calc_ion_fractions(
+                ion,
+                te=float(te),
+                ne=float(ne),
+                logu=float(logu),
+                teff=float(teff),
+                atomic_data_root=atomic_data_root,
+                solver=call_solver,
+                pie_cpp_lib=pie_cpp_lib,
+            )
+            out = float(val)
+            if requested in {"cpp", "auto"}:
+                _PIE_BACKEND_USED["effective"] = "cpp"
+        except Exception:
+            if requested == "auto":
+                _PIE_BACKEND_USED["cpp_fallbacks"] = int(_PIE_BACKEND_USED.get("cpp_fallbacks", 0)) + 1
+                val = pie.calc_ion_fractions(
+                    ion,
+                    te=float(te),
+                    ne=float(ne),
+                    logu=float(logu),
+                    teff=float(teff),
+                    atomic_data_root=atomic_data_root,
+                    solver="python",
+                )
+                out = float(val)
+                if _PIE_BACKEND_USED.get("effective") != "cpp":
+                    _PIE_BACKEND_USED["effective"] = "python"
+            elif requested == "cpp":
+                raise
+            else:
+                out = math.nan
     except Exception:
         out = math.nan
 
@@ -641,6 +685,8 @@ def _pie_fraction_grid(
     teff_bounds: tuple[float, float],
     atomic_data_root: Path,
     n_grid: int,
+    solver: str = "python",
+    pie_cpp_lib: str | Path | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return cached coarse arrays of log10(Teff), f(O++), and f(He++).
 
@@ -663,6 +709,7 @@ def _pie_fraction_grid(
         round(hi, digits),
         int(n_grid),
         str(Path(atomic_data_root)),
+        str(solver or "python"),
     )
     cached = _PIE_GRID_CACHE.get(key)
     if cached is not None:
@@ -672,11 +719,11 @@ def _pie_fraction_grid(
     logt = np.linspace(lo, hi, int(n_grid), dtype=float)
     teffs = np.power(10.0, logt)
     fo = np.array([
-        _pie_fraction("O III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root)
+        _pie_fraction("O III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
         for t in teffs
     ], dtype=float)
     fhe = np.array([
-        _pie_fraction("He III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root)
+        _pie_fraction("He III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
         for t in teffs
     ], dtype=float)
     out = (logt, fo, fhe)
@@ -720,11 +767,11 @@ def _fit_pie_proxy_scales(args, lines, cond, wanted) -> tuple[float, float, int,
         dm_ec = diagnostics.calc_ec(hbeta=100.0, oiii_5007=d["oiii_5007"], heii_4686=float(d.get("heii_4686", 0.0)), method="DM90")
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
         logu = _flux_proxy_logu(args, oiii_hb=oiii_hb, heii_hb=heii_fit_hb)
-        f_o2 = _pie_fraction("O III", te=te, ne=ne, teff=dm_teff, logu=logu, atomic_data_root=args.atomic_data_root)
+        f_o2 = _pie_fraction("O III", te=te, ne=ne, teff=dm_teff, logu=logu, atomic_data_root=args.atomic_data_root, solver=args.solver, pie_cpp_lib=args.pie_cpp_lib)
         if math.isfinite(f_o2) and f_o2 > 1.0e-12:
             o_scales.append(oiii_hb / f_o2)
         if heii_fit_hb > 0.0:
-            f_he2 = _pie_fraction("He III", te=te, ne=ne, teff=dm_teff, logu=logu, atomic_data_root=args.atomic_data_root)
+            f_he2 = _pie_fraction("He III", te=te, ne=ne, teff=dm_teff, logu=logu, atomic_data_root=args.atomic_data_root, solver=args.solver, pie_cpp_lib=args.pie_cpp_lib)
             if math.isfinite(f_he2) and f_he2 > 1.0e-12:
                 scale = heii_fit_hb / f_he2
                 he_scales.append(scale)
@@ -758,6 +805,40 @@ def _heii_proxy_scale(heii_hb: float, *, median_scale: float, c: float, d: float
     return median_scale
 
 
+
+
+def _apply_proxy_scales(
+    fo_grid: np.ndarray,
+    fhe_grid: np.ndarray,
+    *,
+    scale_o3: float,
+    scale_he2: float,
+    solver: str,
+    pie_cpp_lib: str | Path | None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Apply proxy scales, using optional C++ vector helper when requested."""
+    requested = (solver or "python").lower()
+    if requested in {"cpp", "auto"}:
+        try:
+            o_list, h_list = pie.eval_teff_logu_proxy_many_cpp(
+                [float(x) for x in fo_grid],
+                [float(x) for x in fhe_grid],
+                scale_o3=float(scale_o3),
+                scale_he2=float(scale_he2),
+                pie_cpp_lib=pie_cpp_lib,
+            )
+            if requested == "cpp" or _PIE_BACKEND_USED.get("effective") == "cpp":
+                _PIE_BACKEND_USED["effective"] = "cpp"
+            return np.asarray(o_list, dtype=float), np.asarray(h_list, dtype=float)
+        except Exception:
+            if requested == "cpp":
+                raise
+            _PIE_BACKEND_USED["cpp_fallbacks"] = int(_PIE_BACKEND_USED.get("cpp_fallbacks", 0)) + 1
+            if _PIE_BACKEND_USED.get("effective") != "cpp":
+                _PIE_BACKEND_USED["effective"] = "python"
+    return scale_o3 * fo_grid, scale_he2 * fhe_grid
+
+
 def _flux_proxy_logu(args, *, oiii_hb: float, heii_hb: float) -> float:
     """Return the flux-only logU closure used by the PIE proxy estimator.
 
@@ -787,6 +868,8 @@ def _solve_pie_proxy_teff(
     atomic_data_root: Path,
     grid_size: int = 120,
     local_refine: bool = True,
+    solver: str = "python",
+    pie_cpp_lib: str | Path | None = None,
 ) -> tuple[float, bool, float, float, float]:
     """Solve Teff in the calibrated flux-proxy PIE model.
 
@@ -804,18 +887,21 @@ def _solve_pie_proxy_teff(
 
     logt_grid, fo_grid, fhe_grid = _pie_fraction_grid(
         te=te, ne=ne, logu=logu, teff_bounds=teff_bounds,
-        atomic_data_root=atomic_data_root, n_grid=int(grid_size),
+        atomic_data_root=atomic_data_root, n_grid=int(grid_size), solver=solver, pie_cpp_lib=pie_cpp_lib,
     )
 
-    ro_grid = scale_o3 * fo_grid
+    ro_grid, rhe_grid_all = _apply_proxy_scales(
+        fo_grid, fhe_grid, scale_o3=scale_o3, scale_he2=scale_he2,
+        solver=solver, pie_cpp_lib=pie_cpp_lib,
+    )
     valid_o = np.isfinite(ro_grid) & (ro_grid > 0.0)
     if not np.any(valid_o):
         return math.nan, False, math.nan, math.nan, math.nan
 
     def pred(logt: float) -> tuple[float, float, float]:
         teff = 10.0 ** float(logt)
-        f_o = _pie_fraction("O III", te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root)
-        f_he = _pie_fraction("He III", te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root) if use_he else math.nan
+        f_o = _pie_fraction("O III", te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
+        f_he = _pie_fraction("He III", te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib) if use_he else math.nan
         ro = scale_o3 * f_o if math.isfinite(f_o) else math.nan
         rhe = scale_he2 * f_he if use_he and math.isfinite(f_he) else math.nan
         return ro, rhe, teff
@@ -908,6 +994,8 @@ def _solve_heii_only_proxy_teff(
     atomic_data_root: Path,
     grid_size: int = 120,
     local_refine: bool = True,
+    solver: str = "python",
+    pie_cpp_lib: str | Path | None = None,
 ) -> tuple[float, bool, float, float]:
     """Solve Teff from He II alone at fixed logU using the cached Teff grid."""
     if heii_hb <= 0.0 or scale_he2 <= 0.0 or not math.isfinite(logu):
@@ -916,9 +1004,12 @@ def _solve_heii_only_proxy_teff(
     log_obs = math.log10(float(heii_hb))
     logt_grid, _fo_grid, fhe_grid = _pie_fraction_grid(
         te=te, ne=ne, logu=logu, teff_bounds=teff_bounds,
-        atomic_data_root=atomic_data_root, n_grid=int(grid_size),
+        atomic_data_root=atomic_data_root, n_grid=int(grid_size), solver=solver, pie_cpp_lib=pie_cpp_lib,
     )
-    rhe_grid = scale_he2 * fhe_grid
+    _ro_unused, rhe_grid = _apply_proxy_scales(
+        np.zeros_like(fhe_grid), fhe_grid, scale_o3=0.0, scale_he2=scale_he2,
+        solver=solver, pie_cpp_lib=pie_cpp_lib,
+    )
     valid = np.isfinite(rhe_grid) & (rhe_grid > 0.0)
     if not np.any(valid):
         return math.nan, False, math.nan, math.nan
@@ -930,7 +1021,7 @@ def _solve_heii_only_proxy_teff(
 
     def pred(logt: float) -> tuple[float, float]:
         teff = 10.0 ** float(logt)
-        f_he = _pie_fraction("He III", te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root)
+        f_he = _pie_fraction("He III", te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
         rhe = scale_he2 * f_he if math.isfinite(f_he) else math.nan
         return rhe, teff
 
@@ -1213,6 +1304,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         if args.proxy_split_on_fail:
             print(f"note: HeII rows get split-line diagnostics: Teff_O3 from [O III] alone and Teff_HeII from He II alone. These diagnostics do not replace the joint PIE_Teff/logU.")
     print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
+    print(f"note: PIE proxy backend requested by --solver is {args.solver!r}; use --timing to see effective backend and fallback counts.")
     if args.proxy_heii_scale_mode == "logfit":
         print(f"note: He II proxy scale uses log10(A_He2)=c+d log10(HeII/Hbeta), c={he_c:.5g}, d={he_d:.5g}, rms={he_rms:.3g}; this reduces bias in high-HeII objects such as M 3-30.")
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
@@ -1236,6 +1328,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
             scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
             atomic_data_root=args.atomic_data_root,
             grid_size=int(args.proxy_grid_size), local_refine=not bool(args.no_proxy_local_refine),
+            solver=args.solver, pie_cpp_lib=args.pie_cpp_lib,
         )
         logu_high = math.nan
         weight_high = math.nan
@@ -1401,6 +1494,8 @@ def main() -> None:
     parser.add_argument("--auto-f-he2-target", type=float, default=0.50, help="Target f(He++) used to infer He/H when --he-h-mode=auto")
     parser.add_argument("--te-default", type=float, default=12000.0, help="Fallback Te if table6 has no Te")
     parser.add_argument("--ne-default", type=float, default=1000.0, help="Fallback ne if table6 has no ne")
+    parser.add_argument("--solver", choices=("python", "cpp", "auto"), default="python", help="Backend for PIE Teff/logU proxy evaluations: python reference path, cpp optional ct_pie_backend/libctpie path, or auto with Python fallback")
+    parser.add_argument("--pie-cpp-lib", default="auto", help="Path to optional libctpie.so for --solver=cpp/auto; default auto searches package/cwd locations")
     parser.add_argument("--n-energy", type=int, default=450, help="Photon-energy samples for each solver evaluation")
     parser.add_argument("--max-nfev", type=int, default=180, help="Maximum nonlinear solver evaluations")
     parser.add_argument("--timing", action="store_true", default=False, help="Print elapsed runtime and PIE Teff/logU evaluation-cache statistics at the end of the benchmark")

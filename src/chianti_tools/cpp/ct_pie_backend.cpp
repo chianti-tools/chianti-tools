@@ -336,3 +336,30 @@ extern "C" int pieicf_solve_ohe_family_grid(
     *out_n_valid = n_valid;
     return 0;
 }
+
+
+// Apply calibrated proxy scales to batched O++ and He++ fractions.
+//
+// This tiny backend helper is intentionally independent of atomic data.  The
+// Python layer still owns atomic-data loading and PIE ion-fraction evaluation.
+// This function lets the Teff proxy solver offload the vector arithmetic used
+// after batched fraction evaluation when solver="cpp" is requested.
+extern "C" int ctpie_eval_teff_logu_proxy_many(
+    int n,
+    const double* f_o2,
+    const double* f_he2,
+    double scale_o3,
+    double scale_he2,
+    double* out_oiii,
+    double* out_heii
+) {
+    if (n <= 0 || !f_o2 || !f_he2 || !out_oiii || !out_heii) return 1;
+    if (!(scale_o3 >= 0.0) || !(scale_he2 >= 0.0) || !std::isfinite(scale_o3) || !std::isfinite(scale_he2)) return 2;
+    for (int i = 0; i < n; ++i) {
+        double fo = f_o2[i];
+        double fh = f_he2[i];
+        out_oiii[i] = (std::isfinite(fo) && fo >= 0.0) ? scale_o3 * fo : std::numeric_limits<double>::quiet_NaN();
+        out_heii[i] = (std::isfinite(fh) && fh >= 0.0) ? scale_he2 * fh : std::numeric_limits<double>::quiet_NaN();
+    }
+    return 0;
+}
