@@ -3167,3 +3167,9 @@ python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
 ```
 
 The C++ backend remains optional.  In v0.3.85 the benchmark explicitly reports the requested/effective solver and C++ fallback count; the Python code still owns branch selection and diagnostics, while the optional backend is used only where the available compiled kernels support the requested operation.
+
+### PIE Teff single-object lazy grids (v0.3.86)
+
+The PIE flux-proxy benchmark now builds Teff grids lazily by default.  This matches the API/single-object workflow: only the grid needed for the current `(Te, ne, logU)` is constructed, and split-line diagnostics reuse that same grid.  The previous benchmark-wide grouped prebuild is now available only with `--prebuild-pie-grids`, which is useful for profiling full benchmark grid reuse but can delay the first printed row.
+
+Use `--solver python|cpp|auto` to select the backend, `--timing --profile-timing` to measure runtime, and `--profile-by-logu` to list the lazy grid keys that were actually built.

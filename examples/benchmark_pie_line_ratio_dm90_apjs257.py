@@ -1341,14 +1341,16 @@ def _solve_pie_proxy_teff_twozone_weighted_on_fail(
 
 
 def _prebuild_pie_proxy_grids(args, lines, cond, wanted) -> None:
-    """Prebuild one Teff grid per rounded (Te, ne, logU) key used by rows.
+    """Optionally prebuild Teff grids for benchmark-wide profiling.
 
-    v0.3.85 groups benchmark rows by the same cache key that _pie_fraction_grid
-    uses.  This does not change the numerical result, but it ensures the joint
-    and split-line diagnostics reuse a single grid per rounded logU/Te/ne rather
-    than triggering ad-hoc builds in different parts of the row solver.
+    v0.3.86 disables benchmark-wide prebuilding by default.  This avoids a long
+    pause before the first row is printed and matches the API/single-object use
+    case, where only the grid for the current object should be built lazily.
+    Enable --prebuild-pie-grids only when profiling whole-benchmark grid reuse.
     """
     if getattr(args, "estimator_mode", "pie-proxy") != "pie-proxy":
+        return
+    if not bool(getattr(args, "prebuild_pie_grids", False)):
         return
     keys: dict[tuple[float, float, float], tuple[float, float, float]] = {}
     digits = max(2, int(getattr(args, "pie_cache_digits", 3)))
@@ -1412,6 +1414,10 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         print("note: local scalar refinement is enabled after the coarse Teff grid; capped/bound-grid minima skip refinement automatically.")
     else:
         print("note: local scalar refinement is disabled by default; use --proxy-local-refine for slower local polishing near grid minima.")
+    if args.prebuild_pie_grids:
+        print("note: --prebuild-pie-grids is enabled, so benchmark grids are built before rows are printed.")
+    else:
+        print("note: PIE Teff grids are built lazily per object/API call; use --prebuild-pie-grids only for whole-benchmark profiling.")
     print(f"note: PIE proxy backend requested by --solver is {args.solver!r}; use --timing to see effective backend and fallback counts.")
     if args.proxy_heii_scale_mode == "logfit":
         print(f"note: He II proxy scale uses log10(A_He2)=c+d log10(HeII/Hbeta), c={he_c:.5g}, d={he_d:.5g}, rms={he_rms:.3g}; this reduces bias in high-HeII objects such as M 3-30.")
@@ -1493,12 +1499,14 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
                 scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
                 atomic_data_root=args.atomic_data_root,
                 grid_size=int(args.proxy_grid_size), local_refine=bool(args.proxy_local_refine),
+                solver=args.solver, pie_cpp_lib=args.pie_cpp_lib,
             )
             teff_heii_only, he_ok, _he_score, _rhe_he = _solve_heii_only_proxy_teff(
                 te=te, ne=ne, heii_hb=heii_fit_hb, logu=logu,
                 scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
                 atomic_data_root=args.atomic_data_root,
                 grid_size=int(args.proxy_grid_size), local_refine=bool(args.proxy_local_refine),
+                solver=args.solver, pie_cpp_lib=args.pie_cpp_lib,
             )
             if o3_ok and he_ok and math.isfinite(teff_o3_only) and math.isfinite(teff_heii_only):
                 sep = abs(math.log10(teff_o3_only) - math.log10(teff_heii_only))
@@ -1608,12 +1616,13 @@ def main() -> None:
     parser.add_argument("--max-nfev", type=int, default=180, help="Maximum nonlinear solver evaluations")
     parser.add_argument("--timing", action="store_true", default=False, help="Print elapsed runtime and PIE Teff/logU evaluation-cache statistics at the end of the benchmark")
     parser.add_argument("--no-pie-eval-cache", action="store_true", default=False, help="Disable the Python cache for repeated PIE Teff/logU proxy evaluations")
-    parser.add_argument("--pie-cache-digits", type=int, default=3, help="Round log10(Teff), logU, Te, and ne to this many digits in PIE evaluation/grid-cache keys. Default 3 in v0.3.85 to increase grid reuse.")
+    parser.add_argument("--pie-cache-digits", type=int, default=3, help="Round log10(Teff), logU, Te, and ne to this many digits in PIE evaluation/grid-cache keys. Default 3; v0.3.86 builds grids lazily by default for API/single-object speed.")
     parser.add_argument("--proxy-grid-size", type=int, default=120, help="Coarse Teff grid size for vectorized/grid flux-proxy solvers. Default 120; v0.3.81 scalar scans used 240 points")
     parser.add_argument("--proxy-local-refine", dest="proxy_local_refine", action="store_true", default=False, help="Enable local scalar refinement after the coarse vectorized/grid Teff search. Disabled by default in v0.3.84 for faster benchmark runs.")
     parser.add_argument("--no-proxy-local-refine", dest="proxy_local_refine", action="store_false", help="Disable local scalar refinement after the coarse vectorized/grid Teff search. This is the default in v0.3.84.")
     parser.add_argument("--profile-timing", action="store_true", default=False, help="Print coarse profile timing by benchmark phase. Implies --timing-style output at the end.")
     parser.add_argument("--profile-by-logu", action="store_true", default=False, help="Print rounded logU/Te/ne Teff-grid cache keys, hits, and misses. Implies --timing and is useful for diagnosing duplicate grid builds.")
+    parser.add_argument("--prebuild-pie-grids", action="store_true", default=False, help="Prebuild all PIE Teff grids before printing benchmark rows. Disabled by default in v0.3.86 because API/single-object use should build only the needed row grid lazily.")
     parser.add_argument(
         "--estimator-mode",
         choices=("pie-proxy", "flux-ratio", "abundance-pie"),

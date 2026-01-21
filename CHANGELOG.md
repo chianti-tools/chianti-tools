@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.86 - Lazy single-object Teff grids — 2026-01-21
+
+- Changed the PIE flux-proxy benchmark to build Teff grids lazily per object/API call by default, avoiding the long benchmark-wide prebuild pause before the first row is printed.
+- Added `--prebuild-pie-grids` as an explicit profiling option for whole-benchmark grid reuse studies.
+- Kept `--profile-by-logu` diagnostics, but they now reflect lazy grid construction unless prebuilding is explicitly enabled.
+- Fixed split-line diagnostics so `Teff_O3` and `Teff_HeII` use the requested `--solver` and `--pie-cpp-lib`, allowing the joint and split diagnostics for a single object to reuse the same backend/grid cache.
+- Updated documentation for API/single-object speed guidance.
+
 ## v0.3.85 - Grouped PIE Teff grids and logU profiling — 2026-01-20
 
 - Changed the PIE Teff benchmark grid/evaluation cache rounding default from 5 to 3 digits to improve reuse of nearby logU/Teff grid evaluations.
