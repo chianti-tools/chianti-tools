@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v0.3.85 - Grouped PIE Teff grids and logU profiling — 2026-01-20
+
+- Changed the PIE Teff benchmark grid/evaluation cache rounding default from 5 to 3 digits to improve reuse of nearby logU/Teff grid evaluations.
+- Added grouped prebuilding of PIE Teff grids by rounded `(Te, ne, logU)` before row solving, so joint and split-line diagnostics share the same grid cache entries.
+- Added `--profile-by-logu` to print the rounded grid keys, hit/miss counts, Te, ne, grid size, and solver for diagnosing duplicate grid builds.
+- Extended profile timing to include grouped grid prebuild timing.
+- Kept local scalar refinement disabled by default and preserved the v0.3.84 numerical behavior aside from cache/grid reuse changes.
+
+
+## v0.3.84 - PIE Teff benchmark profiling and faster grid defaults — 2026-01-19
+
+- Added `--profile-timing` to `examples/benchmark_pie_line_ratio_dm90_apjs257.py` for coarse phase-level runtime diagnostics.
+- Changed benchmark local scalar refinement to be disabled by default; use `--proxy-local-refine` to enable the slower polishing step.
+- Skipped local scalar refinement when the coarse Teff-grid minimum lies on a Teff bound, because these are usually capped/no-solution cases where local polishing does not help.
+- Fixed the timing report so `solver requested` reflects the actual `--solver` value (`python`, `cpp`, or `auto`).
+- Kept the Python fallback and numerical benchmark behavior otherwise unchanged.
+
+
 ## v0.3.83 - Optional C++ backend selector for PIE Teff proxy evaluations — 2026-01-18
 
 - Added `--solver {python,cpp,auto}` to `examples/benchmark_pie_line_ratio_dm90_apjs257.py`.  The default `python` path preserves the v0.3.82 behavior; `cpp` requests the optional `libctpie.so` backend; `auto` tries C++ and falls back to Python.
@@ -7,6 +25,7 @@
 - Added timing output fields showing the requested backend, effective backend, C++ fallback count, and grid-cache statistics.
 - Added `pie.eval_teff_logu_proxy_many_cpp(...)`, a small Python wrapper for an optional batched C++ proxy-model helper.
 - Added `ctpie_eval_teff_logu_proxy_many(...)` to `ct_pie_backend.cpp`.  The C++ helper applies calibrated proxy scales to batched O++/He++ fractions, while Python still controls atomic-data loading, branch selection, and Teff/logU solver logic.
+
 
 ## v0.3.82 - Vectorized/grid PIE Teff proxy solver — 2026-01-17
 

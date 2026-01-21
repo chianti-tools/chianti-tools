@@ -135,3 +135,15 @@ PIE adjacent-chain kernels; the high-level branch selection, weak-HeII handling,
 split-line diagnostics, and status labels remain in Python.
 
 \n\subsection*{PIE Teff benchmark profiling and local refinement (v0.3.84)}\n\nThe ApJS 257, 58 PIE Teff benchmark disables local scalar refinement by default for faster benchmark runs.  The default solver uses the cached coarse $T_{\rm eff}$ grid.  Local polishing can be enabled with\n\begin{verbatim}\npython examples/benchmark_pie_line_ratio_dm90_apjs257.py \\\n    table4.dat table6.dat table13.dat \\\n    --proxy-local-refine\n\end{verbatim}\nThe benchmark also supports coarse profiling:\n\begin{verbatim}\npython examples/benchmark_pie_line_ratio_dm90_apjs257.py \\\n    table4.dat table6.dat table13.dat \\\n    --solver auto --timing --profile-timing\n\end{verbatim}\nThe timing report lists elapsed wall time, cache/grid statistics, requested and effective backend, C++ fallback counts, and phase-level timers such as table reading, proxy-scale calibration, $T_{\rm eff}$ grid construction, and local scalar refinement.  Local refinement is skipped automatically when the coarse-grid minimum is on a $T_{\rm eff}$ bound, since these are usually capped/no-physical-solution cases.\n
+\subsection*{PIE Teff benchmark grouped grid cache and logU profiling (v0.3.85)}
+
+The ApJS 257, 58 PIE Teff benchmark now groups rows by the rounded $(T_e,n_e,\log U)$ grid key before solving rows.  This lets the joint one-zone proxy and the split-line diagnostics share the same cached coarse $T_{\rm eff}$ grid.  The default erb|--pie-cache-digits| value is now erb|3|, which is usually sufficient for this benchmark estimator and avoids rebuilding nearly identical grids.
+
+Use erb|--profile-by-logu| to print the rounded grid keys and diagnose which $\log U$ values are responsible for cache misses:
+\begin{verbatim}
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --solver auto --timing --profile-timing --profile-by-logu
+\end{verbatim}
+
+The C++ backend remains optional.  In v0.3.85 the benchmark reports the requested/effective solver and C++ fallback count; Python still owns branch selection and diagnostics, while the optional backend is used only where the compiled kernels support the requested operation.

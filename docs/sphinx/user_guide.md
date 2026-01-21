@@ -3147,3 +3147,17 @@ python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
 ```
 
 The timing report lists elapsed wall time, cache/grid statistics, the requested and effective backend, C++ fallback counts, and phase-level timers such as table reading, proxy-scale calibration, Teff-grid construction, and local scalar refinement.  Local refinement is skipped automatically when the coarse-grid minimum is on a Teff bound, since these are usually capped/no-physical-solution cases.
+
+### PIE Teff benchmark grouped grid cache and logU profiling (v0.3.85)
+
+The ApJS 257, 58 PIE Teff benchmark now groups rows by the rounded `(Te, ne, logU)` grid key before solving rows.  This lets the joint one-zone proxy and the split-line `Teff_O3`/`Teff_HeII` diagnostics share the same cached coarse Teff grid.  The default `--pie-cache-digits` value is now `3`, which is usually sufficient for this benchmark estimator and avoids rebuilding nearly identical grids.
+
+Use `--profile-by-logu` to print the rounded grid keys and see which `logU` values are responsible for cache misses:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --solver auto --timing --profile-timing --profile-by-logu
+```
+
+The C++ backend remains optional.  In v0.3.85 the benchmark explicitly reports the requested/effective solver and C++ fallback count; the Python code still owns branch selection and diagnostics, while the optional backend is used only where the available compiled kernels support the requested operation.

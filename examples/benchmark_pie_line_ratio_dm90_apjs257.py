@@ -60,6 +60,7 @@ _PIE_EVAL_CACHE_DIGITS = 5
 _PIE_GRID_CACHE: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
 _PIE_GRID_CACHE_STATS = {"hits": 0, "misses": 0}
 _PIE_BACKEND_USED = {"requested": "python", "effective": "python", "cpp_fallbacks": 0}
+_PIE_GRID_PROFILE: dict[tuple[object, ...], dict[str, object]] = {}
 _PROFILE_TIMERS: dict[str, list[float]] = {}
 
 
@@ -95,6 +96,7 @@ def _reset_pie_eval_cache(*, enabled: bool = True, digits: int = 5) -> None:
     _PIE_GRID_CACHE.clear()
     _PIE_GRID_CACHE_STATS["hits"] = 0
     _PIE_GRID_CACHE_STATS["misses"] = 0
+    _PIE_GRID_PROFILE.clear()
     _PIE_EVAL_CACHE_STATS["hits"] = 0
     _PIE_EVAL_CACHE_STATS["misses"] = 0
     _PIE_EVAL_CACHE_STATS["disabled"] = 0
@@ -176,6 +178,16 @@ def _print_timing_report(args, start_time: float) -> None:
         for name, (calls, seconds) in sorted(_PROFILE_TIMERS.items(), key=lambda kv: kv[1][1], reverse=True):
             avg = seconds / calls if calls else 0.0
             print(f"{name:32s} {seconds:10.3f} s  calls={int(calls):5d}  avg={avg:.5f} s")
+    if bool(getattr(args, "profile_by_logu", False)) and _PIE_GRID_PROFILE:
+        print()
+        print("PIE Teff-grid keys by rounded logU")
+        print("-----------------------------------")
+        print("columns: hits, misses, logU_key, Te, ne, n_grid, solver")
+        def _sort_key(item):
+            k, v = item
+            return (float(v.get("logu", 999.0)), float(v.get("te", 0.0)), float(v.get("ne", 0.0)))
+        for _key, info in sorted(_PIE_GRID_PROFILE.items(), key=_sort_key):
+            print(f"{int(info.get('hits',0)):5d} {int(info.get('misses',0)):6d} {float(info.get('logu',math.nan)):9.4f} {float(info.get('te',math.nan)):8.1f} {float(info.get('ne',math.nan)):9.1f} {int(info.get('n_grid',0)):6d} {info.get('solver','')}")
 
 
 def _parts(line: str) -> list[str]:
@@ -745,9 +757,17 @@ def _pie_fraction_grid(
         str(Path(atomic_data_root)),
         str(solver or "python"),
     )
+    # Per-key diagnostics for --profile-by-logu.  The key is already rounded,
+    # so this also exposes whether tiny logU differences are preventing grid reuse.
+    prof = _PIE_GRID_PROFILE.setdefault(key, {
+        "hits": 0, "misses": 0, "logu": round(float(logu), digits),
+        "te": float(te), "ne": float(ne), "n_grid": int(n_grid),
+        "solver": str(solver or "python"),
+    })
     cached = _PIE_GRID_CACHE.get(key)
     if cached is not None:
         _PIE_GRID_CACHE_STATS["hits"] += 1
+        prof["hits"] = int(prof.get("hits", 0)) + 1
         return cached
 
     with _profile_timer("build PIE Teff grid"):
@@ -764,6 +784,7 @@ def _pie_fraction_grid(
     out = (logt, fo, fhe)
     _PIE_GRID_CACHE[key] = out
     _PIE_GRID_CACHE_STATS["misses"] += 1
+    prof["misses"] = int(prof.get("misses", 0)) + 1
     return out
 
 
@@ -1318,12 +1339,54 @@ def _solve_pie_proxy_teff_twozone_weighted_on_fail(
     ok = bool(math.isfinite(fit_score) and fit_score <= 2.5e-3)
     return float(teff), float(logu_high), float(w), ok, float(fit_score), float(ro), float(rhe)
 
+
+def _prebuild_pie_proxy_grids(args, lines, cond, wanted) -> None:
+    """Prebuild one Teff grid per rounded (Te, ne, logU) key used by rows.
+
+    v0.3.85 groups benchmark rows by the same cache key that _pie_fraction_grid
+    uses.  This does not change the numerical result, but it ensures the joint
+    and split-line diagnostics reuse a single grid per rounded logU/Te/ne rather
+    than triggering ad-hoc builds in different parts of the row solver.
+    """
+    if getattr(args, "estimator_mode", "pie-proxy") != "pie-proxy":
+        return
+    keys: dict[tuple[float, float, float], tuple[float, float, float]] = {}
+    digits = max(2, int(getattr(args, "pie_cache_digits", 3)))
+    for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
+        if wanted and name not in wanted:
+            continue
+        d = lines[name]
+        c = cond.get(name, {})
+        te = float(c.get("te", args.te_default))
+        ne = float(c.get("ne", args.ne_default))
+        oiii_hb = float(d["oiii_5007"]) / 100.0
+        if not math.isfinite(oiii_hb) or oiii_hb <= 0.0:
+            continue
+        heii_hb = float(d.get("heii_4686", 0.0)) / 100.0
+        heii_fit_hb = heii_hb if heii_hb >= float(args.proxy_heii_detection_limit) else 0.0
+        logu = _flux_proxy_logu(args, oiii_hb=oiii_hb, heii_hb=heii_fit_hb)
+        if not math.isfinite(logu):
+            continue
+        key = (round(te, max(0, digits - 1)), round(ne, max(0, digits - 1)), round(float(logu), digits))
+        keys[key] = (te, ne, float(logu))
+    with _profile_timer("prebuild grouped PIE grids"):
+        for te, ne, logu in keys.values():
+            _pie_fraction_grid(
+                te=te, ne=ne, logu=logu,
+                teff_bounds=(30000.0, float(args.proxy_teff_max)),
+                atomic_data_root=args.atomic_data_root,
+                n_grid=int(args.proxy_grid_size),
+                solver=args.solver,
+                pie_cpp_lib=args.pie_cpp_lib,
+            )
+
 def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     """Print a flux-only, PIE-derived proxy Teff benchmark."""
     a = float(args.flux_logu_a)
     b = float(args.flux_logu_b)
     with _profile_timer("calibrate proxy scales"):
         scale_o3, scale_he2_median, n_o, n_he, he_c, he_d, he_rms = _fit_pie_proxy_scales(args, lines, cond, wanted)
+    _prebuild_pie_proxy_grids(args, lines, cond, wanted)
     rows = []
     print("ApJS 257, 58 PIE-derived flux-proxy Teff/logU benchmark")
     print("------------------------------------------------")
@@ -1545,11 +1608,12 @@ def main() -> None:
     parser.add_argument("--max-nfev", type=int, default=180, help="Maximum nonlinear solver evaluations")
     parser.add_argument("--timing", action="store_true", default=False, help="Print elapsed runtime and PIE Teff/logU evaluation-cache statistics at the end of the benchmark")
     parser.add_argument("--no-pie-eval-cache", action="store_true", default=False, help="Disable the Python cache for repeated PIE Teff/logU proxy evaluations")
-    parser.add_argument("--pie-cache-digits", type=int, default=5, help="Round log10(Teff), logU, Te, and ne to this many digits in the PIE evaluation-cache key. Default 5")
+    parser.add_argument("--pie-cache-digits", type=int, default=3, help="Round log10(Teff), logU, Te, and ne to this many digits in PIE evaluation/grid-cache keys. Default 3 in v0.3.85 to increase grid reuse.")
     parser.add_argument("--proxy-grid-size", type=int, default=120, help="Coarse Teff grid size for vectorized/grid flux-proxy solvers. Default 120; v0.3.81 scalar scans used 240 points")
     parser.add_argument("--proxy-local-refine", dest="proxy_local_refine", action="store_true", default=False, help="Enable local scalar refinement after the coarse vectorized/grid Teff search. Disabled by default in v0.3.84 for faster benchmark runs.")
     parser.add_argument("--no-proxy-local-refine", dest="proxy_local_refine", action="store_false", help="Disable local scalar refinement after the coarse vectorized/grid Teff search. This is the default in v0.3.84.")
     parser.add_argument("--profile-timing", action="store_true", default=False, help="Print coarse profile timing by benchmark phase. Implies --timing-style output at the end.")
+    parser.add_argument("--profile-by-logu", action="store_true", default=False, help="Print rounded logU/Te/ne Teff-grid cache keys, hits, and misses. Implies --timing and is useful for diagnosing duplicate grid builds.")
     parser.add_argument(
         "--estimator-mode",
         choices=("pie-proxy", "flux-ratio", "abundance-pie"),
@@ -1735,7 +1799,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     start_time = time.perf_counter()
-    if bool(getattr(args, "profile_timing", False)):
+    if bool(getattr(args, "profile_timing", False)) or bool(getattr(args, "profile_by_logu", False)):
         args.timing = True
     _reset_profile_timers()
     _reset_pie_eval_cache(enabled=not bool(args.no_pie_eval_cache), digits=int(args.pie_cache_digits))
