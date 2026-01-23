@@ -230,3 +230,21 @@ The C++ backend remains optional.  In v0.3.85 the benchmark explicitly reports t
 The PIE flux-proxy benchmark now builds Teff grids lazily by default.  This matches the API/single-object workflow: only the grid needed for the current `(Te, ne, logU)` is constructed, and split-line diagnostics reuse that same grid.  The previous benchmark-wide grouped prebuild is now available only with `--prebuild-pie-grids`, which is useful for profiling full benchmark grid reuse but can delay the first printed row.
 
 Use `--solver python|cpp|auto` to select the backend, `--timing --profile-timing` to measure runtime, and `--profile-by-logu` to list the lazy grid keys that were actually built.
+
+### PIE Teff C++ Teff-grid kernel (v0.3.87)
+
+The flux-proxy Teff benchmark now uses an optional C++ backend for the actual
+O/He Teff-grid adjacent-chain kernel when ``--solver cpp`` or ``--solver auto``
+is selected.  Python still reads atomic data and evaluates the blackbody
+photoionization rate arrays, but the full Teff grid of O++ and He++ PIE
+fractions is normalized in one batched call to ``ctpie_eval_ohe_teff_grid_many``.
+The pure-Python path remains available with ``--solver python`` and is the
+fallback used when the optional ``libctpie.so`` is unavailable.
+
+Use timing diagnostics to confirm the backend path::
+
+    python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+        table4.dat table6.dat table13.dat --solver auto --timing --profile-timing
+
+The timing report prints ``solver requested``, ``solver effective``, and C++
+fallback counts, plus separate timing for the C++ and Python Teff-grid kernels.

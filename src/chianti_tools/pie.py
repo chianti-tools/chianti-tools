@@ -6964,6 +6964,112 @@ def calc_ion_fractions(
     return labels
 
 
+
+
+def eval_ohe_teff_grid_cpp(
+    teff_grid: Sequence[float],
+    *,
+    te: float,
+    ne: float,
+    logu: float,
+    atomic_data_root: Optional[str | Path] = None,
+    pie_cpp_lib: Optional[str | Path] = None,
+    n_h: Optional[float] = None,
+    missing_rr_mode: str = "nearest_lower",
+) -> Tuple[List[float], List[float]]:
+    """Evaluate O++ and He++ PIE fractions over a Teff grid with C++.
+
+    This is the Teff-grid counterpart to the fast ICF backend.  Python still
+    reads atomic data and computes the blackbody photoionization rate arrays for
+    each requested ``Teff`` value, but the adjacent ion-chain normalization for
+    the full O/He grid is performed in one C++ call.  The returned arrays are
+    ``f(O++)`` and ``f(He++)`` for the supplied fixed ``logu``.
+
+    The function is optional: callers should catch ``Exception`` and fall back
+    to the pure-Python grid evaluator when ``libctpie.so`` is unavailable or too
+    old to export ``ctpie_eval_ohe_teff_grid_many``.
+    """
+    teffs = [float(t) for t in teff_grid]
+    n = len(teffs)
+    if n == 0:
+        return [], []
+    if not math.isfinite(float(logu)):
+        raise ValueError("logu must be finite")
+    nh = float(n_h) if n_h is not None else float(ne)
+    if nh <= 0.0 or float(te) <= 0.0 or float(ne) <= 0.0:
+        raise ValueError("te, ne, and n_h must be positive")
+
+    cpp_path = find_ctpie_library(pie_cpp_lib)
+    if cpp_path is None:
+        raise FileNotFoundError("libctpie.so was not found")
+    lib = ctypes.CDLL(str(cpp_path))
+    if not hasattr(lib, "ctpie_eval_ohe_teff_grid_many"):
+        raise RuntimeError("libctpie does not export ctpie_eval_ohe_teff_grid_many")
+
+    rate_data = load_atomic_rate_data(atomic_data_root)
+    z_o = ATOMIC_NUMBERS["O"]
+    z_he = ATOMIC_NUMBERS["He"]
+    idx_o2 = z_o - 2  # O++ has six bound electrons for Z=8.
+    idx_he2 = 0       # He++ is fully stripped.
+
+    egrid_o = make_energy_grid(rate_data, [z_o])
+    egrid_he = make_energy_grid(rate_data, [z_he])
+
+    def fixed_arrays(Z: int) -> Tuple[List[float], List[float]]:
+        ion_base = [0.0] * (Z + 1)
+        rec_total = [0.0] * (Z + 1)
+        for N in range(1, Z + 1):
+            C_N = col_rate(float(te), rate_data.col.get((Z, N)))
+            alpha_N = total_recombination_rate(Z, N, float(te), rate_data, missing_rr_mode=missing_rr_mode)
+            ion_base[N] = float(ne) * C_N
+            rec_total[N] = float(ne) * alpha_N
+        return ion_base, rec_total
+
+    ion_o, rec_o = fixed_arrays(z_o)
+    ion_he, rec_he = fixed_arrays(z_he)
+
+    gamma_o_flat: List[float] = []
+    gamma_he_flat: List[float] = []
+    for t in teffs:
+        gamma_o_flat.extend(photoionization_rates_for_u(z_o, t, 1.0, nh, rate_data, energy_grid=egrid_o))
+        gamma_he_flat.extend(photoionization_rates_for_u(z_he, t, 1.0, nh, rate_data, energy_grid=egrid_he))
+
+    fn = lib.ctpie_eval_ohe_teff_grid_many
+    fn.argtypes = [
+        ctypes.c_int, ctypes.c_double,
+        ctypes.c_int, ctypes.c_int,
+        ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double),
+        ctypes.c_int, ctypes.c_int,
+        ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double),
+        ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double),
+    ]
+    fn.restype = ctypes.c_int
+
+    arr_o = ctypes.c_double * ((z_o + 1) * n)
+    arr_he = ctypes.c_double * ((z_he + 1) * n)
+    arr_oz = ctypes.c_double * (z_o + 1)
+    arr_hez = ctypes.c_double * (z_he + 1)
+    arr_n = ctypes.c_double * n
+    gamma_o_arr = arr_o(*gamma_o_flat)
+    gamma_he_arr = arr_he(*gamma_he_flat)
+    ion_o_arr = arr_oz(*ion_o)
+    rec_o_arr = arr_oz(*rec_o)
+    ion_he_arr = arr_hez(*ion_he)
+    rec_he_arr = arr_hez(*rec_he)
+    out_o = arr_n(*([0.0] * n))
+    out_he = arr_n(*([0.0] * n))
+    ierr = fn(
+        ctypes.c_int(n), ctypes.c_double(10.0 ** float(logu)),
+        ctypes.c_int(z_o), ctypes.c_int(idx_o2),
+        gamma_o_arr, ion_o_arr, rec_o_arr,
+        ctypes.c_int(z_he), ctypes.c_int(idx_he2),
+        gamma_he_arr, ion_he_arr, rec_he_arr,
+        out_o, out_he,
+    )
+    if ierr != 0:
+        raise RuntimeError(f"ctpie_eval_ohe_teff_grid_many failed with code {ierr}")
+    return [float(out_o[i]) for i in range(n)], [float(out_he[i]) for i in range(n)]
+
 def eval_teff_logu_proxy_many_cpp(
     f_o2: Sequence[float],
     f_he2: Sequence[float],
@@ -7025,6 +7131,7 @@ def eval_teff_logu_proxy_many_cpp(
 __all__ = [
     "calc_icfs",
     "calc_ion_fractions",
+    "eval_ohe_teff_grid_cpp",
     "eval_teff_logu_proxy_many_cpp",
     "solve_teff_logu_from_o_he",
     "solve_teff_logu_from_o3_he2_lines",

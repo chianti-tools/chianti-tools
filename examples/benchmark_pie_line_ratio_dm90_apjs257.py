@@ -773,14 +773,39 @@ def _pie_fraction_grid(
     with _profile_timer("build PIE Teff grid"):
         logt = np.linspace(lo, hi, int(n_grid), dtype=float)
         teffs = np.power(10.0, logt)
-        fo = np.array([
-            _pie_fraction("O III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
-            for t in teffs
-        ], dtype=float)
-        fhe = np.array([
-            _pie_fraction("He III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
-            for t in teffs
-        ], dtype=float)
+        requested = (solver or "python").lower()
+        if requested not in {"python", "cpp", "auto"}:
+            requested = "python"
+        used_cpp_grid = False
+        if requested in {"cpp", "auto"}:
+            try:
+                with _profile_timer("build PIE Teff grid cpp kernel"):
+                    fo_list, fhe_list = pie.eval_ohe_teff_grid_cpp(
+                        [float(t) for t in teffs],
+                        te=float(te), ne=float(ne), logu=float(logu),
+                        atomic_data_root=atomic_data_root, pie_cpp_lib=pie_cpp_lib,
+                    )
+                fo = np.asarray(fo_list, dtype=float)
+                fhe = np.asarray(fhe_list, dtype=float)
+                _PIE_BACKEND_USED["effective"] = "cpp"
+                used_cpp_grid = True
+            except Exception:
+                if requested == "cpp":
+                    raise
+                _PIE_BACKEND_USED["cpp_fallbacks"] = int(_PIE_BACKEND_USED.get("cpp_fallbacks", 0)) + 1
+                if _PIE_BACKEND_USED.get("effective") != "cpp":
+                    _PIE_BACKEND_USED["effective"] = "python"
+                used_cpp_grid = False
+        if not used_cpp_grid:
+            with _profile_timer("build PIE Teff grid python kernel"):
+                fo = np.array([
+                    _pie_fraction("O III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
+                    for t in teffs
+                ], dtype=float)
+                fhe = np.array([
+                    _pie_fraction("He III", te=te, ne=ne, teff=float(t), logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
+                    for t in teffs
+                ], dtype=float)
     out = (logt, fo, fhe)
     _PIE_GRID_CACHE[key] = out
     _PIE_GRID_CACHE_STATS["misses"] += 1

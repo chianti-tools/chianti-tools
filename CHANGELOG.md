@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.87 - C++ Teff-grid PIE kernel
+
+- Added ``ctpie_eval_ohe_teff_grid_many`` to ``ct_pie_backend.cpp`` for batched O/He Teff-grid adjacent-chain normalization.
+- Added ``pie.eval_ohe_teff_grid_cpp(...)`` as the Python wrapper around the optional C++ grid kernel.
+- Updated the flux-proxy benchmark grid builder to use the new C++ kernel when ``--solver cpp`` or ``--solver auto`` is requested, with pure-Python fallback unchanged.
+- Added timing separation for C++ and Python Teff-grid kernels under ``--profile-timing``.
+
 ## v0.3.86 - Lazy single-object Teff grids — 2026-01-21
 
 - Changed the PIE flux-proxy benchmark to build Teff grids lazily per object/API call by default, avoiding the long benchmark-wide prebuild pause before the first row is printed.

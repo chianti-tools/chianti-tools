@@ -338,6 +338,53 @@ extern "C" int pieicf_solve_ohe_family_grid(
 }
 
 
+
+
+// Batched O/He Teff-grid adjacent-chain evaluation.
+//
+// This is the first backend routine that covers the actual Teff-grid ion
+// fraction kernel used by the flux-proxy Teff solver.  Python still owns
+// atomic-data parsing and the blackbody photoionization integrals, but passes
+// one gamma_per_u row per Teff to C++.  C++ then solves the O and He adjacent
+// ion chains for the full Teff grid in one call and returns the two proxy ion
+// fractions needed by the benchmark: O++ (oxygen bound-electron index 6) and
+// He++ (helium bound-electron index 0).
+extern "C" int ctpie_eval_ohe_teff_grid_many(
+    int n_teff,
+    double u_eff,
+    int z_o,
+    int idx_o2,
+    const double* gamma_o_flat,
+    const double* ion_o,
+    const double* rec_o,
+    int z_he,
+    int idx_he2,
+    const double* gamma_he_flat,
+    const double* ion_he,
+    const double* rec_he,
+    double* out_f_o2,
+    double* out_f_he2
+) {
+    if (n_teff <= 0 || !(u_eff >= 0.0) || !std::isfinite(u_eff)) return 1;
+    if (z_o <= 0 || z_o > 128 || z_he <= 0 || z_he > 128) return 2;
+    if (idx_o2 < 0 || idx_o2 > z_o || idx_he2 < 0 || idx_he2 > z_he) return 3;
+    if (!gamma_o_flat || !ion_o || !rec_o || !gamma_he_flat || !ion_he || !rec_he || !out_f_o2 || !out_f_he2) return 4;
+
+    std::vector<double> tmp_o(z_o + 1, 0.0);
+    std::vector<double> tmp_he(z_he + 1, 0.0);
+    for (int j = 0; j < n_teff; ++j) {
+        const double* go = gamma_o_flat + j * (z_o + 1);
+        const double* gh = gamma_he_flat + j * (z_he + 1);
+        int ierr_o = pieicf_solve_adjacent_chain(z_o, u_eff, go, ion_o, rec_o, tmp_o.data());
+        int ierr_h = pieicf_solve_adjacent_chain(z_he, u_eff, gh, ion_he, rec_he, tmp_he.data());
+        if (ierr_o != 0) return 1000 + ierr_o;
+        if (ierr_h != 0) return 2000 + ierr_h;
+        out_f_o2[j] = tmp_o[idx_o2];
+        out_f_he2[j] = tmp_he[idx_he2];
+    }
+    return 0;
+}
+
 // Apply calibrated proxy scales to batched O++ and He++ fractions.
 //
 // This tiny backend helper is intentionally independent of atomic data.  The
