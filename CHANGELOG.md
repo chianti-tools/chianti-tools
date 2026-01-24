@@ -1,11 +1,19 @@
 # CHANGELOG
 
-## v0.3.87 - C++ Teff-grid PIE kernel
+## v0.3.88 - Auto C++ solver default for PIE Teff benchmark — 2026-01-23
+
+- Changed the ApJS 257, 58 PIE flux-proxy benchmark default backend from `--solver python` to `--solver auto`, so the optional C++ Teff-grid backend is used automatically when available and the Python path remains the fallback.
+- Updated benchmark notes and documentation to describe `auto` as the default and `--solver python` as the explicit reference/Python path.
+- Kept numerical Teff/logU behavior unchanged relative to v0.3.87; this release only changes backend selection defaults and documentation.
+
+
+## v0.3.87 - C++ Teff-grid PIE kernel — 2026-01-22
 
 - Added ``ctpie_eval_ohe_teff_grid_many`` to ``ct_pie_backend.cpp`` for batched O/He Teff-grid adjacent-chain normalization.
 - Added ``pie.eval_ohe_teff_grid_cpp(...)`` as the Python wrapper around the optional C++ grid kernel.
 - Updated the flux-proxy benchmark grid builder to use the new C++ kernel when ``--solver cpp`` or ``--solver auto`` is requested, with pure-Python fallback unchanged.
 - Added timing separation for C++ and Python Teff-grid kernels under ``--profile-timing``.
+
 
 ## v0.3.86 - Lazy single-object Teff grids — 2026-01-21
 
@@ -14,6 +22,7 @@
 - Kept `--profile-by-logu` diagnostics, but they now reflect lazy grid construction unless prebuilding is explicitly enabled.
 - Fixed split-line diagnostics so `Teff_O3` and `Teff_HeII` use the requested `--solver` and `--pie-cpp-lib`, allowing the joint and split diagnostics for a single object to reuse the same backend/grid cache.
 - Updated documentation for API/single-object speed guidance.
+
 
 ## v0.3.85 - Grouped PIE Teff grids and logU profiling — 2026-01-20
 

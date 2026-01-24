@@ -179,7 +179,7 @@ for the O++ and He++ proxy fractions.  This cache is an implementation detail an
 
 ### PIE Teff solver backend selection (v0.3.83)
 
-The ApJS 257, 58 Teff benchmark accepts `--solver python`, `--solver cpp`, or `--solver auto` for the flux-proxy PIE Teff/logU evaluations.  The default `python` option preserves the reference v0.3.82 NumPy/Python behavior.  The `cpp` option requests the optional `libctpie.so` backend built from `src/chianti_tools/cpp/ct_pie_backend.cpp`; `auto` tries the C++ backend and falls back to Python if the library is unavailable.  Use `--pie-cpp-lib /path/to/libctpie.so` to select a specific shared library.
+The ApJS 257, 58 Teff benchmark accepts `--solver python`, `--solver cpp`, or `--solver auto` for the flux-proxy PIE Teff/logU evaluations.  The default `auto` option tries the optional C++ Teff-grid backend first and falls back to the reference Python/NumPy path if the library is unavailable. Use `--solver python` to force the reference Python implementation.  The `cpp` option requests the optional `libctpie.so` backend built from `src/chianti_tools/cpp/ct_pie_backend.cpp`; `auto` tries the C++ backend and falls back to Python if the library is unavailable.  Use `--pie-cpp-lib /path/to/libctpie.so` to select a specific shared library.
 
 Example:
 
@@ -231,7 +231,7 @@ The PIE flux-proxy benchmark now builds Teff grids lazily by default.  This matc
 
 Use `--solver python|cpp|auto` to select the backend, `--timing --profile-timing` to measure runtime, and `--profile-by-logu` to list the lazy grid keys that were actually built.
 
-### PIE Teff C++ Teff-grid kernel (v0.3.87)
+### PIE Teff C++ Teff-grid kernel (v0.3.88)
 
 The flux-proxy Teff benchmark now uses an optional C++ backend for the actual
 O/He Teff-grid adjacent-chain kernel when ``--solver cpp`` or ``--solver auto``

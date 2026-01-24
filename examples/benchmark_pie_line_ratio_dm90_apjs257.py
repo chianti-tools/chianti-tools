@@ -1635,7 +1635,7 @@ def main() -> None:
     parser.add_argument("--auto-f-he2-target", type=float, default=0.50, help="Target f(He++) used to infer He/H when --he-h-mode=auto")
     parser.add_argument("--te-default", type=float, default=12000.0, help="Fallback Te if table6 has no Te")
     parser.add_argument("--ne-default", type=float, default=1000.0, help="Fallback ne if table6 has no ne")
-    parser.add_argument("--solver", choices=("python", "cpp", "auto"), default="python", help="Backend for PIE Teff/logU proxy evaluations: python reference path, cpp optional ct_pie_backend/libctpie path, or auto with Python fallback")
+    parser.add_argument("--solver", choices=("python", "cpp", "auto"), default="auto", help="Backend for PIE Teff/logU proxy evaluations: python reference path, cpp optional ct_pie_backend/libctpie path, or auto with Python fallback")
     parser.add_argument("--pie-cpp-lib", default="auto", help="Path to optional libctpie.so for --solver=cpp/auto; default auto searches package/cwd locations")
     parser.add_argument("--n-energy", type=int, default=450, help="Photon-energy samples for each solver evaluation")
     parser.add_argument("--max-nfev", type=int, default=180, help="Maximum nonlinear solver evaluations")
