@@ -62,6 +62,7 @@ _PIE_GRID_CACHE_STATS = {"hits": 0, "misses": 0}
 _PIE_BACKEND_USED = {"requested": "python", "effective": "python", "cpp_fallbacks": 0}
 _PIE_GRID_PROFILE: dict[tuple[object, ...], dict[str, object]] = {}
 _PROFILE_TIMERS: dict[str, list[float]] = {}
+_ROW_TIMINGS: list[tuple[str, float]] = []
 
 
 class _ProfileTimer:
@@ -88,6 +89,7 @@ def _profile_timer(name: str) -> _ProfileTimer:
 
 def _reset_profile_timers() -> None:
     _PROFILE_TIMERS.clear()
+    _ROW_TIMINGS.clear()
 
 
 def _reset_pie_eval_cache(*, enabled: bool = True, digits: int = 5) -> None:
@@ -178,6 +180,13 @@ def _print_timing_report(args, start_time: float) -> None:
         for name, (calls, seconds) in sorted(_PROFILE_TIMERS.items(), key=lambda kv: kv[1][1], reverse=True):
             avg = seconds / calls if calls else 0.0
             print(f"{name:32s} {seconds:10.3f} s  calls={int(calls):5d}  avg={avg:.5f} s")
+    if bool(getattr(args, "profile_row_timing", False)) and _ROW_TIMINGS:
+        print()
+        print("Per-row timing")
+        print("--------------")
+        for name, seconds in sorted(_ROW_TIMINGS, key=lambda item: item[1], reverse=True):
+            print(f"{name:20s} {seconds:10.3f} s")
+
     if bool(getattr(args, "profile_by_logu", False)) and _PIE_GRID_PROFILE:
         print()
         print("PIE Teff-grid keys by rounded logU")
@@ -981,6 +990,30 @@ def _flux_proxy_logu(args, *, oiii_hb: float, heii_hb: float) -> float:
     return float(logu)
 
 
+def _pie_proxy_model_at_teff(
+    *,
+    te: float,
+    ne: float,
+    teff: float,
+    logu: float,
+    scale_o3: float,
+    scale_he2: float,
+    use_he: bool,
+    atomic_data_root: Path,
+    solver: str = "python",
+    pie_cpp_lib: str | Path | None = None,
+) -> tuple[float, float]:
+    """Return proxy [O III]/Hbeta and He II/Hbeta at one Teff/logU point."""
+    f_o = _pie_fraction("O III", te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
+    ro = scale_o3 * f_o if math.isfinite(f_o) else math.nan
+    if use_he:
+        f_he = _pie_fraction("He III", te=te, ne=ne, teff=teff, logu=logu, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib)
+        rhe = scale_he2 * f_he if math.isfinite(f_he) else math.nan
+    else:
+        rhe = math.nan
+    return ro, rhe
+
+
 def _solve_pie_proxy_teff(
     *,
     te: float,
@@ -1440,6 +1473,7 @@ def _prebuild_pie_proxy_grids(args, lines, cond, wanted) -> None:
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
         if wanted and name not in wanted:
             continue
+        row_t0 = time.perf_counter()
         d = lines[name]
         c = cond.get(name, {})
         te = float(c.get("te", args.te_default))
@@ -1492,6 +1526,8 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
             print("note: --proxy-twozone-on-fail is available as a strict diagnostic fallback for capped HeII rows; two-zone details are hidden unless --show-twozone-details is set.")
         if args.proxy_split_on_fail:
             print(f"note: HeII rows get split-line diagnostics: Teff_O3 from [O III] alone and Teff_HeII from He II alone. These diagnostics do not replace the joint PIE_Teff/logU.")
+            if args.proxy_early_split_shortcut:
+                print(f"note: strong-HeII/modest-OIII rows can use an early split-line shortcut when Teff_HeII reaches the cap and differs from Teff_O3 by >= {args.proxy_early_split_dex:.3g} dex; this avoids slow impossible one-zone fits such as M 3-30.")
     print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
     if args.proxy_local_refine:
         print("note: local scalar refinement is enabled after the coarse Teff grid; capped/bound-grid minima skip refinement automatically.")
@@ -1508,6 +1544,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
         if wanted and name not in wanted:
             continue
+        row_t0 = time.perf_counter()
         d = lines[name]
         c = cond.get(name, {})
         te = c.get("te", args.te_default)
@@ -1519,65 +1556,26 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         dm_teff = diagnostics.calc_teff(ec=dm_ec, method="DM90")
         logu = _flux_proxy_logu(args, oiii_hb=oiii_hb, heii_hb=heii_fit_hb)
         scale_he2 = _heii_proxy_scale(heii_fit_hb, median_scale=scale_he2_median, c=he_c, d=he_d, mode=args.proxy_heii_scale_mode)
-        # First try the one-zone proxy.  If it fails or lands on the Teff cap,
-        # optionally fall back to the requested weighted two-zone decomposition.
-        pie_teff, ok, score, ro, rhe = _solve_pie_proxy_teff(
-            te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu=logu,
-            scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
-            atomic_data_root=args.atomic_data_root,
-            grid_size=int(args.proxy_grid_size), local_refine=bool(args.proxy_local_refine),
-            solver=args.solver, pie_cpp_lib=args.pie_cpp_lib,
-        )
         logu_high = math.nan
         weight_high = math.nan
         teff_o3_only = math.nan
         teff_heii_only = math.nan
-        onezone_capped = bool(math.isfinite(pie_teff) and pie_teff >= 0.995 * float(args.proxy_teff_max) and not ok)
-        use_twozone = bool(args.proxy_twozone_on_fail) and heii_fit_hb > 0.0 and (onezone_capped or (bool(args.proxy_twozone_on_approx) and not ok))
-        if use_twozone:
-            tz_teff, tz_logu_high, tz_weight, tz_ok, tz_score, tz_ro, tz_rhe = _solve_pie_proxy_teff_twozone_weighted_on_fail(
-                te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu_low=logu,
-                scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
-                atomic_data_root=args.atomic_data_root, max_nfev=int(args.proxy_twozone_max_nfev),
-            )
-            # Accept the two-zone fallback conservatively.  In the default mode
-            # it is only invoked for capped/no-physical-solution one-zone rows;
-            # for optional --proxy-twozone-on-approx, also require a genuine
-            # improvement in the flux residual.
-            accept_tz = False
-            if math.isfinite(tz_teff):
-                if onezone_capped:
-                    # A capped one-zone fit is not by itself enough reason to
-                    # accept a low-temperature, approximate two-zone local
-                    # minimum.  Accept the fallback only when the two-zone
-                    # flux decomposition actually matches both flux ratios.
-                    accept_tz = bool(tz_ok)
-                elif bool(args.proxy_twozone_on_approx):
-                    accept_tz = bool(tz_ok and math.isfinite(tz_score) and tz_score < score)
-            if accept_tz:
-                pie_teff, ok, score, ro, rhe = tz_teff, tz_ok, tz_score, tz_ro, tz_rhe
-                logu_high = tz_logu_high
-                weight_high = tz_weight
-        if math.isfinite(logu_high):
-            status = "pie_proxy_twozone_on_fail"
-        elif heii_fit_hb > 0:
-            status = "pie_proxy_heii"
-        elif heii_hb > 0:
-            status = "pie_proxy_weak_heii_as_o3_only"
-        else:
-            status = "pie_proxy_o3_only"
+        o3_ok = False
+        he_ok = False
+        early_split_shortcut = False
 
-        capped = bool(math.isfinite(pie_teff) and pie_teff >= 0.995 * float(args.proxy_teff_max) and not ok)
-
-        # Split-line diagnostics for HeII rows.  These are always diagnostic:
-        # Teff_O3 is the one-zone Teff constrained by [O III] alone, and
-        # Teff_HeII is the one-zone Teff constrained by He II alone, both at the
-        # same flux-closure logU.  They do not replace the joint one-zone
-        # PIE_Teff.  This keeps three quantities separate for HeII detections:
-        #   PIE_Teff   : joint one-zone [O III] + He II solution/attempt
-        #   Teff_O3    : [O III]-only one-zone diagnostic
-        #   Teff_HeII  : He II-only one-zone diagnostic
-        if bool(args.proxy_split_on_fail) and heii_fit_hb > 0.0:
+        # v0.3.90: for strong-HeII/modest-OIII cases such as M 3-30, compute
+        # the split-line diagnostics before the joint solve.  If [O III] alone
+        # prefers a much cooler Teff while He II alone hits the Teff cap, the
+        # one-zone joint solve is known to be inconsistent.  In that case skip
+        # the joint/fallback attempt and report the split-line tension directly.
+        if (
+            bool(args.proxy_early_split_shortcut)
+            and bool(args.proxy_split_on_fail)
+            and heii_fit_hb > 0.0
+            and heii_fit_hb >= float(args.proxy_strong_heii_limit)
+            and oiii_hb <= float(args.proxy_low_oiii_strong_heii_limit)
+        ):
             teff_o3_only, o3_ok, _o3_score, _ro_o3, _ = _solve_pie_proxy_teff(
                 te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=0.0, logu=logu,
                 scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
@@ -1592,6 +1590,99 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
                 grid_size=int(args.proxy_grid_size), local_refine=bool(args.proxy_local_refine),
                 solver=args.solver, pie_cpp_lib=args.pie_cpp_lib,
             )
+            if (
+                math.isfinite(teff_o3_only)
+                and math.isfinite(teff_heii_only)
+                and teff_heii_only >= 0.995 * float(args.proxy_teff_max)
+                and abs(math.log10(teff_heii_only) - math.log10(teff_o3_only)) >= float(args.proxy_early_split_dex)
+            ):
+                early_split_shortcut = True
+
+        if early_split_shortcut:
+            pie_teff = math.nan
+            ok = False
+            score = math.inf
+            ro, rhe = _pie_proxy_model_at_teff(
+                te=te, ne=ne, teff=float(args.proxy_teff_max), logu=logu,
+                scale_o3=scale_o3, scale_he2=scale_he2, use_he=True,
+                atomic_data_root=args.atomic_data_root, solver=args.solver, pie_cpp_lib=args.pie_cpp_lib,
+            )
+            status = "pie_proxy_heii_split_shortcut_no_common_teff_no_physical_solution_below_cap"
+            capped = False
+        else:
+            # First try the one-zone proxy.  If it fails or lands on the Teff cap,
+            # optionally fall back to the requested weighted two-zone decomposition.
+            pie_teff, ok, score, ro, rhe = _solve_pie_proxy_teff(
+                te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu=logu,
+                scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
+                atomic_data_root=args.atomic_data_root,
+                grid_size=int(args.proxy_grid_size), local_refine=bool(args.proxy_local_refine),
+                solver=args.solver, pie_cpp_lib=args.pie_cpp_lib,
+            )
+            onezone_capped = bool(math.isfinite(pie_teff) and pie_teff >= 0.995 * float(args.proxy_teff_max) and not ok)
+            use_twozone = bool(args.proxy_twozone_on_fail) and heii_fit_hb > 0.0 and (onezone_capped or (bool(args.proxy_twozone_on_approx) and not ok))
+            if use_twozone:
+                tz_teff, tz_logu_high, tz_weight, tz_ok, tz_score, tz_ro, tz_rhe = _solve_pie_proxy_teff_twozone_weighted_on_fail(
+                    te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=heii_fit_hb, logu_low=logu,
+                    scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
+                    atomic_data_root=args.atomic_data_root, max_nfev=int(args.proxy_twozone_max_nfev),
+                )
+                # Accept the two-zone fallback conservatively.  In the default mode
+                # it is only invoked for capped/no-physical-solution one-zone rows;
+                # for optional --proxy-twozone-on-approx, also require a genuine
+                # improvement in the flux residual.
+                accept_tz = False
+                if math.isfinite(tz_teff):
+                    if onezone_capped:
+                        # A capped one-zone fit is not by itself enough reason to
+                        # accept a low-temperature, approximate two-zone local
+                        # minimum.  Accept the fallback only when the two-zone
+                        # flux decomposition actually matches both flux ratios.
+                        accept_tz = bool(tz_ok)
+                    elif bool(args.proxy_twozone_on_approx):
+                        accept_tz = bool(tz_ok and math.isfinite(tz_score) and tz_score < score)
+                if accept_tz:
+                    pie_teff, ok, score, ro, rhe = tz_teff, tz_ok, tz_score, tz_ro, tz_rhe
+                    logu_high = tz_logu_high
+                    weight_high = tz_weight
+            capped = bool(math.isfinite(pie_teff) and pie_teff >= 0.995 * float(args.proxy_teff_max) and not ok)
+        if not early_split_shortcut:
+            if math.isfinite(logu_high):
+                status = "pie_proxy_twozone_on_fail"
+            elif heii_fit_hb > 0:
+                status = "pie_proxy_heii"
+            elif heii_hb > 0:
+                status = "pie_proxy_weak_heii_as_o3_only"
+            else:
+                status = "pie_proxy_o3_only"
+
+        capped = bool(math.isfinite(pie_teff) and pie_teff >= 0.995 * float(args.proxy_teff_max) and not ok)
+
+        # Split-line diagnostics for HeII rows.  These are always diagnostic:
+        # Teff_O3 is the one-zone Teff constrained by [O III] alone, and
+        # Teff_HeII is the one-zone Teff constrained by He II alone, both at the
+        # same flux-closure logU.  They do not replace the joint one-zone
+        # PIE_Teff.  This keeps three quantities separate for HeII detections:
+        #   PIE_Teff   : joint one-zone [O III] + He II solution/attempt
+        #   Teff_O3    : [O III]-only one-zone diagnostic
+        #   Teff_HeII  : He II-only one-zone diagnostic
+        if bool(args.proxy_split_on_fail) and heii_fit_hb > 0.0 and not early_split_shortcut:
+            if not math.isfinite(teff_o3_only):
+                teff_o3_only, o3_ok, _o3_score, _ro_o3, _ = _solve_pie_proxy_teff(
+                    te=te, ne=ne, oiii_hb=oiii_hb, heii_hb=0.0, logu=logu,
+                    scale_o3=scale_o3, scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
+                    atomic_data_root=args.atomic_data_root,
+                    grid_size=int(args.proxy_grid_size), local_refine=bool(args.proxy_local_refine),
+                    solver=args.solver, pie_cpp_lib=args.pie_cpp_lib,
+                )
+            if not math.isfinite(teff_heii_only):
+                teff_heii_only, he_ok, _he_score, _rhe_he = _solve_heii_only_proxy_teff(
+                    te=te, ne=ne, heii_hb=heii_fit_hb, logu=logu,
+                    scale_he2=scale_he2, teff_bounds=(30000.0, float(args.proxy_teff_max)),
+                    atomic_data_root=args.atomic_data_root,
+                    grid_size=int(args.proxy_grid_size), local_refine=bool(args.proxy_local_refine),
+                    solver=args.solver, pie_cpp_lib=args.pie_cpp_lib,
+                )
             if o3_ok and he_ok and math.isfinite(teff_o3_only) and math.isfinite(teff_heii_only):
                 sep = abs(math.log10(teff_o3_only) - math.log10(teff_heii_only))
                 if sep > float(args.proxy_split_agree_dex):
@@ -1601,7 +1692,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
 
         if capped:
             status += "_no_physical_solution_below_cap"
-        elif not ok:
+        elif not ok and not early_split_shortcut:
             status += "_approx"
 
         pie_teff_out = pie_teff
@@ -1617,6 +1708,8 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         if args.show_twozone_details:
             base += f"{logu_high if math.isfinite(logu_high) else math.nan:9.3f} {weight_high if math.isfinite(weight_high) else math.nan:11.3f} "
         print(base + f"{teff_o3_str} {teff_he_str} {ro:10.4g} {rhe if math.isfinite(rhe) else math.nan:10.4g} {str(ok and not capped):>5s} {status}")
+        if bool(getattr(args, "profile_row_timing", False)):
+            _ROW_TIMINGS.append((name, time.perf_counter() - row_t0))
         if args.limit is not None and len(rows) >= args.limit:
             break
     print()
@@ -1647,6 +1740,7 @@ def _print_flux_ratio_only_benchmark(args, lines, cond, abund, wanted):
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
         if wanted and name not in wanted:
             continue
+        row_t0 = time.perf_counter()
         d = lines[name]
         oiii_hb = float(d["oiii_5007"]) / 100.0
         heii_hb = float(d.get("heii_4686", 0.0)) / 100.0
@@ -1706,6 +1800,7 @@ def main() -> None:
     parser.add_argument("--no-proxy-local-refine", dest="proxy_local_refine", action="store_false", help="Disable local scalar refinement after the coarse vectorized/grid Teff search. This is the default in v0.3.84.")
     parser.add_argument("--profile-timing", action="store_true", default=False, help="Print coarse profile timing by benchmark phase. Implies --timing-style output at the end.")
     parser.add_argument("--profile-by-logu", action="store_true", default=False, help="Print rounded logU/Te/ne Teff-grid cache keys, hits, and misses. Implies --timing and is useful for diagnosing duplicate grid builds.")
+    parser.add_argument("--profile-row-timing", action="store_true", default=False, help="Print per-object wall time for the PIE proxy benchmark rows. Useful for diagnosing pauses on difficult rows such as M 3-30.")
     parser.add_argument("--prebuild-pie-grids", action="store_true", default=False, help="Prebuild all PIE Teff grids before printing benchmark rows. Disabled by default in v0.3.86 because API/single-object use should build only the needed row grid lazily.")
     parser.add_argument(
         "--estimator-mode",
@@ -1811,6 +1906,25 @@ def main() -> None:
         help="Tolerance used only to label tension between Teff_O3 and Teff_HeII diagnostics. Default 0.15 dex.",
     )
     parser.add_argument(
+        "--proxy-early-split-shortcut",
+        dest="proxy_early_split_shortcut",
+        action="store_true",
+        default=True,
+        help="For strong-HeII/modest-OIII rows, compute split-line diagnostics first and skip the joint one-zone solve if Teff_HeII hits the cap while Teff_O3 is far lower. Enabled by default to avoid long impossible fits such as M 3-30.",
+    )
+    parser.add_argument(
+        "--no-proxy-early-split-shortcut",
+        dest="proxy_early_split_shortcut",
+        action="store_false",
+        help="Disable the strong-HeII/modest-OIII early split-line shortcut and always attempt the joint one-zone proxy fit first.",
+    )
+    parser.add_argument(
+        "--proxy-early-split-dex",
+        type=float,
+        default=0.50,
+        help="Minimum log10 separation between Teff_O3 and capped Teff_HeII required for the early split-line no-solution shortcut. Default 0.50 dex.",
+    )
+    parser.add_argument(
         "--proxy-heii-detection-limit",
         type=float,
         default=0.02,
@@ -1892,7 +2006,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     start_time = time.perf_counter()
-    if bool(getattr(args, "profile_timing", False)) or bool(getattr(args, "profile_by_logu", False)):
+    if bool(getattr(args, "profile_timing", False)) or bool(getattr(args, "profile_by_logu", False)) or bool(getattr(args, "profile_row_timing", False)):
         args.timing = True
     _reset_profile_timers()
     _reset_pie_eval_cache(enabled=not bool(args.no_pie_eval_cache), digits=int(args.pie_cache_digits))
@@ -1998,6 +2112,7 @@ def main() -> None:
     for name in _iter_objects(lines, include_zero_heii=args.include_zero_heii):
         if wanted and name not in wanted:
             continue
+        row_t0 = time.perf_counter()
         d = lines[name]
         c = cond.get(name, {})
         a = abund.get(name, {})

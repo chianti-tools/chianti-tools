@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.90 - Row timing and early split shortcut for strong-HeII failed rows — 2026-01-25
+
+- Added `--profile-row-timing` to print per-object benchmark wall times, useful for diagnosing apparent pauses on difficult rows such as M 3-30.
+- Added an enabled-by-default strong-HeII/modest-OIII early split-line shortcut. For rows with `HeII/Hbeta >= --proxy-strong-heii-limit` and `[O III]/Hbeta <= --proxy-low-oiii-strong-heii-limit`, the benchmark computes `Teff_O3` and `Teff_HeII` first. If `Teff_HeII` reaches the Teff cap and differs from `Teff_O3` by at least `--proxy-early-split-dex`, the joint one-zone fit is skipped and the row is reported as no common one-zone Teff below the cap.
+- Added `--no-proxy-early-split-shortcut` and `--proxy-early-split-dex` controls.
+- Kept the default numerical grid/interpolation behavior from v0.3.89 for ordinary rows.
+
 ## v0.3.89 - Coarse interpolated PIE Teff grid — 2026-01-24
 
 - Changed the PIE flux-proxy Teff grid default from 120 to 40 points for faster single-object/API calculations.

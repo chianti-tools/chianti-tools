@@ -260,3 +260,18 @@ Use a denser grid only when needed, for example:
 python examples/benchmark_pie_line_ratio_dm90_apjs257.py table4.dat table6.dat table13.dat \
     --proxy-grid-size 120 --proxy-local-refine
 ```
+
+### PIE Teff row timing and strong-HeII early split shortcut (v0.3.90)
+
+The ApJS PIE Teff benchmark now includes `--profile-row-timing`, which prints per-object wall times after the main timing report. This is useful when one difficult object appears to pause the row-by-row output.
+
+For strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first computes the split-line diagnostics `Teff_O3` and `Teff_HeII`. If the He II-only diagnostic reaches the configured Teff cap while the [O III]-only diagnostic is much cooler, the joint one-zone proxy fit is skipped because the two lines do not admit a common one-zone Teff below the cap. The controls are:
+
+```bash
+--profile-row-timing
+--proxy-early-split-shortcut
+--no-proxy-early-split-shortcut
+--proxy-early-split-dex 0.50
+```
+
+This shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.
