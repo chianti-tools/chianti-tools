@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.89 - Coarse interpolated PIE Teff grid — 2026-01-24
+
+- Changed the PIE flux-proxy Teff grid default from 120 to 40 points for faster single-object/API calculations.
+- Added sub-grid interpolation without scalar refinement: OIII-only and HeII-only diagnostics now find residual crossings and interpolate in log10(Teff), while the joint OIII+HeII fit uses a 3-point parabolic interpolation around the coarse-grid residual minimum.
+- Kept `--proxy-local-refine` as the optional slower scalar-polishing path.
+- Preserved the default `--solver auto` backend behavior from v0.3.88.
+
+
 ## v0.3.88 - Auto C++ solver default for PIE Teff benchmark — 2026-01-23
 
 - Changed the ApJS 257, 58 PIE flux-proxy benchmark default backend from `--solver python` to `--solver auto`, so the optional C++ Teff-grid backend is used automatically when available and the Python path remains the fallback.

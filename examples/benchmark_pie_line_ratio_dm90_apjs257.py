@@ -921,6 +921,50 @@ def _apply_proxy_scales(
     return scale_o3 * fo_grid, scale_he2 * fhe_grid
 
 
+
+
+def _interpolate_logt_crossing(x0: float, y0: float, x1: float, y1: float) -> float:
+    """Linearly interpolate a residual crossing in log10(Teff).
+
+    The Teff proxy residuals are smoother in log(Teff) than in Teff.  This
+    helper is used by the OIII-only and HeII-only solvers so a coarse grid can
+    still return a sub-grid crossing estimate without invoking a scalar root
+    finder.
+    """
+    x0 = float(x0); x1 = float(x1); y0 = float(y0); y1 = float(y1)
+    if not all(math.isfinite(v) for v in (x0, x1, y0, y1)) or y1 == y0:
+        return x0 if abs(y0) <= abs(y1) else x1
+    t = -y0 / (y1 - y0)
+    if not math.isfinite(t):
+        return x0 if abs(y0) <= abs(y1) else x1
+    t = min(1.0, max(0.0, t))
+    return x0 + t * (x1 - x0)
+
+
+def _parabolic_minimum_logt(xm: float, ym: float, x0: float, y0: float, xp: float, yp: float) -> float:
+    """Return the three-point parabolic minimum in log10(Teff).
+
+    Used for the joint OIII+HeII proxy objective.  If the quadratic fit is
+    ill-conditioned or its minimum lies outside the bracket, the central grid
+    point is retained.
+    """
+    vals = (xm, ym, x0, y0, xp, yp)
+    if not all(math.isfinite(v) for v in vals):
+        return float(x0)
+    try:
+        coeff = np.polyfit([xm, x0, xp], [ym, y0, yp], 2)
+        a = float(coeff[0]); b = float(coeff[1])
+        if a <= 0.0:
+            return float(x0)
+        xv = -b / (2.0 * a)
+        lo = min(float(xm), float(xp)); hi = max(float(xm), float(xp))
+        if not math.isfinite(xv) or xv < lo or xv > hi:
+            return float(x0)
+        return float(xv)
+    except Exception:
+        return float(x0)
+
+
 def _flux_proxy_logu(args, *, oiii_hb: float, heii_hb: float) -> float:
     """Return the flux-only logU closure used by the PIE proxy estimator.
 
@@ -1026,9 +1070,9 @@ def _solve_pie_proxy_teff(
                         from scipy.optimize import brentq
                         root_x = float(brentq(gg, float(logt_grid[i0]), float(logt_grid[i1]), xtol=2e-4, rtol=2e-4, maxiter=80))
                     except Exception:
-                        root_x = float(logt_grid[i0] if abs(g0) <= abs(g1) else logt_grid[i1])
+                        root_x = _interpolate_logt_crossing(float(logt_grid[i0]), g0, float(logt_grid[i1]), g1)
                 else:
-                    root_x = float(logt_grid[i0] if abs(g0) <= abs(g1) else logt_grid[i1])
+                    root_x = _interpolate_logt_crossing(float(logt_grid[i0]), g0, float(logt_grid[i1]), g1)
                 break
         best_x = root_x if root_x is not None else float(logt_grid[best_idx])
         best_score = score(best_x)
@@ -1046,6 +1090,20 @@ def _solve_pie_proxy_teff(
     best_idx = int(np.nanargmin(residual))
     best_score = float(residual[best_idx])
     best_x = float(logt_grid[best_idx])
+
+    # v0.3.89: with local refinement disabled by default, use a cheap
+    # three-point parabolic interpolation in log10(Teff) around the coarse-grid
+    # minimum.  This gives sub-grid Teff estimates without invoking scipy.
+    if not bool(local_refine) and 0 < best_idx < (len(logt_grid) - 1):
+        px = _parabolic_minimum_logt(
+            float(logt_grid[best_idx - 1]), float(residual[best_idx - 1]),
+            float(logt_grid[best_idx]), float(residual[best_idx]),
+            float(logt_grid[best_idx + 1]), float(residual[best_idx + 1]),
+        )
+        pscore = score(px)
+        if math.isfinite(pscore) and pscore <= best_score:
+            best_x = float(px)
+            best_score = float(pscore)
 
     # v0.3.84: local scalar refinement is optional and is skipped when the
     # coarse-grid minimum is on a Teff bound.  Bound minima are typically
@@ -1128,9 +1186,9 @@ def _solve_heii_only_proxy_teff(
                     from scipy.optimize import brentq
                     root_x = float(brentq(g, float(logt_grid[i0]), float(logt_grid[i1]), xtol=2e-4, rtol=2e-4, maxiter=80))
                 except Exception:
-                    root_x = float(logt_grid[i0] if abs(y0) <= abs(y1) else logt_grid[i1])
+                    root_x = _interpolate_logt_crossing(float(logt_grid[i0]), y0, float(logt_grid[i1]), y1)
             else:
-                root_x = float(logt_grid[i0] if abs(y0) <= abs(y1) else logt_grid[i1])
+                root_x = _interpolate_logt_crossing(float(logt_grid[i0]), y0, float(logt_grid[i1]), y1)
             break
     if root_x is None:
         best_idx = valid_idx[np.nanargmin(np.abs(g_grid[valid_idx]))]
@@ -1438,6 +1496,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
     if args.proxy_local_refine:
         print("note: local scalar refinement is enabled after the coarse Teff grid; capped/bound-grid minima skip refinement automatically.")
     else:
+        print("note: coarse Teff grid uses interpolation by default: one-line diagnostics interpolate residual crossings and joint fits use a 3-point parabolic minimum in log Teff.")
         print("note: local scalar refinement is disabled by default; use --proxy-local-refine for slower local polishing near grid minima.")
     if args.prebuild_pie_grids:
         print("note: --prebuild-pie-grids is enabled, so benchmark grids are built before rows are printed.")
@@ -1642,7 +1701,7 @@ def main() -> None:
     parser.add_argument("--timing", action="store_true", default=False, help="Print elapsed runtime and PIE Teff/logU evaluation-cache statistics at the end of the benchmark")
     parser.add_argument("--no-pie-eval-cache", action="store_true", default=False, help="Disable the Python cache for repeated PIE Teff/logU proxy evaluations")
     parser.add_argument("--pie-cache-digits", type=int, default=3, help="Round log10(Teff), logU, Te, and ne to this many digits in PIE evaluation/grid-cache keys. Default 3; v0.3.86 builds grids lazily by default for API/single-object speed.")
-    parser.add_argument("--proxy-grid-size", type=int, default=120, help="Coarse Teff grid size for vectorized/grid flux-proxy solvers. Default 120; v0.3.81 scalar scans used 240 points")
+    parser.add_argument("--proxy-grid-size", type=int, default=40, help="Coarse Teff grid size for vectorized/grid flux-proxy solvers. Default 40 in v0.3.89; one-line solves interpolate residual crossings and joint solves use a 3-point parabolic interpolation in log Teff. Use 120 for the older dense grid.")
     parser.add_argument("--proxy-local-refine", dest="proxy_local_refine", action="store_true", default=False, help="Enable local scalar refinement after the coarse vectorized/grid Teff search. Disabled by default in v0.3.84 for faster benchmark runs.")
     parser.add_argument("--no-proxy-local-refine", dest="proxy_local_refine", action="store_false", help="Disable local scalar refinement after the coarse vectorized/grid Teff search. This is the default in v0.3.84.")
     parser.add_argument("--profile-timing", action="store_true", default=False, help="Print coarse profile timing by benchmark phase. Implies --timing-style output at the end.")

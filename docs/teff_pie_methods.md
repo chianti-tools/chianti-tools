@@ -248,3 +248,15 @@ Use timing diagnostics to confirm the backend path::
 
 The timing report prints ``solver requested``, ``solver effective``, and C++
 fallback counts, plus separate timing for the C++ and Python Teff-grid kernels.
+
+
+### Faster interpolated PIE Teff grid (v0.3.89)
+
+The PIE flux-proxy Teff solver now uses a coarser default Teff grid of 40 log-spaced points instead of 120.  Accuracy is maintained by sub-grid interpolation: `[O III]`-only and He II-only diagnostics find residual sign changes and interpolate the crossing in `log10(Teff)`, while the joint `[O III] + He II` proxy fit uses a three-point parabolic interpolation around the coarse-grid residual minimum.  Local scalar refinement remains available with `--proxy-local-refine`, but is disabled by default for faster single-object/API calculations.
+
+Use a denser grid only when needed, for example:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py table4.dat table6.dat table13.dat \
+    --proxy-grid-size 120 --proxy-local-refine
+```
