@@ -96,7 +96,7 @@ def main() -> None:
     print()
 
     try:
-        line_res = pie.solve_teff_logu_from_o3_he2_lines(
+        line_res = pie.calc_teff_emis(
             te=TE,
             ne=NE,
             hbeta=H_BETA,
@@ -139,7 +139,7 @@ def main() -> None:
             # can move the one-zone blackbody line-ratio solution toward the DM90
             # scale.  This is not part of the final clean API output; it is an
             # explicit abundance-sensitivity check in this example.
-            line_res_he_rich = pie.solve_teff_logu_from_o3_he2_lines(
+            line_res_he_rich = pie.calc_teff_emis(
             te=TE,
             ne=NE,
             hbeta=H_BETA,
@@ -167,7 +167,7 @@ def main() -> None:
         print("note         : these diagnostics fit ionic fractions, not the DM90 line-ratio excitation scale.")
         return
 
-    res = pie.solve_teff_logu_from_o_he(
+    res = pie.calc_teff_ions(
         te=TE,
         ne=NE,
         o_plus=O_PLUS,
@@ -193,7 +193,7 @@ def main() -> None:
     print("note         : this diagnostic fits ionic fractions, not the DM90 line-ratio excitation scale.")
 
     print()
-    res2 = pie.solve_teff_logu_twozone_from_o_he(
+    res2 = pie.calc_teff_twozone_ions(
         te=TE,
         ne=NE,
         o_plus=O_PLUS,

@@ -95,13 +95,18 @@ from .ext import redlaw, redlaw_x, redlaw_ccm, redlaw_gal, redlaw_gal2, redlaw_j
 from .pie import (
     calc_icfs as calc_pie_icfs,
     calc_ion_fractions as calc_pie_ion_fractions,
+    calc_teff as calc_pie_teff,
+    calc_teff_emis as calc_pie_teff_emis,
+    calc_teff_ions as calc_pie_teff_ions,
+    calc_teff_twozone_ions as calc_pie_teff_twozone_ions,
+    solve_teff_logu_flux_proxy as solve_pie_teff_logu_flux_proxy,
     solve_teff_logu_from_o_he as solve_pie_teff_logu_from_o_he,
     solve_teff_logu_from_o3_he2_lines as solve_pie_teff_logu_from_o3_he2_lines,
     solve_teff_logu_twozone_from_o_he as solve_pie_teff_logu_twozone_from_o_he,
 )
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
-__version__ = "0.3.90"
+__version__ = "0.3.91"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with

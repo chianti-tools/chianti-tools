@@ -275,3 +275,54 @@ For strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first
 ```
 
 This shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.
+
+## Public single-object PIE Teff API
+
+Version 0.3.91 moves the reusable flux-proxy Teff solver into `chianti_tools.pie` so user code no longer needs to copy logic from the ApJS benchmark script.  The benchmark now acts as a validation/example driver: it reads the CDS tables, computes the DM90 comparison values, calibrates the proxy scale factors for that sample, formats the table, and reports timing.
+
+For a direct single-object estimate, call:
+
+```python
+from chianti_tools import pie
+
+res = pie.solve_teff_logu_flux_proxy(
+    oiii_hbeta=5.509,
+    heii_hbeta=0.854,
+    te=10610.0,
+    ne=700.0,
+    scale_o3=13.292,
+    scale_he2=0.96269,
+    solver="auto",
+)
+
+print(res.teff, res.logu)
+print(res.teff_o3, res.teff_heii)
+print(res.oiii_model, res.heii_model)
+print(res.success, res.status)
+```
+
+The result object is `pie.PieTeffFluxProxyResult`.  Its main attributes are `teff`, `logu`, `teff_o3`, `teff_heii`, `oiii_model`, `heii_model`, `success`, and `status`.  The split-line diagnostics `teff_o3` and `teff_heii` are evaluated at the same flux-closure `logu` as the joint estimate.  They are diagnostic constraints and do not replace the joint `teff`.
+
+The lower-level grid evaluators are also public:
+
+```python
+f_o2, f_he2, backend, fallback = pie.eval_ohe_teff_grid(
+    teff_grid,
+    te=10000.0,
+    ne=1000.0,
+    logu=-3.4,
+    solver="auto",
+)
+```
+
+Use `solver="auto"` to try the optional `ct_pie_backend` C++ Teff-grid kernel and fall back to Python when the library is unavailable.  Use `solver="python"` for the reference implementation and `solver="cpp"` to require the compiled backend.
+
+The older inverse helpers have shorter diagnostic-style aliases:
+
+```python
+pie.calc_teff_emis(...)          # old solve_teff_logu_from_o3_he2_lines(...)
+pie.calc_teff_ions(...)          # old solve_teff_logu_from_o_he(...)
+pie.calc_teff_twozone_ions(...)  # old solve_teff_logu_twozone_from_o_he(...)
+```
+
+A unified dispatcher is available as `pie.calc_teff(...)` with `method="flux_proxy"`, `method="emis"`, `method="ions"`, or `method="twozone_ions"`.

@@ -632,7 +632,7 @@ def _solve_o3_heii_upper_limit_pie(
     He II rows, not by a separate fixed-logU OIII-only inversion.
     """
     upper = max(float(heii_upper_hbeta), 1.0e-12)
-    return pie.solve_teff_logu_from_o3_he2_lines(
+    return pie.calc_teff_emis(
         te=float(te),
         ne=float(ne),
         hbeta=float(hbeta),
@@ -2340,7 +2340,7 @@ def main() -> None:
                 f"{float(he_h_display):8.4g} {float(he_h_min_required) if math.isfinite(he_h_min_required) else math.nan:9.4g} {float(o_h_display):8.4g} {_f_req_o2:8.4g} {float(logu_best) if math.isfinite(logu_best) else math.nan:7.3f} {status}"
             )
         else:
-            res = pie.solve_teff_logu_from_o3_he2_lines(
+            res = pie.calc_teff_emis(
                 te=te,
                 ne=ne,
                 hbeta=100.0,

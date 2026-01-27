@@ -76,6 +76,7 @@ import time
 import csv
 import statistics
 import random
+import numpy as np
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
@@ -7128,11 +7129,408 @@ def eval_teff_logu_proxy_many_cpp(
 
 
 
+@dataclass
+class PieTeffFluxProxyResult:
+    """Result from the flux-ratio PIE Teff proxy estimator.
+
+    ``teff``/``logu`` are the joint one-zone flux-proxy diagnostic.  ``teff_o3``
+    and ``teff_heii`` are split-line one-zone diagnostics at the same ``logu``.
+    The estimator uses observed [O III]5007/Hbeta and He II4686/Hbeta flux
+    ratios only; it does not require ionic abundances.
+    """
+
+    teff: float = math.nan
+    logu: float = math.nan
+    teff_o3: float = math.nan
+    teff_heii: float = math.nan
+    oiii_model: float = math.nan
+    heii_model: float = math.nan
+    success: bool = False
+    status: str = ""
+    solver_requested: str = "auto"
+    solver_effective: str = "python"
+    cpp_fallback: bool = False
+
+
+def _flux_proxy_logu_value(
+    *,
+    oiii_hbeta: float,
+    heii_hbeta: float = 0.0,
+    heii_detection_limit: float = 0.02,
+    flux_logu_a: float = -3.6393,
+    flux_logu_b: float = 0.21334,
+    flux_logu_heii_c: float = 0.0,
+) -> float:
+    if oiii_hbeta <= 0.0 or not math.isfinite(float(oiii_hbeta)):
+        return math.nan
+    logu = float(flux_logu_a) + float(flux_logu_b) * math.log10(float(oiii_hbeta))
+    if heii_hbeta >= float(heii_detection_limit):
+        logu += float(flux_logu_heii_c) * math.log10(1.0 + float(heii_hbeta))
+    return float(logu)
+
+
+def eval_ohe_teff_grid_python(
+    teff_grid: Sequence[float],
+    *,
+    te: float,
+    ne: float,
+    logu: float,
+    atomic_data_root: Optional[str | Path] = None,
+    solver: str = "python",
+    pie_cpp_lib: Optional[str | Path] = None,
+) -> Tuple[List[float], List[float]]:
+    """Evaluate O++ and He++ PIE fractions over a Teff grid in Python."""
+    out_o: List[float] = []
+    out_he: List[float] = []
+    call_solver = "cpp" if str(solver).lower() == "cpp" else "python"
+    for teff in teff_grid:
+        try:
+            out_o.append(float(calc_ion_fractions(
+                "O III", te=float(te), ne=float(ne), logu=float(logu), teff=float(teff),
+                atomic_data_root=atomic_data_root, solver=call_solver, pie_cpp_lib=pie_cpp_lib,
+            )))
+        except Exception:
+            out_o.append(math.nan)
+        try:
+            out_he.append(float(calc_ion_fractions(
+                "He III", te=float(te), ne=float(ne), logu=float(logu), teff=float(teff),
+                atomic_data_root=atomic_data_root, solver=call_solver, pie_cpp_lib=pie_cpp_lib,
+            )))
+        except Exception:
+            out_he.append(math.nan)
+    return out_o, out_he
+
+
+def eval_ohe_teff_grid(
+    teff_grid: Sequence[float],
+    *,
+    te: float,
+    ne: float,
+    logu: float,
+    atomic_data_root: Optional[str | Path] = None,
+    solver: str = "auto",
+    pie_cpp_lib: Optional[str | Path] = None,
+) -> Tuple[List[float], List[float], str, bool]:
+    """Evaluate O++/He++ fractions over a Teff grid using Python or C++.
+
+    Returns ``(f_o2, f_he2, solver_effective, cpp_fallback)``.
+    """
+    requested = str(solver or "auto").lower()
+    if requested not in {"python", "cpp", "auto"}:
+        requested = "auto"
+    if requested in {"cpp", "auto"}:
+        try:
+            fo, fhe = eval_ohe_teff_grid_cpp(
+                teff_grid, te=te, ne=ne, logu=logu,
+                atomic_data_root=atomic_data_root, pie_cpp_lib=pie_cpp_lib,
+            )
+            return fo, fhe, "cpp", False
+        except Exception:
+            if requested == "cpp":
+                raise
+    fo, fhe = eval_ohe_teff_grid_python(
+        teff_grid, te=te, ne=ne, logu=logu,
+        atomic_data_root=atomic_data_root, solver="python", pie_cpp_lib=pie_cpp_lib,
+    )
+    return fo, fhe, "python", requested in {"cpp", "auto"}
+
+
+def _ct_proxy_interpolate_crossing(x0: float, y0: float, x1: float, y1: float) -> float:
+    if not (math.isfinite(y0) and math.isfinite(y1)) or y0 == y1:
+        return 0.5 * (x0 + x1)
+    frac = -y0 / (y1 - y0)
+    return float(x0 + max(0.0, min(1.0, frac)) * (x1 - x0))
+
+
+def _ct_proxy_parabolic_min(x0: float, y0: float, x1: float, y1: float, x2: float, y2: float) -> float:
+    denom = (x0 - x1) * (x0 - x2) * (x1 - x2)
+    if denom == 0.0 or not all(math.isfinite(v) for v in (x0, y0, x1, y1, x2, y2)):
+        return x1
+    a = (x2 * (y1 - y0) + x1 * (y0 - y2) + x0 * (y2 - y1)) / denom
+    b = (x2 * x2 * (y0 - y1) + x1 * x1 * (y2 - y0) + x0 * x0 * (y1 - y2)) / denom
+    if a <= 0.0 or not math.isfinite(a) or not math.isfinite(b):
+        return x1
+    xm = -b / (2.0 * a)
+    return float(min(max(xm, min(x0, x2)), max(x0, x2)))
+
+
+def _ct_proxy_grid(
+    *,
+    te: float,
+    ne: float,
+    logu: float,
+    teff_bounds: Tuple[float, float],
+    grid_size: int,
+    atomic_data_root: Optional[str | Path],
+    solver: str,
+    pie_cpp_lib: Optional[str | Path],
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, str, bool]:
+    n = max(12, int(grid_size))
+    lo, hi = math.log10(float(teff_bounds[0])), math.log10(float(teff_bounds[1]))
+    logt = np.linspace(lo, hi, n)
+    teff_grid = np.power(10.0, logt)
+    fo, fhe, eff, fb = eval_ohe_teff_grid(
+        teff_grid, te=te, ne=ne, logu=logu,
+        atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
+    )
+    return logt, np.asarray(fo, dtype=float), np.asarray(fhe, dtype=float), eff, fb
+
+
+def solve_teff_o3_flux_proxy(
+    *,
+    oiii_hbeta: float,
+    te: float,
+    ne: float,
+    logu: float,
+    scale_o3: float = 13.292,
+    teff_bounds: Tuple[float, float] = (30000.0, 300000.0),
+    grid_size: int = 40,
+    atomic_data_root: Optional[str | Path] = None,
+    solver: str = "auto",
+    pie_cpp_lib: Optional[str | Path] = None,
+) -> Tuple[float, float, bool, str, bool]:
+    """Return ``Teff_O3`` from [O III]/Hbeta alone at fixed logU."""
+    if oiii_hbeta <= 0.0 or scale_o3 <= 0.0 or not math.isfinite(float(logu)):
+        return math.nan, math.nan, False, "python", False
+    logt, fo, _fhe, eff, fb = _ct_proxy_grid(
+        te=te, ne=ne, logu=logu, teff_bounds=teff_bounds, grid_size=grid_size,
+        atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
+    )
+    ro = float(scale_o3) * fo
+    with np.errstate(invalid="ignore", divide="ignore"):
+        g = np.log10(ro) - math.log10(float(oiii_hbeta))
+    valid = np.flatnonzero(np.isfinite(g))
+    if len(valid) == 0:
+        return math.nan, math.nan, False, eff, fb
+    root = None
+    for i0, i1 in zip(valid[:-1], valid[1:]):
+        g0 = float(g[i0]); g1 = float(g[i1])
+        if g0 == 0.0 or g0 * g1 <= 0.0:
+            root = _ct_proxy_interpolate_crossing(float(logt[i0]), g0, float(logt[i1]), g1)
+            break
+    if root is None:
+        i = int(valid[np.nanargmin(np.abs(g[valid]))])
+        root = float(logt[i])
+    teff = float(10.0 ** root)
+    model = float(np.interp(root, logt, ro)) if len(logt) > 1 else math.nan
+    ok = math.isfinite(model) and model > 0.0 and abs(math.log10(model) - math.log10(float(oiii_hbeta))) <= 0.05
+    return teff, model, bool(ok), eff, fb
+
+
+def solve_teff_heii_flux_proxy(
+    *,
+    heii_hbeta: float,
+    te: float,
+    ne: float,
+    logu: float,
+    scale_he2: float = 0.96269,
+    teff_bounds: Tuple[float, float] = (30000.0, 300000.0),
+    grid_size: int = 40,
+    atomic_data_root: Optional[str | Path] = None,
+    solver: str = "auto",
+    pie_cpp_lib: Optional[str | Path] = None,
+) -> Tuple[float, float, bool, str, bool]:
+    """Return ``Teff_HeII`` from He II/Hbeta alone at fixed logU."""
+    if heii_hbeta <= 0.0 or scale_he2 <= 0.0 or not math.isfinite(float(logu)):
+        return math.nan, math.nan, False, "python", False
+    logt, _fo, fhe, eff, fb = _ct_proxy_grid(
+        te=te, ne=ne, logu=logu, teff_bounds=teff_bounds, grid_size=grid_size,
+        atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
+    )
+    rhe = float(scale_he2) * fhe
+    with np.errstate(invalid="ignore", divide="ignore"):
+        g = np.log10(rhe) - math.log10(float(heii_hbeta))
+    valid = np.flatnonzero(np.isfinite(g))
+    if len(valid) == 0:
+        return math.nan, math.nan, False, eff, fb
+    root = None
+    for i0, i1 in zip(valid[:-1], valid[1:]):
+        g0 = float(g[i0]); g1 = float(g[i1])
+        if g0 == 0.0 or g0 * g1 <= 0.0:
+            root = _ct_proxy_interpolate_crossing(float(logt[i0]), g0, float(logt[i1]), g1)
+            break
+    if root is None:
+        i = int(valid[np.nanargmin(np.abs(g[valid]))])
+        root = float(logt[i])
+    teff = float(10.0 ** root)
+    model = float(np.interp(root, logt, rhe)) if len(logt) > 1 else math.nan
+    ok = math.isfinite(model) and model > 0.0 and abs(math.log10(model) - math.log10(float(heii_hbeta))) <= 0.05
+    return teff, model, bool(ok), eff, fb
+
+
+def solve_teff_logu_flux_proxy(
+    *,
+    oiii_hbeta: float,
+    heii_hbeta: float = 0.0,
+    te: float = 10000.0,
+    ne: float = 1000.0,
+    scale_o3: float = 13.292,
+    scale_he2: float = 0.96269,
+    heii_detection_limit: float = 0.02,
+    flux_logu_a: float = -3.6393,
+    flux_logu_b: float = 0.21334,
+    flux_logu_heii_c: float = 0.0,
+    teff_bounds: Tuple[float, float] = (30000.0, 300000.0),
+    grid_size: int = 40,
+    teff_max: float = 300000.0,
+    split_diagnostics: bool = True,
+    strong_heii_limit: float = 0.5,
+    low_oiii_strong_heii_limit: float = 8.0,
+    early_split_shortcut: bool = True,
+    early_split_dex: float = 0.5,
+    atomic_data_root: Optional[str | Path] = None,
+    solver: str = "auto",
+    pie_cpp_lib: Optional[str | Path] = None,
+) -> PieTeffFluxProxyResult:
+    """Solve the flux-ratio PIE proxy Teff/logU diagnostic for one object."""
+    heii_fit = float(heii_hbeta) if float(heii_hbeta) >= float(heii_detection_limit) else 0.0
+    logu = _flux_proxy_logu_value(
+        oiii_hbeta=float(oiii_hbeta), heii_hbeta=heii_fit,
+        heii_detection_limit=heii_detection_limit,
+        flux_logu_a=flux_logu_a, flux_logu_b=flux_logu_b,
+        flux_logu_heii_c=flux_logu_heii_c,
+    )
+    res = PieTeffFluxProxyResult(logu=logu, solver_requested=str(solver or "auto"))
+    if not math.isfinite(logu):
+        res.status = "pie_proxy_invalid_logu"
+        return res
+
+    teff_o3, ro_o3, o3_ok, eff, fb = solve_teff_o3_flux_proxy(
+        oiii_hbeta=float(oiii_hbeta), te=te, ne=ne, logu=logu, scale_o3=scale_o3,
+        teff_bounds=(float(teff_bounds[0]), float(teff_max)), grid_size=grid_size,
+        atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
+    )
+    res.solver_effective = eff
+    res.cpp_fallback = bool(fb)
+
+    if heii_fit <= 0.0:
+        res.teff = teff_o3
+        res.oiii_model = ro_o3
+        res.success = bool(o3_ok)
+        res.status = "pie_proxy_weak_heii_as_o3_only" if heii_hbeta > 0.0 else "pie_proxy_o3_only"
+        if not o3_ok:
+            res.status += "_approx"
+        return res
+
+    teff_he, rhe_he, he_ok, eff2, fb2 = solve_teff_heii_flux_proxy(
+        heii_hbeta=heii_fit, te=te, ne=ne, logu=logu, scale_he2=scale_he2,
+        teff_bounds=(float(teff_bounds[0]), float(teff_max)), grid_size=grid_size,
+        atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
+    )
+    res.teff_o3 = teff_o3
+    res.teff_heii = teff_he
+    if res.solver_effective != "cpp":
+        res.solver_effective = eff2
+    res.cpp_fallback = res.cpp_fallback or bool(fb2)
+
+    if (
+        bool(early_split_shortcut)
+        and heii_fit >= float(strong_heii_limit)
+        and float(oiii_hbeta) <= float(low_oiii_strong_heii_limit)
+        and math.isfinite(teff_o3)
+        and math.isfinite(teff_he)
+        and teff_he >= 0.995 * float(teff_max)
+        and abs(math.log10(teff_he) - math.log10(teff_o3)) >= float(early_split_dex)
+    ):
+        res.teff = math.nan
+        res.oiii_model = ro_o3
+        res.heii_model = rhe_he
+        res.success = False
+        res.status = "pie_proxy_heii_split_shortcut_no_common_teff_no_physical_solution_below_cap"
+        return res
+
+    logt, fo, fhe, eff3, fb3 = _ct_proxy_grid(
+        te=te, ne=ne, logu=logu, teff_bounds=(float(teff_bounds[0]), float(teff_max)),
+        grid_size=grid_size, atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
+    )
+    if res.solver_effective != "cpp":
+        res.solver_effective = eff3
+    res.cpp_fallback = res.cpp_fallback or bool(fb3)
+    ro = float(scale_o3) * fo
+    rhe = float(scale_he2) * fhe
+    valid = np.isfinite(ro) & (ro > 0.0) & np.isfinite(rhe) & (rhe > 0.0)
+    if not np.any(valid):
+        res.status = "pie_proxy_heii_no_valid_grid"
+        return res
+    with np.errstate(invalid="ignore", divide="ignore"):
+        score = np.full_like(logt, np.inf, dtype=float)
+        score[valid] = (np.log10(ro[valid]) - math.log10(float(oiii_hbeta))) ** 2 + (np.log10(rhe[valid]) - math.log10(heii_fit)) ** 2
+    i = int(np.nanargmin(score))
+    x = float(logt[i])
+    best = float(score[i])
+    if 0 < i < len(logt)-1:
+        xp = _ct_proxy_parabolic_min(float(logt[i-1]), float(score[i-1]), float(logt[i]), float(score[i]), float(logt[i+1]), float(score[i+1]))
+        rop = float(np.interp(xp, logt, ro)); rhep = float(np.interp(xp, logt, rhe))
+        if rop > 0.0 and rhep > 0.0:
+            sp = (math.log10(rop) - math.log10(float(oiii_hbeta)))**2 + (math.log10(rhep) - math.log10(heii_fit))**2
+            if math.isfinite(sp) and sp <= best:
+                x, best = xp, sp
+    teff = float(10.0 ** x)
+    res.teff = teff
+    res.oiii_model = float(np.interp(x, logt, ro))
+    res.heii_model = float(np.interp(x, logt, rhe))
+    ok = math.isfinite(best) and best <= 2.5e-3
+    capped = bool(teff >= 0.995 * float(teff_max) and not ok)
+    if capped:
+        res.teff = math.nan
+        res.success = False
+        res.status = "pie_proxy_heii_no_physical_solution_below_cap"
+    else:
+        res.success = bool(ok)
+        res.status = "pie_proxy_heii" if ok else "pie_proxy_heii_approx"
+    if split_diagnostics:
+        if (o3_ok and he_ok and math.isfinite(teff_o3) and math.isfinite(teff_he)
+                and abs(math.log10(teff_o3) - math.log10(teff_he)) > 0.15):
+            res.status += "_split_tension"
+        elif not (o3_ok and he_ok):
+            res.status += "_split_incomplete"
+    return res
+
+
+def calc_teff_emis(*args, **kwargs):
+    """Emission-line Teff diagnostic formerly named ``solve_teff_logu_from_o3_he2_lines``."""
+    return solve_teff_logu_from_o3_he2_lines(*args, **kwargs)
+
+
+def calc_teff_ions(*args, **kwargs):
+    """Ionic-fraction Teff diagnostic formerly named ``solve_teff_logu_from_o_he``."""
+    return solve_teff_logu_from_o_he(*args, **kwargs)
+
+
+def calc_teff_twozone_ions(*args, **kwargs):
+    """Two-zone ionic-fraction Teff diagnostic formerly named ``solve_teff_logu_twozone_from_o_he``."""
+    return solve_teff_logu_twozone_from_o_he(*args, **kwargs)
+
+
+def calc_teff(*args, method: str = "flux_proxy", **kwargs):
+    """Unified Teff helper for PIE diagnostics."""
+    m = str(method).lower().replace("-", "_")
+    if m in {"flux", "flux_proxy", "proxy"}:
+        return solve_teff_logu_flux_proxy(*args, **kwargs)
+    if m in {"emis", "emission", "lines", "line_ratio"}:
+        return calc_teff_emis(*args, **kwargs)
+    if m in {"ions", "ionic", "ionic_fractions"}:
+        return calc_teff_ions(*args, **kwargs)
+    if m in {"twozone_ions", "two_zone_ions", "twozone", "two_zone"}:
+        return calc_teff_twozone_ions(*args, **kwargs)
+    raise ValueError(f"unknown PIE Teff method {method!r}")
+
+
 __all__ = [
     "calc_icfs",
     "calc_ion_fractions",
     "eval_ohe_teff_grid_cpp",
+    "eval_ohe_teff_grid_python",
+    "eval_ohe_teff_grid",
     "eval_teff_logu_proxy_many_cpp",
+    "PieTeffFluxProxyResult",
+    "solve_teff_logu_flux_proxy",
+    "solve_teff_o3_flux_proxy",
+    "solve_teff_heii_flux_proxy",
+    "calc_teff",
+    "calc_teff_emis",
+    "calc_teff_ions",
+    "calc_teff_twozone_ions",
     "solve_teff_logu_from_o_he",
     "solve_teff_logu_from_o3_he2_lines",
     "solve_teff_logu_twozone_from_o_he",
