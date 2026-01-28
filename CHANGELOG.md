@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.92 — 2026-01-27
+
+- Refactored `examples/benchmark_pie_line_ratio_dm90_apjs257.py` so the default flux-proxy benchmark calls the public `chianti_tools.pie` API for Teff solving instead of carrying reusable solver internals in the example.
+- Removed benchmark-local copies of reusable proxy-solver helpers such as proxy scale application, log-Teff crossing interpolation, parabolic minimum selection, joint Teff solving, HeII-only solving, and one-zone proxy model evaluation.
+- Kept benchmark-specific helpers in the example, including CDS table parsing, table13 abundance adoption for the older abundance-dependent diagnostic mode, ApJS proxy-scale calibration, output formatting, and timing/profile reporting.
+- The benchmark now uses `pie.solve_teff_logu_flux_proxy(...)` for the default flux-proxy path and keeps `Teff_O3`/`Teff_HeII` as diagnostics returned by the public result object.
+
 ## v0.3.91 — 2026-01-26
 
 - Added public PIE Teff flux-proxy API in `chianti_tools.pie`: `PieTeffFluxProxyResult`, `solve_teff_logu_flux_proxy()`, `solve_teff_o3_flux_proxy()`, `solve_teff_heii_flux_proxy()`, and `eval_ohe_teff_grid()`.

@@ -210,3 +210,7 @@ f_o2, f_he2, backend, fallback = pie.eval_ohe_teff_grid(
 \end{lstlisting}
 
 Use \texttt{solver="auto"} to try the optional \texttt{ct\_pie\_backend} C++ Teff-grid kernel and fall back to Python when the library is unavailable.  The older inverse helpers have shorter diagnostic-style aliases: \texttt{pie.calc\_teff\_emis(...)}, \texttt{pie.calc\_teff\_ions(...)}, and \texttt{pie.calc\_teff\_twozone\_ions(...)}.  A unified dispatcher is available as \texttt{pie.calc\_teff(...)} with \texttt{method="flux\_proxy"}, \texttt{method="emis"}, \texttt{method="ions"}, or \texttt{method="twozone\_ions"}.
+
+\subsection{v0.3.92 benchmark/API separation}
+
+The default ApJS benchmark flux-proxy path now calls the public \texttt{pie.solve\_teff\_logu\_flux\_proxy(...)} API. Reusable solver internals such as proxy scale application, log-\(T_{\rm eff}\) residual interpolation, parabolic grid-minimum interpolation, O~III-only solving, He~II-only solving, and joint flux-proxy solving live in \texttt{chianti\_tools.pie}. The benchmark script keeps only benchmark-specific tasks: reading the ApJS machine-readable tables, adopting table13 abundances for the older abundance-dependent diagnostic mode, calibrating the sample proxy scale factors, formatting rows, and reporting timing/profile information.

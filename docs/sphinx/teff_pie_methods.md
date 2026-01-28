@@ -326,3 +326,8 @@ pie.calc_teff_twozone_ions(...)  # old solve_teff_logu_twozone_from_o_he(...)
 ```
 
 A unified dispatcher is available as `pie.calc_teff(...)` with `method="flux_proxy"`, `method="emis"`, `method="ions"`, or `method="twozone_ions"`.
+
+
+### v0.3.92 benchmark/API separation
+
+The default ApJS benchmark flux-proxy path now calls the public `pie.solve_teff_logu_flux_proxy(...)` API.  Reusable solver internals such as proxy scale application, log-Teff residual interpolation, parabolic grid-minimum interpolation, OIII-only solving, HeII-only solving, and joint flux-proxy solving live in `chianti_tools.pie`.  The benchmark script keeps only benchmark-specific tasks: reading the ApJS machine-readable tables, adopting table13 abundances for the older abundance-dependent diagnostic mode, calibrating the sample proxy scale factors, formatting rows, and reporting timing/profile information.
