@@ -276,6 +276,11 @@ def _read_abundances_table13(path: Path) -> Dict[str, Dict[str, float]]:
 
 
 
+# The helpers below are legacy/benchmark-specific diagnostics for the ApJS table
+# modes (`abundance-pie`, `dm90-logu`, upper-limit experiments).  They are kept
+# here because they parse table13 abundances or reproduce benchmark-only modes.
+# The default reusable flux-proxy Teff API lives in chianti_tools.pie.
+
 def _adopt_abundances(
     a: Dict[str, float],
     *,
@@ -334,6 +339,22 @@ def _fit_logu_o3_relation(points: list[tuple[float, float]]) -> tuple[float, flo
     a = ybar - b * xbar
     rms = math.sqrt(sum((y - (a + b * x)) ** 2 for x, y in points) / max(1, len(points) - 2)) if len(points) > 2 else 0.0
     return float(a), float(b), float(rms)
+
+
+def _flux_proxy_logu(args, *, oiii_hb: float, heii_hb: float = 0.0) -> float:
+    """Benchmark wrapper around the public PIE flux-proxy logU closure.
+
+    The actual closure lives in :mod:`chianti_tools.pie`; this wrapper only
+    adapts command-line arguments used by this ApJS benchmark.
+    """
+    return pie._flux_proxy_logu_value(
+        oiii_hbeta=float(oiii_hb),
+        heii_hbeta=float(heii_hb),
+        heii_detection_limit=float(getattr(args, "proxy_heii_detection_limit", 0.02)),
+        flux_logu_a=float(getattr(args, "flux_logu_a", -3.6393)),
+        flux_logu_b=float(getattr(args, "flux_logu_b", 0.21334)),
+        flux_logu_heii_c=float(getattr(args, "flux_logu_heii_c", 0.0)),
+    )
 
 def _iter_objects(lines: Dict[str, Dict[str, float]], *, include_zero_heii: bool = True) -> Iterable[str]:
     """Iterate benchmark objects.
