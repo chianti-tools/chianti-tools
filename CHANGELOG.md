@@ -1,5 +1,12 @@
 # CHANGELOG
 
+# v0.3.95 — 2026-01-29
+
+- Changed `pie.calc_teff_emis()` default behavior to use the same calibrated flux-proxy PIE emission-line estimator used by `benchmark_pie_line_ratio_dm90_apjs257.py`.
+- Added compatibility aliases `teff_bb` and `message` to `PieTeffFluxProxyResult`, so examples using `res.teff_bb` continue to work.
+- Kept the older abundance-dependent physical line-ratio inverse available as `pie.calc_teff_emis(method="abundance", ...)`, `pie.calc_teff_emis_abundance(...)`, and `pie.solve_teff_logu_from_o3_he2_lines(...)`.
+
+
 ## v0.3.94 — 2026-01-28
 
 - Changed the emission-line Teff helper `pie.calc_teff_emis()` / `pie.solve_teff_logu_from_o3_he2_lines()` to default to `solver="auto"` instead of `solver="python"`.
@@ -8,11 +15,13 @@
 - For abundance-infeasible line-ratio cases, the main returned `teff_bb`, `logu`, and `u` are now set to `NaN`; the raw optimizer boundary/minimum is retained in diagnostics. This avoids presenting boundary values such as `logU ~= 0` as physical solutions.
 - Updated package version metadata to `0.3.94`.
 
+
 ## v0.3.93 — 2026-01-28
 
 - Fixed `examples/benchmark_pie_line_ratio_dm90_apjs257.py` after the v0.3.92 API cleanup by restoring a small benchmark wrapper around the public `pie._flux_proxy_logu_value(...)` closure.
 - Clarified that benchmark-local helpers such as `_adopt_abundances`, `_fit_pie_proxy_scales`, and legacy DM90-logU/abundance diagnostic solvers remain example-specific, while the default flux-proxy Teff solver lives in `chianti_tools.pie`.
 - Updated package version metadata to `0.3.93`.
+
 
 ## v0.3.92 — 2026-01-27
 
@@ -20,6 +29,7 @@
 - Removed benchmark-local copies of reusable proxy-solver helpers such as proxy scale application, log-Teff crossing interpolation, parabolic minimum selection, joint Teff solving, HeII-only solving, and one-zone proxy model evaluation.
 - Kept benchmark-specific helpers in the example, including CDS table parsing, table13 abundance adoption for the older abundance-dependent diagnostic mode, ApJS proxy-scale calibration, output formatting, and timing/profile reporting.
 - The benchmark now uses `pie.solve_teff_logu_flux_proxy(...)` for the default flux-proxy path and keeps `Teff_O3`/`Teff_HeII` as diagnostics returned by the public result object.
+
 
 ## v0.3.91 — 2026-01-26
 

@@ -7178,6 +7178,16 @@ class PieTeffFluxProxyResult:
     solver_effective: str = "python"
     cpp_fallback: bool = False
 
+    @property
+    def teff_bb(self) -> float:
+        """Blackbody-equivalent Teff alias for compatibility with older Teff results."""
+        return float(self.teff)
+
+    @property
+    def message(self) -> str:
+        """Human-readable status alias for compatibility with older Teff results."""
+        return str(self.status)
+
 
 def _flux_proxy_logu_value(
     *,
@@ -7514,8 +7524,91 @@ def solve_teff_logu_flux_proxy(
     return res
 
 
-def calc_teff_emis(*args, **kwargs):
-    """Emission-line Teff diagnostic formerly named ``solve_teff_logu_from_o3_he2_lines``."""
+def calc_teff_emis(
+    *,
+    te: float = 10000.0,
+    ne: float = 1000.0,
+    hbeta: Optional[float] = None,
+    oiii_5007: Optional[float] = None,
+    heii_4686: Optional[float] = None,
+    oiii_hbeta: Optional[float] = None,
+    heii4686_hbeta: Optional[float] = None,
+    scale_o3: float = 13.292,
+    scale_he2: float = 0.96269,
+    heii_detection_limit: float = 0.02,
+    flux_logu_a: float = -3.6393,
+    flux_logu_b: float = 0.21334,
+    flux_logu_heii_c: float = 0.0,
+    teff_bounds: Tuple[float, float] = (30000.0, 300000.0),
+    grid_size: int = 40,
+    teff_max: float = 300000.0,
+    split_diagnostics: bool = True,
+    strong_heii_limit: float = 0.5,
+    low_oiii_strong_heii_limit: float = 8.0,
+    early_split_shortcut: bool = True,
+    early_split_dex: float = 0.5,
+    atomic_data_root: Optional[str | Path] = None,
+    solver: str = "auto",
+    pie_cpp_lib: Optional[str | Path] = None,
+    method: str = "flux_proxy",
+    **kwargs,
+) -> PieTeffFluxProxyResult | TeffLogULineRatioSolution:
+    """Emission-line Teff diagnostic from [O III]/Hbeta and He II/Hbeta.
+
+    By default this uses the same calibrated flux-proxy PIE estimator as the
+    ApJS benchmark: only the observed [O III]5007/Hbeta and He II4686/Hbeta
+    ratios enter the Teff estimate.  Abundance keywords such as ``o_h`` and
+    ``he_h`` are accepted for backward compatibility but are ignored in the
+    default ``method="flux_proxy"`` mode.
+
+    To run the older abundance-dependent physical line-ratio inverse problem,
+    use ``method="abundance"`` or call
+    :func:`solve_teff_logu_from_o3_he2_lines` directly.
+    """
+    m = str(method or "flux_proxy").lower().replace("-", "_")
+    if m in {"abundance", "physical", "line_ratio_physical", "abundance_pie"}:
+        return solve_teff_logu_from_o3_he2_lines(
+            te=te, ne=ne, hbeta=hbeta, oiii_5007=oiii_5007, heii_4686=heii_4686,
+            oiii_hbeta=oiii_hbeta, heii4686_hbeta=heii4686_hbeta,
+            atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
+            **kwargs,
+        )
+    if m not in {"flux", "flux_proxy", "proxy", "emis"}:
+        raise ValueError("method must be 'flux_proxy' or 'abundance'")
+    obs_oiii_hb, obs_heii_hb = _resolve_o3_he2_line_ratios(
+        hbeta=hbeta,
+        oiii_5007=oiii_5007,
+        heii_4686=heii_4686,
+        oiii_hbeta=oiii_hbeta,
+        heii4686_hbeta=heii4686_hbeta,
+    )
+    return solve_teff_logu_flux_proxy(
+        oiii_hbeta=float(obs_oiii_hb),
+        heii_hbeta=float(obs_heii_hb),
+        te=float(te),
+        ne=float(ne),
+        scale_o3=float(scale_o3),
+        scale_he2=float(scale_he2),
+        heii_detection_limit=float(heii_detection_limit),
+        flux_logu_a=float(flux_logu_a),
+        flux_logu_b=float(flux_logu_b),
+        flux_logu_heii_c=float(flux_logu_heii_c),
+        teff_bounds=teff_bounds,
+        grid_size=int(grid_size),
+        teff_max=float(teff_max),
+        split_diagnostics=bool(split_diagnostics),
+        strong_heii_limit=float(strong_heii_limit),
+        low_oiii_strong_heii_limit=float(low_oiii_strong_heii_limit),
+        early_split_shortcut=bool(early_split_shortcut),
+        early_split_dex=float(early_split_dex),
+        atomic_data_root=atomic_data_root,
+        solver=solver,
+        pie_cpp_lib=pie_cpp_lib,
+    )
+
+
+def calc_teff_emis_abundance(*args, **kwargs):
+    """Older abundance-dependent emission-line Teff/logU inverse diagnostic."""
     return solve_teff_logu_from_o3_he2_lines(*args, **kwargs)
 
 
@@ -7556,6 +7649,7 @@ __all__ = [
     "solve_teff_heii_flux_proxy",
     "calc_teff",
     "calc_teff_emis",
+    "calc_teff_emis_abundance",
     "calc_teff_ions",
     "calc_teff_twozone_ions",
     "solve_teff_logu_from_o_he",
