@@ -5859,7 +5859,8 @@ def solve_teff_logu_from_o3_he2_lines(
     eps_hbeta: Optional[float] = None,
     eps_oiii_5007: Optional[float] = None,
     eps_heii_4686: Optional[float] = None,
-    solver: str = "python",
+    solver: str = "auto",
+    pie_cpp_lib: Optional[str | Path] = None,
     charge_exchange: bool = False,
     h_neutral_fraction: float = 0.0,
     h_ionized_fraction: float = 1.0,
@@ -6021,6 +6022,13 @@ def solve_teff_logu_from_o3_he2_lines(
         raise ValueError("n_h must be positive")
 
     rate_data = load_atomic_rate_data(atomic_data_root)
+    requested_solver = str(solver or "auto").lower()
+    if requested_solver not in {"python", "cpp", "auto"}:
+        raise ValueError("solver must be 'python', 'cpp', or 'auto'")
+    if requested_solver == "auto":
+        effective_solver = "cpp" if find_ctpie_library(pie_cpp_lib) is not None else "python"
+    else:
+        effective_solver = requested_solver
     model_cache: Dict[Tuple[float, float], Tuple[float, float, float, float, Dict[str, float], Dict[str, float], HHeOPIEBackend]] = {}
     teff_cache: Dict[float, HHeOPIEBackend] = {}
     eval_count = 0
@@ -6046,8 +6054,8 @@ def solve_teff_logu_from_o3_he2_lines(
             h_ionized_fraction=float(h_ionized_fraction),
             he_neutral=float(he_neutral_fraction),
             he_plus=0.10,
-            backend=str(solver or "python"),
-            cpp_lib=None,
+            backend=effective_solver,
+            cpp_lib=pie_cpp_lib,
         )
         teff_cache[qlogt] = be
         return be
@@ -6120,11 +6128,23 @@ def solve_teff_logu_from_o3_he2_lines(
         message = f"{method}: no exact one-zone line-ratio solution; best residual {max_abs_resid:.3g} exceeds tol={tol:g}"
     if solver_message:
         message = f"{message}; {solver_message}"
+    if (not success) and infeasibility_reasons:
+        message = f"{message}; reported Teff/logU set to NaN because the optimizer minimum is a boundary compromise, not a physical solution"
+
+    # If the adopted abundances make the observed line ratios physically
+    # infeasible, the least-squares minimum is usually a boundary compromise
+    # rather than a meaningful Teff/logU diagnostic.  Keep the optimizer
+    # location in diagnostics, but report the main Teff/logU as NaN so callers
+    # do not mistake a boundary value (often logU ~= 0) for a solution.
+    report_solution_values = bool(success or line_ratio_feasible_from_abundances)
+    report_teff = float(teff_best) if report_solution_values else math.nan
+    report_logu = float(best_logu) if report_solution_values else math.nan
+    report_u = float(u_best) if report_solution_values else math.nan
 
     return TeffLogULineRatioSolution(
-        teff_bb=float(teff_best),
-        logu=float(best_logu),
-        u=float(u_best),
+        teff_bb=float(report_teff),
+        logu=float(report_logu),
+        u=float(report_u),
         success=success,
         message=message,
         cost=float(best_cost),
@@ -6169,7 +6189,12 @@ def solve_teff_logu_from_o3_he2_lines(
             "optimizer_message": str(solver_message),
             "max_abs_residual": float(max_abs_resid),
             "residual_space": "log10(line_ratio)",
-            "solver_argument": str(solver),
+            "solver_argument": str(requested_solver),
+            "solver_effective": str(effective_solver),
+            "best_teff_bb_raw": float(teff_best),
+            "best_logu_raw": float(best_logu),
+            "best_u_raw": float(u_best),
+            "reported_solution_values": bool(report_solution_values),
             "n_cached_models": len(model_cache),
             "n_teff_cached": len(teff_cache),
             "n_energy": int(n_energy),
@@ -6208,7 +6233,8 @@ def solve_teff_logu_from_o_he(
     logu_bounds: Tuple[float, float] = (-6.0, 0.0),
     n_h: Optional[float] = None,
     atomic_data_root: Optional[str | Path] = None,
-    solver: str = "python",
+    solver: str = "auto",
+    pie_cpp_lib: Optional[str | Path] = None,
     charge_exchange: bool = False,
     h_neutral_fraction: float = 0.0,
     h_ionized_fraction: float = 1.0,
@@ -6484,7 +6510,8 @@ def solve_teff_logu_twozone_from_o_he(
     n_high: int = 17,
     n_h: Optional[float] = None,
     atomic_data_root: Optional[str | Path] = None,
-    solver: str = "python",
+    solver: str = "auto",
+    pie_cpp_lib: Optional[str | Path] = None,
     charge_exchange: bool = False,
     h_neutral_fraction: float = 0.0,
     h_ionized_fraction: float = 1.0,

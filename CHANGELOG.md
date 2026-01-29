@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## v0.3.94 — 2026-01-28
+
+- Changed the emission-line Teff helper `pie.calc_teff_emis()` / `pie.solve_teff_logu_from_o3_he2_lines()` to default to `solver="auto"` instead of `solver="python"`.
+- Added automatic backend selection for that older abundance-dependent line-ratio solver: `auto` uses the optional C++ PIE chain backend when `libctpie.so` is available and otherwise falls back to Python.
+- Added `solver_effective`, `best_teff_bb_raw`, `best_logu_raw`, and `reported_solution_values` diagnostics for emission-line Teff fits.
+- For abundance-infeasible line-ratio cases, the main returned `teff_bb`, `logu`, and `u` are now set to `NaN`; the raw optimizer boundary/minimum is retained in diagnostics. This avoids presenting boundary values such as `logU ~= 0` as physical solutions.
+- Updated package version metadata to `0.3.94`.
+
+## v0.3.93 — 2026-01-28
+
+- Fixed `examples/benchmark_pie_line_ratio_dm90_apjs257.py` after the v0.3.92 API cleanup by restoring a small benchmark wrapper around the public `pie._flux_proxy_logu_value(...)` closure.
+- Clarified that benchmark-local helpers such as `_adopt_abundances`, `_fit_pie_proxy_scales`, and legacy DM90-logU/abundance diagnostic solvers remain example-specific, while the default flux-proxy Teff solver lives in `chianti_tools.pie`.
+- Updated package version metadata to `0.3.93`.
+
 ## v0.3.92 — 2026-01-27
 
 - Refactored `examples/benchmark_pie_line_ratio_dm90_apjs257.py` so the default flux-proxy benchmark calls the public `chianti_tools.pie` API for Teff solving instead of carrying reusable solver internals in the example.
