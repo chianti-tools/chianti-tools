@@ -7170,6 +7170,12 @@ class PieTeffFluxProxyResult:
     logu: float = math.nan
     teff_o3: float = math.nan
     teff_heii: float = math.nan
+    oiii_hbeta_obs: float = math.nan
+    heii4686_hbeta_obs: float = math.nan
+    scale_o3: float = math.nan
+    scale_he2: float = math.nan
+    f_o2_required: float = math.nan
+    f_he2_required: float = math.nan
     oiii_model: float = math.nan
     heii_model: float = math.nan
     success: bool = False
@@ -7187,6 +7193,36 @@ class PieTeffFluxProxyResult:
     def message(self) -> str:
         """Human-readable status alias for compatibility with older Teff results."""
         return str(self.status)
+
+    @property
+    def oiii_hbeta_model(self) -> float:
+        """[O III]5007/Hbeta model-ratio alias for benchmark compatibility."""
+        return float(self.oiii_model)
+
+    @property
+    def heii_hbeta_model(self) -> float:
+        """He II4686/Hbeta model-ratio alias."""
+        return float(self.heii_model)
+
+    @property
+    def heii4686_hbeta_model(self) -> float:
+        """He II4686/Hbeta model-ratio alias matching older line-ratio results."""
+        return float(self.heii_model)
+
+    @property
+    def line_ratio_feasible_from_abundances(self) -> bool:
+        """Flux-proxy mode does not use abundances; retained as a compatibility alias."""
+        return True
+
+    @property
+    def o_h_min_required(self) -> float:
+        """Not applicable to the abundance-free flux-proxy estimator."""
+        return math.nan
+
+    @property
+    def he_h_min_required(self) -> float:
+        """Not applicable to the abundance-free flux-proxy estimator."""
+        return math.nan
 
 
 def _flux_proxy_logu_value(
@@ -7427,7 +7463,16 @@ def solve_teff_logu_flux_proxy(
         flux_logu_a=flux_logu_a, flux_logu_b=flux_logu_b,
         flux_logu_heii_c=flux_logu_heii_c,
     )
-    res = PieTeffFluxProxyResult(logu=logu, solver_requested=str(solver or "auto"))
+    res = PieTeffFluxProxyResult(
+        logu=logu,
+        oiii_hbeta_obs=float(oiii_hbeta),
+        heii4686_hbeta_obs=float(heii_hbeta),
+        scale_o3=float(scale_o3),
+        scale_he2=float(scale_he2),
+        f_o2_required=(float(oiii_hbeta) / float(scale_o3)) if float(scale_o3) > 0.0 else math.nan,
+        f_he2_required=(float(heii_hbeta) / float(scale_he2)) if float(scale_he2) > 0.0 else math.nan,
+        solver_requested=str(solver or "auto"),
+    )
     if not math.isfinite(logu):
         res.status = "pie_proxy_invalid_logu"
         return res

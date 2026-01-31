@@ -998,7 +998,7 @@ def _print_pie_proxy_benchmark(args, lines, cond, abund, wanted):
         print("note: HeII rows get split-line diagnostics: Teff_O3 from [O III] alone and Teff_HeII from He II alone. These diagnostics do not replace the joint PIE_Teff/logU.")
         if args.proxy_early_split_shortcut:
             print(f"note: strong-HeII/modest-OIII rows can use an early split-line shortcut when Teff_HeII reaches the cap and differs from Teff_O3 by >= {args.proxy_early_split_dex:.3g} dex; this avoids slow impossible one-zone fits such as M 3-30.")
-    print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.5g} (n={n_o}), HeII_scale_median={scale_he2_median:.5g} (n={n_he}).")
+    print(f"note: proxy scales calibrated from the benchmark sample: OIII_scale={scale_o3:.10g} (n={n_o}), HeII_scale_median={scale_he2_median:.10g} (n={n_he}).")
     if args.proxy_local_refine:
         print("note: local scalar refinement is enabled after the coarse Teff grid; capped/bound-grid minima skip refinement automatically.")
     else:

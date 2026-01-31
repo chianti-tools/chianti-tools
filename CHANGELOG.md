@@ -1,6 +1,13 @@
 # CHANGELOG
 
-# v0.3.95 — 2026-01-29
+## v0.3.96 - Flux-proxy result diagnostics and benchmark scale precision — 2026-01-30
+
+- Added observed/model line-ratio compatibility fields to `PieTeffFluxProxyResult`: `oiii_hbeta_obs`, `heii4686_hbeta_obs`, `oiii_hbeta_model`, `heii4686_hbeta_model`.
+- Added proxy-scale and proxy-required-fraction diagnostics: `scale_o3`, `scale_he2`, `f_o2_required`, and `f_he2_required`.
+- Added abundance-result compatibility aliases for flux-proxy results so common inspection code no longer raises `AttributeError`; abundance-specific quantities return `nan` where not applicable.
+- Increased benchmark proxy-scale print precision so API calls can reproduce benchmark-calibrated rows more exactly when desired.
+
+## v0.3.95 — 2026-01-29
 
 - Changed `pie.calc_teff_emis()` default behavior to use the same calibrated flux-proxy PIE emission-line estimator used by `benchmark_pie_line_ratio_dm90_apjs257.py`.
 - Added compatibility aliases `teff_bb` and `message` to `PieTeffFluxProxyResult`, so examples using `res.teff_bb` continue to work.
