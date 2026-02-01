@@ -7176,6 +7176,11 @@ class PieTeffFluxProxyResult:
     scale_he2: float = math.nan
     f_o2_required: float = math.nan
     f_he2_required: float = math.nan
+    f_o2_model: float = math.nan
+    f_he2_model: float = math.nan
+    residuals: Tuple[float, float] = (math.nan, math.nan)
+    proxy_feasible: bool = True
+    proxy_infeasibility_reasons: Tuple[str, ...] = ()
     oiii_model: float = math.nan
     heii_model: float = math.nan
     success: bool = False
@@ -7211,8 +7216,19 @@ class PieTeffFluxProxyResult:
 
     @property
     def line_ratio_feasible_from_abundances(self) -> bool:
-        """Flux-proxy mode does not use abundances; retained as a compatibility alias."""
-        return True
+        """Compatibility alias.
+
+        Flux-proxy mode does not use abundances, but an exact one-zone proxy
+        match is impossible if the observed line ratio requires a proxy ion
+        fraction larger than unity.  Return that proxy feasibility flag rather
+        than always returning ``True``.
+        """
+        return bool(self.proxy_feasible)
+
+    @property
+    def infeasibility_reasons(self) -> Tuple[str, ...]:
+        """Compatibility alias exposing proxy infeasibility reasons."""
+        return tuple(self.proxy_infeasibility_reasons)
 
     @property
     def o_h_min_required(self) -> float:
@@ -7463,14 +7479,23 @@ def solve_teff_logu_flux_proxy(
         flux_logu_a=flux_logu_a, flux_logu_b=flux_logu_b,
         flux_logu_heii_c=flux_logu_heii_c,
     )
+    f_o2_req = (float(oiii_hbeta) / float(scale_o3)) if float(scale_o3) > 0.0 else math.nan
+    f_he2_req = (float(heii_hbeta) / float(scale_he2)) if float(scale_he2) > 0.0 else math.nan
+    proxy_reasons: List[str] = []
+    if math.isfinite(f_o2_req) and f_o2_req > 1.0:
+        proxy_reasons.append("[O III]/Hbeta requires proxy f(O++) > 1 for the adopted OIII scale")
+    if float(heii_hbeta) >= float(heii_detection_limit) and math.isfinite(f_he2_req) and f_he2_req > 1.0:
+        proxy_reasons.append("He II/Hbeta requires proxy f(He++) > 1 for the adopted HeII scale")
     res = PieTeffFluxProxyResult(
         logu=logu,
         oiii_hbeta_obs=float(oiii_hbeta),
         heii4686_hbeta_obs=float(heii_hbeta),
         scale_o3=float(scale_o3),
         scale_he2=float(scale_he2),
-        f_o2_required=(float(oiii_hbeta) / float(scale_o3)) if float(scale_o3) > 0.0 else math.nan,
-        f_he2_required=(float(heii_hbeta) / float(scale_he2)) if float(scale_he2) > 0.0 else math.nan,
+        f_o2_required=f_o2_req,
+        f_he2_required=f_he2_req,
+        proxy_feasible=(len(proxy_reasons) == 0),
+        proxy_infeasibility_reasons=tuple(proxy_reasons),
         solver_requested=str(solver or "auto"),
     )
     if not math.isfinite(logu):
@@ -7488,6 +7513,9 @@ def solve_teff_logu_flux_proxy(
     if heii_fit <= 0.0:
         res.teff = teff_o3
         res.oiii_model = ro_o3
+        res.f_o2_model = (float(ro_o3) / float(scale_o3)) if float(scale_o3) > 0.0 and math.isfinite(float(ro_o3)) else math.nan
+        if math.isfinite(float(ro_o3)) and float(ro_o3) > 0.0 and float(oiii_hbeta) > 0.0:
+            res.residuals = (math.log10(float(ro_o3)) - math.log10(float(oiii_hbeta)), math.nan)
         res.success = bool(o3_ok)
         res.status = "pie_proxy_weak_heii_as_o3_only" if heii_hbeta > 0.0 else "pie_proxy_o3_only"
         if not o3_ok:
@@ -7517,6 +7545,11 @@ def solve_teff_logu_flux_proxy(
         res.teff = math.nan
         res.oiii_model = ro_o3
         res.heii_model = rhe_he
+        res.f_o2_model = (float(ro_o3) / float(scale_o3)) if float(scale_o3) > 0.0 and math.isfinite(float(ro_o3)) else math.nan
+        res.f_he2_model = (float(rhe_he) / float(scale_he2)) if float(scale_he2) > 0.0 and math.isfinite(float(rhe_he)) else math.nan
+        r_o = (math.log10(float(ro_o3)) - math.log10(float(oiii_hbeta))) if math.isfinite(float(ro_o3)) and float(ro_o3) > 0.0 and float(oiii_hbeta) > 0.0 else math.nan
+        r_he = (math.log10(float(rhe_he)) - math.log10(heii_fit)) if math.isfinite(float(rhe_he)) and float(rhe_he) > 0.0 and heii_fit > 0.0 else math.nan
+        res.residuals = (float(r_o), float(r_he))
         res.success = False
         res.status = "pie_proxy_heii_split_shortcut_no_common_teff_no_physical_solution_below_cap"
         return res
@@ -7551,6 +7584,11 @@ def solve_teff_logu_flux_proxy(
     res.teff = teff
     res.oiii_model = float(np.interp(x, logt, ro))
     res.heii_model = float(np.interp(x, logt, rhe))
+    res.f_o2_model = (float(res.oiii_model) / float(scale_o3)) if float(scale_o3) > 0.0 and math.isfinite(float(res.oiii_model)) else math.nan
+    res.f_he2_model = (float(res.heii_model) / float(scale_he2)) if float(scale_he2) > 0.0 and math.isfinite(float(res.heii_model)) else math.nan
+    r_o = (math.log10(float(res.oiii_model)) - math.log10(float(oiii_hbeta))) if math.isfinite(float(res.oiii_model)) and float(res.oiii_model) > 0.0 and float(oiii_hbeta) > 0.0 else math.nan
+    r_he = (math.log10(float(res.heii_model)) - math.log10(heii_fit)) if math.isfinite(float(res.heii_model)) and float(res.heii_model) > 0.0 and heii_fit > 0.0 else math.nan
+    res.residuals = (float(r_o), float(r_he))
     ok = math.isfinite(best) and best <= 2.5e-3
     capped = bool(teff >= 0.995 * float(teff_max) and not ok)
     if capped:

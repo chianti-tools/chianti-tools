@@ -49,20 +49,23 @@ def _print_line_ratio_result(line_res):
     print(f"success      : {line_res.success}")
     print(f"Teff_BB [K]  : {line_res.teff_bb:.6g}")
     print(f"logU         : {line_res.logu:.6g}")
-    print(f"residuals    : [O III]={line_res.residuals[0]:.3e}, He II={line_res.residuals[1]:.3e}")
+    r = getattr(line_res, "residuals", (float("nan"), float("nan")))
+    print(f"residuals    : [O III]={r[0]:.3e}, He II={r[1]:.3e}")
     print(f"[O III]5007/Hbeta obs/model : {line_res.oiii_hbeta_obs:.6g} / {line_res.oiii_hbeta_model:.6g}")
     print(f"He II4686/Hbeta obs/model   : {line_res.heii4686_hbeta_obs:.6g} / {line_res.heii4686_hbeta_model:.6g}")
-    print(f"required f(O++) from lines   : {line_res.f_o2_required:.6g}")
-    print(f"required f(He++) from lines  : {line_res.f_he2_required:.6g}")
-    print(f"model f(O++), f(He++)        : {line_res.f_o2_model:.6g}, {line_res.f_he2_model:.6g}")
-    print(f"abundance feasible?          : {line_res.line_ratio_feasible_from_abundances}")
-    print(f"min O/H for [O III] ratio    : {line_res.o_h_min_required:.6g}")
-    print(f"min He/H for He II ratio     : {line_res.he_h_min_required:.6g}")
+    print(f"required proxy f(O++)        : {line_res.f_o2_required:.6g}")
+    print(f"required proxy f(He++)       : {line_res.f_he2_required:.6g}")
+    print(f"model proxy f(O++), f(He++) : {line_res.f_o2_model:.6g}, {line_res.f_he2_model:.6g}")
+    print(f"proxy feasible?              : {line_res.line_ratio_feasible_from_abundances}")
+    if getattr(line_res, "o_h_min_required", float("nan")) == getattr(line_res, "o_h_min_required", float("nan")):
+        print(f"min O/H for [O III] ratio    : {line_res.o_h_min_required:.6g}")
+    if getattr(line_res, "he_h_min_required", float("nan")) == getattr(line_res, "he_h_min_required", float("nan")):
+        print(f"min He/H for He II ratio     : {line_res.he_h_min_required:.6g}")
     if line_res.infeasibility_reasons:
         for reason in line_res.infeasibility_reasons:
             print(f"warning      : {reason}")
     if not line_res.success:
-        print("note         : no exact one-zone line-ratio solution was found for the adopted O/H, He/H, SED, and bounds")
+        print("note         : no exact one-zone flux-proxy solution was found for the adopted proxy scales, SED, and bounds")
 
 
 def main() -> None:

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.97 - Flux-proxy residual compatibility — 2026-01-31
+
+- Added `residuals`, `f_o2_model`, and `f_he2_model` fields to `PieTeffFluxProxyResult`, so examples and user inspection code can print the same core diagnostics as older line-ratio solution objects.
+- Updated `examples/pie_teff_logu_from_o_he.py` to print flux-proxy diagnostics robustly and to avoid abundance-specific wording for the default `calc_teff_emis()` mode.
+- Fixed duplicate proxy infeasibility warnings for He II ratios requiring proxy `f(He++) > 1`.
+
+
 ## v0.3.96 - Flux-proxy result diagnostics and benchmark scale precision — 2026-01-30
 
 - Added observed/model line-ratio compatibility fields to `PieTeffFluxProxyResult`: `oiii_hbeta_obs`, `heii4686_hbeta_obs`, `oiii_hbeta_model`, `heii4686_hbeta_model`.
