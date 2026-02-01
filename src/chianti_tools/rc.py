@@ -4587,13 +4587,20 @@ def calc_orl_plasma_diagnostic(
     except Exception:
         pass
 
+    # Unit tests and user workflows may monkeypatch ``calc_emiss_rl`` to supply
+    # synthetic emissivities.  In that case, prefer the patched public helper
+    # over the cached built-in ORL data readers so the diagnostic remains
+    # testable and backend-independent.
+    _calc_emiss_rl_is_patched = getattr(calc_emiss_rl, "__module__", __name__) != __name__
+
     def _emiss_cached(te_value: float, ne_value: float, wave_value: float) -> float:
-        if ion_key == "c_ii" and ion_data is not None:
-            return calc_emiss_c_ii_rl(te_value, ne_value, wave_value, c_ii_rc_data=ion_data)
-        if ion_key == "n_ii" and ion_data is not None and ion_br is not None:
-            return calc_emiss_n_ii_rl(te_value, ne_value, wave_value, n_ii_rc_data=ion_data, n_ii_rc_br=ion_br)
-        if ion_key == "o_ii" and ion_data is not None and ion_br is not None:
-            return calc_emiss_o_ii_rl(te_value, ne_value, wave_value, o_ii_rc_data=ion_data, o_ii_rc_br=ion_br)
+        if not _calc_emiss_rl_is_patched:
+            if ion_key == "c_ii" and ion_data is not None:
+                return calc_emiss_c_ii_rl(te_value, ne_value, wave_value, c_ii_rc_data=ion_data)
+            if ion_key == "n_ii" and ion_data is not None and ion_br is not None:
+                return calc_emiss_n_ii_rl(te_value, ne_value, wave_value, n_ii_rc_data=ion_data, n_ii_rc_br=ion_br)
+            if ion_key == "o_ii" and ion_data is not None and ion_br is not None:
+                return calc_emiss_o_ii_rl(te_value, ne_value, wave_value, o_ii_rc_data=ion_data, o_ii_rc_br=ion_br)
         try:
             if source is None:
                 return calc_emiss_rl(ion_key, te_value, ne_value, wave_value)

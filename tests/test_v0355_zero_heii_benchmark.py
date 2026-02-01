@@ -29,5 +29,6 @@ def test_iter_objects_can_include_missing_heii():
         "C": {"oiii_5007": 300.0, "heii_4686": 0.0},
         "D": {"heii_4686": 2.0},
     }
-    assert list(mod._iter_objects(lines)) == ["A"]
+    assert list(mod._iter_objects(lines)) == ["A", "B", "C"]
+    assert list(mod._iter_objects(lines, include_zero_heii=False)) == ["A"]
     assert list(mod._iter_objects(lines, include_zero_heii=True)) == ["A", "B", "C"]

@@ -2426,9 +2426,15 @@ class HHeOPIEBackend:
                  backend: str = "python",
                  cpp_lib: Optional[str | Path] = None,
                  precompute_elements: Optional[Sequence[str]] = None):
-        self.backend = (backend or "python").lower()
-        if self.backend not in {"python", "cpp"}:
-            raise ValueError("pie_backend must be 'python' or 'cpp'")
+        # Accept the public solver/backend convention used elsewhere in this
+        # module.  ``auto`` tries the optional C++ adjacent-chain backend and
+        # silently falls back to the pure-Python chain solver when the shared
+        # library is not available.
+        requested_backend = (backend or "python").lower()
+        if requested_backend not in {"python", "cpp", "auto"}:
+            raise ValueError("pie_backend must be 'python', 'cpp', or 'auto'")
+        self.backend_requested = requested_backend
+        self.backend = "cpp" if requested_backend == "auto" else requested_backend
         self.cpp_available = False
         self.cpp_error = ""
         self.lib = None
@@ -2506,6 +2512,8 @@ class HHeOPIEBackend:
             except Exception as exc:
                 self.cpp_error = str(exc)
                 self.cpp_available = False
+                if getattr(self, "backend_requested", "python") == "auto":
+                    self.backend = "python"
 
     @staticmethod
     def _solve_python(Z: int, u_eff: float, gamma_per_u: Sequence[float], ion_base: Sequence[float], rec_total: Sequence[float]) -> List[float]:
@@ -7188,6 +7196,18 @@ class PieTeffFluxProxyResult:
     solver_requested: str = "auto"
     solver_effective: str = "python"
     cpp_fallback: bool = False
+    # Optional metadata kept for compatibility with the older
+    # abundance-dependent line-ratio result.  The flux-proxy estimator does not
+    # use these abundances, but examples may print them when the caller supplied
+    # O/H and He/H for context.
+    o_h: float = math.nan
+    he_h: float = math.nan
+    o_plus: float = math.nan
+    o_plusplus: float = math.nan
+    he_plus: float = math.nan
+    he_plusplus: float = math.nan
+    abundance_mode: str = "flux_proxy"
+    abundance_source: str = "not_used_flux_proxy"
 
     @property
     def teff_bb(self) -> float:
@@ -7665,7 +7685,7 @@ def calc_teff_emis(
         oiii_hbeta=oiii_hbeta,
         heii4686_hbeta=heii4686_hbeta,
     )
-    return solve_teff_logu_flux_proxy(
+    res = solve_teff_logu_flux_proxy(
         oiii_hbeta=float(obs_oiii_hb),
         heii_hbeta=float(obs_heii_hb),
         te=float(te),
@@ -7688,6 +7708,18 @@ def calc_teff_emis(
         solver=solver,
         pie_cpp_lib=pie_cpp_lib,
     )
+    # Preserve user-supplied abundance/ionic context for examples and reports.
+    # These values are metadata only in flux-proxy mode and do not enter the
+    # Teff estimate.
+    for _name in ("o_h", "he_h", "o_plus", "o_plusplus", "he_plus", "he_plusplus"):
+        if _name in kwargs and kwargs[_name] is not None:
+            try:
+                setattr(res, _name, float(kwargs[_name]))
+            except Exception:
+                pass
+    if any(_name in kwargs for _name in ("o_h", "he_h", "o_plus", "o_plusplus", "he_plus", "he_plusplus")):
+        res.abundance_source = "user_metadata_not_used_flux_proxy"
+    return res
 
 
 def calc_teff_emis_abundance(*args, **kwargs):

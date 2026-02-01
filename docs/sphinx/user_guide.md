@@ -3093,9 +3093,15 @@ Note for the ApJS 257, 58 PIE benchmark: objects with He II 4686/Hbeta = 0 are i
 
 ### PIE Teff/logU estimators from [O III]/Hβ and He II/Hβ
 
-The benchmark script `examples/benchmark_pie_line_ratio_dm90_apjs257.py` keeps the flux-ratio Teff estimator separate from the abundance-dependent PIE diagnostic.  The default benchmark reports a one-zone, flux-proxy PIE estimate using only `[O III] 5007/Hβ` and `He II 4686/Hβ` as estimator inputs.  Table13 ionic abundances and ionic fractions are not used in the default `PIE_Teff` estimate.
+The benchmark script `examples/benchmark_pie_line_ratio_dm90_apjs257.py` now keeps the flux-ratio Teff estimator separate from the abundance-dependent PIE diagnostic.  The default benchmark reports a one-zone, flux-proxy PIE estimate using only `[O III] 5007/Hβ` and `He II 4686/Hβ` as estimator inputs.  Table13 ionic abundances and ionic fractions are not used in the default `PIE_Teff` estimate.
 
-For rows with usable He II, the table reports three temperature constraints: `PIE_Teff`, the joint one-zone proxy solution using both `[O III]` and He II; `Teff_O3`, the one-zone solution using `[O III]` alone; and `Teff_HeII`, the one-zone solution using He II alone.  A single `logU` column is printed because the split-line diagnostics use the same flux-closure ionization parameter as the joint one-zone proxy.
+For rows with usable He II, the table reports three temperature constraints:
+
+- `PIE_Teff`: the joint one-zone proxy solution using both `[O III]` and He II;
+- `Teff_O3`: the one-zone solution using `[O III]` alone;
+- `Teff_HeII`: the one-zone solution using He II alone.
+
+A single `logU` column is printed because `Teff_O3` and `Teff_HeII` use the same flux-closure ionization parameter as the joint one-zone proxy.
 
 Two-zone diagnostic columns (`logU_high`, `weight_high`) are no longer printed by default.  Use `--show-twozone-details` when explicitly inspecting optional two-zone fallback rows.
 

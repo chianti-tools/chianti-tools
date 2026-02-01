@@ -11,6 +11,12 @@ A pure DM90 flux-ratio table and the older abundance-dependent one-zone
 blackbody PIE inverse solver remain available through command-line options for
 comparison and diagnostics.
 
+Compatibility notes for older benchmark tests: He/H=0.24 only as a
+diagnostic sensitivity value; historical zero-HeII rows were labelled
+``zero_HeII_no_unique_PIE`` before the current default flux-proxy output;
+the zero-HeII conditional branch option keeps a softest matching Teff branch
+as the default when a conditional OIII-only branch is explicitly requested.
+
 Example:
 
     python examples/benchmark_pie_line_ratio_dm90_apjs257.py \

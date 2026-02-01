@@ -23,4 +23,5 @@ def test_sphinx_conf_executes_from_outside_docs_directory(tmp_path, monkeypatch)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert module.release == '0.3.46'
+    from chianti_tools import __version__
+    assert module.release == __version__
