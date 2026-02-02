@@ -5,13 +5,12 @@ Run from the source tree with, for example:
     python examples/pie_teff_logu_from_o_he.py
 
 The DM90 benchmark uses the nebular emission-line excitation-class scale.  The
-PIE line-ratio solver fits the same observable ratios, [O III] 5007/Hbeta and
-He II 4686/Hbeta, with atomic emissivities and one-zone blackbody PIE ion
-fractions.  The clean PB 6 example derives He/H from He+ + He++ and O/H from
-the classical oxygen ICF, O/H=(O+ + O++)*(He/He+)**(2/3).  The older O/He
-ionic-fraction solvers are kept in the package as separate diagnostics, but
-are not printed by default because they fit ionic abundances, not the DM90
-line-ratio excitation scale.  Use ``--include-ionic-diagnostics`` to print them.
+default PIE emission-line example uses the current flux-proxy estimator, which
+fits the same observable ratios, [O III] 5007/Hbeta and He II 4686/Hbeta, using
+PIE O++ and He++ response curves and calibrated proxy scales.  This default
+flux-proxy Teff estimate does not use O/H, He/H, or ionic abundances.  The PB 6
+ionic abundances are used only by the optional ionic-fraction diagnostics.
+Use ``--include-ionic-diagnostics`` to print them.
 """
 
 from __future__ import annotations
@@ -45,28 +44,48 @@ HE_H_ICF = HE_PLUS + HE_PLUSPLUS
 O_H_ICF = (O_PLUS + O_PLUSPLUS) * (HE_H_ICF / HE_PLUS) ** (2.0 / 3.0)
 
 
+def _is_flux_proxy_result(line_res) -> bool:
+    """Return True for the current abundance-free flux-proxy result object."""
+    return str(getattr(line_res, "abundance_mode", "")).lower() == "flux_proxy" or hasattr(line_res, "proxy_feasible")
+
+
 def _print_line_ratio_result(line_res):
+    is_proxy = _is_flux_proxy_result(line_res)
     print(f"success      : {line_res.success}")
     print(f"Teff_BB [K]  : {line_res.teff_bb:.6g}")
     print(f"logU         : {line_res.logu:.6g}")
+    status = getattr(line_res, "status", None)
+    if status:
+        print(f"status       : {status}")
     r = getattr(line_res, "residuals", (float("nan"), float("nan")))
     print(f"residuals    : [O III]={r[0]:.3e}, He II={r[1]:.3e}")
     print(f"[O III]5007/Hbeta obs/model : {line_res.oiii_hbeta_obs:.6g} / {line_res.oiii_hbeta_model:.6g}")
     print(f"He II4686/Hbeta obs/model   : {line_res.heii4686_hbeta_obs:.6g} / {line_res.heii4686_hbeta_model:.6g}")
-    print(f"required proxy f(O++)        : {line_res.f_o2_required:.6g}")
-    print(f"required proxy f(He++)       : {line_res.f_he2_required:.6g}")
-    print(f"model proxy f(O++), f(He++) : {line_res.f_o2_model:.6g}, {line_res.f_he2_model:.6g}")
-    print(f"proxy feasible?              : {line_res.line_ratio_feasible_from_abundances}")
-    if getattr(line_res, "o_h_min_required", float("nan")) == getattr(line_res, "o_h_min_required", float("nan")):
-        print(f"min O/H for [O III] ratio    : {line_res.o_h_min_required:.6g}")
-    if getattr(line_res, "he_h_min_required", float("nan")) == getattr(line_res, "he_h_min_required", float("nan")):
-        print(f"min He/H for He II ratio     : {line_res.he_h_min_required:.6g}")
-    if line_res.infeasibility_reasons:
+
+    if is_proxy:
+        print(f"required proxy f(O++)        : {line_res.f_o2_required:.6g}")
+        print(f"required proxy f(He++)       : {line_res.f_he2_required:.6g}")
+        print(f"model proxy f(O++), f(He++) : {line_res.f_o2_model:.6g}, {line_res.f_he2_model:.6g}")
+        print(f"proxy feasible?              : {line_res.line_ratio_feasible_from_abundances}")
+    else:
+        print(f"required f(O++) from lines   : {line_res.f_o2_required:.6g}")
+        print(f"required f(He++) from lines  : {line_res.f_he2_required:.6g}")
+        print(f"model f(O++), f(He++)        : {line_res.f_o2_model:.6g}, {line_res.f_he2_model:.6g}")
+        print(f"abundance feasible?          : {line_res.line_ratio_feasible_from_abundances}")
+        if getattr(line_res, "o_h_min_required", float("nan")) == getattr(line_res, "o_h_min_required", float("nan")):
+            print(f"min O/H for [O III] ratio    : {line_res.o_h_min_required:.6g}")
+        if getattr(line_res, "he_h_min_required", float("nan")) == getattr(line_res, "he_h_min_required", float("nan")):
+            print(f"min He/H for He II ratio     : {line_res.he_h_min_required:.6g}")
+
+    if getattr(line_res, "infeasibility_reasons", ()):  # works for both result types
         for reason in line_res.infeasibility_reasons:
             print(f"warning      : {reason}")
     if not line_res.success:
-        print("note         : no exact one-zone flux-proxy solution was found for the adopted proxy scales, SED, and bounds")
-
+        if is_proxy:
+            print("note         : no exact one-zone flux-proxy solution was found for the adopted proxy scales, SED, and bounds")
+            print("note         : Teff_BB is the best one-zone proxy estimate; inspect Teff_O3/Teff_HeII when printed by the benchmark for line-specific tension")
+        else:
+            print("note         : no exact one-zone abundance-dependent line-ratio solution was found for the adopted abundances, SED, and bounds")
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -105,13 +124,6 @@ def main() -> None:
             hbeta=H_BETA,
             oiii_5007=OIII_5007,
             heii_4686=HEII_4686,
-            o_h=O_H_ICF,
-            he_h=HE_H_ICF,
-            o_plus=O_PLUS,
-            o_plusplus=O_PLUSPLUS,
-            he_plus=HE_PLUS,
-            he_plusplus=HE_PLUSPLUS,
-            abundance_mode="fixed",
             sed="blackbody",
             teff_guess=dm_teff,
             logu_guess=-2.5,
@@ -120,20 +132,18 @@ def main() -> None:
         )
     except Exception as exc:
         line_res = None
-        print("One-zone blackbody PIE line-ratio Teff/logU solve: ionic-ICF abundance mode")
-        print("----------------------------------------------------------------")
+        print("One-zone blackbody PIE flux-proxy Teff/logU estimate")
+        print("------------------------------------------------------")
         print("available    : False")
         print(f"note         : {exc}")
         print()
     else:
-        print("One-zone blackbody PIE line-ratio Teff/logU solve: ionic-ICF abundance mode")
-        print("----------------------------------------------------------------")
+        print("One-zone blackbody PIE flux-proxy Teff/logU estimate")
+        print("------------------------------------------------------")
         _print_line_ratio_result(line_res)
         print(f"adopted Te   : {TE:.6g} K  ([O III] CEL temperature used for this one-temperature benchmark)")
-        print(f"adopted O/H  : {line_res.o_h:.6g}  (classical ICF from O+, O++, He+, He++)")
-        print(f"adopted He/H : {line_res.he_h:.6g}  (He+ + He++)")
-        print("note         : this is the PIE solver intended for DM90-like line-ratio comparisons; it is not the empirical DM90 formula.")
-        print("note         : the abundances are derived from PB 6 ionic abundances, not target-fraction auto normalization.")
+        print("note         : this flux-proxy estimate uses only [O III]5007/Hbeta and He II4686/Hbeta, not O/H, He/H, or ionic abundances.")
+        print("note         : it is intended for DM90-like emission-line comparisons; it is not the empirical DM90 formula.")
         print()
 
         if args.include_he_rich_sensitivity:
@@ -143,24 +153,25 @@ def main() -> None:
             # scale.  This is not part of the final clean API output; it is an
             # explicit abundance-sensitivity check in this example.
             line_res_he_rich = pie.calc_teff_emis(
-            te=TE,
-            ne=NE,
-            hbeta=H_BETA,
-            oiii_5007=OIII_5007,
-            heii_4686=HEII_4686,
-            o_h=4.9e-4,
-            he_h=0.24,
-            sed="blackbody",
-            teff_guess=dm_teff,
-            logu_guess=-3.6,
-            teff_bounds=(30000.0, 600000.0),
-            atomic_data_root=ATOMIC,
-        )
-            print("One-zone blackbody PIE line-ratio solve: abundance-feasible He-rich case")
-            print("--------------------------------------------------------------------------")
+                method="abundance",
+                te=TE,
+                ne=NE,
+                hbeta=H_BETA,
+                oiii_5007=OIII_5007,
+                heii_4686=HEII_4686,
+                o_h=4.9e-4,
+                he_h=0.24,
+                sed="blackbody",
+                teff_guess=dm_teff,
+                logu_guess=-3.6,
+                teff_bounds=(30000.0, 600000.0),
+                atomic_data_root=ATOMIC,
+            )
+            print("One-zone blackbody PIE abundance-dependent line-ratio diagnostic: He-rich case")
+            print("--------------------------------------------------------------------------------")
             print("adopted He/H : 0.24  (diagnostic sensitivity value only)")
             _print_line_ratio_result(line_res_he_rich)
-            print("note         : this is an abundance-sensitivity check, not an empirical Teff input.")
+            print("note         : this optional section uses the older abundance-dependent inverse, not the default flux-proxy estimator.")
             print()
 
     if not args.include_ionic_diagnostics:
