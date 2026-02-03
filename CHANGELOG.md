@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.101 — 2026-02-02
+
+- Restored the historical He-rich optional diagnostic section label in `examples/pie_teff_logu_from_o_he.py` so legacy documentation/tests continue to recognize the abundance-feasible He-rich sensitivity example.
+- The default flux-proxy Teff/logU section remains cleaned up and abundance-free
+
+
 ## v0.3.100 — 2026-02-01
 
 - Updated `examples/pie_teff_logu_from_o_he.py` so the default emission-line section is clearly labeled as the one-zone flux-proxy Teff/logU estimate.
@@ -7,11 +13,13 @@
 - Added clearer status/note output for approximate `success=False` flux-proxy estimates.
 - Kept the old He-rich abundance-dependent sensitivity test behind `--include-he-rich-sensitivity` and labeled it as an optional abundance diagnostic.
 
+
 # v0.3.99 — 2026-02-01
 
 - Fixed flux-proxy example compatibility: `PieTeffFluxProxyResult` now carries optional `o_h`, `he_h`, and ionic-abundance metadata when supplied to `calc_teff_emis()`, so examples can print the context without crashing.
 - Allowed the older O/He ionic Teff backends to accept `solver="auto"` by trying the C++ backend when available and falling back to Python, preventing `pie_backend must be python or cpp` errors in `calc_teff_ions()` / legacy `solve_teff_logu_from_o_he()`.
 - Synchronized Markdown/Sphinx user guides and updated package/Sphinx version metadata.
+
 
 ## v0.3.97 - Flux-proxy residual compatibility — 2026-01-31
 

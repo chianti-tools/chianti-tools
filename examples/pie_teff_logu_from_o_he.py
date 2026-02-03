@@ -167,8 +167,8 @@ def main() -> None:
                 teff_bounds=(30000.0, 600000.0),
                 atomic_data_root=ATOMIC,
             )
-            print("One-zone blackbody PIE abundance-dependent line-ratio diagnostic: He-rich case")
-            print("--------------------------------------------------------------------------------")
+            print("One-zone blackbody PIE line-ratio solve: abundance-feasible He-rich case")
+            print("--------------------------------------------------------------------------")
             print("adopted He/H : 0.24  (diagnostic sensitivity value only)")
             _print_line_ratio_result(line_res_he_rich)
             print("note         : this optional section uses the older abundance-dependent inverse, not the default flux-proxy estimator.")
