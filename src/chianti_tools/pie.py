@@ -5837,6 +5837,82 @@ def _resolve_o3_he2_emissivities(
     return eps_hbeta, eps_oiii_5007, eps_heii_4686, info
 
 
+@dataclass
+class PieLineRatiosFromIonsResult:
+    """Line ratios predicted from ionic abundances and emissivities.
+
+    The returned ratios are relative to Hbeta and are useful as an internal
+    bridge between ionic-abundance constraints and the flux-proxy Teff
+    estimator.  ``oiii_5007`` and ``heii_4686`` are on the caller's Hbeta
+    normalization, usually Hbeta=100.
+    """
+
+    oiii_5007_hbeta: float = math.nan
+    heii4686_hbeta: float = math.nan
+    oiii_5007: float = math.nan
+    heii_4686: float = math.nan
+    hbeta: float = 100.0
+    eps_hbeta: float = math.nan
+    eps_oiii_5007: float = math.nan
+    eps_heii_4686: float = math.nan
+    o_plusplus: float = math.nan
+    he_plusplus: float = math.nan
+    te: float = math.nan
+    ne: float = math.nan
+    diagnostics: Dict[str, Any] = field(default_factory=dict)
+
+
+def calc_line_ratios_from_ions(
+    *,
+    te: float,
+    ne: float,
+    o_plusplus: float,
+    he_plusplus: float,
+    hbeta: float = 100.0,
+    chianti_root: Optional[str | Path] = None,
+    pop_solver: Optional[str] = None,
+    eps_hbeta: Optional[float] = None,
+    eps_oiii_5007: Optional[float] = None,
+    eps_heii_4686: Optional[float] = None,
+    oiii_level_num: int = 5,
+) -> PieLineRatiosFromIonsResult:
+    """Predict [O III]5007/Hbeta and He II4686/Hbeta from ionic abundances.
+
+    Parameters are ionic abundances relative to H+, i.e. ``o_plusplus`` is
+    O++/H+ and ``he_plusplus`` is He++/H+.  The calculation uses the standard
+    emissivity relation
+
+    ``I(line)/I(Hbeta) = ion/H+ * eps(line) / eps(Hbeta)``.
+    """
+    eps_hb, eps_o3, eps_he2, info = _resolve_o3_he2_emissivities(
+        te=float(te),
+        ne=float(ne),
+        eps_hbeta=eps_hbeta,
+        eps_oiii_5007=eps_oiii_5007,
+        eps_heii_4686=eps_heii_4686,
+        chianti_root=chianti_root,
+        pop_solver=pop_solver,
+        oiii_level_num=int(oiii_level_num),
+    )
+    ro = float(o_plusplus) * float(eps_o3) / float(eps_hb)
+    rhe = float(he_plusplus) * float(eps_he2) / float(eps_hb)
+    return PieLineRatiosFromIonsResult(
+        oiii_5007_hbeta=float(ro),
+        heii4686_hbeta=float(rhe),
+        oiii_5007=float(hbeta) * float(ro),
+        heii_4686=float(hbeta) * float(rhe),
+        hbeta=float(hbeta),
+        eps_hbeta=float(eps_hb),
+        eps_oiii_5007=float(eps_o3),
+        eps_heii_4686=float(eps_he2),
+        o_plusplus=float(o_plusplus),
+        he_plusplus=float(he_plusplus),
+        te=float(te),
+        ne=float(ne),
+        diagnostics={"emissivity_info": info},
+    )
+
+
 def solve_teff_logu_from_o3_he2_lines(
     *,
     te: float,
@@ -7261,6 +7337,45 @@ class PieTeffFluxProxyResult:
         return math.nan
 
 
+@dataclass
+class PieTeffHybridResult:
+    """Hybrid Teff/logU diagnostic using ionic abundances and flux-proxy Teff.
+
+    The hybrid diagnostic first predicts [O III]5007/Hbeta and He II4686/Hbeta
+    from O++/H+ and He++/H+ and runs the one-zone flux-proxy emission-line
+    estimator.  If that one-zone estimate is unsuccessful, it uses O+/O++ and
+    He+/He++ through the same two-zone O/He machinery used by ``calc_icfs`` at
+    a representative split-line Teff, then re-estimates OIII and HeII Teff
+    constraints at ``logU_low`` and ``logU_high``.
+    """
+
+    teff: float = math.nan
+    teff_bb: float = math.nan
+    teff_initial: float = math.nan
+    teff_o3: float = math.nan
+    teff_heii: float = math.nan
+    teff_o3_low: float = math.nan
+    teff_heii_high: float = math.nan
+    logu: float = math.nan
+    logu_low: float = math.nan
+    logu_high: float = math.nan
+    logu_eff: float = math.nan
+    weight_high: float = math.nan
+    oiii_5007_hbeta: float = math.nan
+    heii4686_hbeta: float = math.nan
+    f_o2_obs: float = math.nan
+    f_he2_obs: float = math.nan
+    success: bool = False
+    status: str = ""
+    line_result: Optional[PieTeffFluxProxyResult] = None
+    line_ratios_from_ions: Optional[PieLineRatiosFromIonsResult] = None
+    diagnostics: Dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def message(self) -> str:
+        return str(self.status)
+
+
 def _flux_proxy_logu_value(
     *,
     oiii_hbeta: float,
@@ -7722,6 +7837,178 @@ def calc_teff_emis(
     return res
 
 
+
+def _hybrid_geometric_mean(values: Sequence[float]) -> float:
+    vals = [float(v) for v in values if math.isfinite(float(v)) and float(v) > 0.0]
+    if not vals:
+        return math.nan
+    return float(10.0 ** (sum(math.log10(v) for v in vals) / len(vals)))
+
+
+def calc_teff_hybrid(
+    *,
+    te: float,
+    ne: float,
+    o_plus: float,
+    o_plusplus: float,
+    he_plus: float,
+    he_plusplus: float,
+    hbeta: float = 100.0,
+    flux_source: str = "from_ions",
+    oiii_5007: Optional[float] = None,
+    heii_4686: Optional[float] = None,
+    oiii_hbeta: Optional[float] = None,
+    heii4686_hbeta: Optional[float] = None,
+    scale_o3: float = 13.292,
+    scale_he2: float = 0.96269,
+    heii_detection_limit: float = 0.02,
+    flux_logu_a: float = -3.6393,
+    flux_logu_b: float = 0.21334,
+    flux_logu_heii_c: float = 0.0,
+    teff_bounds: Tuple[float, float] = (30000.0, 300000.0),
+    grid_size: int = 40,
+    teff_max: float = 300000.0,
+    teff_representative: str = "geometric_mean",
+    solver: str = "auto",
+    atomic_data_root: Optional[str | Path] = None,
+    pie_cpp_lib: Optional[str | Path] = None,
+    chianti_root: Optional[str | Path] = None,
+    pop_solver: Optional[str] = None,
+    eps_hbeta: Optional[float] = None,
+    eps_oiii_5007: Optional[float] = None,
+    eps_heii_4686: Optional[float] = None,
+    hheo_grid_size: int = 501,
+    two_zone_nhigh: int = 17,
+    logu_high_min: float = -4.0,
+    logu_high_max: float = -2.0,
+    adaptive_logu_high_ranges: object = "default",
+) -> PieTeffHybridResult:
+    """Hybrid Teff/logU diagnostic from ionic abundances.
+
+    The default ``flux_source='from_ions'`` does not require observed line
+    fluxes.  It predicts [O III]5007/Hbeta and He II4686/Hbeta from supplied
+    O++/H+ and He++/H+ using emissivities at ``te`` and ``ne``.  The predicted
+    ratios are then passed to :func:`calc_teff_emis`.
+
+    If the one-zone flux-proxy estimate succeeds, its Teff/logU are returned.
+    If it fails, the routine uses O+/O++ and He+/He++ at a representative
+    split-line Teff with the same two-zone O/He machinery used by
+    :func:`calc_icfs`; the resulting ``logU_low`` and ``logU_high`` are used to
+    compute constrained OIII-only and HeII-only Teff estimates.
+    """
+    fs = str(flux_source or "from_ions").lower().replace("-", "_")
+    ratios_obj: Optional[PieLineRatiosFromIonsResult] = None
+    if fs in {"from_ions", "ions", "auto"} and not (
+        fs == "auto" and (oiii_hbeta is not None or (oiii_5007 is not None and hbeta is not None))
+    ):
+        ratios_obj = calc_line_ratios_from_ions(
+            te=float(te), ne=float(ne), o_plusplus=float(o_plusplus), he_plusplus=float(he_plusplus),
+            hbeta=float(hbeta), chianti_root=chianti_root, pop_solver=pop_solver,
+            eps_hbeta=eps_hbeta, eps_oiii_5007=eps_oiii_5007, eps_heii_4686=eps_heii_4686,
+        )
+        oiii_hbeta_use = float(ratios_obj.oiii_5007_hbeta)
+        heii_hbeta_use = float(ratios_obj.heii4686_hbeta)
+    else:
+        oiii_hbeta_use, heii_hbeta_use = _resolve_o3_he2_line_ratios(
+            hbeta=float(hbeta) if hbeta is not None else None,
+            oiii_5007=oiii_5007,
+            heii_4686=heii_4686,
+            oiii_hbeta=oiii_hbeta,
+            heii4686_hbeta=heii4686_hbeta,
+        )
+    line_res = calc_teff_emis(
+        te=float(te), ne=float(ne), hbeta=float(hbeta),
+        oiii_hbeta=float(oiii_hbeta_use), heii4686_hbeta=float(heii_hbeta_use),
+        scale_o3=float(scale_o3), scale_he2=float(scale_he2),
+        heii_detection_limit=float(heii_detection_limit),
+        flux_logu_a=float(flux_logu_a), flux_logu_b=float(flux_logu_b), flux_logu_heii_c=float(flux_logu_heii_c),
+        teff_bounds=teff_bounds, grid_size=int(grid_size), teff_max=float(teff_max),
+        atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
+        o_plus=o_plus, o_plusplus=o_plusplus, he_plus=he_plus, he_plusplus=he_plusplus,
+    )
+    f_o2_obs = float(o_plusplus) / (float(o_plus) + float(o_plusplus)) if (float(o_plus) + float(o_plusplus)) > 0.0 else math.nan
+    f_he2_obs = float(he_plusplus) / (float(he_plus) + float(he_plusplus)) if (float(he_plus) + float(he_plusplus)) > 0.0 else math.nan
+    out = PieTeffHybridResult(
+        teff=float(line_res.teff_bb) if math.isfinite(float(line_res.teff_bb)) else math.nan,
+        teff_bb=float(line_res.teff_bb) if math.isfinite(float(line_res.teff_bb)) else math.nan,
+        teff_initial=float(line_res.teff_bb) if math.isfinite(float(line_res.teff_bb)) else math.nan,
+        teff_o3=float(getattr(line_res, "teff_o3", math.nan)),
+        teff_heii=float(getattr(line_res, "teff_heii", math.nan)),
+        logu=float(getattr(line_res, "logu", math.nan)),
+        oiii_5007_hbeta=float(oiii_hbeta_use),
+        heii4686_hbeta=float(heii_hbeta_use),
+        f_o2_obs=f_o2_obs,
+        f_he2_obs=f_he2_obs,
+        success=bool(getattr(line_res, "success", False)),
+        status="hybrid_emis_success" if bool(getattr(line_res, "success", False)) else "hybrid_emis_failed_using_ionic_logu_constraints",
+        line_result=line_res,
+        line_ratios_from_ions=ratios_obj,
+        diagnostics={"flux_source": fs},
+    )
+    if out.success:
+        return out
+
+    rep = str(teff_representative or "geometric_mean").lower().replace("-", "_")
+    if rep in {"arithmetic", "arithmetic_mean", "mean"}:
+        vals = [v for v in (out.teff_o3, out.teff_heii) if math.isfinite(float(v)) and float(v) > 0.0]
+        teff_rep = float(sum(vals) / len(vals)) if vals else math.nan
+    else:
+        teff_rep = _hybrid_geometric_mean((out.teff_o3, out.teff_heii))
+    if not math.isfinite(teff_rep):
+        teff_rep = float(teff_bounds[0])
+    out.teff_initial = float(teff_rep)
+    try:
+        icf_res = calc_icfs(
+            teff=float(teff_rep), te=float(te), ne=float(ne),
+            o_plus=float(o_plus), o_plusplus=float(o_plusplus),
+            he_plus=float(he_plus), he_plusplus=float(he_plusplus),
+            atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
+            hheo_grid_size=int(hheo_grid_size), two_zone_nhigh=int(two_zone_nhigh),
+            logu_high_min=float(logu_high_min), logu_high_max=float(logu_high_max),
+            adaptive_logu_high_ranges=adaptive_logu_high_ranges,
+            return_ion_fractions=False, return_diagnostics=True,
+        )
+        tz = icf_res.two_zone
+        out.logu_low = float(tz.logu_low) if tz.logu_low is not None else math.nan
+        out.logu_high = float(tz.logu_high) if tz.logu_high is not None else math.nan
+        out.weight_high = float(tz.weight_high) if tz.weight_high is not None else math.nan
+        if math.isfinite(out.logu_low) and math.isfinite(out.logu_high) and math.isfinite(out.weight_high):
+            out.logu_eff = (1.0 - out.weight_high) * out.logu_low + out.weight_high * out.logu_high
+        out.diagnostics["icf_two_zone"] = {
+            "logu_low": out.logu_low,
+            "logu_high": out.logu_high,
+            "weight_high": out.weight_high,
+            "n_valid": getattr(tz, "n_valid", None),
+        }
+    except Exception as exc:
+        out.status = "hybrid_emis_failed_ionic_logu_failed"
+        out.diagnostics["icf_error"] = str(exc)
+        return out
+
+    if math.isfinite(out.logu_low):
+        out.teff_o3_low, o3_model_low, o3_ok_low, eff_o3, fb_o3 = solve_teff_o3_flux_proxy(
+            oiii_hbeta=float(oiii_hbeta_use), te=float(te), ne=float(ne), logu=float(out.logu_low),
+            scale_o3=float(scale_o3), teff_bounds=teff_bounds, grid_size=int(grid_size),
+            atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
+        )
+        out.diagnostics["o3_low_model"] = o3_model_low
+        out.diagnostics["o3_low_success"] = bool(o3_ok_low)
+    if math.isfinite(out.logu_high):
+        out.teff_heii_high, he_model_high, he_ok_high, eff_he, fb_he = solve_teff_heii_flux_proxy(
+            heii_hbeta=float(heii_hbeta_use), te=float(te), ne=float(ne), logu=float(out.logu_high),
+            scale_he2=float(scale_he2), teff_bounds=teff_bounds, grid_size=int(grid_size),
+            atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
+        )
+        out.diagnostics["heii_high_model"] = he_model_high
+        out.diagnostics["heii_high_success"] = bool(he_ok_high)
+    out.teff = _hybrid_geometric_mean((out.teff_o3_low, out.teff_heii_high))
+    out.teff_bb = out.teff
+    out.logu = out.logu_eff if math.isfinite(out.logu_eff) else out.logu
+    out.success = bool(math.isfinite(out.teff) and math.isfinite(out.logu_low) and math.isfinite(out.logu_high))
+    out.status = "hybrid_twozone_ionic_logu_constrained" if out.success else "hybrid_twozone_ionic_logu_incomplete"
+    return out
+
+
 def calc_teff_emis_abundance(*args, **kwargs):
     """Older abundance-dependent emission-line Teff/logU inverse diagnostic."""
     return solve_teff_logu_from_o3_he2_lines(*args, **kwargs)
@@ -7746,6 +8033,8 @@ def calc_teff(*args, method: str = "flux_proxy", **kwargs):
         return calc_teff_emis(*args, **kwargs)
     if m in {"ions", "ionic", "ionic_fractions"}:
         return calc_teff_ions(*args, **kwargs)
+    if m in {"hybrid", "ions_emis", "emis_ions"}:
+        return calc_teff_hybrid(*args, **kwargs)
     if m in {"twozone_ions", "two_zone_ions", "twozone", "two_zone"}:
         return calc_teff_twozone_ions(*args, **kwargs)
     raise ValueError(f"unknown PIE Teff method {method!r}")
@@ -7765,6 +8054,10 @@ __all__ = [
     "calc_teff",
     "calc_teff_emis",
     "calc_teff_emis_abundance",
+    "calc_teff_hybrid",
+    "calc_line_ratios_from_ions",
+    "PieTeffHybridResult",
+    "PieLineRatiosFromIonsResult",
     "calc_teff_ions",
     "calc_teff_twozone_ions",
     "solve_teff_logu_from_o_he",

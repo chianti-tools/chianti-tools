@@ -1,5 +1,12 @@
 # CHANGELOG
 
+# v0.3.102 - hybrid Teff diagnostic from ionic abundances — 2026-02-03
+
+- Added `pie.calc_line_ratios_from_ions()`, which predicts [O III] 5007/Hbeta and He II 4686/Hbeta from O++/H+, He++/H+, Te, and ne using package emissivities.
+- Added `pie.calc_teff_hybrid()` and `PieTeffHybridResult`. The hybrid diagnostic first converts O++ and He++ to predicted line ratios and calls `calc_teff_emis()`. If the one-zone flux-proxy estimate fails, it uses O+, O++, He+, and He++ with the same two-zone O/He machinery used by `calc_icfs()` to obtain `logU_low` and `logU_high`, then recomputes OIII-only and HeII-only Teff constraints at those ionization parameters.
+- Added `method="hybrid"` support to `pie.calc_teff(...)`.
+
+
 ## v0.3.101 — 2026-02-02
 
 - Restored the historical He-rich optional diagnostic section label in `examples/pie_teff_logu_from_o_he.py` so legacy documentation/tests continue to recognize the abundance-feasible He-rich sensitivity example.

@@ -331,3 +331,7 @@ A unified dispatcher is available as `pie.calc_teff(...)` with `method="flux_pro
 ### v0.3.92 benchmark/API separation
 
 The default ApJS benchmark flux-proxy path now calls the public `pie.solve_teff_logu_flux_proxy(...)` API.  Reusable solver internals such as proxy scale application, log-Teff residual interpolation, parabolic grid-minimum interpolation, OIII-only solving, HeII-only solving, and joint flux-proxy solving live in `chianti_tools.pie`.  The benchmark script keeps only benchmark-specific tasks: reading the ApJS machine-readable tables, adopting table13 abundances for the older abundance-dependent diagnostic mode, calibrating the sample proxy scale factors, formatting rows, and reporting timing/profile information.
+
+### Hybrid Teff diagnostic from ionic abundances
+
+`pie.calc_teff_hybrid(...)` estimates a hybrid Teff/logU solution from ionic abundances. It first predicts `[O III] 5007/Hbeta` and `He II 4686/Hbeta` from `O++/H+`, `He++/H+`, `Te`, and `ne` using the same emissivity relation used by abundance calculations. It then calls `pie.calc_teff_emis(...)`. If the one-zone flux-proxy estimate fails, the helper uses `O+`, `O++`, `He+`, and `He++` with the two-zone O/He machinery used by `pie.calc_icfs(...)` to estimate `logU_low` and `logU_high`; these ionization parameters are used to compute constrained `Teff_O3` and `Teff_HeII` estimates. This mode is intended for cases where the flux-proxy one-zone estimate is incomplete or fails, such as high-excitation objects with inconsistent [O III] and He II constraints.

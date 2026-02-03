@@ -3218,3 +3218,7 @@ For strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first
 ```
 
 This shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.
+
+#### Hybrid PIE Teff from ionic abundances
+
+For objects with measured `O+`, `O++`, `He+`, and `He++`, use `pie.calc_teff_hybrid(...)`. The helper can work without observed `[O III]`, `He II`, or `Hbeta` fluxes: it predicts `[O III] 5007/Hbeta` and `He II 4686/Hbeta` from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
