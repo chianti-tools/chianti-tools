@@ -3844,3 +3844,18 @@ kernels.
 \n\subsection*{Faster interpolated PIE Teff grid (v0.3.89)}\n\nThe PIE flux-proxy Teff solver now uses a coarser default Teff grid of 40 log-spaced points instead of 120.  Accuracy is maintained by sub-grid interpolation: [O III]-only and He II-only diagnostics find residual sign changes and interpolate the crossing in $\log_{10}(T_{\rm eff})$, while the joint [O III] + He II proxy fit uses a three-point parabolic interpolation around the coarse-grid residual minimum.  Local scalar refinement remains available with \texttt{--proxy-local-refine}, but is disabled by default for faster single-object/API calculations.\n\nUse a denser grid only when needed, for example:\n\begin{verbatim}\npython examples/benchmark_pie_line_ratio_dm90_apjs257.py table4.dat table6.dat table13.dat \\\n    --proxy-grid-size 120 --proxy-local-refine\n\end{verbatim}\n\n\subsection*{PIE Teff row timing and strong-HeII early split shortcut (v0.3.90)}\n\nThe ApJS PIE Teff benchmark now includes \texttt{--profile-row-timing}, which prints per-object wall times after the main timing report. This is useful when one difficult object appears to pause the row-by-row output.\n\nFor strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first computes the split-line diagnostics \texttt{Teff\_O3} and \texttt{Teff\_HeII}. If the He II-only diagnostic reaches the configured Teff cap while the [O III]-only diagnostic is much cooler, the joint one-zone proxy fit is skipped because the two lines do not admit a common one-zone Teff below the cap. The controls are:\n\begin{verbatim}\n--profile-row-timing\n--proxy-early-split-shortcut\n--no-proxy-early-split-shortcut\n--proxy-early-split-dex 0.50\n\end{verbatim}\nThis shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.\n
 \paragraph{Hybrid PIE Teff from ionic abundances.}
 For objects with measured \(O^+\), \(O^{++}\), \(He^+\), and \(He^{++}\), the helper \texttt{pie.calc\_teff\_hybrid(...)} can estimate a hybrid Teff/logU diagnostic without requiring observed [O III], He II, or H\(\beta\) fluxes. It first predicts [O III] 5007/H\(\beta\) and He II 4686/H\(\beta\) from ionic abundances and emissivities, then calls \texttt{pie.calc\_teff\_emis(...)}. If the one-zone flux-proxy estimate fails, it uses the same two-zone O/He machinery used by \texttt{pie.calc\_icfs(...)} to estimate \texttt{logU\_low} and \texttt{logU\_high}, which constrain the final hybrid Teff diagnostic.
+
+
+\subsection{Hybrid PIE Teff examples}
+
+The single-object example \texttt{examples/pie\_hybrid\_teff\_pb6.py} calls \texttt{pie.calc\_teff\_hybrid()} for PB~6 using O$^+$/H$^+$, O$^{++}$/H$^+$, He$^+$/H$^+$, and He$^{++}$/H$^+$.  The routine predicts [O~III]~5007/H$\beta$ and He~II~4686/H$\beta$ from ionic abundances and emissivities at the adopted $T_e$ and $n_e$, then falls back to ionic two-zone $\log U$ constraints when the one-zone flux-proxy estimate fails.
+
+\begin{verbatim}
+python examples/pie_hybrid_teff_pb6.py
+\end{verbatim}
+
+For a sample run, \texttt{examples/benchmark\_pie\_hybrid\_teff\_apjs257.py} reads Danehkar (2021, ApJS, 257, 58) \texttt{table7.dat} and \texttt{table13.dat}, selects objects with He$^{++}$ detections and the required O/He ionic abundances, and prints \texttt{Teff}, \texttt{logU\_low}, \texttt{logU\_high}, \texttt{weight\_high}, \texttt{Teff\_O3}, \texttt{Teff\_HeII}, \texttt{Teff\_O3\_low}, and \texttt{Teff\_HeII\_high}.
+
+\begin{verbatim}
+python examples/benchmark_pie_hybrid_teff_apjs257.py table7.dat table13.dat
+\end{verbatim}

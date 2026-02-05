@@ -505,3 +505,19 @@ For strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first
 ```
 
 This shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.
+
+
+### Hybrid PIE Teff examples
+
+`pie_hybrid_teff_pb6.py` demonstrates the single-object hybrid diagnostic for PB 6. It uses O+/H+, O++/H+, He+/H+, and He++/H+ to predict [O III] 5007/Hβ and He II 4686/Hβ, then calls `pie.calc_teff_hybrid()`. Observed [O III], He II, and Hβ fluxes are not required.
+
+```bash
+python examples/pie_hybrid_teff_pb6.py
+```
+
+`benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table7.dat` and `table13.dat`, selects objects with O+/O++, He+/He++, and He++ detections, and prints hybrid Teff/logU columns including `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
+
+```bash
+python examples/benchmark_pie_hybrid_teff_apjs257.py table7.dat table13.dat
+```
+

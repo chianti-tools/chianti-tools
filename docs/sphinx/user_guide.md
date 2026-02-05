@@ -3222,3 +3222,19 @@ This shortcut does not change ordinary OIII-only rows or HeII rows with compatib
 #### Hybrid PIE Teff from ionic abundances
 
 For objects with measured `O+`, `O++`, `He+`, and `He++`, use `pie.calc_teff_hybrid(...)`. The helper can work without observed `[O III]`, `He II`, or `Hbeta` fluxes: it predicts `[O III] 5007/Hbeta` and `He II 4686/Hbeta` from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
+
+
+### Hybrid PIE Teff examples
+
+The single-object example `examples/pie_hybrid_teff_pb6.py` calls `pie.calc_teff_hybrid()` for PB 6 using O+/H+, O++/H+, He+/H+, and He++/H+. The routine predicts [O III] 5007/Hβ and He II 4686/Hβ from ionic abundances and emissivities at the adopted Te and Ne, then falls back to ionic two-zone logU constraints when the one-zone flux-proxy estimate fails.
+
+```bash
+python examples/pie_hybrid_teff_pb6.py
+```
+
+For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table7.dat` and `table13.dat`, selects objects with He++ detections and the required O/He ionic abundances, and prints `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
+
+```bash
+python examples/benchmark_pie_hybrid_teff_apjs257.py table7.dat table13.dat
+```
+

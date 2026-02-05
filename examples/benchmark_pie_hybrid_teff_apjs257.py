@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Hybrid PIE Teff/logU benchmark for Danehkar (2021) table7/table13.
+
+This example reads ``table7.dat`` and ``table13.dat`` from Danehkar (2021,
+ApJS, 257, 58).  It runs :func:`chianti_tools.pie.calc_teff_hybrid` for objects
+with ionic abundances sufficient to define O+/O++, He+/He++ and a detected
+He++ abundance.  Observed [O III], He II, and Hbeta line fluxes are not needed:
+the example predicts [O III]5007/Hbeta and He II4686/Hbeta internally from
+O++/H+ and He++/H+ at the adopted Te and Ne.
+
+Usage
+-----
+python examples/benchmark_pie_hybrid_teff_apjs257.py table7.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_apjs257.py table7.dat table13.dat --ne-default 1800
+
+Data
+----
+Download the CDS/VizieR machine-readable tables associated with Danehkar
+(2021, ApJS, 257, 58) from either:
+
+* https://doi.org/10.26093/cds/vizier.22570058
+* https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import time
+from pathlib import Path
+from typing import Dict, Iterable, Optional
+
+from chianti_tools import pie
+
+
+def _parts(line: str) -> list[str]:
+    return [p.strip() for p in line.rstrip("\n").split("|")]
+
+
+def _read_table7_conditions(path: Path, *, te_default: float, ne_default: float) -> Dict[str, Dict[str, float]]:
+    """Read table7 Te/Ne-style rows.
+
+    The published table7 is primarily used here for an adopted Te.  If multiple
+    Te rows exist for an object, the reader prefers a diagnostic containing
+    ``mean`` or ``adopt``; otherwise it uses the first finite Te row.  If no Ne
+    row exists in table7, ``ne_default`` is used later.
+    """
+    rows: Dict[str, Dict[str, float]] = {}
+    te_candidates: Dict[str, list[tuple[int, float, str]]] = {}
+    ne_candidates: Dict[str, list[tuple[int, float, str]]] = {}
+    if path is None:
+        return rows
+    for line in Path(path).read_text().splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        p = _parts(line)
+        if len(p) < 8:
+            continue
+        _png, name, kind, ion, diagnos, value, *_err = p[:8]
+        try:
+            val = float(value)
+        except Exception:
+            continue
+        if not math.isfinite(val) or val <= 0.0:
+            continue
+        key = str(name).strip()
+        label = f"{ion} {diagnos}".strip()
+        priority = 0
+        low = label.lower()
+        if "mean" in low or "adopt" in low or "average" in low:
+            priority = 2
+        elif "he i" in low or "hei" in low:
+            priority = 1
+        k = str(kind).strip().lower()
+        if k == "te":
+            te_candidates.setdefault(key, []).append((priority, val, label))
+        elif k == "ne":
+            ne_candidates.setdefault(key, []).append((priority, val, label))
+    for name in sorted(set(te_candidates) | set(ne_candidates)):
+        d: Dict[str, float] = {}
+        if name in te_candidates:
+            priority, val, label = sorted(te_candidates[name], key=lambda x: (-x[0], x[2]))[0]
+            d["te"] = float(val)
+            d["te_source"] = label  # type: ignore[assignment]
+        else:
+            d["te"] = float(te_default)
+            d["te_source"] = "default"  # type: ignore[assignment]
+        if name in ne_candidates:
+            priority, val, label = sorted(ne_candidates[name], key=lambda x: (-x[0], x[2]))[0]
+            d["ne"] = float(val)
+            d["ne_source"] = label  # type: ignore[assignment]
+        else:
+            d["ne"] = float(ne_default)
+            d["ne_source"] = "default"  # type: ignore[assignment]
+        rows[name] = d
+    return rows
+
+
+def _read_table13_ions(path: Path) -> Dict[str, Dict[str, float]]:
+    """Read O+/O++ and He+/He++ ionic abundances from table13.dat."""
+    out: Dict[str, Dict[str, float]] = {}
+    for line in Path(path).read_text().splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        p = _parts(line)
+        if len(p) < 8:
+            continue
+        _png, name, ion, qtype, _icf_ref, abund, *_err = p[:8]
+        if str(qtype).strip().lower() != "ionic":
+            continue
+        try:
+            value = float(abund)
+        except Exception:
+            continue
+        if not math.isfinite(value):
+            continue
+        d = out.setdefault(str(name).strip(), {})
+        ion_norm = str(ion).strip().lower().replace(" ", "")
+        # Table13 uses spectroscopic-style labels such as He+, He++, O+, O++.
+        if ion_norm in {"he+", "hei+", "heii"}:
+            d["he_plus"] = value
+        elif ion_norm in {"he++", "he2+", "heiii"}:
+            d["he_plusplus"] = value
+        elif ion_norm in {"o+", "oii"}:
+            d["o_plus"] = value
+        elif ion_norm in {"o++", "o2+", "oiii"}:
+            d["o_plusplus"] = value
+    return out
+
+
+def _iter_selected_objects(ions: Dict[str, Dict[str, float]], *, include_zero_hepp: bool = False) -> Iterable[str]:
+    for name in sorted(ions):
+        d = ions[name]
+        needed = ("o_plus", "o_plusplus", "he_plus", "he_plusplus")
+        if not all(k in d and math.isfinite(float(d[k])) for k in needed):
+            continue
+        if not include_zero_hepp and float(d.get("he_plusplus", 0.0)) <= 0.0:
+            continue
+        yield name
+
+
+def _fmt(value: float, width: int = 10, precision: int = 0) -> str:
+    try:
+        v = float(value)
+    except Exception:
+        return f"{'nan':>{width}s}"
+    if not math.isfinite(v):
+        return f"{'nan':>{width}s}"
+    if precision == 0:
+        return f"{v:{width}.0f}"
+    return f"{v:{width}.{precision}f}"
+
+
+def _fmt_sci(value: float, width: int = 10) -> str:
+    try:
+        v = float(value)
+    except Exception:
+        return f"{'nan':>{width}s}"
+    if not math.isfinite(v):
+        return f"{'nan':>{width}s}"
+    return f"{v:{width}.3g}"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Hybrid PIE Teff/logU benchmark using ApJS 257, 58 table7.dat and table13.dat")
+    parser.add_argument("table7", type=Path, help="Danehkar (2021) table7.dat Te/Ne diagnostics")
+    parser.add_argument("table13", type=Path, help="Danehkar (2021) table13.dat ionic abundances")
+    parser.add_argument("--te-default", type=float, default=10000.0, help="Fallback Te if an object is absent from table7, default: 10000 K")
+    parser.add_argument("--ne-default", type=float, default=1800.0, help="Fallback Ne if no Ne row is available in table7, default: 1800 cm^-3")
+    parser.add_argument("--solver", choices=("auto", "cpp", "python"), default="auto", help="PIE backend solver, default: auto")
+    parser.add_argument("--include-zero-hepp", action="store_true", help="Also include rows with He++ <= 0; by default only He++ detections are run")
+    parser.add_argument("--timing", action="store_true", help="Print elapsed wall time")
+    args = parser.parse_args()
+
+    t0 = time.perf_counter()
+    cond = _read_table7_conditions(args.table7, te_default=args.te_default, ne_default=args.ne_default)
+    ions = _read_table13_ions(args.table13)
+
+    print("ApJS 257, 58 hybrid PIE Teff/logU from table7/table13")
+    print("------------------------------------------------------")
+    print("columns: object, Te, Ne, He++/H, Teff, logU_low, logU_high, weight_high, Teff_O3, Teff_HeII, Teff_O3_low, Teff_HeII_high, status")
+    print("note: line ratios are predicted from O++/H and He++/H using emissivities at Te and Ne; observed [O III], He II, and Hbeta fluxes are not required.")
+    print("note: objects are included only when O+, O++, He+, and He++ are present, and He++ > 0 unless --include-zero-hepp is set.")
+
+    n_total = 0
+    n_success = 0
+    for name in _iter_selected_objects(ions, include_zero_hepp=args.include_zero_hepp):
+        n_total += 1
+        d = ions[name]
+        c = cond.get(name, {})
+        te = float(c.get("te", args.te_default))
+        ne = float(c.get("ne", args.ne_default))
+        try:
+            res = pie.calc_teff_hybrid(
+                te=te,
+                ne=ne,
+                o_plus=float(d["o_plus"]),
+                o_plusplus=float(d["o_plusplus"]),
+                he_plus=float(d["he_plus"]),
+                he_plusplus=float(d["he_plusplus"]),
+                solver=args.solver,
+            )
+            n_success += int(bool(res.success))
+            print(
+                f"{name:<18s}"
+                f" {_fmt(te, 8, 0)}"
+                f" {_fmt(ne, 8, 0)}"
+                f" {_fmt_sci(float(d['he_plusplus']), 10)}"
+                f" {_fmt(res.teff, 10, 0)}"
+                f" {_fmt(res.logu_low, 9, 3)}"
+                f" {_fmt(res.logu_high, 9, 3)}"
+                f" {_fmt(res.weight_high, 8, 3)}"
+                f" {_fmt(res.teff_o3, 10, 0)}"
+                f" {_fmt(res.teff_heii, 10, 0)}"
+                f" {_fmt(res.teff_o3_low, 12, 0)}"
+                f" {_fmt(res.teff_heii_high, 14, 0)}"
+                f" {res.status}"
+            )
+        except Exception as exc:
+            print(
+                f"{name:<18s}"
+                f" {_fmt(te, 8, 0)}"
+                f" {_fmt(ne, 8, 0)}"
+                f" {_fmt_sci(float(d.get('he_plusplus', math.nan)), 10)}"
+                f" {'nan':>10s} {'nan':>9s} {'nan':>9s} {'nan':>8s} {'nan':>10s} {'nan':>10s} {'nan':>12s} {'nan':>14s} error:{exc}"
+            )
+
+    print()
+    print(f"objects solved     : {n_total}")
+    print(f"successful hybrids : {n_success}")
+    if args.timing:
+        print(f"elapsed wall time  : {time.perf_counter() - t0:.3f} s")
+
+
+if __name__ == "__main__":
+    main()
