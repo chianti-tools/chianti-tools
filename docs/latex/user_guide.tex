@@ -1479,10 +1479,10 @@ Te_he = rc.calc_he_i_temperature(
 
 This is a recombination-line fitted-ratio calculation and does not use the C++/Fortran CEL population backends.  The default coefficient branch is the one used by the proEQUIB-style IDL helper.  The \texttt{coeff\_set="benjamin"} option follows the Benjamin et al. (1999, ApJ, 514, 307) analytic He I emissivity approach with Zhang et al. (2005, MNRAS, 358, 457) fitting-parameter style; the low-temperature extension is based on the Smits (1996, MNRAS, 278, 683) He I recombination model.
 
-For real-data validation, \texttt{examples/pb6\_mcmc\_he\_i\_temperature.py} reads He I 4471, 5876, and 6678 intensities from Danehkar (2021) \texttt{table4.dat}, propagates line-flux and density uncertainties, and compares the 5876/4471, 6678/4471, and mean He I temperatures with \texttt{table7.dat}. The required tables can be downloaded from \texttt{https://doi.org/10.26093/cds/vizier.22570058} or \texttt{https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58}.
+For real-data validation, \texttt{examples/pb6\_mcmc\_he\_i\_temperature.py} reads He I 4471, 5876, and 6678 intensities from Danehkar (2021) \texttt{table4.dat}, propagates line-flux and density uncertainties, and compares the 5876/4471, 6678/4471, and mean He I temperatures with \texttt{table6.dat}. The required tables can be downloaded from \texttt{https://doi.org/10.26093/cds/vizier.22570058} or \texttt{https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58}.
 
 \begin{lstlisting}[language=bash]
-python examples/pb6_mcmc_he_i_temperature.py table4.dat table7.dat \
+python examples/pb6_mcmc_he_i_temperature.py table4.dat table6.dat \
     --nsample 10000 --sample-distribution uniform --ci 90
 \end{lstlisting}
 
@@ -3615,7 +3615,7 @@ The example \texttt{examples/pb6\_mcmc\_orl\_ionic\_abundances.py} is the real-d
 
 \begin{lstlisting}[language=bash]
 python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat \
-    table7.dat table8.dat --nsample 10000 --sample-distribution uniform --ci 90 \
+    table6.dat table8.dat --nsample 10000 --sample-distribution uniform --ci 90 \
     --condition-mode table10
 \end{lstlisting}
 
@@ -3731,7 +3731,7 @@ The ORL Monte Carlo example preloads H I and source-specific ORL recombination d
 The combined PB 6 post-processing example keeps the ionic-abundance benchmarks separate but combines their retained MC samples for ADFs, ICFs, and total abundances:
 \begin{verbatim}
 python examples/pb6_mcmc_abundance_analysis.py \
-    table4.dat table6.dat table11.dat table12.dat table7.dat table8.dat \
+    table4.dat table6.dat table11.dat table12.dat table6.dat table8.dat \
     --nsample 10000 --sample-distribution uniform --ci 90
 \end{verbatim}
 
@@ -3854,8 +3854,8 @@ The single-object example \texttt{examples/pie\_hybrid\_teff\_pb6.py} calls \tex
 python examples/pie_hybrid_teff_pb6.py
 \end{verbatim}
 
-For a sample run, \texttt{examples/benchmark\_pie\_hybrid\_teff\_apjs257.py} reads Danehkar (2021, ApJS, 257, 58) \texttt{table7.dat} and \texttt{table13.dat}, selects objects with He$^{++}$ detections and the required O/He ionic abundances, and prints \texttt{Teff}, \texttt{logU\_low}, \texttt{logU\_high}, \texttt{weight\_high}, \texttt{Teff\_O3}, \texttt{Teff\_HeII}, \texttt{Teff\_O3\_low}, and \texttt{Teff\_HeII\_high}.
+For a sample run, \texttt{examples/benchmark\_pie\_hybrid\_teff\_apjs257.py} reads Danehkar (2021, ApJS, 257, 58) \texttt{table6.dat} and \texttt{table13.dat}, selects objects with He$^{++}$ detections and the required O/He ionic abundances, and prints \texttt{Teff}, \texttt{logU\_low}, \texttt{logU\_high}, \texttt{weight\_high}, \texttt{Teff\_O3}, \texttt{Teff\_HeII}, \texttt{Teff\_O3\_low}, and \texttt{Teff\_HeII\_high}.
 
 \begin{verbatim}
-python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table7.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table6.dat table13.dat
 \end{verbatim}

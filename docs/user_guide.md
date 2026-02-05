@@ -2967,7 +2967,7 @@ python examples/orl_abundance_monte_carlo.py --sample-distribution uniform --ci 
 `examples/pb6_mcmc_orl_ionic_abundances.py` is the real-data ORL counterpart of `pb6_mcmc_cel_ionic_abundances.py`. It reads the PB 6 dereddened line intensities from Danehkar (2021) `table4.dat` and compares line-by-line ORL ionic abundances with `table12.dat`. By default, `--condition-mode table10` uses the paper-style PB 6 ORL assumptions, Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3, for both He and heavy-element recombination lines. Use `--condition-mode table7-table8` to test the table7/table8 ORL diagnostic Te/ne values.
 
 ```bash
-python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat table7.dat table8.dat \
+python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat table6.dat table8.dat \
     --nsample 10000 --sample-distribution uniform --ci 90 \
     --condition-mode table10
 ```
@@ -3084,7 +3084,7 @@ The ORL Monte Carlo example preloads H I and source-specific ORL recombination d
 The combined PB 6 post-processing example keeps the ionic-abundance benchmarks separate but combines their retained MC samples for ADFs, ICFs, and total abundances:
 
 ```bash
-python examples/pb6_mcmc_abundance_analysis.py table4.dat table6.dat table11.dat table12.dat table13.dat table7.dat table8.dat \ The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N^2+) comparison, and reports KB94-style adf(O) and adf(N) when table13.dat is supplied.
+python examples/pb6_mcmc_abundance_analysis.py table4.dat table6.dat table11.dat table12.dat table13.dat table6.dat table8.dat \ The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N^2+) comparison, and reports KB94-style adf(O) and adf(N) when table13.dat is supplied.
     --nsample 10000 --sample-distribution uniform --ci 90
 ```
 
@@ -3232,9 +3232,9 @@ The single-object example `examples/pie_hybrid_teff_pb6.py` calls `pie.calc_teff
 python examples/pie_hybrid_teff_pb6.py
 ```
 
-For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table7.dat` and `table13.dat`, selects objects with He++ detections and the required O/He ionic abundances, and prints `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
+For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table6.dat` and `table13.dat`, selects objects with He++ detections and the required O/He ionic abundances, and prints `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
 
 ```bash
-python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table7.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table6.dat table13.dat
 ```
 

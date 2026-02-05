@@ -48,13 +48,13 @@ python examples/benchmark_population_solvers.py
 python examples/benchmark_abundance_solvers.py
 python examples/cel_abundance_monte_carlo.py
 python examples/orl_abundance_monte_carlo.py
-python examples/pb6_mcmc_orl_ionic_abundances.py /path/to/table4.dat /path/to/table12.dat /path/to/table7.dat /path/to/table8.dat
-python examples/pb6_mcmc_abundance_analysis.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table7.dat /path/to/table8.dat The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N^2+) comparison, and reports KB94-style adf(O) and adf(N) when table13.dat is supplied.
+python examples/pb6_mcmc_orl_ionic_abundances.py /path/to/table4.dat /path/to/table12.dat /path/to/table6.dat /path/to/table8.dat
+python examples/pb6_mcmc_abundance_analysis.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table6.dat /path/to/table8.dat The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N^2+) comparison, and reports KB94-style adf(O) and adf(N) when table13.dat is supplied.
 
-python examples/pb6_mcmc_abundance_analysis_dm14.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table7.dat /path/to/table8.dat The DMS14 combined script keeps the same CEL+RL sample inputs but propagates totals and ratios with `scheme="DMS14"`.
+python examples/pb6_mcmc_abundance_analysis_dm14.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table6.dat /path/to/table8.dat The DMS14 combined script keeps the same CEL+RL sample inputs but propagates totals and ratios with `scheme="DMS14"`.
 
-python examples/pb6_mcmc_abundance_classic_dms14.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table7.dat /path/to/table8.dat --header The table-style script prints pipe-separated rows similar to Danehkar (2021) `table13.dat`, including both classical (`KB94`, `WL07`, `L00`) and `DMS14` ICF rows.
-python examples/table13_mcmc_abundance_classic_dms14_all_objects.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table7.dat /path/to/table8.dat --out table13_classic_dms14_mcmc.txt The all-objects table13 wrapper repeats the same classic+DMS14 table-style MCMC workflow for every unique object listed in `table13.dat` and saves the combined rows to a text file.
+python examples/pb6_mcmc_abundance_classic_dms14.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table6.dat /path/to/table8.dat --header The table-style script prints pipe-separated rows similar to Danehkar (2021) `table13.dat`, including both classical (`KB94`, `WL07`, `L00`) and `DMS14` ICF rows.
+python examples/table13_mcmc_abundance_classic_dms14_all_objects.py /path/to/table4.dat /path/to/table6.dat /path/to/table11.dat /path/to/table12.dat /path/to/table13.dat /path/to/table6.dat /path/to/table8.dat --out table13_classic_dms14_mcmc.txt The all-objects table13 wrapper repeats the same classic+DMS14 table-style MCMC workflow for every unique object listed in `table13.dat` and saves the combined rows to a text file.
 python examples/pb6_mcmc_cel_ionic_abundances.py /path/to/table4.dat /path/to/table11.dat /path/to/table6.dat --pop-solver cpp_fast
 python examples/pb6_mcmc_cel_ionic_abundances_dms14.py /path/to/table4.dat /path/to/table11.dat /path/to/table6.dat --pop-solver cpp_fast
 ```
@@ -340,10 +340,10 @@ Note: the ORL Monte Carlo example checks cached and direct scalar abundance path
 python examples/he_i_temperature_diagnostic.py --ratio 5876/4471 --nsample 10000 --sample-distribution uniform --ci 90
 ```
 
-`pb6_mcmc_he_i_temperature.py` benchmarks the PB 6 He I recombination-temperature diagnostics against Danehkar (2021) `table7.dat`. It reads He I 4471, 5876, and 6678 dereddened intensities from `table4.dat`, propagates line-flux and density uncertainties, and compares the 5876/4471, 6678/4471, and mean He I temperatures with the published values. The data files can be downloaded from `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
+`pb6_mcmc_he_i_temperature.py` benchmarks the PB 6 He I recombination-temperature diagnostics against Danehkar (2021) `table6.dat`. It reads He I 4471, 5876, and 6678 dereddened intensities from `table4.dat`, propagates line-flux and density uncertainties, and compares the 5876/4471, 6678/4471, and mean He I temperatures with the published values. The data files can be downloaded from `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
 
 ```bash
-python examples/pb6_mcmc_he_i_temperature.py table4.dat table7.dat --nsample 10000 --sample-distribution uniform --ci 90
+python examples/pb6_mcmc_he_i_temperature.py table4.dat table6.dat --nsample 10000 --sample-distribution uniform --ci 90
 ```
 
 
@@ -515,9 +515,9 @@ This shortcut does not change ordinary OIII-only rows or HeII rows with compatib
 python examples/pie_hybrid_teff_pb6.py
 ```
 
-`benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table7.dat` and `table13.dat`, selects objects with O+/O++, He+/He++, and He++ detections, and prints hybrid Teff/logU columns including `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
+`benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table6.dat` and `table13.dat`, selects objects with O+/O++, He+/He++, and He++ detections, and prints hybrid Teff/logU columns including `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
 
 ```bash
-python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table7.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table6.dat table13.dat
 ```
 

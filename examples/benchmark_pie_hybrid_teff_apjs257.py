@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Hybrid PIE Teff/logU benchmark for Danehkar (2021) table4/table7/table13.
+"""Hybrid PIE Teff/logU benchmark for Danehkar (2021) table4/table6/table13.
 
-This example reads ``table4.dat``, ``table7.dat`` and ``table13.dat`` from Danehkar (2021,
+This example reads ``table4.dat``, ``table6.dat`` and ``table13.dat`` from Danehkar (2021,
 ApJS, 257, 58).  It runs :func:`chianti_tools.pie.calc_teff_hybrid` for objects
 with ionic abundances sufficient to define O+/O++, He+/He++ and a detected
 He++ abundance.  Observed [O III], He II, and Hbeta line fluxes are not needed:
 the example predicts [O III]5007/Hbeta and He II4686/Hbeta internally from
-O++/H+ and He++/H+ at the adopted Te and Ne.
+O++/H+ and He++/H+ at the adopted CEL Te and Ne.  The default table6 selection
+uses [O III] Te for the oxygen CEL abundance/emissivity scale and [S II] Ne
+when available, matching the PB 6 single-object example.
 
 Usage
 -----
-python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table7.dat table13.dat
-python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table7.dat table13.dat --ne-default 1800
+python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table6.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table6.dat table13.dat --ne-default 1800
 
 Data
 ----
@@ -81,16 +83,18 @@ def _dm90_teff_from_table4(lines: Dict[str, Dict[str, float]], name: str) -> flo
     except Exception:
         return math.nan
 
-def _read_table7_conditions(path: Path, *, te_default: float, ne_default: float) -> Dict[str, Dict[str, float]]:
-    """Read table7 Te/Ne diagnostics from the CDS pipe table.
+def _read_table6_cel_conditions(path: Path, *, te_default: float, ne_default: float) -> Dict[str, Dict[str, float]]:
+    """Read CEL Te/Ne diagnostics from table6.dat.
 
-    The ApJS 257, 58 machine-readable diagnostic tables use columns like::
+    The hybrid benchmark predicts [O III] 5007/Hbeta from the CEL O++/H+
+    abundance, so it must use a CEL temperature rather than the He I ORL
+    temperatures in table7.  By default the selection is:
 
-        PNG | Name | Type | Ion | Diagnostic | Value | -Err | +Err
+    * Te: [O III] CEL temperature, then [O III] recombination-corrected Te,
+      then [N II] Te, then any remaining CEL Te.
+    * Ne: [S II] density, then [Cl III], then [Ar IV], then any remaining Ne.
 
-    Some local copies omit the error columns, so this parser only requires the
-    first six fields.  It mirrors the parsing convention used by the other ApJS
-    examples in this package.
+    This reproduces the PB 6 single-object example Te=14220 K and Ne=1800 cm^-3.
     """
     rows: Dict[str, Dict[str, float]] = {}
     te_candidates: Dict[str, list[tuple[int, float, str]]] = {}
@@ -111,25 +115,31 @@ def _read_table7_conditions(path: Path, *, te_default: float, ne_default: float)
         if not math.isfinite(val) or val <= 0.0:
             continue
         key = str(name).strip()
-        label = f"{ion} {diagnos}".strip()
+        k = str(kind).strip().lower()
+        ion_s = str(ion).strip()
+        diag_s = str(diagnos).strip()
+        label = f"{ion_s} {diag_s}".strip()
         low = label.lower()
         priority = 0
-        if "mean" in low or "adopt" in low or "average" in low:
-            priority = 5
-        elif "[o iii]" in low or "o iii" in low:
-            priority = 4
-        elif "[n ii]" in low or "n ii" in low:
-            priority = 3
-        elif "[s ii]" in low or "s ii" in low:
-            priority = 4
-        elif "[ar iv]" in low or "ar iv" in low:
-            priority = 3
-        elif "he i" in low or "hei" in low:
-            priority = 2
-        k = str(kind).strip().lower()
-        if k == "te":
-            te_candidates.setdefault(key, []).append((priority, val, label))
+        if k in {"te", "te_rc"}:
+            if "[o iii]" in low or "o iii" in low:
+                priority = 100 if k == "te" else 90
+            elif "[n ii]" in low or "n ii" in low:
+                priority = 70 if k == "te" else 60
+            elif "[s iii]" in low or "s iii" in low:
+                priority = 50
+            else:
+                priority = 10
+            te_candidates.setdefault(key, []).append((priority, val, f"{k}:{label}"))
         elif k == "ne":
+            if "[s ii]" in low or "s ii" in low:
+                priority = 100
+            elif "[cl iii]" in low or "cl iii" in low:
+                priority = 80
+            elif "[ar iv]" in low or "ar iv" in low:
+                priority = 70
+            else:
+                priority = 10
             ne_candidates.setdefault(key, []).append((priority, val, label))
     for name in sorted(set(te_candidates) | set(ne_candidates)):
         d: Dict[str, float] = {}
@@ -236,9 +246,9 @@ def _fmt_sci(value: float, width: int = 10) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Hybrid PIE Teff/logU benchmark using ApJS 257, 58 table4.dat, table7.dat and table13.dat")
+    parser = argparse.ArgumentParser(description="Hybrid PIE Teff/logU benchmark using ApJS 257, 58 table4.dat, table6.dat and table13.dat")
     parser.add_argument("table4", type=Path, help="Danehkar (2021) table4.dat line intensities, used only for DM90_Teff comparison")
-    parser.add_argument("table7", type=Path, help="Danehkar (2021) table7.dat Te/Ne diagnostics")
+    parser.add_argument("table6", type=Path, help="Danehkar (2021) table6.dat CEL Te/Ne diagnostics")
     parser.add_argument("table13", type=Path, help="Danehkar (2021) table13.dat ionic abundances")
     parser.add_argument("--te-default", type=float, default=10000.0, help="Fallback Te if an object is absent from table7, default: 10000 K")
     parser.add_argument("--ne-default", type=float, default=1800.0, help="Fallback Ne if no Ne row is available in table7, default: 1800 cm^-3")
@@ -249,13 +259,13 @@ def main() -> None:
 
     t0 = time.perf_counter()
     lines = _read_lines_table4(args.table4)
-    cond = _read_table7_conditions(args.table7, te_default=args.te_default, ne_default=args.ne_default)
+    cond = _read_table6_cel_conditions(args.table6, te_default=args.te_default, ne_default=args.ne_default)
     ions = _read_table13_ions(args.table13)
 
-    print("ApJS 257, 58 hybrid PIE Teff/logU from table4/table7/table13")
+    print("ApJS 257, 58 hybrid PIE Teff/logU from table4/table6/table13")
     print("------------------------------------------------------")
     print("columns: object, Te, Ne, He++/H, DM90_Teff, Teff, logU_low, logU_high, weight_high, Teff_O3, Teff_HeII, Teff_O3_low, Teff_HeII_high, status")
-    print("note: hybrid line ratios are predicted from O++/H and He++/H using emissivities at Te and Ne; observed [O III], He II, and Hbeta fluxes are not required for the hybrid estimate.")
+    print("note: hybrid line ratios are predicted from CEL O++/H and ORL He++/H using emissivities at CEL Te and Ne from table6; observed [O III], He II, and Hbeta fluxes are not required for the hybrid estimate.")
     print("note: DM90_Teff is computed from observed table4 [O III]5007/Hbeta and He II4686/Hbeta and is printed only for comparison.")
     print("note: objects are included only when O+, O++, He+, and He++ are present, and He++ > 0 unless --include-zero-hepp is set.")
 
