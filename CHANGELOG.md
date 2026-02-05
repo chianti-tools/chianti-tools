@@ -1,5 +1,13 @@
 # CHANGELOG
 
+# v0.3.103 - hybrid Teff examples for PB 6 and ApJS samples — 2026-02-04
+
+- Added `examples/pie_hybrid_teff_pb6.py`, a single-object example of `pie.calc_teff_hybrid()` using PB 6 ionic abundances.
+- Added `examples/benchmark_pie_hybrid_teff_apjs257.py`, a table7/table13 sample benchmark that runs the hybrid Teff diagnostic for objects with O+/O++, He+/He++, and He++ detections.
+- The sample benchmark prints Teff, logU_low, logU_high, weight_high, Teff_O3, Teff_HeII, Teff_O3_low, and Teff_HeII_high.
+- Updated examples documentation for the new hybrid Teff workflows.
+
+
 # v0.3.102 - hybrid Teff diagnostic from ionic abundances — 2026-02-03
 
 - Added `pie.calc_line_ratios_from_ions()`, which predicts [O III] 5007/Hbeta and He II 4686/Hbeta from O++/H+, He++/H+, Te, and ne using package emissivities.

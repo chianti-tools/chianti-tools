@@ -38,12 +38,15 @@ def _parts(line: str) -> list[str]:
 
 
 def _read_table7_conditions(path: Path, *, te_default: float, ne_default: float) -> Dict[str, Dict[str, float]]:
-    """Read table7 Te/Ne-style rows.
+    """Read table7 Te/Ne diagnostics from the CDS pipe table.
 
-    The published table7 is primarily used here for an adopted Te.  If multiple
-    Te rows exist for an object, the reader prefers a diagnostic containing
-    ``mean`` or ``adopt``; otherwise it uses the first finite Te row.  If no Ne
-    row exists in table7, ``ne_default`` is used later.
+    The ApJS 257, 58 machine-readable diagnostic tables use columns like::
+
+        PNG | Name | Type | Ion | Diagnostic | Value | -Err | +Err
+
+    Some local copies omit the error columns, so this parser only requires the
+    first six fields.  It mirrors the parsing convention used by the other ApJS
+    examples in this package.
     """
     rows: Dict[str, Dict[str, float]] = {}
     te_candidates: Dict[str, list[tuple[int, float, str]]] = {}
@@ -54,9 +57,9 @@ def _read_table7_conditions(path: Path, *, te_default: float, ne_default: float)
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         p = _parts(line)
-        if len(p) < 8:
+        if len(p) < 6:
             continue
-        _png, name, kind, ion, diagnos, value, *_err = p[:8]
+        _png, name, kind, ion, diagnos, value = p[:6]
         try:
             val = float(value)
         except Exception:
@@ -65,12 +68,20 @@ def _read_table7_conditions(path: Path, *, te_default: float, ne_default: float)
             continue
         key = str(name).strip()
         label = f"{ion} {diagnos}".strip()
-        priority = 0
         low = label.lower()
+        priority = 0
         if "mean" in low or "adopt" in low or "average" in low:
-            priority = 2
+            priority = 5
+        elif "[o iii]" in low or "o iii" in low:
+            priority = 4
+        elif "[n ii]" in low or "n ii" in low:
+            priority = 3
+        elif "[s ii]" in low or "s ii" in low:
+            priority = 4
+        elif "[ar iv]" in low or "ar iv" in low:
+            priority = 3
         elif "he i" in low or "hei" in low:
-            priority = 1
+            priority = 2
         k = str(kind).strip().lower()
         if k == "te":
             te_candidates.setdefault(key, []).append((priority, val, label))
@@ -79,14 +90,14 @@ def _read_table7_conditions(path: Path, *, te_default: float, ne_default: float)
     for name in sorted(set(te_candidates) | set(ne_candidates)):
         d: Dict[str, float] = {}
         if name in te_candidates:
-            priority, val, label = sorted(te_candidates[name], key=lambda x: (-x[0], x[2]))[0]
+            _priority, val, label = sorted(te_candidates[name], key=lambda x: (-x[0], x[2]))[0]
             d["te"] = float(val)
             d["te_source"] = label  # type: ignore[assignment]
         else:
             d["te"] = float(te_default)
             d["te_source"] = "default"  # type: ignore[assignment]
         if name in ne_candidates:
-            priority, val, label = sorted(ne_candidates[name], key=lambda x: (-x[0], x[2]))[0]
+            _priority, val, label = sorted(ne_candidates[name], key=lambda x: (-x[0], x[2]))[0]
             d["ne"] = float(val)
             d["ne_source"] = label  # type: ignore[assignment]
         else:
@@ -95,38 +106,57 @@ def _read_table7_conditions(path: Path, *, te_default: float, ne_default: float)
         rows[name] = d
     return rows
 
-
 def _read_table13_ions(path: Path) -> Dict[str, Dict[str, float]]:
-    """Read O+/O++ and He+/He++ ionic abundances from table13.dat."""
+    """Read O+/O++ and He+/He++ ionic abundances from table13.dat.
+
+    The published table13 labels are of the form ``He^+/H``, ``He^2+/H``,
+    ``O^+/H`` and ``O^2+/H`` with ``ORL``/``CEL`` in the type column.  Earlier
+    draft code looked for compact labels such as ``He++`` and therefore found
+    no objects in the CDS table.
+    """
     out: Dict[str, Dict[str, float]] = {}
     for line in Path(path).read_text().splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         p = _parts(line)
-        if len(p) < 8:
+        if len(p) < 6:
             continue
-        _png, name, ion, qtype, _icf_ref, abund, *_err = p[:8]
-        if str(qtype).strip().lower() != "ionic":
-            continue
+        _png, name, ion, qtype, _icf_ref, abund = p[:6]
         try:
             value = float(abund)
         except Exception:
             continue
         if not math.isfinite(value):
             continue
+        typ = str(qtype).strip().upper()
         d = out.setdefault(str(name).strip(), {})
-        ion_norm = str(ion).strip().lower().replace(" ", "")
-        # Table13 uses spectroscopic-style labels such as He+, He++, O+, O++.
-        if ion_norm in {"he+", "hei+", "heii"}:
+        ion_label = str(ion).strip()
+        ion_norm = (
+            ion_label.lower()
+            .replace(" ", "")
+            .replace("^", "")
+            .replace("/h+", "/h")
+        )
+        # Prefer the same CEL/ORL convention used in the published abundance
+        # table and in the existing ApJS line-ratio benchmark.
+        if ion_label == "He^+/H" and typ == "ORL":
             d["he_plus"] = value
-        elif ion_norm in {"he++", "he2+", "heiii"}:
+        elif ion_label == "He^2+/H" and typ == "ORL":
             d["he_plusplus"] = value
-        elif ion_norm in {"o+", "oii"}:
+        elif ion_label == "O^+/H" and typ == "CEL":
             d["o_plus"] = value
-        elif ion_norm in {"o++", "o2+", "oiii"}:
+        elif ion_label == "O^2+/H" and typ == "CEL":
+            d["o_plusplus"] = value
+        # Be permissive for hand-edited/simple tables.
+        elif ion_norm in {"he+/h", "heii/h", "he+"} and "he_plus" not in d:
+            d["he_plus"] = value
+        elif ion_norm in {"he2+/h", "he++/h", "heiii/h", "he++"} and "he_plusplus" not in d:
+            d["he_plusplus"] = value
+        elif ion_norm in {"o+/h", "oii/h", "o+"} and "o_plus" not in d:
+            d["o_plus"] = value
+        elif ion_norm in {"o2+/h", "o++/h", "oiii/h", "o++"} and "o_plusplus" not in d:
             d["o_plusplus"] = value
     return out
-
 
 def _iter_selected_objects(ions: Dict[str, Dict[str, float]], *, include_zero_hepp: bool = False) -> Iterable[str]:
     for name in sorted(ions):
