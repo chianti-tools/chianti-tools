@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Hybrid PIE Teff/logU benchmark for Danehkar (2021) table7/table13.
+"""Hybrid PIE Teff/logU benchmark for Danehkar (2021) table4/table7/table13.
 
-This example reads ``table7.dat`` and ``table13.dat`` from Danehkar (2021,
+This example reads ``table4.dat``, ``table7.dat`` and ``table13.dat`` from Danehkar (2021,
 ApJS, 257, 58).  It runs :func:`chianti_tools.pie.calc_teff_hybrid` for objects
 with ionic abundances sufficient to define O+/O++, He+/He++ and a detected
 He++ abundance.  Observed [O III], He II, and Hbeta line fluxes are not needed:
@@ -10,8 +10,8 @@ O++/H+ and He++/H+ at the adopted Te and Ne.
 
 Usage
 -----
-python examples/benchmark_pie_hybrid_teff_apjs257.py table7.dat table13.dat
-python examples/benchmark_pie_hybrid_teff_apjs257.py table7.dat table13.dat --ne-default 1800
+python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table7.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table7.dat table13.dat --ne-default 1800
 
 Data
 ----
@@ -30,12 +30,56 @@ import time
 from pathlib import Path
 from typing import Dict, Iterable, Optional
 
-from chianti_tools import pie
+from chianti_tools import diagnostics, pie
 
 
 def _parts(line: str) -> list[str]:
     return [p.strip() for p in line.rstrip("\n").split("|")]
 
+
+
+def _read_lines_table4(path: Path) -> Dict[str, Dict[str, float]]:
+    """Read [O III] 5007 and He II 4686 intensities from table4.dat.
+
+    The ApJS table4 line intensities are normally dereddened and normalized to
+    Hbeta = 100.  The parser is intentionally small and follows the convention
+    used by ``benchmark_pie_line_ratio_dm90_apjs257.py``.
+    """
+    out: Dict[str, Dict[str, float]] = {}
+    for row in Path(path).read_text().splitlines():
+        if not row.strip() or row.lstrip().startswith("#"):
+            continue
+        p = _parts(row)
+        if len(p) < 9:
+            continue
+        name = str(p[1]).strip()
+        try:
+            lab = float(p[3])
+            inten = float(p[8])
+        except Exception:
+            continue
+        if not math.isfinite(inten) or inten < 0.0:
+            continue
+        d = out.setdefault(name, {})
+        if p[4].strip() == "[O III]" and abs(lab - 5006.84) <= 1.5:
+            d["oiii_5007"] = inten
+        elif p[4].strip() == "He II" and abs(lab - 4685.68) <= 2.0:
+            d["heii_4686"] = inten
+    return out
+
+
+def _dm90_teff_from_table4(lines: Dict[str, Dict[str, float]], name: str) -> float:
+    """Return the DM90 Teff for an object using table4 fluxes, or NaN."""
+    d = lines.get(name, {})
+    try:
+        oiii = float(d.get("oiii_5007", math.nan))
+        heii = float(d.get("heii_4686", 0.0) or 0.0)
+        if not math.isfinite(oiii) or oiii <= 0.0:
+            return math.nan
+        ec = diagnostics.calc_ec(hbeta=100.0, oiii_5007=oiii, heii_4686=heii, method="DM90")
+        return float(diagnostics.calc_teff(ec=ec, method="DM90"))
+    except Exception:
+        return math.nan
 
 def _read_table7_conditions(path: Path, *, te_default: float, ne_default: float) -> Dict[str, Dict[str, float]]:
     """Read table7 Te/Ne diagnostics from the CDS pipe table.
@@ -192,7 +236,8 @@ def _fmt_sci(value: float, width: int = 10) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Hybrid PIE Teff/logU benchmark using ApJS 257, 58 table7.dat and table13.dat")
+    parser = argparse.ArgumentParser(description="Hybrid PIE Teff/logU benchmark using ApJS 257, 58 table4.dat, table7.dat and table13.dat")
+    parser.add_argument("table4", type=Path, help="Danehkar (2021) table4.dat line intensities, used only for DM90_Teff comparison")
     parser.add_argument("table7", type=Path, help="Danehkar (2021) table7.dat Te/Ne diagnostics")
     parser.add_argument("table13", type=Path, help="Danehkar (2021) table13.dat ionic abundances")
     parser.add_argument("--te-default", type=float, default=10000.0, help="Fallback Te if an object is absent from table7, default: 10000 K")
@@ -203,13 +248,15 @@ def main() -> None:
     args = parser.parse_args()
 
     t0 = time.perf_counter()
+    lines = _read_lines_table4(args.table4)
     cond = _read_table7_conditions(args.table7, te_default=args.te_default, ne_default=args.ne_default)
     ions = _read_table13_ions(args.table13)
 
-    print("ApJS 257, 58 hybrid PIE Teff/logU from table7/table13")
+    print("ApJS 257, 58 hybrid PIE Teff/logU from table4/table7/table13")
     print("------------------------------------------------------")
-    print("columns: object, Te, Ne, He++/H, Teff, logU_low, logU_high, weight_high, Teff_O3, Teff_HeII, Teff_O3_low, Teff_HeII_high, status")
-    print("note: line ratios are predicted from O++/H and He++/H using emissivities at Te and Ne; observed [O III], He II, and Hbeta fluxes are not required.")
+    print("columns: object, Te, Ne, He++/H, DM90_Teff, Teff, logU_low, logU_high, weight_high, Teff_O3, Teff_HeII, Teff_O3_low, Teff_HeII_high, status")
+    print("note: hybrid line ratios are predicted from O++/H and He++/H using emissivities at Te and Ne; observed [O III], He II, and Hbeta fluxes are not required for the hybrid estimate.")
+    print("note: DM90_Teff is computed from observed table4 [O III]5007/Hbeta and He II4686/Hbeta and is printed only for comparison.")
     print("note: objects are included only when O+, O++, He+, and He++ are present, and He++ > 0 unless --include-zero-hepp is set.")
 
     n_total = 0
@@ -220,6 +267,7 @@ def main() -> None:
         c = cond.get(name, {})
         te = float(c.get("te", args.te_default))
         ne = float(c.get("ne", args.ne_default))
+        dm90_teff = _dm90_teff_from_table4(lines, name)
         try:
             res = pie.calc_teff_hybrid(
                 te=te,
@@ -236,6 +284,7 @@ def main() -> None:
                 f" {_fmt(te, 8, 0)}"
                 f" {_fmt(ne, 8, 0)}"
                 f" {_fmt_sci(float(d['he_plusplus']), 10)}"
+                f" {_fmt(dm90_teff, 10, 0)}"
                 f" {_fmt(res.teff, 10, 0)}"
                 f" {_fmt(res.logu_low, 9, 3)}"
                 f" {_fmt(res.logu_high, 9, 3)}"
@@ -252,6 +301,7 @@ def main() -> None:
                 f" {_fmt(te, 8, 0)}"
                 f" {_fmt(ne, 8, 0)}"
                 f" {_fmt_sci(float(d.get('he_plusplus', math.nan)), 10)}"
+                f" {_fmt(dm90_teff, 10, 0)}"
                 f" {'nan':>10s} {'nan':>9s} {'nan':>9s} {'nan':>8s} {'nan':>10s} {'nan':>10s} {'nan':>12s} {'nan':>14s} error:{exc}"
             )
 

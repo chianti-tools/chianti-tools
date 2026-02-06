@@ -3235,6 +3235,6 @@ python examples/pie_hybrid_teff_pb6.py
 For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table7.dat` and `table13.dat`, selects objects with He++ detections and the required O/He ionic abundances, and prints `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
 
 ```bash
-python examples/benchmark_pie_hybrid_teff_apjs257.py table7.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table7.dat table13.dat
 ```
 
