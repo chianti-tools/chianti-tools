@@ -1,5 +1,34 @@
 # CHANGELOG
 
+## v0.3.107 — 2026-02-06
+
+- Updated `pie.calc_teff_hybrid()` fallback selection: incomplete ionic two-zone fallbacks no longer replace the final Teff with a one-sided `Teff_O3_low` or `Teff_HeII_high` value.
+- For incomplete two-zone fallbacks, the final hybrid Teff now uses the initial split-line `Teff_O3`/`Teff_HeII` geometric summary when available, preserving useful cases such as Hb 4 shell.
+- Added diagnostics `twozone_teff_complete`, `twozone_teff_candidate`, and `split_teff_candidate` to hybrid results.
+
+
+## v0.3.106 — 2026-02-05
+
+- Fixed `examples/benchmark_pie_hybrid_teff_apjs257.py` to read CEL physical conditions from `table6.dat` instead of He I/ORL temperatures from `table7.dat`.
+- The hybrid ApJS benchmark now uses [O III] CEL Te and [S II] Ne by default, so PB 6 matches the single-object `pie_hybrid_teff_pb6.py` setup (`Te=14220 K`, `Ne=1800 cm^-3`).
+- Updated example usage and documentation from `table4.dat table7.dat table13.dat` to `table4.dat table6.dat table13.dat`.
+
+
+## v0.3.105 - Hybrid Teff benchmark DM90 comparison column — 2026-02-05
+
+- Updated `examples/benchmark_pie_hybrid_teff_apjs257.py` to read `table4.dat` in addition to `table7.dat` and `table13.dat`.
+- Added a `DM90_Teff` comparison column before the hybrid `Teff` column.
+- The hybrid estimate remains based on line ratios predicted from ionic abundances; `DM90_Teff` is printed only for comparison using observed table4 [O III] 5007 and He II 4686 intensities.
+
+
+## v0.3.104 — 2026-02-05
+
+- Fixed `examples/benchmark_pie_hybrid_teff_apjs257.py` parsing of ApJS 257, 58 `table7.dat` and `table13.dat`.
+- The table7 reader now accepts the standard six-field CDS pipe-table layout (`PNG|Name|Type|Ion|Diagnostic|Value|...`) and no longer requires eight columns.
+- The table13 reader now recognizes the published ionic abundance labels (`He^+/H`, `He^2+/H`, `O^+/H`, `O^2+/H`) with the expected ORL/CEL type convention.
+- The hybrid benchmark now correctly selects objects with O+/O++, He+/He++, and positive He++ from the published machine-readable tables.
+
+
 # v0.3.103 - hybrid Teff examples for PB 6 and ApJS samples — 2026-02-04
 
 - Added `examples/pie_hybrid_teff_pb6.py`, a single-object example of `pie.calc_teff_hybrid()` using PB 6 ionic abundances.
