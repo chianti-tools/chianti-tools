@@ -8001,11 +8001,32 @@ def calc_teff_hybrid(
         )
         out.diagnostics["heii_high_model"] = he_model_high
         out.diagnostics["heii_high_success"] = bool(he_ok_high)
-    out.teff = _hybrid_geometric_mean((out.teff_o3_low, out.teff_heii_high))
+    # Only let the ionic two-zone fallback replace the final Teff when both
+    # the low-zone OIII and high-zone HeII constraints are available.  If the
+    # fallback is one-sided/incomplete, a value such as Teff_O3_low alone can be
+    # misleading (e.g. Hb 4 shell).  In that case keep a split-line summary from
+    # the initial one-zone OIII/HeII diagnostics instead of promoting the
+    # incomplete fallback to the final hybrid Teff.
+    twozone_teff = _hybrid_geometric_mean((out.teff_o3_low, out.teff_heii_high))
+    twozone_complete = bool(
+        math.isfinite(out.logu_low)
+        and math.isfinite(out.logu_high)
+        and math.isfinite(out.teff_o3_low)
+        and math.isfinite(out.teff_heii_high)
+    )
+    split_teff = _hybrid_geometric_mean((out.teff_o3, out.teff_heii))
+    if twozone_complete:
+        out.teff = twozone_teff
+        out.status = "hybrid_twozone_ionic_logu_constrained"
+    else:
+        out.teff = split_teff if math.isfinite(split_teff) else twozone_teff
+        out.status = "hybrid_twozone_ionic_logu_incomplete_split_summary"
     out.teff_bb = out.teff
     out.logu = out.logu_eff if math.isfinite(out.logu_eff) else out.logu
-    out.success = bool(math.isfinite(out.teff) and math.isfinite(out.logu_low) and math.isfinite(out.logu_high))
-    out.status = "hybrid_twozone_ionic_logu_constrained" if out.success else "hybrid_twozone_ionic_logu_incomplete"
+    out.success = bool(twozone_complete and math.isfinite(out.teff) and math.isfinite(out.logu_low) and math.isfinite(out.logu_high))
+    out.diagnostics["twozone_teff_complete"] = twozone_complete
+    out.diagnostics["twozone_teff_candidate"] = twozone_teff
+    out.diagnostics["split_teff_candidate"] = split_teff
     return out
 
 
