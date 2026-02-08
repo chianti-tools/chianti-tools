@@ -3221,7 +3221,27 @@ This shortcut does not change ordinary OIII-only rows or HeII rows with compatib
 
 #### Hybrid PIE Teff from ionic abundances
 
-For objects with measured `O+`, `O++`, `He+`, and `He++`, use `pie.calc_teff_hybrid(...)`. The helper can work without observed `[O III]`, `He II`, or `Hbeta` fluxes: it predicts `[O III] 5007/Hbeta` and `He II 4686/Hbeta` from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
+For objects with measured `O+`, `O++`, `He+`, and `He++`, use either the direct helper `pie.calc_teff_hybrid(...)` or the unified dispatcher `pie.calc_teff(..., method="hybrid")`. The helper can work without observed `[O III]`, `He II`, or `Hbeta` fluxes: it predicts `[O III] 5007/Hbeta` and `He II 4686/Hbeta` from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
+
+The final hybrid Teff uses the complete ionic two-zone constraint only when both low- and high-ionization constraints are available. In that case, it summarizes the `Teff_O3_low` and `Teff_HeII_high` estimates. If the ionic fallback is incomplete, the final Teff instead uses the initial split-line summary from `Teff_O3` and `Teff_HeII`, and the status is labeled `hybrid_twozone_ionic_logu_incomplete_split_summary`. This avoids promoting a one-sided value such as `Teff_O3_low` when only one zone is constrained.
+
+Example dispatcher call:
+
+```python
+from chianti_tools import pie
+
+res = pie.calc_teff(
+    method="hybrid",
+    te=14220.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    solver="auto",
+)
+print(res.teff, res.logu_low, res.logu_high)
+```
 
 
 ### Hybrid PIE Teff examples
@@ -3232,7 +3252,7 @@ The single-object example `examples/pie_hybrid_teff_pb6.py` calls `pie.calc_teff
 python examples/pie_hybrid_teff_pb6.py
 ```
 
-For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table6.dat` and `table13.dat`, selects objects with He++ detections and the required O/He ionic abundances, and prints `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
+For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, `table6.dat`, and `table13.dat`. It uses table4 only to print the empirical DM90 comparison Teff, table6 for CEL physical conditions, and table13 for CEL O+/O++ plus ORL He+/He++ abundances. It selects objects with He++ detections and the required O/He ionic abundances, and prints `DM90_Teff`, `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
 
 ```bash
 python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table6.dat table13.dat

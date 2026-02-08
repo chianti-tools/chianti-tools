@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.108 — 2026-02-07
+
+- Confirmed and documented the unified dispatcher form `pie.calc_teff(..., method="hybrid")` for the hybrid ionic-emission Teff/logU diagnostic.
+- Updated Markdown, Sphinx Markdown, and LaTeX user-guide text to describe the finalized hybrid split-summary behavior: complete two-zone ionic constraints use `Teff_O3_low`/`Teff_HeII_high`, while incomplete two-zone fallbacks keep the initial `Teff_O3`/`Teff_HeII` split summary.
+- Documented that `benchmark_pie_hybrid_teff_apjs257.py` uses table4 only for DM90 comparison, table6 CEL physical conditions, and table13 CEL O plus O++ and ORL He plus He++ abundances.
+
+
 ## v0.3.107 — 2026-02-06
 
 - Updated `pie.calc_teff_hybrid()` fallback selection: incomplete ionic two-zone fallbacks no longer replace the final Teff with a one-sided `Teff_O3_low` or `Teff_HeII_high` value.

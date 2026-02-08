@@ -509,7 +509,7 @@ This shortcut does not change ordinary OIII-only rows or HeII rows with compatib
 
 ### Hybrid PIE Teff examples
 
-`pie_hybrid_teff_pb6.py` demonstrates the single-object hybrid diagnostic for PB 6. It uses O+/H+, O++/H+, He+/H+, and He++/H+ to predict [O III] 5007/Hβ and He II 4686/Hβ, then calls `pie.calc_teff_hybrid()`. Observed [O III], He II, and Hβ fluxes are not required.
+`pie_hybrid_teff_pb6.py` demonstrates the single-object hybrid diagnostic for PB 6. It uses O+/H+, O++/H+, He+/H+, and He++/H+ to predict [O III] 5007/Hβ and He II 4686/Hβ, then calls `pie.calc_teff_hybrid()`; the same calculation is available as `pie.calc_teff(..., method="hybrid")`. Observed [O III], He II, and Hβ fluxes are not required.
 
 ```bash
 python examples/pie_hybrid_teff_pb6.py
