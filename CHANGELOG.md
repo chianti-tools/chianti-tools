@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.110 — 2026-02-09
+
+- Fixed LaTeX documentation code blocks by converting Pandoc-style `Shaded`/`Highlighting` environments to standard `lstlisting` environments so the user guide compiles with the package `listings` setup.
+- Checked that no non-empty user-guide content remains after `\end{document}` and no unsupported `Shaded`/`Highlighting` environments remain.
+
+
 ## v0.3.109 — 2026-02-08
 
 - Moved LaTeX user-guide content that had been accidentally appended after `\end{document}` back before the document terminator so it appears in generated PDFs.
