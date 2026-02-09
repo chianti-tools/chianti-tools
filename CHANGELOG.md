@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.109 — 2026-02-08
+
+- Moved LaTeX user-guide content that had been accidentally appended after `\end{document}` back before the document terminator so it appears in generated PDFs.
+- Regenerated the moved LaTeX section from the current Markdown user guide to keep the hybrid PIE Teff and benchmark documentation synchronized with the Markdown text.
+- Added `examples/pie_hybrid_teff_pb6.py`, a single-object example of `pie.calc_teff_hybrid()` using PB 6 ionic abundances.
+- Added `examples/benchmark_pie_hybrid_teff_apjs257.py`, a table7/table13 sample benchmark that runs the hybrid Teff diagnostic for objects with O+/O++, He+/He++, and He++ detections.
+- The sample benchmark prints Teff, logU_low, logU_high, weight_high, Teff_O3, Teff_HeII, Teff_O3_low, and Teff_HeII_high.
+- Updated examples documentation for the new hybrid Teff workflows.
+
 ## v0.3.108 — 2026-02-07
 
 - Confirmed and documented the unified dispatcher form `pie.calc_teff(..., method="hybrid")` for the hybrid ionic-emission Teff/logU diagnostic.
