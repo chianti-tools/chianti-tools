@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.111 — 2026-02-10
+
+- Cleaned the LaTeX user guide tail after the v0.2.25 abundance Monte Carlo optimization section.
+- Replaced the markdown-converted/Pandoc-style LaTeX tail with hand-written LaTeX matching the Markdown user-guide content.
+- Kept code examples in standard `lstlisting` environments and removed malformed converted fragments such as literal `\n`, `\DataTypeTok`, and stray markdown syntax.
+- Synchronized the Markdown and Sphinx user guides with the cleaned tail text.
+
+
 ## v0.3.110 — 2026-02-09
 
 - Fixed LaTeX documentation code blocks by converting Pandoc-style `Shaded`/`Highlighting` environments to standard `lstlisting` environments so the user guide compiles with the package `listings` setup.

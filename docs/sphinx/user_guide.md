@@ -3075,68 +3075,59 @@ This example calls `ct.calc_abundance(..., error_method="mc")` with `pop_solver=
 
 `examples/benchmark_abundance_monte_carlo_solvers.py` keeps samples by default so `numpy`, `cpp`, `f90`, `cpp_fast`, and `f90_fast` can be compared by both summary values and sample arrays. Use `--summary-only` to test the optimized production path where samples are not returned. In v0.2.25/v0.2.26, the compiled fast abundance MC loops precompute collision-transition metadata and line-emissivity coefficients outside the sample loop. The `--summary-only` mode tests the no-sample-return path; timings can remain similar to the default keep-samples mode because the per-sample level-population solve dominates.
 
-The ORL Monte Carlo example preloads H I and source-specific ORL recombination data once before the sample loops, so it avoids repeated `rc_data` file reads for every Monte Carlo draw.
-
-
-
- The ORL Monte Carlo example preloads recombination data and uses vectorized NumPy interpolation for supported cached ORL sources.
+The ORL Monte Carlo examples preload H I and source-specific ORL recombination data once before the sample loops, and use vectorized NumPy interpolation for supported cached ORL sources. This avoids repeated `rc_data` file reads for every Monte Carlo draw.
 
 The combined PB 6 post-processing example keeps the ionic-abundance benchmarks separate but combines their retained MC samples for ADFs, ICFs, and total abundances:
 
 ```bash
-python examples/pb6_mcmc_abundance_analysis.py table4.dat table6.dat table11.dat table12.dat table13.dat table6.dat table8.dat \ The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N^2+) comparison, and reports KB94-style adf(O) and adf(N) when table13.dat is supplied.
+python examples/pb6_mcmc_abundance_analysis.py \
+    table4.dat table6.dat table11.dat table12.dat table13.dat table6.dat table8.dat \
     --nsample 10000 --sample-distribution uniform --ci 90
 ```
 
+The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N2+) comparison, and reports KB94-style adf(O) and adf(N) when `table13.dat` is supplied.
 
-Note for the ApJS 257, 58 PIE benchmark: objects with He II 4686/Hbeta = 0 are included by default, but the default benchmark does not report a single PIE_Teff/logU for those rows. [O III] 5007/Hbeta alone provides only one detected constraint for the two PIE unknowns Teff and logU, so their default status is `zero_HeII_degenerate`. The `--zero-heii-mode upper-limit` and `--zero-heii-mode fixed-logu` options are available only as conditional diagnostics.
+Note for the ApJS 257, 58 PIE benchmark: objects with He II 4686/Hbeta = 0 are included by default, but the default benchmark does not report a single `PIE_Teff`/`logU` for those rows. [O III] 5007/Hbeta alone provides only one detected constraint for the two PIE unknowns Teff and logU, so their default status is `zero_HeII_degenerate`. The `--zero-heii-mode upper-limit` and `--zero-heii-mode fixed-logu` options are available only as conditional diagnostics.
 
-### PIE Teff/logU estimators from [O III]/Hβ and He II/Hβ
+### PIE Teff/logU estimators from [O III]/Hbeta and He II/Hbeta
 
-The benchmark script `examples/benchmark_pie_line_ratio_dm90_apjs257.py` now keeps the flux-ratio Teff estimator separate from the abundance-dependent PIE diagnostic.  The default benchmark reports a one-zone, flux-proxy PIE estimate using only `[O III] 5007/Hβ` and `He II 4686/Hβ` as estimator inputs.  Table13 ionic abundances and ionic fractions are not used in the default `PIE_Teff` estimate.
+The benchmark script `examples/benchmark_pie_line_ratio_dm90_apjs257.py` keeps the flux-ratio Teff estimator separate from the abundance-dependent PIE diagnostic. The default benchmark reports a one-zone, flux-proxy PIE estimate using only `[O III] 5007/Hbeta` and `He II 4686/Hbeta` as estimator inputs. Table13 ionic abundances and ionic fractions are not used in the default `PIE_Teff` estimate.
 
 For rows with usable He II, the table reports three temperature constraints:
 
-- `PIE_Teff`: the joint one-zone proxy solution using both `[O III]` and He II;
-- `Teff_O3`: the one-zone solution using `[O III]` alone;
+- `PIE_Teff`: the joint one-zone proxy solution using both [O III] and He II.
+- `Teff_O3`: the one-zone solution using [O III] alone.
 - `Teff_HeII`: the one-zone solution using He II alone.
 
-A single `logU` column is printed because `Teff_O3` and `Teff_HeII` use the same flux-closure ionization parameter as the joint one-zone proxy.
-
-Two-zone diagnostic columns (`logU_high`, `weight_high`) are no longer printed by default.  Use `--show-twozone-details` when explicitly inspecting optional two-zone fallback rows.
+A single `logU` column is printed because `Teff_O3` and `Teff_HeII` use the same flux-closure ionization parameter as the joint one-zone proxy. Two-zone diagnostic columns, such as `logU_high` and `weight_high`, are no longer printed by default. Use `--show-twozone-details` when explicitly inspecting optional two-zone fallback rows.
 
 A detailed derivation and method description is available in `docs/teff_pie_methods.md` and `docs/latex/teff_pie_methods.tex`.
 
 ### PIE Teff benchmark cache and timing
 
-The ApJS 257, 58 Teff benchmark supports a lightweight Python cache for repeated one-zone PIE proxy evaluations.  The cache is enabled by default and is local to a single script run.  To print runtime and cache statistics, use:
+The ApJS 257, 58 Teff benchmark supports a lightweight Python cache for repeated one-zone PIE proxy evaluations of the O++ and He++ proxy fractions. The cache is local to one script execution and does not change the estimator equations.
 
 ```bash
 python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
     table4.dat table6.dat table13.dat --timing
 ```
 
-The cache key uses rounded `log10(Teff)`, `logU`, `Te`, and `ne` values.  The default rounding is controlled by `--pie-cache-digits 5`.  For validation or profiling without caching, use `--no-pie-eval-cache`.
+The timing report lists elapsed wall time, scalar cache statistics, grid-cache statistics, the requested and effective backend, C++ fallback counts, and phase-level timers when profiling is enabled. Use `--no-pie-eval-cache` to disable the scalar cache for validation, and use `--pie-cache-digits` to control the log-space rounding used in the cache key.
 
-In v0.3.82, the flux-proxy solver uses a cached coarse Teff grid before optional local refinement.  The grid is shared by the joint, `[O III]`-only, and He II-only solves at the same `(Te, ne, logU)`.  Use `--proxy-grid-size` to change the grid resolution and `--no-proxy-local-refine` to disable the final scalar refinement step.
+### PIE Teff solver backend selection
 
-### PIE Teff solver backend selection (v0.3.83)
-
-The ApJS 257, 58 Teff benchmark accepts `--solver python`, `--solver cpp`, or `--solver auto` for the flux-proxy PIE Teff/logU evaluations.  The default `auto` option tries the optional C++ Teff-grid backend first and falls back to the reference Python/NumPy path if the library is unavailable. Use `--solver python` to force the reference Python implementation.  The `cpp` option requests the optional `libctpie.so` backend built from `src/chianti_tools/cpp/ct_pie_backend.cpp`; `auto` tries the C++ backend and falls back to Python if the library is unavailable.  Use `--pie-cpp-lib /path/to/libctpie.so` to select a specific shared library.
-
-Example:
+The ApJS 257, 58 Teff benchmark accepts `--solver python`, `--solver cpp`, or `--solver auto` for the flux-proxy PIE Teff/logU evaluations. The default `auto` option tries the optional C++ Teff-grid backend first and falls back to the reference Python/NumPy path if the library is unavailable. Use `--solver python` to force the reference implementation, or `--solver cpp` to require the optional `libctpie.so` backend built from `src/chianti_tools/cpp/ct_pie_backend.cpp`. Use `--pie-cpp-lib /path/to/libctpie.so` to select a specific shared library.
 
 ```bash
 python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
     table4.dat table6.dat table13.dat --solver auto --timing
 ```
 
-The timing report prints the requested backend, effective backend, C++ fallback count, scalar cache statistics, and Teff-grid cache statistics.  The C++ backend currently accelerates optional batched proxy-model arithmetic and the existing PIE adjacent-chain kernels; the high-level branch selection, weak-HeII handling, split-line diagnostics, and status labels remain in Python.
+The timing report prints `solver requested`, `solver effective`, and the C++ fallback count. Python still owns branch selection, weak-HeII handling, split-line diagnostics, and status labels; the optional backend accelerates the compiled kernels used where available.
 
+### PIE Teff benchmark profiling and local refinement
 
-### PIE Teff benchmark profiling and local refinement (v0.3.84)
-
-The ApJS 257, 58 PIE Teff benchmark now disables local scalar refinement by default for faster benchmark runs.  The default solver uses the cached coarse Teff grid; enable local polishing only when needed:
+The PIE Teff benchmark disables local scalar refinement by default for faster benchmark and single-object API runs. The default solver uses a coarse Teff grid with interpolation. Enable local polishing only when needed:
 
 ```bash
 python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
@@ -3152,11 +3143,11 @@ python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
     --solver auto --timing --profile-timing
 ```
 
-The timing report lists elapsed wall time, cache/grid statistics, the requested and effective backend, C++ fallback counts, and phase-level timers such as table reading, proxy-scale calibration, Teff-grid construction, and local scalar refinement.  Local refinement is skipped automatically when the coarse-grid minimum is on a Teff bound, since these are usually capped/no-physical-solution cases.
+Local refinement is skipped automatically when the coarse-grid minimum is on a Teff bound, since these are usually capped or no-physical-solution cases.
 
-### PIE Teff benchmark grouped grid cache and logU profiling (v0.3.85)
+### PIE Teff benchmark grid handling and logU profiling
 
-The ApJS 257, 58 PIE Teff benchmark now groups rows by the rounded `(Te, ne, logU)` grid key before solving rows.  This lets the joint one-zone proxy and the split-line `Teff_O3`/`Teff_HeII` diagnostics share the same cached coarse Teff grid.  The default `--pie-cache-digits` value is now `3`, which is usually sufficient for this benchmark estimator and avoids rebuilding nearly identical grids.
+The benchmark builds Teff grids lazily by default. This matches the API/single-object workflow: only the grid needed for the current `(Te, ne, logU)` is constructed, and split-line diagnostics reuse that same grid. Use `--prebuild-pie-grids` only for whole-benchmark profiling.
 
 Use `--profile-by-logu` to print the rounded grid keys and see which `logU` values are responsible for cache misses:
 
@@ -3166,47 +3157,30 @@ python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
     --solver auto --timing --profile-timing --profile-by-logu
 ```
 
-The C++ backend remains optional.  In v0.3.85 the benchmark explicitly reports the requested/effective solver and C++ fallback count; the Python code still owns branch selection and diagnostics, while the optional backend is used only where the available compiled kernels support the requested operation.
+### PIE Teff C++ Teff-grid kernel
 
-### PIE Teff single-object lazy grids (v0.3.86)
-
-The PIE flux-proxy benchmark now builds Teff grids lazily by default.  This matches the API/single-object workflow: only the grid needed for the current `(Te, ne, logU)` is constructed, and split-line diagnostics reuse that same grid.  The previous benchmark-wide grouped prebuild is now available only with `--prebuild-pie-grids`, which is useful for profiling full benchmark grid reuse but can delay the first printed row.
-
-Use `--solver python|cpp|auto` to select the backend, `--timing --profile-timing` to measure runtime, and `--profile-by-logu` to list the lazy grid keys that were actually built.
-
-### PIE Teff C++ Teff-grid kernel (v0.3.88)
-
-The flux-proxy Teff benchmark now uses an optional C++ backend for the actual
-O/He Teff-grid adjacent-chain kernel when ``--solver cpp`` or ``--solver auto``
-is selected.  Python still reads atomic data and evaluates the blackbody
-photoionization rate arrays, but the full Teff grid of O++ and He++ PIE
-fractions is normalized in one batched call to ``ctpie_eval_ohe_teff_grid_many``.
-The pure-Python path remains available with ``--solver python`` and is the
-fallback used when the optional ``libctpie.so`` is unavailable.
-
-Use timing diagnostics to confirm the backend path::
-
-    python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-        table4.dat table6.dat table13.dat --solver auto --timing --profile-timing
-
-The timing report prints ``solver requested``, ``solver effective``, and C++
-fallback counts, plus separate timing for the C++ and Python Teff-grid kernels.
-
-
-### Faster interpolated PIE Teff grid (v0.3.89)
-
-The PIE flux-proxy Teff solver now uses a coarser default Teff grid of 40 log-spaced points instead of 120.  Accuracy is maintained by sub-grid interpolation: `[O III]`-only and He II-only diagnostics find residual sign changes and interpolate the crossing in `log10(Teff)`, while the joint `[O III] + He II` proxy fit uses a three-point parabolic interpolation around the coarse-grid residual minimum.  Local scalar refinement remains available with `--proxy-local-refine`, but is disabled by default for faster single-object/API calculations.
-
-Use a denser grid only when needed, for example:
+The flux-proxy Teff benchmark and the public API can use an optional C++ backend for the O/He Teff-grid adjacent-chain kernel when `solver="cpp"` or `solver="auto"` is selected. Python still reads atomic data and evaluates the blackbody photoionization rate arrays, but the full Teff grid of O++ and He++ PIE fractions is normalized in one batched call to `ctpie_eval_ohe_teff_grid_many`. The pure-Python path remains available with `solver="python"` and is the fallback used when the optional `libctpie.so` is unavailable.
 
 ```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py table4.dat table6.dat table13.dat \
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat --solver auto --timing --profile-timing
+```
+
+### Faster interpolated PIE Teff grid
+
+The PIE flux-proxy Teff solver uses a coarse default Teff grid of 40 log-spaced points. Accuracy is maintained by sub-grid interpolation: [O III]-only and He II-only diagnostics find residual sign changes and interpolate the crossing in `log10(Teff)`, while the joint [O III] + He II proxy fit uses a three-point parabolic interpolation around the coarse-grid residual minimum. Local scalar refinement remains available with `--proxy-local-refine`, but is disabled by default.
+
+Use a denser grid only when needed:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
     --proxy-grid-size 120 --proxy-local-refine
 ```
 
-### PIE Teff row timing and strong-HeII early split shortcut (v0.3.90)
+### PIE Teff row timing and strong-HeII early split shortcut
 
-The ApJS PIE Teff benchmark now includes `--profile-row-timing`, which prints per-object wall times after the main timing report. This is useful when one difficult object appears to pause the row-by-row output.
+The ApJS PIE Teff benchmark includes `--profile-row-timing`, which prints per-object wall times after the main timing report. This is useful when one difficult object appears to pause row-by-row output.
 
 For strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first computes the split-line diagnostics `Teff_O3` and `Teff_HeII`. If the He II-only diagnostic reaches the configured Teff cap while the [O III]-only diagnostic is much cooler, the joint one-zone proxy fit is skipped because the two lines do not admit a common one-zone Teff below the cap. The controls are:
 
@@ -3219,13 +3193,11 @@ For strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first
 
 This shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.
 
-#### Hybrid PIE Teff from ionic abundances
+### Hybrid PIE Teff from ionic abundances
 
-For objects with measured `O+`, `O++`, `He+`, and `He++`, use either the direct helper `pie.calc_teff_hybrid(...)` or the unified dispatcher `pie.calc_teff(..., method="hybrid")`. The helper can work without observed `[O III]`, `He II`, or `Hbeta` fluxes: it predicts `[O III] 5007/Hbeta` and `He II 4686/Hbeta` from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
+For objects with measured `O+`, `O++`, `He+`, and `He++`, use either the direct helper `pie.calc_teff_hybrid(...)` or the unified dispatcher `pie.calc_teff(..., method="hybrid")`. The helper can work without observed [O III], He II, or Hbeta fluxes: it predicts [O III] 5007/Hbeta and He II 4686/Hbeta from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
 
 The final hybrid Teff uses the complete ionic two-zone constraint only when both low- and high-ionization constraints are available. In that case, it summarizes the `Teff_O3_low` and `Teff_HeII_high` estimates. If the ionic fallback is incomplete, the final Teff instead uses the initial split-line summary from `Teff_O3` and `Teff_HeII`, and the status is labeled `hybrid_twozone_ionic_logu_incomplete_split_summary`. This avoids promoting a one-sided value such as `Teff_O3_low` when only one zone is constrained.
-
-Example dispatcher call:
 
 ```python
 from chianti_tools import pie
@@ -3243,10 +3215,9 @@ res = pie.calc_teff(
 print(res.teff, res.logu_low, res.logu_high)
 ```
 
-
 ### Hybrid PIE Teff examples
 
-The single-object example `examples/pie_hybrid_teff_pb6.py` calls `pie.calc_teff_hybrid()` for PB 6 using O+/H+, O++/H+, He+/H+, and He++/H+. The routine predicts [O III] 5007/Hβ and He II 4686/Hβ from ionic abundances and emissivities at the adopted Te and Ne, then falls back to ionic two-zone logU constraints when the one-zone flux-proxy estimate fails.
+The single-object example `examples/pie_hybrid_teff_pb6.py` calls `pie.calc_teff_hybrid()` for PB 6 using O+/H+, O++/H+, He+/H+, and He++/H+. The routine predicts [O III] 5007/Hbeta and He II 4686/Hbeta from ionic abundances and emissivities at the adopted Te and Ne, then falls back to ionic two-zone logU constraints when the one-zone flux-proxy estimate fails.
 
 ```bash
 python examples/pie_hybrid_teff_pb6.py
@@ -3255,6 +3226,6 @@ python examples/pie_hybrid_teff_pb6.py
 For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, `table6.dat`, and `table13.dat`. It uses table4 only to print the empirical DM90 comparison Teff, table6 for CEL physical conditions, and table13 for CEL O+/O++ plus ORL He+/He++ abundances. It selects objects with He++ detections and the required O/He ionic abundances, and prints `DM90_Teff`, `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
 
 ```bash
-python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table6.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_apjs257.py \
+    table4.dat table6.dat table13.dat
 ```
-
