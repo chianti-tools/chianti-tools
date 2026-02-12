@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.112 — 2026-02-11
+
+- Relaxed `pie.calc_teff_hybrid(...)` so `o_plus` and `he_plus` are no longer required when only the emission-line proxy stage is needed.
+- `pie.calc_teff_hybrid(...)` can now predict [O III] 5007/Hbeta from `o_plusplus`, `te`, and `ne` alone, then call `pie.calc_teff_emis(...)` in its OIII-only branch when `he_plusplus` is omitted.
+- When `he_plusplus` is supplied but `o_plus`/`he_plus` are omitted, the hybrid helper predicts both [O III] 5007/Hbeta and He II 4686/Hbeta and uses the emission proxy without attempting the two-zone ionic fallback.
+- The two-zone ionic fallback is now attempted only when all O/He ionic constraints (`o_plus`, `o_plusplus`, `he_plus`, `he_plusplus`) are available.
+- Updated Markdown/Sphinx and LaTeX documentation for the partial-input hybrid Teff workflow and added regression tests for OIII-only and missing-two-zone-input cases.
+
+
 ## v0.3.111 — 2026-02-10
 
 - Cleaned the LaTeX user guide tail after the v0.2.25 abundance Monte Carlo optimization section.

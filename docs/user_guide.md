@@ -3195,7 +3195,9 @@ This shortcut does not change ordinary OIII-only rows or HeII rows with compatib
 
 ### Hybrid PIE Teff from ionic abundances
 
-For objects with measured `O+`, `O++`, `He+`, and `He++`, use either the direct helper `pie.calc_teff_hybrid(...)` or the unified dispatcher `pie.calc_teff(..., method="hybrid")`. The helper can work without observed [O III], He II, or Hbeta fluxes: it predicts [O III] 5007/Hbeta and He II 4686/Hbeta from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
+For objects with measured `O+`, `O++`, `He+`, and `He++`, use either the direct helper `pie.calc_teff_hybrid(...)` or the unified dispatcher `pie.calc_teff(..., method="hybrid")`. The helper can work without observed [O III], He II, or Hbeta fluxes: it predicts [O III] 5007/Hbeta and, when `he_plusplus` is supplied, He II 4686/Hbeta from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails and the full O/He ionic constraints are available, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
+
+The minimal emission-only call requires `o_plusplus`, `te`, and `ne`. In that mode the routine predicts [O III] 5007/Hbeta and calls `calc_teff_emis` in its OIII-only branch. If `he_plusplus` is also supplied, the routine predicts both [O III] 5007/Hbeta and He II 4686/Hbeta. The two-zone ionic fallback is attempted only when `o_plus`, `o_plusplus`, `he_plus`, and `he_plusplus` are all available.
 
 The final hybrid Teff uses the complete ionic two-zone constraint only when both low- and high-ionization constraints are available. In that case, it summarizes the `Teff_O3_low` and `Teff_HeII_high` estimates. If the ionic fallback is incomplete, the final Teff instead uses the initial split-line summary from `Teff_O3` and `Teff_HeII`, and the status is labeled `hybrid_twozone_ionic_logu_incomplete_split_summary`. This avoids promoting a one-sided value such as `Teff_O3_low` when only one zone is constrained.
 
@@ -3213,6 +3215,31 @@ res = pie.calc_teff(
     solver="auto",
 )
 print(res.teff, res.logu_low, res.logu_high)
+```
+
+For an emission-only estimate from O++ alone, omit `o_plus`, `he_plus`, and `he_plusplus`:
+
+```python
+res_o3 = pie.calc_teff_hybrid(
+    te=11300.0,
+    ne=1800.0,
+    o_plusplus=1.45255e-4,
+    solver="auto",
+)
+print(res_o3.teff, res_o3.status)
+```
+
+If He++ is also available, the helper predicts both [O III] and He II fluxes but still skips the two-zone fallback unless `o_plus` and `he_plus` are supplied:
+
+```python
+res_o3_he2 = pie.calc_teff_hybrid(
+    te=11300.0,
+    ne=1800.0,
+    o_plusplus=1.45255e-4,
+    he_plusplus=1.028380e-1,
+    solver="auto",
+)
+print(res_o3_he2.teff, res_o3_he2.status)
 ```
 
 ### Hybrid PIE Teff examples

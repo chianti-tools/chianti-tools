@@ -3983,7 +3983,7 @@ def pie_icf_from_oxygen(
         recommended_icf_details=recommended_icf_details,
         reference_icfs=ref_icfs,
         he_plus=float(he_plus),
-        he_plusplus=float(he_plusplus),
+        he_plusplus=float(he2_value) if he2_value is not None else math.nan,
         he_plusplus_over_he_plus=he_ratio_use,
         he_total_over_he_plus=he_total_over_he_plus,
         he_power_2_3_icf_o=he_icf_o,
@@ -5764,7 +5764,12 @@ def _resolve_o3_he2_line_ratios(
     oiii_hbeta: Optional[float],
     heii4686_hbeta: Optional[float],
 ) -> Tuple[float, float]:
-    """Normalize either absolute Hbeta-scale fluxes or direct ratios."""
+    """Normalize either absolute Hbeta-scale fluxes or direct ratios.
+
+    ``He II`` is optional for the flux-proxy PIE estimator.  When no He II
+    flux or ratio is supplied, the returned He II/Hbeta ratio is zero and the
+    downstream proxy runs in its OIII-only branch.
+    """
     if oiii_hbeta is None:
         if hbeta is None or oiii_5007 is None:
             raise ValueError("supply either oiii_hbeta or both hbeta and oiii_5007")
@@ -5772,15 +5777,20 @@ def _resolve_o3_he2_line_ratios(
             raise ValueError("hbeta must be positive")
         oiii_hbeta = float(oiii_5007) / float(hbeta)
     if heii4686_hbeta is None:
-        if hbeta is None or heii_4686 is None:
-            raise ValueError("supply either heii4686_hbeta or both hbeta and heii_4686")
-        if float(hbeta) <= 0.0:
-            raise ValueError("hbeta must be positive")
-        heii4686_hbeta = float(heii_4686) / float(hbeta)
+        if heii_4686 is None:
+            heii4686_hbeta = 0.0
+        else:
+            if hbeta is None:
+                raise ValueError("supply hbeta with heii_4686, or supply heii4686_hbeta directly")
+            if float(hbeta) <= 0.0:
+                raise ValueError("hbeta must be positive")
+            heii4686_hbeta = float(heii_4686) / float(hbeta)
     ro = float(oiii_hbeta)
     rhe = float(heii4686_hbeta)
-    if ro <= 0.0 or rhe <= 0.0 or not math.isfinite(ro) or not math.isfinite(rhe):
-        raise ValueError("observed [O III]/Hbeta and He II/Hbeta ratios must be finite and positive")
+    if ro <= 0.0 or not math.isfinite(ro):
+        raise ValueError("observed [O III]/Hbeta ratio must be finite and positive")
+    if rhe < 0.0 or not math.isfinite(rhe):
+        raise ValueError("observed He II/Hbeta ratio must be finite and non-negative")
     return ro, rhe
 
 
@@ -5844,7 +5854,9 @@ class PieLineRatiosFromIonsResult:
     The returned ratios are relative to Hbeta and are useful as an internal
     bridge between ionic-abundance constraints and the flux-proxy Teff
     estimator.  ``oiii_5007`` and ``heii_4686`` are on the caller's Hbeta
-    normalization, usually Hbeta=100.
+    normalization, usually Hbeta=100.  ``he_plusplus`` may be omitted; in that
+    case the He II ratio is reported as zero and the Teff proxy can run in its
+    OIII-only branch.
     """
 
     oiii_5007_hbeta: float = math.nan
@@ -5867,7 +5879,7 @@ def calc_line_ratios_from_ions(
     te: float,
     ne: float,
     o_plusplus: float,
-    he_plusplus: float,
+    he_plusplus: Optional[float] = None,
     hbeta: float = 100.0,
     chianti_root: Optional[str | Path] = None,
     pop_solver: Optional[str] = None,
@@ -5879,10 +5891,13 @@ def calc_line_ratios_from_ions(
     """Predict [O III]5007/Hbeta and He II4686/Hbeta from ionic abundances.
 
     Parameters are ionic abundances relative to H+, i.e. ``o_plusplus`` is
-    O++/H+ and ``he_plusplus`` is He++/H+.  The calculation uses the standard
-    emissivity relation
+    O++/H+ and ``he_plusplus`` is He++/H+ when available.  The calculation uses
+    the standard emissivity relation
 
     ``I(line)/I(Hbeta) = ion/H+ * eps(line) / eps(Hbeta)``.
+
+    If ``he_plusplus`` is omitted, only the [O III] 5007/Hbeta ratio is
+    predicted; the He II ratio is returned as zero.
     """
     eps_hb, eps_o3, eps_he2, info = _resolve_o3_he2_emissivities(
         te=float(te),
@@ -5895,7 +5910,8 @@ def calc_line_ratios_from_ions(
         oiii_level_num=int(oiii_level_num),
     )
     ro = float(o_plusplus) * float(eps_o3) / float(eps_hb)
-    rhe = float(he_plusplus) * float(eps_he2) / float(eps_hb)
+    he2_value = None if he_plusplus is None else float(he_plusplus)
+    rhe = 0.0 if he2_value is None else he2_value * float(eps_he2) / float(eps_hb)
     return PieLineRatiosFromIonsResult(
         oiii_5007_hbeta=float(ro),
         heii4686_hbeta=float(rhe),
@@ -5906,7 +5922,7 @@ def calc_line_ratios_from_ions(
         eps_oiii_5007=float(eps_o3),
         eps_heii_4686=float(eps_he2),
         o_plusplus=float(o_plusplus),
-        he_plusplus=float(he_plusplus),
+        he_plusplus=float(he2_value) if he2_value is not None else math.nan,
         te=float(te),
         ne=float(ne),
         diagnostics={"emissivity_info": info},
@@ -7849,10 +7865,10 @@ def calc_teff_hybrid(
     *,
     te: float,
     ne: float,
-    o_plus: float,
-    o_plusplus: float,
-    he_plus: float,
-    he_plusplus: float,
+    o_plus: Optional[float] = None,
+    o_plusplus: Optional[float] = None,
+    he_plus: Optional[float] = None,
+    he_plusplus: Optional[float] = None,
     hbeta: float = 100.0,
     flux_source: str = "from_ions",
     oiii_5007: Optional[float] = None,
@@ -7886,23 +7902,36 @@ def calc_teff_hybrid(
     """Hybrid Teff/logU diagnostic from ionic abundances.
 
     The default ``flux_source='from_ions'`` does not require observed line
-    fluxes.  It predicts [O III]5007/Hbeta and He II4686/Hbeta from supplied
-    O++/H+ and He++/H+ using emissivities at ``te`` and ``ne``.  The predicted
-    ratios are then passed to :func:`calc_teff_emis`.
+    fluxes.  It predicts [O III]5007/Hbeta from supplied O++/H+ and, when
+    available, He II4686/Hbeta from supplied He++/H+ using emissivities at
+    ``te`` and ``ne``.  The predicted ratios are then passed to
+    :func:`calc_teff_emis`.
+
+    ``o_plusplus`` is required for ``flux_source='from_ions'``.  ``he_plusplus``
+    is optional; when it is omitted the emission proxy runs in its OIII-only
+    branch.  ``o_plus`` and ``he_plus`` are only required for the optional
+    two-zone ionic fallback used after a failed one-zone emission estimate.
 
     If the one-zone flux-proxy estimate succeeds, its Teff/logU are returned.
-    If it fails, the routine uses O+/O++ and He+/He++ at a representative
-    split-line Teff with the same two-zone O/He machinery used by
-    :func:`calc_icfs`; the resulting ``logU_low`` and ``logU_high`` are used to
-    compute constrained OIII-only and HeII-only Teff estimates.
+    If it fails and O+/O++ plus He+/He++ are available, the routine uses the
+    same two-zone O/He machinery used by :func:`calc_icfs`; the resulting
+    ``logU_low`` and ``logU_high`` are used to compute constrained OIII-only
+    and HeII-only Teff estimates.  If those ionic constraints are incomplete,
+    the one-zone emission result is returned without attempting the two-zone
+    fallback.
     """
     fs = str(flux_source or "from_ions").lower().replace("-", "_")
     ratios_obj: Optional[PieLineRatiosFromIonsResult] = None
+    if o_plusplus is None and fs in {"from_ions", "ions", "auto"} and not (
+        fs == "auto" and (oiii_hbeta is not None or (oiii_5007 is not None and hbeta is not None))
+    ):
+        raise ValueError("o_plusplus is required when calc_teff_hybrid predicts [O III]5007/Hbeta from ionic abundances")
     if fs in {"from_ions", "ions", "auto"} and not (
         fs == "auto" and (oiii_hbeta is not None or (oiii_5007 is not None and hbeta is not None))
     ):
         ratios_obj = calc_line_ratios_from_ions(
-            te=float(te), ne=float(ne), o_plusplus=float(o_plusplus), he_plusplus=float(he_plusplus),
+            te=float(te), ne=float(ne), o_plusplus=float(o_plusplus),
+            he_plusplus=None if he_plusplus is None else float(he_plusplus),
             hbeta=float(hbeta), chianti_root=chianti_root, pop_solver=pop_solver,
             eps_hbeta=eps_hbeta, eps_oiii_5007=eps_oiii_5007, eps_heii_4686=eps_heii_4686,
         )
@@ -7926,8 +7955,12 @@ def calc_teff_hybrid(
         atomic_data_root=atomic_data_root, solver=solver, pie_cpp_lib=pie_cpp_lib,
         o_plus=o_plus, o_plusplus=o_plusplus, he_plus=he_plus, he_plusplus=he_plusplus,
     )
-    f_o2_obs = float(o_plusplus) / (float(o_plus) + float(o_plusplus)) if (float(o_plus) + float(o_plusplus)) > 0.0 else math.nan
-    f_he2_obs = float(he_plusplus) / (float(he_plus) + float(he_plusplus)) if (float(he_plus) + float(he_plusplus)) > 0.0 else math.nan
+    f_o2_obs = math.nan
+    if o_plus is not None and o_plusplus is not None and (float(o_plus) + float(o_plusplus)) > 0.0:
+        f_o2_obs = float(o_plusplus) / (float(o_plus) + float(o_plusplus))
+    f_he2_obs = math.nan
+    if he_plus is not None and he_plusplus is not None and (float(he_plus) + float(he_plusplus)) > 0.0:
+        f_he2_obs = float(he_plusplus) / (float(he_plus) + float(he_plusplus))
     out = PieTeffHybridResult(
         teff=float(line_res.teff_bb) if math.isfinite(float(line_res.teff_bb)) else math.nan,
         teff_bb=float(line_res.teff_bb) if math.isfinite(float(line_res.teff_bb)) else math.nan,
@@ -7946,6 +7979,22 @@ def calc_teff_hybrid(
         diagnostics={"flux_source": fs},
     )
     if out.success:
+        return out
+
+    have_twozone_constraints = all(v is not None for v in (o_plus, o_plusplus, he_plus, he_plusplus))
+    if not have_twozone_constraints:
+        missing = [
+            name for name, value in (
+                ("o_plus", o_plus),
+                ("o_plusplus", o_plusplus),
+                ("he_plus", he_plus),
+                ("he_plusplus", he_plusplus),
+            )
+            if value is None
+        ]
+        out.status = "hybrid_emis_failed_missing_ionic_twozone_constraints"
+        out.diagnostics["missing_twozone_inputs"] = missing
+        out.diagnostics["line_status"] = getattr(line_res, "status", "")
         return out
 
     rep = str(teff_representative or "geometric_mean").lower().replace("-", "_")
