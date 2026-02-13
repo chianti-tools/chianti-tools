@@ -521,3 +521,10 @@ python examples/pie_hybrid_teff_pb6.py
 python examples/benchmark_pie_hybrid_teff_apjs257.py table4.dat table6.dat table13.dat
 ```
 
+`benchmark_pie_hybrid_teff_all_apjs257.py` is the all-object version. It runs `pie.calc_teff_hybrid()` for every object/component with a usable CEL O++ abundance. Rows without He++ use the OIII-only branch, while rows with He++ use both predicted [O III] 5007/Hbeta and He II 4686/Hbeta; use `--require-hepp` to reproduce the He++-only selection.
+
+```bash
+python examples/benchmark_pie_hybrid_teff_all_apjs257.py table4.dat table6.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_all_apjs257.py table4.dat table6.dat table13.dat --require-hepp
+```
+

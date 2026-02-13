@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.113 — 2026-02-12
+
+- Added `examples/benchmark_pie_hybrid_teff_all_apjs257.py`, an all-object ApJS 257/58 hybrid PIE Teff/logU benchmark.
+- The new example runs `pie.calc_teff_hybrid()` for every object/component with a usable CEL O++ abundance, not only rows with detected He++.
+- Objects without He++ use the OIII-only hybrid/emission branch based on predicted [O III] 5007/Hbeta from O++/H+, Te, and Ne; objects with He++ also use the predicted He II 4686/Hbeta ratio.
+- Added `--require-hepp` to the all-object benchmark to reproduce the old He++-selected behavior when desired.
+- Updated examples and user-guide documentation for the new all-object benchmark, and added regression tests for the new example.
+
+
 ## v0.3.112 — 2026-02-11
 
 - Relaxed `pie.calc_teff_hybrid(...)` so `o_plus` and `he_plus` are no longer required when only the emission-line proxy stage is needed.

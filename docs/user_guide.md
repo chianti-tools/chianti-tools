@@ -3256,3 +3256,12 @@ For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar
 python examples/benchmark_pie_hybrid_teff_apjs257.py \
     table4.dat table6.dat table13.dat
 ```
+
+The companion all-object example `examples/benchmark_pie_hybrid_teff_all_apjs257.py` runs the same hybrid diagnostic for every object/component with a usable CEL O++ abundance. If He++ is unavailable, it predicts only [O III] 5007/Hbeta from O++/H+, Te, and Ne and uses the OIII-only branch of `pie.calc_teff_hybrid()`. If He++ is available, it also predicts He II 4686/Hbeta; if O+, He+, and He++ are all available, the optional two-zone ionic fallback may be used after a failed one-zone emission estimate.
+
+```bash
+python examples/benchmark_pie_hybrid_teff_all_apjs257.py \
+    table4.dat table6.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_all_apjs257.py \
+    table4.dat table6.dat table13.dat --require-hepp
+```
