@@ -1620,7 +1620,7 @@ print(icf.calc_c_over_o(ions=ions).value)
 
 Top-level convenience aliases are available as `ct.calc_element_abundance(...)`, `ct.calc_total_abundances(...)`, `ct.calc_adf(...)`, and `ct.calc_log_adf(...)`.  See `examples/pn_icf_abundance_workflow.py`.
 
-The high-level `icf.calc_icfs(...)` dispatcher returns ICFs directly for several elements using one of three schemes: `scheme="classic"`, `scheme="DMS14"`, or `scheme="pie"`. The algebraic `classic` and `DMS14` modes require only the O and He ionization constraints for the common O/N/Ne/S/Ar/C/Fe ICF factors and are very fast. Classical chlorine uses the Liu et al. (2000) companion prescription `ICF(Cl)=S/S++`, so pass `s_plus` and `s_plusplus` when you want `icf(Cl)` from `scheme="classic"`. The DMS14 Cl ICF is based on the oxygen ionization variable and does not need the sulfur inputs. `scheme="pie"` delegates to `pie.calc_icfs(...)` and therefore also requires `teff` and `ne` (`te` defaults to `10000 K` if omitted). Monte Carlo propagation is available for all three schemes with `error_method="mc"`; the PIE branch uses the optimized `mc_mode="solution_resample"` workflow and the algebraic branches sample the O/He/S inputs directly.
+The high-level `icf.calc_icfs(...)` dispatcher returns ICFs directly for several elements using one of three schemes: `scheme="classic"`, `scheme="DMS14"`, or `scheme="pie"`. The algebraic `classic` and `DMS14` modes require only the O and He ionization constraints for the common O/N/Ne/S/Ar/C/Fe ICF factors and are very fast. Classical chlorine uses the Liu et al. (2000) companion prescription `ICF(Cl)=S/S++`, so pass `s_plus` and `s_plusplus` when you want `icf(Cl)` from `scheme="classic"`. The DMS14 Cl ICF is based on the oxygen ionization variable and does not need the sulfur inputs. `scheme="pie"` delegates to `pie.calc_icfs(...)`; it requires `ne`, uses `te=10000 K` when `te` is omitted, and can estimate `teff` automatically with `pie.calc_teff_hybrid(...)` when `teff` is not supplied. Monte Carlo propagation is available for all three schemes with `error_method="mc"`; the PIE branch uses the optimized `mc_mode="solution_resample"` workflow and the algebraic branches sample the O/He/S inputs directly.
 
 ```python
 classic_icfs = icf.calc_icfs(
@@ -1658,6 +1658,8 @@ print(classic_icfs.icf["Cl"].value)
 print(dms14_icfs.icf["O"].value)
 print(pie_icfs.icf["O"].value)
 ```
+
+If `teff` is omitted in the PIE scheme, `pie.calc_icfs(...)` estimates it once with `pie.calc_teff_hybrid(...)` from the supplied `O+`, `O++`, `He+`, and `He++` constraints. This is useful for an internally consistent abundance-based ICF workflow, but a directly measured stellar-atmosphere `teff` should be supplied when available. The density `ne` is still required; the code intentionally does not assume a hidden default density.
 
 For PIE, the ICF solution is global: one call to `icf.calc_icfs(..., scheme="pie")` solves the O/He-constrained PIE model and returns ICFs for all requested elements.  Do not call the PIE solver separately for each element.  Instead, solve once and reuse the returned `icf_result` when applying ICFs to ionic abundances:
 

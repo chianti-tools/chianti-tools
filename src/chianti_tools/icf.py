@@ -2199,8 +2199,10 @@ def calc_icfs(
     correction factor is requested.
 
     For ``scheme='pie'``, the function delegates directly to
-    :func:`chianti_tools.pie.calc_icfs`.  ``teff`` and ``ne`` are required, and
-    ``te`` defaults to ``10000 K`` when omitted.  The default PIE backend is
+    :func:`chianti_tools.pie.calc_icfs`.  ``ne`` is required and ``te`` defaults
+    to ``10000 K`` when omitted.  If ``teff`` is omitted, the PIE layer estimates
+    it once with ``pie.calc_teff_hybrid(...)`` from the supplied O/He ionic
+    constraints before solving the ICFs.  The default PIE backend is
     ``solver='cpp'`` with the package's normal compiled-backend fallback
     behavior; ``solver='python'`` uses the pure-Python reference path.
 
@@ -2215,8 +2217,6 @@ def calc_icfs(
         elements = _default_icf_elements_for_scheme(scheme_norm)
 
     if scheme_norm == "pie":
-        if teff is None:
-            raise ValueError("teff is required for icf.calc_icfs(scheme='pie').")
         if ne is None:
             raise ValueError("ne is required for icf.calc_icfs(scheme='pie') because the PIE solver needs the density scale.")
         if te is None:
@@ -2224,7 +2224,7 @@ def calc_icfs(
         from . import pie as _pie
         pie_kwargs = dict(extra_ions_or_pie_kwargs)
         return _pie.calc_icfs(
-            teff=float(teff),
+            teff=None if teff is None else float(teff),
             te=float(te),
             ne=float(ne),
             o_plus=float(o_plus),

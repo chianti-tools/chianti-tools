@@ -5334,9 +5334,9 @@ def _run_solution_resample_mc(
 
 def calc_icfs(
     *,
-    teff: float,
-    te: float,
-    ne: float,
+    teff: Optional[float] = None,
+    te: Optional[float] = None,
+    ne: Optional[float] = None,
     o_plus: float,
     o_plusplus: float,
     he_plus: Optional[float] = None,
@@ -5394,7 +5394,12 @@ def calc_icfs(
     teff, te, ne:
         Central-star effective temperature, electron temperature, and electron
         density.  The current radiation field is a blackbody parameterized by
-        ``teff``.
+        ``teff``.  If ``teff`` is omitted, it is estimated once from the supplied
+        O/He ionic constraints using :func:`calc_teff_hybrid` and then used for
+        the two-zone ICF solve.  If ``te`` is omitted, a typical nebular value of
+        ``10000 K`` is used.  ``ne`` is still required because the PIE and
+        emissivity calculations need the density scale; no hidden default density
+        is assumed.
     o_plus, o_plusplus:
         Observed ionic abundances ``O+/H+`` and ``O++/H+``.
     he_plus, he_plusplus:
@@ -5457,6 +5462,45 @@ def calc_icfs(
         raise ValueError("he_plus is required for calc_icfs")
     if he_plusplus is None:
         he_plusplus = 0.0
+    if te is None:
+        te = 10000.0
+    if ne is None:
+        raise ValueError("ne is required for calc_icfs; no default density is assumed")
+    auto_teff_diagnostics: Dict[str, Any] = {}
+    if teff is None:
+        hybrid_teff = calc_teff_hybrid(
+            te=float(te),
+            ne=float(ne),
+            o_plus=float(o_plus),
+            o_plusplus=float(o_plusplus),
+            he_plus=float(he_plus),
+            he_plusplus=float(he_plusplus),
+            solver=solver if str(solver).lower() in {"python", "cpp", "auto"} else "auto",
+            atomic_data_root=atomic_data_root,
+            pie_cpp_lib=pie_cpp_lib,
+            hheo_grid_size=hheo_grid_size,
+            two_zone_nhigh=two_zone_nhigh,
+            logu_high_min=logu_high_min,
+            logu_high_max=logu_high_max,
+            adaptive_logu_high_ranges=adaptive_logu_high_ranges,
+        )
+        if not (hybrid_teff.teff is not None and math.isfinite(float(hybrid_teff.teff)) and float(hybrid_teff.teff) > 0.0):
+            raise ValueError(
+                "teff was not provided and calc_teff_hybrid could not derive a finite positive Teff "
+                f"(status={getattr(hybrid_teff, 'status', '')!r})"
+            )
+        teff = float(hybrid_teff.teff)
+        auto_teff_diagnostics = {
+            "teff_auto_estimated": True,
+            "teff_source": "calc_teff_hybrid",
+            "teff": float(teff),
+            "status": str(getattr(hybrid_teff, "status", "")),
+            "success": bool(getattr(hybrid_teff, "success", False)),
+            "logu": float(getattr(hybrid_teff, "logu", math.nan)),
+            "logu_low": float(getattr(hybrid_teff, "logu_low", math.nan)),
+            "logu_high": float(getattr(hybrid_teff, "logu_high", math.nan)),
+            "weight_high": float(getattr(hybrid_teff, "weight_high", math.nan)),
+        }
     elements = tuple(_canonical_element(e) for e in elements)
     ro = float(o_plusplus) / float(o_plus)
     rhe = float(he_plusplus) / float(he_plus) if he_plus and he_plus > 0 else 0.0
@@ -5537,6 +5581,8 @@ def calc_icfs(
         raw_icfs = _extract_family_icfs_from_tz(tz)
         final_icfs, validity = _apply_validity(raw_icfs, ro=ro, rhe=rhe, validity_mode=validity_mode, ro_limits=ro_limits, rhe_limits=rhe_limits)
         diagnostics = {"raw_icf": raw_icfs, "solver_result": result_to_dict(res)} if return_diagnostics else {}
+        if return_diagnostics and auto_teff_diagnostics:
+            diagnostics["auto_teff"] = auto_teff_diagnostics
         ion_fracs = None
         if return_ion_fractions and tz:
             ion_fracs = {
@@ -5602,6 +5648,8 @@ def calc_icfs(
             mode="solve_o_he_family",
         )
     diagnostics = mc if return_diagnostics else {}
+    if return_diagnostics and auto_teff_diagnostics:
+        diagnostics["auto_teff"] = auto_teff_diagnostics
     return PieIcfPublicResult(
         icf=icf_values,
         two_zone=tz,

@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.3.114 — 2026-02-13
+
+- Updated `pie.calc_icfs(...)` so `teff` is optional. When omitted, the function estimates a central blackbody-equivalent `teff` once with `pie.calc_teff_hybrid(...)` from the supplied `O+`, `O++`, `He+`, and `He++` constraints, then uses that `teff` for the two-zone PIE ICF solve.
+- Kept `ne` required for PIE ICF calculations; no hidden default density is assumed. If `te` is omitted, `pie.calc_icfs(...)` now uses the typical nebular default `te=10000 K`.
+- Added diagnostics under `result.diagnostics["auto_teff"]` when `teff` is auto-estimated, including the hybrid status, derived `teff`, and any hybrid logU metadata.
+- Updated `icf.calc_icfs(scheme="pie")` so it can forward `teff=None` to the PIE layer instead of requiring a user-supplied `teff`.
+- Updated Markdown/Sphinx and LaTeX documentation to describe the automatic hybrid-Teff behavior and the required density input.
+- Added regression tests for automatic PIE-ICF Teff estimation and the `icf.calc_icfs(scheme="pie")` wrapper.
+
+
 ## v0.3.113 — 2026-02-12
 
 - Added `examples/benchmark_pie_hybrid_teff_all_apjs257.py`, an all-object ApJS 257/58 hybrid PIE Teff/logU benchmark.
