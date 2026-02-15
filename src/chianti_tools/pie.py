@@ -5332,6 +5332,67 @@ def _run_solution_resample_mc(
     return {"summary": summary, "samples": final_rows, "failures": failures, "calibration": rows}
 
 
+
+
+def _select_auto_teff_from_hybrid(hybrid_teff: Any) -> Tuple[float, str]:
+    """Choose a finite positive Teff from a hybrid diagnostic result.
+
+    ``calc_teff_hybrid`` can return useful split-line or initial flux-proxy
+    temperature diagnostics even when its final status is a failed/incomplete
+    two-zone solution.  Automatic Teff selection for ``calc_icfs(teff=None)``
+    should therefore use the best finite diagnostic temperature instead of
+    requiring ``hybrid_teff.teff`` to be finite.
+    """
+
+    def _finite_positive(value: Any) -> Optional[float]:
+        try:
+            x = float(value)
+        except Exception:
+            return None
+        if math.isfinite(x) and x > 0.0:
+            return x
+        return None
+
+    candidates: list[tuple[str, Any]] = [
+        ("teff", getattr(hybrid_teff, "teff", math.nan)),
+        ("teff_bb", getattr(hybrid_teff, "teff_bb", math.nan)),
+        ("teff_initial", getattr(hybrid_teff, "teff_initial", math.nan)),
+    ]
+    line_result = getattr(hybrid_teff, "line_result", None)
+    if line_result is not None:
+        candidates.extend([
+            ("line_result.teff_bb", getattr(line_result, "teff_bb", math.nan)),
+            ("line_result.teff", getattr(line_result, "teff", math.nan)),
+        ])
+
+    for name, value in candidates:
+        x = _finite_positive(value)
+        if x is not None:
+            return x, name
+
+    split = _hybrid_geometric_mean((
+        getattr(hybrid_teff, "teff_o3", math.nan),
+        getattr(hybrid_teff, "teff_heii", math.nan),
+    ))
+    x = _finite_positive(split)
+    if x is not None:
+        return x, "split_teff_o3_heii"
+
+    twozone_split = _hybrid_geometric_mean((
+        getattr(hybrid_teff, "teff_o3_low", math.nan),
+        getattr(hybrid_teff, "teff_heii_high", math.nan),
+    ))
+    x = _finite_positive(twozone_split)
+    if x is not None:
+        return x, "twozone_split_teff_o3_low_heii_high"
+
+    for name in ("teff_o3", "teff_heii", "teff_o3_low", "teff_heii_high"):
+        x = _finite_positive(getattr(hybrid_teff, name, math.nan))
+        if x is not None:
+            return x, name
+
+    return math.nan, "none"
+
 def calc_icfs(
     *,
     teff: Optional[float] = None,
@@ -5484,15 +5545,17 @@ def calc_icfs(
             logu_high_max=logu_high_max,
             adaptive_logu_high_ranges=adaptive_logu_high_ranges,
         )
-        if not (hybrid_teff.teff is not None and math.isfinite(float(hybrid_teff.teff)) and float(hybrid_teff.teff) > 0.0):
+        teff_candidate, teff_candidate_source = _select_auto_teff_from_hybrid(hybrid_teff)
+        if not (math.isfinite(float(teff_candidate)) and float(teff_candidate) > 0.0):
             raise ValueError(
                 "teff was not provided and calc_teff_hybrid could not derive a finite positive Teff "
                 f"(status={getattr(hybrid_teff, 'status', '')!r})"
             )
-        teff = float(hybrid_teff.teff)
+        teff = float(teff_candidate)
         auto_teff_diagnostics = {
             "teff_auto_estimated": True,
             "teff_source": "calc_teff_hybrid",
+            "teff_candidate_source": teff_candidate_source,
             "teff": float(teff),
             "status": str(getattr(hybrid_teff, "status", "")),
             "success": bool(getattr(hybrid_teff, "success", False)),
@@ -5500,6 +5563,9 @@ def calc_icfs(
             "logu_low": float(getattr(hybrid_teff, "logu_low", math.nan)),
             "logu_high": float(getattr(hybrid_teff, "logu_high", math.nan)),
             "weight_high": float(getattr(hybrid_teff, "weight_high", math.nan)),
+            "teff_o3": float(getattr(hybrid_teff, "teff_o3", math.nan)),
+            "teff_heii": float(getattr(hybrid_teff, "teff_heii", math.nan)),
+            "teff_initial": float(getattr(hybrid_teff, "teff_initial", math.nan)),
         }
     elements = tuple(_canonical_element(e) for e in elements)
     ro = float(o_plusplus) / float(o_plus)

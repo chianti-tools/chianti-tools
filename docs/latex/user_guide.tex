@@ -1910,13 +1910,15 @@ print(dms14_icfs.icf["O"].value)
 print(pie_icfs.icf["O"].value)
 \end{lstlisting}
 
-If 	exttt{teff} is omitted in the PIE scheme, 	exttt{pie.calc\_icfs(...)}
-estimates it once with 	exttt{pie.calc\_teff\_hybrid(...)} from the supplied
+If \texttt{teff} is omitted in the PIE scheme, \texttt{pie.calc\_icfs(...)}
+estimates it once with \texttt{pie.calc\_teff\_hybrid(...)} from the supplied
 \(O^+\), \(O^{++}\), \(He^+\), and \(He^{++}\) constraints. This is useful
 for an internally consistent abundance-based ICF workflow, but a directly
-measured stellar-atmosphere 	exttt{teff} should be supplied when available.
-The density 	exttt{ne} is still required; the code intentionally does not
+measured stellar-atmosphere \texttt{teff} should be supplied when available.
+The density \texttt{ne} is still required; the code intentionally does not
 assume a hidden default density.
+
+A complete runnable automatic-Teff ICF example is available as \texttt{examples/pie\_icfs\_auto\_teff.py}. It prints the selected automatic Teff, the hybrid diagnostic status/source field, the two-zone \texttt{logU\_low}, \texttt{logU\_high}, \texttt{weight\_high}, and the resulting ICFs.
 
 For PIE, the ICF solution is global: one call to
 \texttt{icf.calc\_icfs(..., scheme="pie")} solves the O/He-constrained PIE

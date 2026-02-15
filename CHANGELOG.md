@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.115 — 2026-02-14
+
+- Updated automatic-Teff handling in `pie.calc_icfs(teff=None, ...)` so it can use the best finite diagnostic temperature returned by `pie.calc_teff_hybrid(...)`, even when the hybrid result has a failed/incomplete status such as `hybrid_emis_failed_ionic_logu_failed`.
+- Automatic Teff selection now tries the final hybrid Teff, flux-proxy/initial Teff fields, line-result Teff fields, split-line OIII/HeII geometric summaries, and then single-line finite fallbacks before raising an error.
+- Added `teff_candidate_source`, `teff_o3`, `teff_heii`, and `teff_initial` to `result.diagnostics["auto_teff"]` so users can inspect which hybrid diagnostic supplied the Teff used by the PIE ICF solver.
+- Added `examples/pie_icfs_auto_teff.py`, a runnable example showing `pie.calc_icfs(...)` without an explicit `teff`, printing the automatic hybrid-Teff metadata, two-zone logU solution, and ICFs.
+- Updated examples/documentation references and added regression tests for incomplete-status automatic-Teff fallback behavior.
+
+
 ## v0.3.114 — 2026-02-13
 
 - Updated `pie.calc_icfs(...)` so `teff` is optional. When omitted, the function estimates a central blackbody-equivalent `teff` once with `pie.calc_teff_hybrid(...)` from the supplied `O+`, `O++`, `He+`, and `He++` constraints, then uses that `teff` for the two-zone PIE ICF solve.
