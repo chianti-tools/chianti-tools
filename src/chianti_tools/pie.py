@@ -3983,7 +3983,7 @@ def pie_icf_from_oxygen(
         recommended_icf_details=recommended_icf_details,
         reference_icfs=ref_icfs,
         he_plus=float(he_plus),
-        he_plusplus=float(he2_value) if he2_value is not None else math.nan,
+        he_plusplus=float(he_plusplus) if he_plusplus is not None else math.nan,
         he_plusplus_over_he_plus=he_ratio_use,
         he_total_over_he_plus=he_total_over_he_plus,
         he_power_2_3_icf_o=he_icf_o,

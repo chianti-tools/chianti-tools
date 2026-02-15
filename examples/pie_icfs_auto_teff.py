@@ -35,7 +35,9 @@ def _fmt(value: object, fmt: str = ".6g") -> str:
 def main() -> None:
     # Representative PB 6-like ionic constraints.  teff is intentionally not
     # supplied: calc_icfs will derive one from calc_teff_hybrid first.
-    te = 10000.0
+    # PB 6 CEL Te([O III]) used in the ApJS 257, 58 benchmark.
+    # With these inputs, the automatic hybrid estimate is about 1.87e5 K.
+    te = 14220.0
     ne = 1800.0
     o_plus = 4.92764e-5
     o_plusplus = 1.45255e-4

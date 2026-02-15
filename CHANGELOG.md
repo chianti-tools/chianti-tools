@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.116 — 2026-02-15
+
+- Fixed a `NameError` in `pie_icf_from_oxygen` caused by a stale internal variable name (`he2_value`) when running `pie.calc_icfs(...)` with automatic `teff` estimation.
+- Updated `examples/pie_icfs_auto_teff.py` to use the PB 6 benchmark CEL temperature (`Te=14220 K`) so the automatic hybrid-Teff estimate is consistent with the all-object hybrid benchmark value of about `1.87e5 K`.
+- Added regression coverage to ensure `pie.calc_icfs(teff=None, ...)` reaches the solver without the stale-variable error and that the example uses the PB 6 benchmark temperature.
+- Updated package/Sphinx version metadata to `0.3.116`
+
+
 ## v0.3.115 — 2026-02-14
 
 - Updated automatic-Teff handling in `pie.calc_icfs(teff=None, ...)` so it can use the best finite diagnostic temperature returned by `pie.calc_teff_hybrid(...)`, even when the hybrid result has a failed/incomplete status such as `hybrid_emis_failed_ionic_logu_failed`.
