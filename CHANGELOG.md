@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.117 — 2026-02-16
+
+- Updated automatic Teff estimation in `pie.calc_icfs(teff=None, ...)` to use the same abundance-to-line-ratio hybrid/emission proxy as `examples/benchmark_pie_hybrid_teff_all_apjs257.py`: `[O III]5007/Hbeta` from `O++/H+` and, when available, `He II4686/Hbeta` from `He++/H+` at the supplied `Te` and `ne`.
+- The full `O+`, `O++`, `He+`, and `He++` constraints are still used afterward by the two-zone PIE ICF solver, but they are no longer passed to the automatic Teff helper where they could promote a two-zone fallback Teff before the ICF solve.
+- This makes the PB 6 auto-Teff example consistent with the all-object hybrid benchmark value of about `1.87e5 K` rather than the two-zone constrained hybrid value of about `2.30e5 K`.
+- Updated documentation, example comments, tests, and package/Sphinx version metadata to `0.3.117`.
+
+
 ## v0.3.116 — 2026-02-15
 
 - Fixed a `NameError` in `pie_icf_from_oxygen` caused by a stale internal variable name (`he2_value`) when running `pie.calc_icfs(...)` with automatic `teff` estimation.

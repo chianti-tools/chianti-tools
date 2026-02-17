@@ -42,9 +42,9 @@ def test_pie_calc_icfs_estimates_teff_when_missing(monkeypatch):
     def fake_hybrid(**kwargs):
         assert kwargs["te"] == 10000.0
         assert kwargs["ne"] == 1800.0
-        assert kwargs["o_plus"] == pytest.approx(4.9e-5)
+        assert "o_plus" not in kwargs
         assert kwargs["o_plusplus"] == pytest.approx(1.45e-4)
-        assert kwargs["he_plus"] == pytest.approx(4.6e-2)
+        assert "he_plus" not in kwargs
         assert kwargs["he_plusplus"] == pytest.approx(1.0e-1)
         return SimpleNamespace(
             teff=222000.0,

@@ -3,8 +3,9 @@
 
 This example calls ``chianti_tools.pie.calc_icfs`` without an explicit
 ``teff``.  The function first estimates a blackbody-equivalent effective
-temperature with ``pie.calc_teff_hybrid`` from O+/O++, He+/He++, Te and Ne,
-then uses that Teff for the two-zone PIE ICF calculation.
+temperature with ``pie.calc_teff_hybrid`` from the abundance-to-line-ratio
+proxy using O++/H+, He++/H+, Te and Ne.  It then uses that Teff together with
+the full O+/O++/He+/He++ constraints for the two-zone PIE ICF calculation.
 
 Run from the source tree with, for example:
 

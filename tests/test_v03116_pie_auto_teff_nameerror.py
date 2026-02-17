@@ -13,6 +13,10 @@ def test_pie_icf_from_oxygen_does_not_reference_stale_he2_value(monkeypatch):
     recorded = _patch_lightweight_icf(monkeypatch)
 
     def fake_hybrid(**kwargs):
+        assert "o_plus" not in kwargs
+        assert "he_plus" not in kwargs
+        assert kwargs["o_plusplus"] == pytest.approx(1.45255e-4)
+        assert kwargs["he_plusplus"] == pytest.approx(1.028380e-1)
         return SimpleNamespace(
             teff=187065.0,
             status="hybrid_emis_failed_ionic_logu_failed",

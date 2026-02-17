@@ -1659,7 +1659,7 @@ print(dms14_icfs.icf["O"].value)
 print(pie_icfs.icf["O"].value)
 ```
 
-If `teff` is omitted in the PIE scheme, `pie.calc_icfs(...)` estimates it once with `pie.calc_teff_hybrid(...)` from the supplied `O+`, `O++`, `He+`, and `He++` constraints. This is useful for an internally consistent abundance-based ICF workflow, but a directly measured stellar-atmosphere `teff` should be supplied when available. The density `ne` is still required; the code intentionally does not assume a hidden default density.
+If `teff` is omitted in the PIE scheme, `pie.calc_icfs(...)` estimates it once with `pie.calc_teff_hybrid(...)` using the abundance-to-line-ratio proxy from `O++/H+` and, when available, `He++/H+` at the supplied `Te` and `ne`. The full `O+`, `O++`, `He+`, and `He++` constraints are still used afterward by the two-zone PIE ICF solver. This keeps the automatic Teff estimate consistent with the all-object hybrid benchmark, while avoiding promotion of a two-zone fallback Teff before the ICF solve. A directly measured stellar-atmosphere `teff` should still be supplied when available. The density `ne` is required; the code intentionally does not assume a hidden default density.
 
 For PIE, the ICF solution is global: one call to `icf.calc_icfs(..., scheme="pie")` solves the O/He-constrained PIE model and returns ICFs for all requested elements.  Do not call the PIE solver separately for each element.  Instead, solve once and reuse the returned `icf_result` when applying ICFs to ionic abundances:
 

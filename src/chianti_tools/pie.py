@@ -5455,9 +5455,10 @@ def calc_icfs(
     teff, te, ne:
         Central-star effective temperature, electron temperature, and electron
         density.  The current radiation field is a blackbody parameterized by
-        ``teff``.  If ``teff`` is omitted, it is estimated once from the supplied
-        O/He ionic constraints using :func:`calc_teff_hybrid` and then used for
-        the two-zone ICF solve.  If ``te`` is omitted, a typical nebular value of
+        ``teff``.  If ``teff`` is omitted, it is estimated once with :func:`calc_teff_hybrid`
+        using the abundance-to-line-ratio proxy from ``O++/H+`` and, when
+        available, ``He++/H+``.  The full O+/O++/He+/He++ constraints are then
+        used for the two-zone ICF solve.  If ``te`` is omitted, a typical nebular value of
         ``10000 K`` is used.  ``ne`` is still required because the PIE and
         emissivity calculations need the density scale; no hidden default density
         is assumed.
@@ -5529,21 +5530,23 @@ def calc_icfs(
         raise ValueError("ne is required for calc_icfs; no default density is assumed")
     auto_teff_diagnostics: Dict[str, Any] = {}
     if teff is None:
+        # Estimate Teff from the abundance-to-line-ratio hybrid/emission
+        # branch only.  Do not pass O+ or He+ here: if the full O/He ionic
+        # constraints are supplied, calc_teff_hybrid may promote a two-zone
+        # ionic-logU fallback Teff (for PB 6, about 2.3e5 K).  For automatic
+        # calc_icfs(teff=None), we want the same Teff proxy used by the
+        # all-object hybrid benchmark: predict [O III]5007/Hbeta and, when
+        # available, He II4686/Hbeta from O++/H+, He++/H+, Te, and ne.  The
+        # full O+/O++/He+/He++ constraints are then used below by the PIE ICF
+        # two-zone solver.
         hybrid_teff = calc_teff_hybrid(
             te=float(te),
             ne=float(ne),
-            o_plus=float(o_plus),
             o_plusplus=float(o_plusplus),
-            he_plus=float(he_plus),
-            he_plusplus=float(he_plusplus),
+            he_plusplus=float(he_plusplus) if he_plusplus is not None else None,
             solver=solver if str(solver).lower() in {"python", "cpp", "auto"} else "auto",
             atomic_data_root=atomic_data_root,
             pie_cpp_lib=pie_cpp_lib,
-            hheo_grid_size=hheo_grid_size,
-            two_zone_nhigh=two_zone_nhigh,
-            logu_high_min=logu_high_min,
-            logu_high_max=logu_high_max,
-            adaptive_logu_high_ranges=adaptive_logu_high_ranges,
         )
         teff_candidate, teff_candidate_source = _select_auto_teff_from_hybrid(hybrid_teff)
         if not (math.isfinite(float(teff_candidate)) and float(teff_candidate) > 0.0):
