@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.118 - 2026-06-03
+
+- Added `examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py`, a full O/He two-zone ApJS 257/58 hybrid PIE Teff/logU benchmark based on `benchmark_pie_hybrid_teff_all_apjs257.py`.
+- The new example requires and prints CEL `O+/H`, CEL `O++/H`, ORL `He+/H`, and ORL `He++/H` from `table13.dat`, then calls `pie.calc_teff_hybrid(...)` with the full ionic constraint set.
+- Updated `examples/README.md`, Markdown/Sphinx docs, LaTeX docs, tests, and package/Sphinx version metadata.
+
+
 ## v0.3.117 — 2026-02-16
 
 - Updated automatic Teff estimation in `pie.calc_icfs(teff=None, ...)` to use the same abundance-to-line-ratio hybrid/emission proxy as `examples/benchmark_pie_hybrid_teff_all_apjs257.py`: `[O III]5007/Hbeta` from `O++/H+` and, when available, `He II4686/Hbeta` from `He++/H+` at the supplied `Te` and `ne`.

@@ -534,3 +534,9 @@ python examples/benchmark_pie_hybrid_teff_all_apjs257.py table4.dat table6.dat t
 python examples/benchmark_pie_hybrid_teff_all_apjs257.py table4.dat table6.dat table13.dat --require-hepp
 ```
 
+`benchmark_pie_hybrid_teff_all_two_zone_apjs257.py` is the full O/He two-zone version. It runs `pie.calc_teff_hybrid()` only for objects/components with CEL O+/H, CEL O++/H, ORL He+/H, and ORL He++/H in `table13.dat`, and prints all four ionic constraints alongside the hybrid Teff and two-zone logU diagnostics.
+
+```bash
+python examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py table4.dat table6.dat table13.dat
+```
+
