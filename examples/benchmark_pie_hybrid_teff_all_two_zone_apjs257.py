@@ -2,20 +2,22 @@
 
 This example reads ``table4.dat``, ``table6.dat`` and ``table13.dat`` from
 Danehkar (2021, ApJS, 257, 58).  It runs
-:func:`chianti_tools.pie.calc_teff_hybrid` for every object/component with the
-full O/He ionic constraint set needed by the two-zone hybrid fallback:
+:func:`chianti_tools.pie.calc_teff_hybrid` for every object/component with a
+usable CEL O++/H+ abundance, like
+``benchmark_pie_hybrid_teff_all_apjs257.py``.  It prints the available O/He
+ionic inputs explicitly:
 
-* CEL O+/H+
+* CEL O+/H+ when available
 * CEL O++/H+
-* ORL He+/H+
-* ORL He++/H+
+* ORL He+/H+ when available
+* ORL He++/H+ when available
 
-Unlike ``benchmark_pie_hybrid_teff_all_apjs257.py``, which can run an OIII-only
-branch when He++ is absent, this example requires all four O/He ionic
-abundances and prints them explicitly.  The output is useful for checking how
-the two-zone ionic constraints affect ``logU_low``, ``logU_high`` and
-``weight_high`` when the one-zone abundance-to-line-ratio emission proxy is
-incomplete or fails.
+Rows with only O++ use the OIII-only emission-proxy branch.  Rows with O++ and
+He++ use the OIII+HeII emission-proxy branch.  Rows with the full O+/O++/He+/He++
+set can additionally attempt the two-zone ionic logU fallback, making the output
+useful for checking how the two-zone ionic constraints affect ``logU_low``,
+``logU_high`` and ``weight_high`` when the one-zone abundance-to-line-ratio
+emission proxy is incomplete or fails.
 
 Usage
 -----
@@ -218,26 +220,38 @@ def _read_table13_ions(path: Path) -> Dict[str, Dict[str, float]]:
             d["o_plusplus"] = value
     return out
 
+def _positive_value(d: Dict[str, float], key: str) -> bool:
+    """Return True when a parsed ionic abundance is finite and positive."""
+    try:
+        value = float(d[key])
+    except Exception:
+        return False
+    return math.isfinite(value) and value > 0.0
+
+
 def _iter_selected_objects(ions: Dict[str, Dict[str, float]]) -> Iterable[str]:
-    """Yield objects with the full O+/O++/He+/He++ two-zone constraint set."""
-    required = ("o_plus", "o_plusplus", "he_plus", "he_plusplus")
+    """Yield objects with a usable CEL O++ abundance.
+
+    This mirrors ``benchmark_pie_hybrid_teff_all_apjs257.py``: O++ alone is
+    sufficient for the OIII-only branch, while the additional O+/He+/He++
+    values are passed to ``calc_teff_hybrid`` only when available.
+    """
     for name in sorted(ions):
         d = ions[name]
-        ok = True
-        for key in required:
-            if key not in d:
-                ok = False
-                break
-            try:
-                value = float(d[key])
-            except Exception:
-                ok = False
-                break
-            if not math.isfinite(value) or value <= 0.0:
-                ok = False
-                break
-        if ok:
+        if _positive_value(d, "o_plusplus"):
             yield name
+
+
+def _hybrid_mode(d: Dict[str, float]) -> str:
+    """Describe which ionic constraints are available for this row."""
+    has_o_plus = _positive_value(d, "o_plus")
+    has_he_plus = _positive_value(d, "he_plus")
+    has_he_plusplus = _positive_value(d, "he_plusplus")
+    if has_o_plus and has_he_plus and has_he_plusplus:
+        return "OHe-twozone"
+    if has_he_plusplus:
+        return "OIII+HeII"
+    return "OIII-only"
 
 
 def _fmt(value: float, width: int = 10, precision: int = 0) -> str:
@@ -280,9 +294,9 @@ def main() -> None:
 
     print("ApJS 257, 58 all-object two-zone hybrid PIE Teff/logU from table4/table6/table13")
     print("-----------------------------------------------------------------")
-    print("columns: object, Te, Ne, O+/H, O++/H, He+/H, He++/H, DM90_Teff, Teff, logU_low, logU_high, weight_high, Teff_O3, Teff_HeII, Teff_O3_low, Teff_HeII_high, status")
-    print("note: all rows require CEL O+/H, CEL O++/H, ORL He+/H and ORL He++/H from table13.")
-    print("note: calc_teff_hybrid receives the full O/He ionic set so it can attempt the two-zone ionic logU fallback when the emission proxy is incomplete.")
+    print("columns: object, Te, Ne, O+/H, O++/H, He+/H, He++/H, mode, DM90_Teff, Teff, logU_low, logU_high, weight_high, Teff_O3, Teff_HeII, Teff_O3_low, Teff_HeII_high, status")
+    print("note: rows require CEL O++/H from table13; O+/H, He+/H and He++/H are printed and passed to calc_teff_hybrid when available.")
+    print("note: rows without He++ use the OIII-only branch, rows with He++ use OIII+HeII, and rows with full O+/O++/He+/He++ can attempt the two-zone ionic logU fallback.")
     print("note: DM90_Teff is computed from observed table4 [O III]5007/Hbeta and He II4686/Hbeta and is printed only for comparison.")
 
     n_total = 0
@@ -298,22 +312,27 @@ def main() -> None:
             kwargs = {
                 "te": te,
                 "ne": ne,
-                "o_plus": float(d["o_plus"]),
                 "o_plusplus": float(d["o_plusplus"]),
-                "he_plus": float(d["he_plus"]),
-                "he_plusplus": float(d["he_plusplus"]),
                 "solver": args.solver,
             }
+            if _positive_value(d, "o_plus"):
+                kwargs["o_plus"] = float(d["o_plus"])
+            if _positive_value(d, "he_plus"):
+                kwargs["he_plus"] = float(d["he_plus"])
+            if _positive_value(d, "he_plusplus"):
+                kwargs["he_plusplus"] = float(d["he_plusplus"])
+            mode = _hybrid_mode(d)
             res = pie.calc_teff_hybrid(**kwargs)
             n_success += int(bool(res.success))
             print(
                 f"{name:<18s}"
                 f" {_fmt(te, 8, 0)}"
                 f" {_fmt(ne, 8, 0)}"
-                f" {_fmt_sci(float(d['o_plus']), 10)}"
-                f" {_fmt_sci(float(d['o_plusplus']), 10)}"
-                f" {_fmt_sci(float(d['he_plus']), 10)}"
-                f" {_fmt_sci(float(d['he_plusplus']), 10)}"
+                f" {_fmt_sci(float(d.get('o_plus', math.nan)), 10)}"
+                f" {_fmt_sci(float(d.get('o_plusplus', math.nan)), 10)}"
+                f" {_fmt_sci(float(d.get('he_plus', math.nan)), 10)}"
+                f" {_fmt_sci(float(d.get('he_plusplus', math.nan)), 10)}"
+                f" {mode:<11s}"
                 f" {_fmt(dm90_teff, 10, 0)}"
                 f" {_fmt(res.teff, 10, 0)}"
                 f" {_fmt(res.logu_low, 9, 3)}"
@@ -334,6 +353,7 @@ def main() -> None:
                 f" {_fmt_sci(float(d.get('o_plusplus', math.nan)), 10)}"
                 f" {_fmt_sci(float(d.get('he_plus', math.nan)), 10)}"
                 f" {_fmt_sci(float(d.get('he_plusplus', math.nan)), 10)}"
+                f" {_hybrid_mode(d):<11s}"
                 f" {_fmt(dm90_teff, 10, 0)}"
                 f" {'nan':>10s} {'nan':>9s} {'nan':>9s} {'nan':>8s} {'nan':>10s} {'nan':>10s} {'nan':>12s} {'nan':>14s} error:{exc}"
             )

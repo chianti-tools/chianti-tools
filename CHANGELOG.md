@@ -1,6 +1,14 @@
 # CHANGELOG
 
-## v0.3.118 - 2026-06-03
+## v0.3.119 — 2026-02-18
+
+- Updated `examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py` so it now mirrors `benchmark_pie_hybrid_teff_all_apjs257.py` for partial O/He data: every row with a usable CEL O++/H abundance is included.
+- The two-zone-column benchmark now prints O+/H, O++/H, He+/H, and He++/H columns even when some are missing, labels each row as `OIII-only`, `OIII+HeII`, or `OHe-twozone`, and passes optional ionic constraints to `pie.calc_teff_hybrid()` only when available.
+- Rows with missing He++ now use the OIII-only hybrid/emission branch instead of being omitted; rows with the full O+/O++/He+/He++ set still attempt the two-zone ionic logU fallback.
+- Updated examples/docs text, version metadata, and regression tests for the revised all-object two-zone-column benchmark.
+
+
+## v0.3.118 — 2026-02-17
 
 - Added `examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py`, a full O/He two-zone ApJS 257/58 hybrid PIE Teff/logU benchmark based on `benchmark_pie_hybrid_teff_all_apjs257.py`.
 - The new example requires and prints CEL `O+/H`, CEL `O++/H`, ORL `He+/H`, and ORL `He++/H` from `table13.dat`, then calls `pie.calc_teff_hybrid(...)` with the full ionic constraint set.

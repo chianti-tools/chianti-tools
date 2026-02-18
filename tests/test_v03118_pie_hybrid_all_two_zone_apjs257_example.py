@@ -9,15 +9,18 @@ ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples" / "benchmark_pie_hybrid_teff_all_two_zone_apjs257.py"
 
 
-def test_two_zone_all_object_hybrid_example_exists_and_requires_full_o_he_set():
+def test_two_zone_all_object_hybrid_example_exists_and_allows_partial_o_he_set():
     text = EXAMPLE.read_text(encoding="utf-8")
     assert "All-object two-zone hybrid PIE Teff/logU benchmark" in text
-    assert 'required = ("o_plus", "o_plusplus", "he_plus", "he_plusplus")' in text
-    assert '"o_plus": float(d["o_plus"])' in text
+    assert 'if _positive_value(d, "o_plusplus")' in text
+    assert 'kwargs = {' in text
     assert '"o_plusplus": float(d["o_plusplus"])' in text
-    assert '"he_plus": float(d["he_plus"])' in text
-    assert '"he_plusplus": float(d["he_plusplus"])' in text
-    assert "columns: object, Te, Ne, O+/H, O++/H, He+/H, He++/H" in text
+    assert 'kwargs["o_plus"] = float(d["o_plus"])' in text
+    assert 'kwargs["he_plus"] = float(d["he_plus"])' in text
+    assert 'kwargs["he_plusplus"] = float(d["he_plusplus"])' in text
+    assert 'return "OHe-twozone"' in text
+    assert 'return "OIII-only"' in text
+    assert "columns: object, Te, Ne, O+/H, O++/H, He+/H, He++/H, mode" in text
     assert "--require-hepp" not in text
 
 
