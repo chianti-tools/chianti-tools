@@ -1911,14 +1911,29 @@ print(pie_icfs.icf["O"].value)
 \end{lstlisting}
 
 If \texttt{teff} is omitted in the PIE scheme, \texttt{pie.calc\_icfs(...)}
-estimates it once with \texttt{pie.calc\_teff\_hybrid(...)} from the supplied
-\(O^+\), \(O^{++}\), \(He^+\), and \(He^{++}\) constraints. This is useful
-for an internally consistent abundance-based ICF workflow, but a directly
-measured stellar-atmosphere \texttt{teff} should be supplied when available.
-The density \texttt{ne} is still required; the code intentionally does not
-assume a hidden default density.
+estimates it once with \texttt{pie.calc\_teff\_hybrid(...)} before solving the
+two-zone PIE ICFs. The automatic estimate is controlled by
+\texttt{auto\_teff\_mode}. The default
+\texttt{auto\_teff\_mode="emission\_proxy"} uses the abundance-to-line-ratio
+proxy from \(O^{++}/H^+\) and, when available, \(He^{++}/H^+\) at the
+supplied \(T_e\) and \(n_e\). The alternative
+\texttt{auto\_teff\_mode="twozone\_ionic"} passes the full
+\(O^+\), \(O^{++}\), \(He^+\), and \(He^{++}\) set to the hybrid diagnostic
+so the Teff estimate can use the ionic-logU path based on \(O^{++}/O^+\) and
+\(He^{++}/He^+\). In both modes, the final PIE ICF solve still uses the full
+O/He ionic constraints. A directly measured stellar-atmosphere \texttt{teff}
+should be supplied when available. The density \texttt{ne} is still required;
+the code intentionally does not assume a hidden default density.
 
-A complete runnable automatic-Teff ICF example is available as \texttt{examples/pie\_icfs\_auto\_teff.py}. It prints the selected automatic Teff, the hybrid diagnostic status/source field, the two-zone \texttt{logU\_low}, \texttt{logU\_high}, \texttt{weight\_high}, and the resulting ICFs.
+A complete runnable automatic-Teff ICF example is available as
+\texttt{examples/pie\_icfs\_auto\_teff.py}. It prints both automatic Teff
+modes: \texttt{auto\_teff\_mode="twozone\_ionic"} for the \(O^{++}/O^+\)
+and \(He^{++}/He^+\) ionic-logU path, and
+\texttt{auto\_teff\_mode="emission\_proxy"} for the abundance-to-line-ratio
+path based on \(O^{++}/H^+\) and \(He^{++}/H^+\). For each mode it prints
+the selected automatic Teff, the hybrid diagnostic status/source field, the
+two-zone \texttt{logU\_low}, \texttt{logU\_high}, \texttt{weight\_high},
+and the resulting ICFs.
 
 For PIE, the ICF solution is global: one call to
 \texttt{icf.calc\_icfs(..., scheme="pie")} solves the O/He-constrained PIE

@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.121 — 2026-02-20
+
+- Updated the LaTeX user guide to explicitly document both PIE automatic-Teff modes: `auto_teff_mode="emission_proxy"` and `auto_teff_mode="twozone_ionic"`.
+- Clarified that `emission_proxy` uses abundance-to-line-ratio constraints from `O++/H+` and `He++/H+`, while `twozone_ionic` uses the full `O+`, `O++`, `He+`, and `He++` set through the ionic-logU path.
+- Added regression coverage to ensure the automatic-Teff mode names appear in both Markdown/Sphinx and LaTeX documentation.
+- Updated package/Sphinx version metadata to `0.3.121`.
+
+
 ## v0.3.120 — 2026-02-19
 
 - Added `auto_teff_mode` to `pie.calc_icfs(...)` and forwarded it through `icf.calc_icfs(scheme="pie")` for cases where `teff` is omitted.
