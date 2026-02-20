@@ -5393,11 +5393,40 @@ def _select_auto_teff_from_hybrid(hybrid_teff: Any) -> Tuple[float, str]:
 
     return math.nan, "none"
 
+def _normalize_auto_teff_mode(mode: str) -> str:
+    """Normalize automatic Teff mode names used by calc_icfs(teff=None)."""
+    key = str(mode or "emission_proxy").strip().lower().replace("-", "_")
+    aliases = {
+        "emission_proxy": "emission_proxy",
+        "line_proxy": "emission_proxy",
+        "line_ratio_proxy": "emission_proxy",
+        "abundance_proxy": "emission_proxy",
+        "abundance_line_proxy": "emission_proxy",
+        "emis": "emission_proxy",
+        "emission": "emission_proxy",
+        "twozone_ionic": "twozone_ionic",
+        "two_zone_ionic": "twozone_ionic",
+        "ionic_twozone": "twozone_ionic",
+        "ionic_two_zone": "twozone_ionic",
+        "ionic_ratio": "twozone_ionic",
+        "ionic_ratios": "twozone_ionic",
+        "ohe_twozone": "twozone_ionic",
+        "ohe_two_zone": "twozone_ionic",
+    }
+    if key not in aliases:
+        raise ValueError(
+            "auto_teff_mode must be 'emission_proxy' or 'twozone_ionic' "
+            f"(got {mode!r})"
+        )
+    return aliases[key]
+
+
 def calc_icfs(
     *,
     teff: Optional[float] = None,
     te: Optional[float] = None,
     ne: Optional[float] = None,
+    auto_teff_mode: str = "emission_proxy",
     o_plus: float,
     o_plusplus: float,
     he_plus: Optional[float] = None,
@@ -5456,12 +5485,18 @@ def calc_icfs(
         Central-star effective temperature, electron temperature, and electron
         density.  The current radiation field is a blackbody parameterized by
         ``teff``.  If ``teff`` is omitted, it is estimated once with :func:`calc_teff_hybrid`
-        using the abundance-to-line-ratio proxy from ``O++/H+`` and, when
-        available, ``He++/H+``.  The full O+/O++/He+/He++ constraints are then
-        used for the two-zone ICF solve.  If ``te`` is omitted, a typical nebular value of
-        ``10000 K`` is used.  ``ne`` is still required because the PIE and
-        emissivity calculations need the density scale; no hidden default density
-        is assumed.
+        before the two-zone ICF solve.  The automatic estimate is controlled by
+        ``auto_teff_mode``.  The default ``"emission_proxy"`` predicts
+        [O III]5007/Hbeta and, when available, He II4686/Hbeta from ``O++/H+``
+        and ``He++/H+`` at the supplied ``te`` and ``ne``.  The alternative
+        ``"twozone_ionic"`` passes the full O+/O++/He+/He++ ionic set to
+        :func:`calc_teff_hybrid`, allowing its two-zone ionic-logU fallback to
+        select Teff from the O++/O+ and He++/He+ constraints.  In both modes,
+        the full O+/O++/He+/He++ constraints are then used for the PIE ICF
+        solve.  If ``te`` is omitted, a typical nebular value of ``10000 K`` is
+        used.  ``ne`` is still required because the PIE and emissivity
+        calculations need the density scale; no hidden default density is
+        assumed.
     o_plus, o_plusplus:
         Observed ionic abundances ``O+/H+`` and ``O++/H+``.
     he_plus, he_plusplus:
@@ -5529,17 +5564,20 @@ def calc_icfs(
     if ne is None:
         raise ValueError("ne is required for calc_icfs; no default density is assumed")
     auto_teff_diagnostics: Dict[str, Any] = {}
+    auto_teff_mode_norm = _normalize_auto_teff_mode(auto_teff_mode)
     if teff is None:
-        # Estimate Teff from the abundance-to-line-ratio hybrid/emission
-        # branch only.  Do not pass O+ or He+ here: if the full O/He ionic
-        # constraints are supplied, calc_teff_hybrid may promote a two-zone
-        # ionic-logU fallback Teff (for PB 6, about 2.3e5 K).  For automatic
-        # calc_icfs(teff=None), we want the same Teff proxy used by the
-        # all-object hybrid benchmark: predict [O III]5007/Hbeta and, when
-        # available, He II4686/Hbeta from O++/H+, He++/H+, Te, and ne.  The
-        # full O+/O++/He+/He++ constraints are then used below by the PIE ICF
-        # two-zone solver.
-        hybrid_teff = calc_teff_hybrid(
+        # Estimate Teff with one of two explicit modes.
+        #
+        # emission_proxy (default): predict [O III]5007/Hbeta and, when
+        # available, He II4686/Hbeta from O++/H+, He++/H+, Te, and ne.  Do not
+        # pass O+ or He+ into calc_teff_hybrid, so it cannot promote the
+        # two-zone ionic-logU fallback.  This matches the all-object hybrid
+        # benchmark.
+        #
+        # twozone_ionic: pass the full O+/O++/He+/He++ set to calc_teff_hybrid,
+        # allowing it to use O++/O+ and He++/He+ constraints if the emission
+        # proxy is incomplete.
+        hybrid_kwargs = dict(
             te=float(te),
             ne=float(ne),
             o_plusplus=float(o_plusplus),
@@ -5548,6 +5586,12 @@ def calc_icfs(
             atomic_data_root=atomic_data_root,
             pie_cpp_lib=pie_cpp_lib,
         )
+        if auto_teff_mode_norm == "twozone_ionic":
+            hybrid_kwargs.update(
+                o_plus=float(o_plus),
+                he_plus=float(he_plus) if he_plus is not None else None,
+            )
+        hybrid_teff = calc_teff_hybrid(**hybrid_kwargs)
         teff_candidate, teff_candidate_source = _select_auto_teff_from_hybrid(hybrid_teff)
         if not (math.isfinite(float(teff_candidate)) and float(teff_candidate) > 0.0):
             raise ValueError(
@@ -5558,6 +5602,7 @@ def calc_icfs(
         auto_teff_diagnostics = {
             "teff_auto_estimated": True,
             "teff_source": "calc_teff_hybrid",
+            "auto_teff_mode": auto_teff_mode_norm,
             "teff_candidate_source": teff_candidate_source,
             "teff": float(teff),
             "status": str(getattr(hybrid_teff, "status", "")),

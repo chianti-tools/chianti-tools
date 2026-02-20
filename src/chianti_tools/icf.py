@@ -2152,6 +2152,7 @@ def calc_icfs(
     teff: float | None = None,
     te: float | None = None,
     ne: float | None = None,
+    auto_teff_mode: str = "emission_proxy",
     o_plus: float,
     o_plusplus: float,
     he_plus: float | None = None,
@@ -2201,8 +2202,10 @@ def calc_icfs(
     For ``scheme='pie'``, the function delegates directly to
     :func:`chianti_tools.pie.calc_icfs`.  ``ne`` is required and ``te`` defaults
     to ``10000 K`` when omitted.  If ``teff`` is omitted, the PIE layer estimates
-    it once with ``pie.calc_teff_hybrid(...)`` from the supplied O/He ionic
-    constraints before solving the ICFs.  The default PIE backend is
+    it once with ``pie.calc_teff_hybrid(...)`` before solving the ICFs.  Use
+    ``auto_teff_mode="emission_proxy"`` for the abundance-to-line-ratio proxy
+    or ``auto_teff_mode="twozone_ionic"`` for the O++/O+ and He++/He+ ionic
+    two-zone Teff fallback.  The default PIE backend is
     ``solver='cpp'`` with the package's normal compiled-backend fallback
     behavior; ``solver='python'`` uses the pure-Python reference path.
 
@@ -2227,6 +2230,7 @@ def calc_icfs(
             teff=None if teff is None else float(teff),
             te=float(te),
             ne=float(ne),
+            auto_teff_mode=auto_teff_mode,
             o_plus=float(o_plus),
             o_plusplus=float(o_plusplus),
             he_plus=he_plus,

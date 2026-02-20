@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.120 — 2026-02-19
+
+- Added `auto_teff_mode` to `pie.calc_icfs(...)` and forwarded it through `icf.calc_icfs(scheme="pie")` for cases where `teff` is omitted.
+- Supported two automatic-Teff modes: `emission_proxy` for the abundance-to-line-ratio path using O++/H+ and He++/H+, and `twozone_ionic` for the full O+/O++/He+/He++ ionic-logU path using O++/O+ and He++/He+.
+- Updated `examples/pie_icfs_auto_teff.py` to print both automatic-Teff modes and their resulting PIE two-zone ICF solutions for the PB 6-like example.
+- Updated documentation and version metadata.
+
 ## v0.3.119 — 2026-02-18
 
 - Updated `examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py` so it now mirrors `benchmark_pie_hybrid_teff_all_apjs257.py` for partial O/He data: every row with a usable CEL O++/H abundance is included.

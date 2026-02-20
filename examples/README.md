@@ -358,7 +358,7 @@ Extinction workflow update: `examples/ic4997_mcmc_balmer_extinction.py` supports
 python examples/pie_mcmc_icf_abundance.py --nsample 2000 --ci 68
 ```
 
-`pie_icfs_auto_teff.py` demonstrates `pie.calc_icfs(...)` without an explicit `teff`. The function first estimates a blackbody-equivalent Teff from `pie.calc_teff_hybrid(...)`, then uses that Teff in the two-zone PIE ICF solve. The example prints the selected automatic Teff, the hybrid status/source field, `logU_low`, `logU_high`, `weight_high`, and ICFs.
+`pie_icfs_auto_teff.py` demonstrates `pie.calc_icfs(...)` without an explicit `teff`. It compares the two automatic Teff modes: `auto_teff_mode="twozone_ionic"`, which uses the full O+/O++/He+/He++ ionic set and can select a two-zone ionic-logU Teff from O++/O+ and He++/He+, and `auto_teff_mode="emission_proxy"`, which predicts [O III]5007/Hbeta and He II4686/Hbeta from O++/H+ and He++/H+ before solving the PIE ICFs. The example prints the selected automatic Teff, the hybrid status/source field, `logU_low`, `logU_high`, `weight_high`, and ICFs for both modes.
 
 ```bash
 python examples/pie_icfs_auto_teff.py
