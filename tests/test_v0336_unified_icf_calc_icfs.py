@@ -101,8 +101,22 @@ def test_calc_icfs_pie_delegates_to_pie_module(monkeypatch):
     assert calls["error_method"] == "mc"
 
 
-def test_calc_icfs_pie_requires_teff_and_ne():
-    with pytest.raises(ValueError, match="teff is required"):
-        icf.calc_icfs(scheme="pie", ne=1800.0, **PB6)
+def test_calc_icfs_pie_requires_ne_but_allows_auto_teff(monkeypatch):
     with pytest.raises(ValueError, match="ne is required"):
         icf.calc_icfs(scheme="pie", teff=103000.0, **PB6)
+
+    calls = {}
+    fake = object()
+
+    def fake_calc_icfs(**kwargs):
+        calls.update(kwargs)
+        return fake
+
+    import chianti_tools.pie as pie
+
+    monkeypatch.setattr(pie, "calc_icfs", fake_calc_icfs)
+    result = icf.calc_icfs(scheme="pie", ne=1800.0, **PB6)
+    assert result is fake
+    assert calls["teff"] is None
+    assert calls["te"] == 10000.0
+    assert calls["ne"] == 1800.0

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.122 — 2026-02-21
+
+- Updated the legacy unified-ICF regression test so it matches the current PIE behavior where `teff` is optional and may be estimated automatically with `auto_teff_mode`.
+- Preserved the `ne`-required validation for `icf.calc_icfs(scheme="pie")`, while testing the optional-`teff` path with a monkeypatched PIE dispatcher so the full suite does not depend on local emissivity/CHIANTI data availability.
+- Updated package/Sphinx version metadata to `0.3.122`.
+
+
 ## v0.3.121 — 2026-02-20
 
 - Updated the LaTeX user guide to explicitly document both PIE automatic-Teff modes: `auto_teff_mode="emission_proxy"` and `auto_teff_mode="twozone_ionic"`.
