@@ -25,3 +25,33 @@ _build/
 docs/_build/
 docs/sphinx/_build/
 # docs/generated/
+
+# linux qualification output
+qualification/
+
+# macOS native build output
+*.dylib
+
+# Windows native build output
+*.dll
+*.dll.a
+qualification-results-windows*/
+
+# Distribution builds and strict editable link trees
+build/
+dist/
+*.egg-info/
+*.whl
+*.o
+*.obj
+*.a
+*.lib
+*.smod
+*.pyd
+native_build.json
+qualification-results*/
+*.so.*
+wheelhouse/
+raw-wheelhouse/
+portable-evidence/
+
