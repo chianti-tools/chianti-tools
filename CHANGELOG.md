@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.128.1 — 2026-11-16
+
+- M3.3: Windows v0.3.128 native compilation, ABI and dependency checks passed; 360/361 tests passed. One documentation listing test expected Unix separators on Windows.
+- Construct expected figure paths with pathlib.Path, retaining every assertion. Improve synchronous Windows runner failure logging.
+- No scientific code, build flags, loader, data or frozen tolerance changes.
+
 ## v0.3.128 — 2026-11-16
 
 - M3.3: prepare Windows x86-64 native qualification using MSYS2 MinGW-w64 UCRT64 and stock native CPython.

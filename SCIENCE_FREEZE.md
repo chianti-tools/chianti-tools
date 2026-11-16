@@ -224,3 +224,11 @@ path separators made platform-neutral. Linux full synthetic qualification
 361/361 tests, two 596/596 exact comparisons, exact MC repeatability, and
 unchanged library hashes. Windows native execution pending; no science
 changes or tolerance relaxation. Full external datasets not rerun.
+
+## 17. v0.3.128.1 M3.3 — Windows test portability correction
+Native Windows v0.3.128 built all three PE32+ DLLs, resolved UCRT64 runtime
+dependencies and verified 22/22 required exports. One documentation listing
+test failed on a platform-native Windows path; 360 tests passed and no
+science capture was reached. Corrected four expected path strings only
+and made Windows failure logging synchronous. No scientific code, native
+build flags, loader, data or tolerance changes. Native retest required.

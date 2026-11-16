@@ -145,14 +145,14 @@ print("listed")
 
     assert rc == 0
     assert "TXT\tlisted.txt" in captured.out
-    assert "FIG\texamples/diagnostic_grid_plot.py" in captured.out
+    assert f"FIG\t{Path('examples') / 'diagnostic_grid_plot.py'}\t" in captured.out
     assert "diagnostic_grid_plot.png" in captured.out
-    assert "FIG\texamples/extinction_law_plot.py" in captured.out
+    assert f"FIG\t{Path('examples') / 'extinction_law_plot.py'}\t" in captured.out
     assert "extinction_law_plot.eps" in captured.out
-    assert "FIG\texamples/o_cie_ion_fractions_plot.py" in captured.out
+    assert f"FIG\t{Path('examples') / 'o_cie_ion_fractions_plot.py'}\t" in captured.out
     assert "oxygen_cie_ion_fractions.png" in captured.out
     assert "oxygen_cie_ion_fractions.eps" in captured.out
-    assert "FIG\texamples/o_pie_ion_fractions_plot.py" in captured.out
+    assert f"FIG\t{Path('examples') / 'o_pie_ion_fractions_plot.py'}\t" in captured.out
     assert "oxygen_pie_ion_fractions.png" in captured.out
     assert "oxygen_pie_ion_fractions.eps" in captured.out
 
