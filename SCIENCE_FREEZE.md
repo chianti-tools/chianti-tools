@@ -182,3 +182,13 @@ Full external data are unavailable here; the two previous incomplete O II
 fixture failures remain unchanged. macOS/Windows discovery and Windows DLL
 registration are simulated; native execution is not qualified. See
 qualification/m2/M2_ACCEPT.md and evidence.
+
+## 12. v0.3.126 M3.1 — Linux x86-64 native ACCEPT
+Fresh GCC/GFortran 14.2 native builds: all three ELF64 x86-64 libraries
+resolve dependencies, export all 22 required symbols, load via Python and
+are byte-identical to the original v0.3.122 sandbox binaries. 361 tests
+passed without skips. Two independent captures: 596/596 exact numeric
+leaves each (including 543 MC leaves and one native PIE counter); same-host
+repeatability exact. Partial external-data parity 53/53 values exact with
+the two known missing-O-II errors; full M0 reference retained, not rerun.
+See qualification/native/M3_1_ACCEPT.md and evidence. No science changes.

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.126 — 2026-11-16
+
+- M3.1: Linux x86-64 native qualification with GCC/GFortran; clean compilation, ELF/dependency/export inspection, all three Python backends, and repeatable frozen scientific regressions.
+- Added reproducible Linux qualification runner and recorded evidence. 361 tests passed; 596/596 frozen numeric leaves exactly preserved in two independent runs.
+- No scientific, native library, or build configuration changes.
+
 ## v0.3.125 — 2026-11-16
 
 - M2: centralized platform-aware native discovery, required symbol validation, Windows DLL dependency directories and legacy names.
