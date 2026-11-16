@@ -57,7 +57,12 @@ ifeq ($(PLATFORM),macos)
   endif
 endif
 CXX ?= g++
-CXXFLAGS ?= -O3 -std=c++17 $(PIC_FLAGS) -Wall -Wextra
+# Preserve the v0.3.122 separate multiply/add rounding on macOS (including ARM64).
+# External compiler flags remain fully supported; custom builds must qualify separately.
+ifeq ($(PLATFORM),macos)
+  SCIENCE_FP_FLAGS := -ffp-contract=off
+endif
+CXXFLAGS ?= -O3 -std=c++17 $(PIC_FLAGS) -Wall -Wextra $(SCIENCE_FP_FLAGS)
 
 CEL_TARGET := $(SHLIB_PREFIX)ctcel$(SHLIB_EXT)
 PIE_TARGET := $(SHLIB_PREFIX)ctpie$(SHLIB_EXT)

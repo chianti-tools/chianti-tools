@@ -200,3 +200,12 @@ Linux clean rebuild, dependency/export/loading checks and 361 tests passed.
 byte-identical to v0.3.122. macOS dry-run configuration checks passed;
 actual macOS compilation/execution still required. No science changes.
 See qualification/native/M3_2_STATUS.md and evidence.
+
+## 14. v0.3.127.1 M3.2 — FMA correction candidate
+Intel v0.3.127 native CI passed all gates. ARM64 passed all 361 tests and
+ABI/loading checks but failed six leaves of the coupled MC diagnostic.
+Linux x86-64 with -mfma -ffp-contract=fast reproduced all six deviations
+exactly; -mfma -ffp-contract=off restored all 596 frozen leaves exactly.
+Default macOS builds now use -ffp-contract=off; external flag overrides
+remain supported. No scientific algorithms or tolerances changed.
+Both native macOS runs must pass for v0.3.127.1 acceptance.

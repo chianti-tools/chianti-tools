@@ -56,7 +56,12 @@ endif
 ifneq ($(filter default undefined,$(origin FC)),)
   FC := gfortran
 endif
-FFLAGS ?= -O3 $(PIC_FLAGS) -ffree-line-length-none
+# Preserve the v0.3.122 separate multiply/add rounding on macOS (including ARM64).
+# External compiler flags remain fully supported; custom builds must qualify separately.
+ifeq ($(PLATFORM),macos)
+  SCIENCE_FP_FLAGS := -ffp-contract=off
+endif
+FFLAGS ?= -O3 $(PIC_FLAGS) -ffree-line-length-none $(SCIENCE_FP_FLAGS)
 
 LIB := $(SHLIB_PREFIX)ctcel_f90$(SHLIB_EXT)
 SRC := ct_cel_backend.f90

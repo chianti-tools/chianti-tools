@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.127.1 — 2026-11-16
+
+- M3.2: disable floating-point contraction in default macOS C++ and Fortran builds to preserve frozen separate-rounding semantics.
+- Reproduced all six ARM64 MC discrepancies exactly with FMA enabled on Linux; disabling contraction restored all 596 frozen values exactly.
+- Preserve both independent macOS captures and comparison stderr even if the first science comparison fails. Intel v0.3.127 passed; v0.3.127.1 native macOS rerun pending.
+- No changes to scientific algorithms, frozen baseline, or numerical tolerances.
+
 ## v0.3.127 — 2026-11-16
 
 - M3.2: prepare native macOS x86-64 and ARM64 qualification runner and manual two-platform GitHub Actions workflow.
