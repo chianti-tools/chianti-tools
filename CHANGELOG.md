@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.123.1 — 2026-11-16
+
+- Added real atomic-data qualification capture and comparison tools.
+- Full qualification remains pending until all external data and observational benchmarks are available.
+- No scientific implementation or compilation flags changed.
+
 ## v0.3.123 — 2026-11-16
 
 - Established the v0.3.122 scientific baseline for the cross-platform packaging campaign; see `SCIENCE_FREEZE.md` and `qualification/baseline/`.

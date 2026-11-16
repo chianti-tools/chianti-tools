@@ -158,3 +158,6 @@ rerun. This is not cross-platform, wheel or Conda qualification.
 See `qualification/baseline/SOURCE_AUDIT.md` for detailed actionable findings.
 Proceed to v0.3.124 (M1), platform-aware GNU Make modernization, after
 review of M0. Preserve the source freeze.
+
+## 9. v0.3.123.1 extension (PENDING)
+Real-data partial qualification: 53 numeric leaves exactly equal between v0.3.122 and v0.3.123.1, 351 regression tests passed. Downloaded base rc2atomneb data, but full CHIANTI, full O II SSB17 and observational tables unavailable in this run. O II returned zero/NaN with incomplete fixture. See qualification/real_data/LOCAL_QUALIFICATION.md and evidence. Full qualification is pending; no algorithms changed. The only existing test change permits a fourth version component in the version-format test.
