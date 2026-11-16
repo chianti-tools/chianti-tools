@@ -1,0 +1,160 @@
+# CHIANTI-tools scientific baseline freeze — M0
+
+**Revision:** v0.3.123 (2026-12-09)  
+**Scientific reference:** v0.3.122, supplied source snapshot  
+**Qualification:** ACCEPT for the supplied source snapshot on Linux x86-64; upstream Git commit unverified.
+
+## 1. Reference identity
+
+The input ZIP has no .git directory or recorded commit. Its SHA-256 is
+`d70e0d8fdbab912243fcef2fa7fef7d7e3caf9e0cd0c0f7c0cc86a72c60080fb`.
+The per-file SHA-256 inventory is `qualification/baseline/source-sha256.json`.
+Do not substitute an invented commit: when the upstream checkout is available,
+record `git rev-parse HEAD` and verify the inventory against it.
+
+The XSTAR-tools reference snapshot is v0.6.91.5, archive SHA-256
+`53828b476a1fe52acbb25fe0eab29be93aa29895f01305764afa4514bf39c906`.
+
+## 2. Scope and acceptance
+
+- No scientific algorithm, numerical flag, solver default, atomic data file,
+  test source, native Makefile or loader changed.
+- All six changed original files are metadata, version declaration, license,
+  README or changelog. The original-source audit is recorded in
+  `qualification/baseline/source-change-audit.json`.
+- GNU Make remains the native build system. M1–M9 are not implemented here.
+- The project is GPL-3.0-only; the GPLv3 text is synchronized with the supplied
+  XSTAR-tools LICENSE. Third-party data notices remain intact.
+- Distribution metadata previously reported 0.2.45 and MIT even though the
+  Python package and Sphinx reported 0.3.122. All now report 0.3.123 and the
+  generated core metadata contains License-Expression: GPL-3.0-only.
+
+## 3. Test environment and evidence
+
+Debian 13 Linux x86-64, CPython 3.12.16, NumPy 2.3.5, pytest 9.2.0,
+GCC/GFortran 14.2.0. Full environment and compiler details are stored in
+`qualification/baseline/environment.json`. The original GNU Fortran compiler
+was absent; matching Debian GFortran and development packages were extracted
+locally. Compiler search paths were supplied using FC on the make command line;
+original scientific flags were unchanged.
+
+| Test | v0.3.122 | v0.3.123 |
+|---|---:|---:|
+| Existing tests passed | 351 | 351 |
+| Existing tests failed | 0 | 0 |
+| Existing tests skipped | 0 | 0 |
+| Pytest reported seconds | 9.04 | 9.05 |
+| Required C++ CEL symbols | 9/9 | 9/9 |
+| Required Fortran CEL symbols | 8/8 | 8/8 |
+| Actual C++ PIE evaluation | verified | verified |
+
+One environment-only pytest deprecation warning from the AnyIO plugin occurred
+in both runs. The preliminary run before Fortran was available had 346 passes
+and five skips; the complete run supersedes it. Logs and JUnit XML are included.
+
+All libraries are ELF x86-64, with no unresolved dynamic libraries in the
+baseline inspection. PIE exposes five C ABI functions. The C++ and Fortran
+CEL status reports contain no missing required symbols.
+
+## 4. Scientific reference results
+
+The JSON captures use self-contained fixtures from existing tests and bundled
+PIE rate data. MC seeds are 123, 32 samples for CEL; 20 samples, 8 calibration
+samples for PIE. Saved sample arrays are part of the baseline, not just
+summary statistics.
+
+| Quantity | NumPy/Python | C++ | Fortran |
+|---|---:|---:|---:|
+| Synthetic population level 1 | 0.28571428571428575 | same | same |
+| O III 5007 emissivity (erg cm^3 s^-1) | 1.6981361851544016e-21 | 1.698136185154394e-21 | 1.698136185154394e-21 |
+| O III temperature (K) | 10779.325254456911 | same | same |
+| S II density (cm^-3) | 12612.397292497033 | same | same |
+| Temperature MC central value (K) | 10798.256898359967 | same | same |
+| Density MC central value (cm^-3) | 12935.158948056825 | same | same |
+| CEL abundance MC central value | 0.0003308995460759032 | same | same |
+| Coupled MC Te (K) | 70710.67811865476 | same | same |
+| Coupled MC ne (cm^-3) | 32884.96648772211 | same | same |
+
+The coupled fixture is synthetic, and its temperature spread is zero; this is
+not evidence of observational precision. PIE C++ and Python ion-fraction
+vectors agree under the capture tolerance; native evaluation counts verify
+that C++ actually ran. PB6-like deterministic PIE ICF(O)=2.271955615871345 and
+ICF(Ne)=1.9804861036430905. All six ICFs and MC summaries are stored in JSON.
+
+**Revision comparison:** 596 numeric leaves compared, all exactly equal,
+maximum relative difference 0.0. Counts include one PIE native execution
+counter. This is same-host parity, not a promise of bitwise equality across
+architectures or compilers.
+
+## 5. Representative performance
+
+Median wall time per invocation, ms, after a warm-up (100 repeats for the
+population microbenchmark, 3 for other cases). Single-thread OpenBLAS.
+These are small synthetic workloads, not full database benchmarks. Shared
+host load and caching may affect timings; the baseline capture ran alongside
+the end of the regression run. No performance improvement is claimed.
+
+| Case | NumPy | C++ | Fortran |
+|---|---:|---:|---:|
+| Synthetic population | 0.02760 | 0.00495 | 0.00506 |
+| Temperature MC | 280.232 | 4.185 | 6.572 |
+| Density MC | 141.146 | 2.694 | 3.411 |
+| Abundance MC | 6.807 | 2.996 | 3.132 |
+| Coupled Te/ne MC | 312.038 | 8.823 | 8.269 |
+
+PIE deterministic ICF: 641.587 ms; PIE solution-resample MC: 253.260 ms
+under the warm-cache capture protocol. Do not compare those different
+workloads as a speedup. The raw repeated timings are in the capture JSONs.
+
+## 6. Qualification policy for subsequent milestones
+
+1. All original tests pass; no new failures or native-related skips accepted.
+   Explicitly document any external-data test not runnable.
+2. Preserve existing test tolerances, including population rtol=1e-11,
+   atol=1e-13 (C++ fixture), Fortran rtol=1e-12, atol=1e-12, abundance MC
+   rtol=1e-12, atol=0 and analytic solver tolerances already present.
+3. For same-backend frozen capture comparisons, use proposed rtol=1e-10,
+   atol=0 for dimensional/small quantities; atol=1e-13 only for dimensionless
+   population and ion fractions. Compare structure, array shape, sample order,
+   nonfinite masks and values. No blanket absolute tolerance for emissivities.
+   Any legitimate platform-specific solver branch difference must be reviewed
+   against the existing scientific oracle rather than silently loosening gates.
+4. Require all three libraries and actual native PIE use; no silent fallback
+   qualifies as native acceptance.
+5. Benchmark performance separately using identical compiler flags, inputs,
+   cache mode, repeat count and host. Investigate regressions; do not enforce
+   cross-host wall-clock equivalence.
+6. Record code diffs, source identity, compiler and dependency versions and
+   test evidence at each ACCEPT gate. Scientific changes require a separate
+   explicitly approved revision.
+
+## 7. Reproduction
+
+From the root of an extracted checkout with GNU Make, g++, gfortran, NumPy
+and pytest installed:
+
+```bash
+make -C src/chianti_tools/cpp -j2
+make -C src/chianti_tools/f90 -j2
+export CHIANTI_TOOLS_NO_PROMPT=1 OPENBLAS_NUM_THREADS=1 MPLBACKEND=Agg
+PYTHONPATH=src python -m pytest -o addopts='' -q -ra
+PYTHONPATH=src:tests python qualification/baseline/capture_science.py result.json
+python qualification/baseline/compare_science.py \
+    qualification/baseline/scientific-baseline-full.json result.json
+```
+
+The capture reuses existing tests' synthetic input constructors. Its
+standalone baseline comparison requires all three native backends. It
+does not require downloads or modify the scientific implementation.
+
+## 8. Limitations and next step
+
+No upstream Git metadata was supplied; the archive and per-file hashes are
+the authoritative reference for this M0. No full external CHIANTI database,
+recombination database or PB6 observational dataset was supplied. The
+observational benchmark and full external scientific comparisons were not
+rerun. This is not cross-platform, wheel or Conda qualification.
+
+See `qualification/baseline/SOURCE_AUDIT.md` for detailed actionable findings.
+Proceed to v0.3.124 (M1), platform-aware GNU Make modernization, after
+review of M0. Preserve the source freeze.

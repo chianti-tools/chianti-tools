@@ -462,3 +462,7 @@ For real-data validation, `examples/pb6_mcmc_he_i_temperature.py` reads He I 447
 
 
 Extinction workflow update: `examples/ic4997_mcmc_balmer_extinction.py` supports `--balmer-set short`, `--balmer-set full`, and `--balmer-set selected --balmer-wavelengths ...` for multi-Balmer c(Hbeta) calculations.
+
+## License
+
+CHIANTI-tools is licensed under the GNU General Public License, version 3 only (SPDX: `GPL-3.0-only`). See [LICENSE](LICENSE). Third-party atomic data retain their original notices and terms.

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.123 — 2026-11-16
+
+- Established the v0.3.122 scientific baseline for the cross-platform packaging campaign; see `SCIENCE_FREEZE.md` and `qualification/baseline/`.
+- Corrected distribution version metadata (previously stale at 0.2.45) and synchronized package and Sphinx versions.
+- Corrected the project license declaration to GPL-3.0-only, matching the reference project; retained third-party data notices.
+- No scientific algorithms, native build flags, loaders or solver defaults changed.
+
 ## v0.3.122 — 2026-02-21
 
 - Updated the legacy unified-ICF regression test so it matches the current PIE behavior where `teff` is optional and may be estimated automatically with `auto_teff_mode`.
