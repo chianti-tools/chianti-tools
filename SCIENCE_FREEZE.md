@@ -161,3 +161,13 @@ review of M0. Preserve the source freeze.
 
 ## 9. v0.3.123.1 extension (PENDING)
 Real-data partial qualification: 53 numeric leaves exactly equal between v0.3.122 and v0.3.123.1, 351 regression tests passed. Downloaded base rc2atomneb data, but full CHIANTI, full O II SSB17 and observational tables unavailable in this run. O II returned zero/NaN with incomplete fixture. See qualification/real_data/LOCAL_QUALIFICATION.md and evidence. Full qualification is pending; no algorithms changed. The only existing test change permits a fourth version component in the version-format test.
+
+## 10. v0.3.124 M1 — Linux ACCEPT
+Platform-aware GNU Make and wrappers only; default Linux compiler flags and
+native sources preserved. 351/351 tests passed, 596/596 frozen synthetic
+values exactly equal, and all three shared libraries byte-identical to
+the original Linux sandbox baseline. Full workstation real-data M0 reference
+is retained in qualification/m1/SCIENCE_FREEZE_v0.3.123.1_ACCEPT.md; it was not
+rerun with unavailable full datasets in this sandbox. macOS and Windows
+configuration tests pass; native execution remains unqualified.
+See qualification/m1/M1_ACCEPT.md and evidence.

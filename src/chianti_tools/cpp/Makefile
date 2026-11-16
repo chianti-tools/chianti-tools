@@ -1,25 +1,85 @@
-CXX ?= g++
-CXXFLAGS ?= -O3 -std=c++17 -fPIC -Wall -Wextra
-LDFLAGS ?= -shared
+# Native C++ CEL and PIE shared libraries. GNU Make + GCC/Clang/MinGW.
+# Platform conventions adapted from XSTAR-tools; explicit command-line PLATFORM
+# wins over host detection. An unrelated environment PLATFORM is ignored.
+HOST_UNAME_S := $(shell uname -s 2>/dev/null || echo Unknown)
+ifeq ($(origin PLATFORM),command line)
+  DETECTED_PLATFORM := $(PLATFORM)
+else ifeq ($(OS),Windows_NT)
+  DETECTED_PLATFORM := windows
+else ifneq ($(filter MINGW% MSYS% CYGWIN%,$(HOST_UNAME_S)),)
+  DETECTED_PLATFORM := windows
+else ifeq ($(HOST_UNAME_S),Darwin)
+  DETECTED_PLATFORM := macos
+else
+  DETECTED_PLATFORM := linux
+endif
+override PLATFORM := $(DETECTED_PLATFORM)
 
-CEL_TARGET := libctcel.so
+ifeq ($(PLATFORM),linux)
+  SHLIB_EXT := .so
+  SHLIB_PREFIX := lib
+  PIC_FLAGS ?= -fPIC
+  SHLIB_LDFLAGS ?= -shared
+else ifeq ($(PLATFORM),macos)
+  SHLIB_EXT := .dylib
+  SHLIB_PREFIX := lib
+  PIC_FLAGS ?= -fPIC
+  SHLIB_LDFLAGS ?= -dynamiclib
+else ifeq ($(PLATFORM),windows)
+  SHLIB_EXT := .dll
+  # The existing CEL loaders expect ctcel.dll and ctcel_f90.dll.
+  SHLIB_PREFIX :=
+  PIC_FLAGS ?=
+  SHLIB_LDFLAGS ?= -shared -Wl,--export-all-symbols
+else
+  $(error unsupported PLATFORM=$(PLATFORM); expected linux, macos, or windows)
+endif
+
+# Extra caller linker flags are additive, not a replacement for shared linking.
+LDFLAGS ?=
+ifeq ($(PLATFORM),macos)
+  SHLIB_TARGET_LDFLAGS = $(SHLIB_LDFLAGS) -Wl,-install_name,@rpath/$(@F)
+else
+  SHLIB_TARGET_LDFLAGS = $(SHLIB_LDFLAGS)
+endif
+
+# Avoid races for the legacy "make -j clean all" invocation. Normal all/cel/pie
+# builds are parallel; clean and all combined are deliberately serial.
+ifneq ($(filter clean,$(MAKECMDGOALS)),)
+  .NOTPARALLEL:
+endif
+.DELETE_ON_ERROR:
+.DEFAULT_GOAL := all
+
+ifeq ($(PLATFORM),macos)
+  ifneq ($(filter default undefined,$(origin CXX)),)
+    CXX := clang++
+  endif
+endif
+CXX ?= g++
+CXXFLAGS ?= -O3 -std=c++17 $(PIC_FLAGS) -Wall -Wextra
+
+CEL_TARGET := $(SHLIB_PREFIX)ctcel$(SHLIB_EXT)
+PIE_TARGET := $(SHLIB_PREFIX)ctpie$(SHLIB_EXT)
 CEL_SRC := ct_cel_backend.cpp
-PIE_TARGET := libctpie.so
 PIE_SRC := ct_pie_backend.cpp
 
-.PHONY: all clean cel pie
-
+.PHONY: all clean cel pie print-config
 all: $(CEL_TARGET) $(PIE_TARGET)
-
 cel: $(CEL_TARGET)
-
 pie: $(PIE_TARGET)
 
-$(CEL_TARGET): $(CEL_SRC)
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $<
+$(CEL_TARGET): $(CEL_SRC) Makefile
+	$(CXX) $(CXXFLAGS) $(SHLIB_TARGET_LDFLAGS) -o $@ $< $(LDFLAGS)
 
-$(PIE_TARGET): $(PIE_SRC)
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $<
+$(PIE_TARGET): $(PIE_SRC) Makefile
+	$(CXX) $(CXXFLAGS) $(SHLIB_TARGET_LDFLAGS) -o $@ $< $(LDFLAGS)
 
+print-config:
+	@printf '%s\n' "PLATFORM=$(PLATFORM)" "HOST_UNAME_S=$(HOST_UNAME_S)" "CXX=$(CXX)" "CXXFLAGS=$(CXXFLAGS)" "LDFLAGS=$(LDFLAGS)" "SHLIB_EXT=$(SHLIB_EXT)" "SHLIB_PREFIX=$(SHLIB_PREFIX)" "PIC_FLAGS=$(PIC_FLAGS)" "SHLIB_LDFLAGS=$(SHLIB_LDFLAGS)" "CEL_TARGET=$(CEL_TARGET)" "PIE_TARGET=$(PIE_TARGET)"
+
+# Remove generated artifacts for all platforms, including legacy library names.
 clean:
-	rm -f $(CEL_TARGET) $(PIE_TARGET) libctpop.so libpieicf_hheo*.so
+	rm -f libctcel.so libctpie.so libctcel.dylib libctpie.dylib ctcel.dll ctpie.dll libctcel.dll libctpie.dll \
+	      libctpop.so libctpop.dylib ctpop.dll libctpop.dll libpieicf_hheo*.so libpieicf_hheo*.dylib libpieicf_hheo*.dll \
+	      libctcel.dll.a libctpie.dll.a ctcel.dll.a ctpie.dll.a ct_cel_backend.o ct_pie_backend.o

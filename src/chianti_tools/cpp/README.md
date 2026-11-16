@@ -14,7 +14,9 @@ or:
 make
 ```
 
-Both commands create `libctcel.so` in this directory.  The Python wrapper also
+On Linux both commands create `libctcel.so` and `libctpie.so` in this directory.
+For native build configuration on macOS and MinGW Windows, see the M1 notes below.
+The Python wrapper also
 honors:
 
 ```bash
@@ -62,3 +64,33 @@ result = pie.calc_icfs(..., solver="cpp")
 
 The loader also honors an explicit `pie_cpp_lib=` argument when users want to
 test a non-default shared-library path.
+
+## M1 — platform-aware GNU Make
+
+| Platform | CEL library | PIE library | Default compiler |
+|---|---|---|---|
+| Linux | libctcel.so | libctpie.so | g++ |
+| macOS | libctcel.dylib | libctpie.dylib | clang++ |
+| MinGW Windows | ctcel.dll | ctpie.dll | g++ |
+
+```bash
+make print-config
+make clean
+make -j2 all
+# Explicit platform selection (requires the corresponding toolchain):
+make PLATFORM=macos print-config
+make PLATFORM=windows print-config
+# Optional compiler overrides, e.g. cross compiler:
+make PLATFORM=windows CXX=x86_64-w64-mingw32-g++ -j2 all
+```
+
+Use a POSIX shell (MSYS2/MinGW for Windows). Both independent libraries can
+build concurrently. The convenience script delegates to the Makefile and
+forwards arguments. `CXX`, `CXXFLAGS`, and `LDFLAGS` may be set through the
+environment or GNU Make command line. `LDFLAGS` adds extra linker options;
+`SHLIB_LDFLAGS` overrides the platform shared-library mode. Custom
+`CXXFLAGS` replaces the default flags and must retain required options such
+as `-std=c++17` and Unix PIC. Clean before switching compilers, platforms, or
+flags; clean removes supported platform artifacts and legacy names.
+M1 validates native Linux; macOS/Windows are configuration-only checks.
+Portable loaders and wheel/Conda packaging are later milestones.

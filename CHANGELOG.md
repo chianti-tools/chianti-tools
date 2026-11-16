@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.124 — 2026-11-16
+
+- M1: platform-aware GNU Make for Linux, macOS and MinGW Windows; configurable compilers and flags, parallel C++ targets, portable artifact cleanup and print-config.
+- Standalone build scripts delegate to GNU Make. Linux default scientific compiler flags preserved.
+- Native loaders and Python packaging modernization deferred to M2/M3.
+
 ## v0.3.123.1 — 2026-11-16
 
 - Added real atomic-data qualification capture and comparison tools.

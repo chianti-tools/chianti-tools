@@ -25,3 +25,24 @@ ct.calc_density(..., diag_solver="f90_fast")
 ```
 
 This is experimental. The Python/NumPy backend remains the reference backend.
+
+## M1 — platform-aware GNU Make
+
+The GNU Fortran default is `gfortran` on all platforms. Linux builds
+`libctcel_f90.so`, macOS `libctcel_f90.dylib`, and MinGW Windows
+`ctcel_f90.dll`. Use GNU Make with a POSIX shell (MSYS2/MinGW for Windows).
+
+```bash
+make print-config
+make clean
+make -j2 all
+make PLATFORM=macos FC=gfortran print-config
+make PLATFORM=windows FC=x86_64-w64-mingw32-gfortran print-config
+```
+
+`FC`, `FFLAGS`, and `LDFLAGS` are configurable through environment or command
+line. `FFLAGS` replaces defaults; retain required options such as
+`-ffree-line-length-none` and Unix PIC. `LDFLAGS` appends extra linker
+options, and `SHLIB_LDFLAGS` overrides platform shared-library mode.
+The convenience script delegates to Make and forwards arguments. Clean
+before switching flags, compilers or platforms. No native source changes.
