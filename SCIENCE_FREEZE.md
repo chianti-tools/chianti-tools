@@ -192,3 +192,11 @@ leaves each (including 543 MC leaves and one native PIE counter); same-host
 repeatability exact. Partial external-data parity 53/53 values exact with
 the two known missing-O-II errors; full M0 reference retained, not rerun.
 See qualification/native/M3_1_ACCEPT.md and evidence. No science changes.
+
+## 13. v0.3.127 M3.2 — macOS PENDING, Linux regression ACCEPT
+Prepared native macOS qualification runner and manual Intel/ARM64 CI matrix.
+Linux clean rebuild, dependency/export/loading checks and 361 tests passed.
+596/596 numeric leaves exact twice, and Linux native binaries remain
+byte-identical to v0.3.122. macOS dry-run configuration checks passed;
+actual macOS compilation/execution still required. No science changes.
+See qualification/native/M3_2_STATUS.md and evidence.

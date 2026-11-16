@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.127 — 2026-11-16
+
+- M3.2: prepare native macOS x86-64 and ARM64 qualification runner and manual two-platform GitHub Actions workflow.
+- Linux native regression rerun: 361 tests passed, 596/596 frozen numerical values exactly preserved twice.
+- macOS native execution pending; no scientific or native build changes.
+
 ## v0.3.126 — 2026-11-16
 
 - M3.1: Linux x86-64 native qualification with GCC/GFortran; clean compilation, ELF/dependency/export inspection, all three Python backends, and repeatable frozen scientific regressions.
