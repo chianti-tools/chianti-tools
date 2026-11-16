@@ -2,6 +2,7 @@
 # Platform conventions adapted from XSTAR-tools; explicit command-line PLATFORM
 # wins over host detection. An unrelated environment PLATFORM is ignored.
 HOST_UNAME_S := $(shell uname -s 2>/dev/null || echo Unknown)
+HOST_UNAME_M := $(shell uname -m 2>/dev/null || echo Unknown)
 ifeq ($(origin PLATFORM),command line)
   DETECTED_PLATFORM := $(PLATFORM)
 else ifeq ($(OS),Windows_NT)
@@ -57,10 +58,14 @@ ifeq ($(PLATFORM),macos)
   endif
 endif
 CXX ?= g++
-# Preserve the v0.3.122 separate multiply/add rounding on macOS and Windows.
+# Preserve the v0.3.122 separate multiply/add rounding on macOS, Windows and Linux ARM64.
 # External compiler flags remain fully supported; custom builds must qualify separately.
 ifneq ($(filter macos windows,$(PLATFORM)),)
   SCIENCE_FP_FLAGS := -ffp-contract=off
+else ifeq ($(PLATFORM),linux)
+  ifneq ($(filter aarch64 arm64,$(HOST_UNAME_M)),)
+    SCIENCE_FP_FLAGS := -ffp-contract=off
+  endif
 endif
 CXXFLAGS ?= -O3 -std=c++17 $(PIC_FLAGS) -Wall -Wextra $(SCIENCE_FP_FLAGS)
 
@@ -81,7 +86,7 @@ $(PIE_TARGET): $(PIE_SRC) Makefile
 	$(CXX) $(CXXFLAGS) $(SHLIB_TARGET_LDFLAGS) -o $@ $< $(LDFLAGS)
 
 print-config:
-	@printf '%s\n' "PLATFORM=$(PLATFORM)" "HOST_UNAME_S=$(HOST_UNAME_S)" "CXX=$(CXX)" "CXXFLAGS=$(CXXFLAGS)" "LDFLAGS=$(LDFLAGS)" "SHLIB_EXT=$(SHLIB_EXT)" "SHLIB_PREFIX=$(SHLIB_PREFIX)" "PIC_FLAGS=$(PIC_FLAGS)" "SHLIB_LDFLAGS=$(SHLIB_LDFLAGS)" "CEL_TARGET=$(CEL_TARGET)" "PIE_TARGET=$(PIE_TARGET)"
+	@printf '%s\n' "PLATFORM=$(PLATFORM)" "HOST_UNAME_S=$(HOST_UNAME_S)" "HOST_UNAME_M=$(HOST_UNAME_M)" "CXX=$(CXX)" "CXXFLAGS=$(CXXFLAGS)" "LDFLAGS=$(LDFLAGS)" "SHLIB_EXT=$(SHLIB_EXT)" "SHLIB_PREFIX=$(SHLIB_PREFIX)" "PIC_FLAGS=$(PIC_FLAGS)" "SHLIB_LDFLAGS=$(SHLIB_LDFLAGS)" "CEL_TARGET=$(CEL_TARGET)" "PIE_TARGET=$(PIE_TARGET)"
 
 # Remove generated artifacts for all platforms, including legacy library names.
 clean:

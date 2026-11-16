@@ -2,6 +2,7 @@
 # Platform conventions adapted from XSTAR-tools; explicit command-line PLATFORM
 # wins over host detection. An unrelated environment PLATFORM is ignored.
 HOST_UNAME_S := $(shell uname -s 2>/dev/null || echo Unknown)
+HOST_UNAME_M := $(shell uname -m 2>/dev/null || echo Unknown)
 ifeq ($(origin PLATFORM),command line)
   DETECTED_PLATFORM := $(PLATFORM)
 else ifeq ($(OS),Windows_NT)
@@ -56,10 +57,14 @@ endif
 ifneq ($(filter default undefined,$(origin FC)),)
   FC := gfortran
 endif
-# Preserve the v0.3.122 separate multiply/add rounding on macOS and Windows.
+# Preserve the v0.3.122 separate multiply/add rounding on macOS, Windows and Linux ARM64.
 # External compiler flags remain fully supported; custom builds must qualify separately.
 ifneq ($(filter macos windows,$(PLATFORM)),)
   SCIENCE_FP_FLAGS := -ffp-contract=off
+else ifeq ($(PLATFORM),linux)
+  ifneq ($(filter aarch64 arm64,$(HOST_UNAME_M)),)
+    SCIENCE_FP_FLAGS := -ffp-contract=off
+  endif
 endif
 FFLAGS ?= -O3 $(PIC_FLAGS) -ffree-line-length-none $(SCIENCE_FP_FLAGS)
 
@@ -73,7 +78,7 @@ $(LIB): $(SRC) Makefile
 	$(FC) $(FFLAGS) $(SHLIB_TARGET_LDFLAGS) -o $@ $< $(LDFLAGS)
 
 print-config:
-	@printf '%s\n' "PLATFORM=$(PLATFORM)" "HOST_UNAME_S=$(HOST_UNAME_S)" "FC=$(FC)" "FFLAGS=$(FFLAGS)" "LDFLAGS=$(LDFLAGS)" "SHLIB_EXT=$(SHLIB_EXT)" "SHLIB_PREFIX=$(SHLIB_PREFIX)" "PIC_FLAGS=$(PIC_FLAGS)" "SHLIB_LDFLAGS=$(SHLIB_LDFLAGS)" "LIB=$(LIB)"
+	@printf '%s\n' "PLATFORM=$(PLATFORM)" "HOST_UNAME_S=$(HOST_UNAME_S)" "HOST_UNAME_M=$(HOST_UNAME_M)" "FC=$(FC)" "FFLAGS=$(FFLAGS)" "LDFLAGS=$(LDFLAGS)" "SHLIB_EXT=$(SHLIB_EXT)" "SHLIB_PREFIX=$(SHLIB_PREFIX)" "PIC_FLAGS=$(PIC_FLAGS)" "SHLIB_LDFLAGS=$(SHLIB_LDFLAGS)" "LIB=$(LIB)"
 
 clean:
 	rm -f libctcel_f90.so libctcel_f90.dylib ctcel_f90.dll libctcel_f90.dll \

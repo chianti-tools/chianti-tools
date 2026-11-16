@@ -232,3 +232,15 @@ test failed on a platform-native Windows path; 360 tests passed and no
 science capture was reached. Corrected four expected path strings only
 and made Windows failure logging synchronous. No scientific code, native
 build flags, loader, data or tolerance changes. Native retest required.
+
+## 18. v0.3.128.1 M3.3 — Windows ACCEPT
+Native UCRT64 artifact independently verified: 361 tests, 22 symbols, two
+596-leaf comparisons (max relative difference 4.2204950966546565e-16),
+29 exact repeated science entries including 13 MC. See M3_3_ACCEPT.md.
+
+## 19. v0.3.129 M3.4 — Linux ARM64 candidate
+Default Linux AArch64 builds disable FP contraction, consistent with the
+macOS ARM64 experiment. Native qualification via GNU compilers, ELF64
+AArch64 headers, dependency and export inspection, doctor, all tests,
+and two frozen comparisons with exact same-host repeatability. No science
+algorithm or tolerance changes. Native ARM64 run pending.

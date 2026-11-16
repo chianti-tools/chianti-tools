@@ -101,10 +101,10 @@ vendored library directories, Python/Conda runtime directories, and
 directories. Runtime loading does not modify PATH.
 
 Native Linux x86-64 (M3.1) and both macOS architectures (M3.2) are qualified.
-Windows x86-64 (M3.3) uses MinGW-w64 UCRT64 and native CPython; native
-qualification is pending. See `qualification/native/M3_3_STATUS.md` for
-the runner, acceptance gates and GitHub Actions instructions.
-Default macOS and Windows builds disable FP contraction to preserve frozen
+Windows x86-64 (M3.3) is qualified with MinGW-w64 UCRT64 and native CPython.
+Linux ARM64 (M3.4) native qualification is pending; see
+`qualification/native/M3_4_STATUS.md` for instructions.
+Default macOS, Windows and Linux ARM64 builds disable FP contraction to preserve frozen
 scientific rounding semantics. Wheel/source-install build hooks and
 distribution packaging are separate milestones.
 

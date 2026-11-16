@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.129 — 2026-11-16
+
+- M3.3 Windows v0.3.128.1 ACCEPT; incorporate native evidence.
+- M3.4 Linux ARM64 native qualification runner and GitHub Actions workflow; default ARM64 Linux builds disable FP contraction.
+- No scientific algorithm or tolerance change; native ARM64 execution pending.
+
 ## v0.3.128.1 — 2026-11-16
 
 - M3.3: Windows v0.3.128 native compilation, ABI and dependency checks passed; 360/361 tests passed. One documentation listing test expected Unix separators on Windows.
