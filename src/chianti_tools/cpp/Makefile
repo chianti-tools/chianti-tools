@@ -57,9 +57,9 @@ ifeq ($(PLATFORM),macos)
   endif
 endif
 CXX ?= g++
-# Preserve the v0.3.122 separate multiply/add rounding on macOS (including ARM64).
+# Preserve the v0.3.122 separate multiply/add rounding on macOS and Windows.
 # External compiler flags remain fully supported; custom builds must qualify separately.
-ifeq ($(PLATFORM),macos)
+ifneq ($(filter macos windows,$(PLATFORM)),)
   SCIENCE_FP_FLAGS := -ffp-contract=off
 endif
 CXXFLAGS ?= -O3 -std=c++17 $(PIC_FLAGS) -Wall -Wextra $(SCIENCE_FP_FLAGS)

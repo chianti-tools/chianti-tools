@@ -26,11 +26,12 @@ def test_all_object_selector_requires_only_o_plusplus_by_default():
 
 
 def test_all_object_hybrid_example_help_runs():
+    import os
     import subprocess
     import sys
 
-    env = dict(__import__("os").environ)
-    env["PYTHONPATH"] = str(ROOT / "src") + (":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(ROOT / "src") + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     proc = subprocess.run(
         [sys.executable, str(EXAMPLE), "--help"],
         check=True,

@@ -209,3 +209,18 @@ exactly; -mfma -ffp-contract=off restored all 596 frozen leaves exactly.
 Default macOS builds now use -ffp-contract=off; external flag overrides
 remain supported. No scientific algorithms or tolerances changed.
 Both native macOS runs must pass for v0.3.127.1 acceptance.
+
+## 15. v0.3.127.1 M3.2 — native macOS ACCEPT
+Maintainer CI artifacts from both macOS architectures independently passed
+all 361 tests, 22 symbols, both frozen 596-leaf comparisons and exact
+same-host repeatability. All six ARM64 FMA deviations restored exactly.
+Max relative differences Intel 5.409e-15 and ARM64 2.7045e-14.
+See qualification/native/M3_2_ACCEPT.md and evidence/macos-v0.3.127.1.
+
+## 16. v0.3.128 M3.3 — Windows qualification candidate
+Windows GNU Make default flags now disable FP contraction. Windows UCRT64
+runner and PE export/dependency inspection added; two help-test subprocess
+path separators made platform-neutral. Linux full synthetic qualification
+361/361 tests, two 596/596 exact comparisons, exact MC repeatability, and
+unchanged library hashes. Windows native execution pending; no science
+changes or tolerance relaxation. Full external datasets not rerun.

@@ -100,9 +100,13 @@ vendored library directories, Python/Conda runtime directories, and
 `CHIANTI_TOOLS_DLL_DIRS` (semicolon-separated on Windows). Use only trusted
 directories. Runtime loading does not modify PATH.
 
-M2 qualifies actual Linux loading; macOS and Windows discovery are simulated
-in tests. Wheel/source-install build hooks and distribution packaging are
-separate milestones.
+Native Linux x86-64 (M3.1) and both macOS architectures (M3.2) are qualified.
+Windows x86-64 (M3.3) uses MinGW-w64 UCRT64 and native CPython; native
+qualification is pending. See `qualification/native/M3_3_STATUS.md` for
+the runner, acceptance gates and GitHub Actions instructions.
+Default macOS and Windows builds disable FP contraction to preserve frozen
+scientific rounding semantics. Wheel/source-install build hooks and
+distribution packaging are separate milestones.
 
 #### Pure-Python opt-out install
 

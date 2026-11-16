@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.128 — 2026-11-16
+
+- M3.3: prepare Windows x86-64 native qualification using MSYS2 MinGW-w64 UCRT64 and stock native CPython.
+- Inspect PE32+ machine/DLL headers, actual export tables, direct/transitive compiler-runtime dependencies, resolved DLL locations, and all three backends.
+- Apply -ffp-contract=off to default Windows builds, preserving existing macOS and Linux defaults. Fix two subprocess test PYTHONPATH separators using os.pathsep.
+- M3.2 acceptance evidence incorporated; Linux regression PASS (361 tests and two exact 596/596 comparisons). Windows native run pending. No scientific algorithm or tolerance changes.
+
 ## v0.3.127.1 — 2026-11-16
 
 - M3.2: disable floating-point contraction in default macOS C++ and Fortran builds to preserve frozen separate-rounding semantics.

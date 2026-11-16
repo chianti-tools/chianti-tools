@@ -26,7 +26,7 @@ def test_two_zone_all_object_hybrid_example_exists_and_allows_partial_o_he_set()
 
 def test_two_zone_all_object_hybrid_example_help_runs():
     env = dict(os.environ)
-    env["PYTHONPATH"] = str(ROOT / "src") + (":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    env["PYTHONPATH"] = str(ROOT / "src") + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     proc = subprocess.run(
         [sys.executable, str(EXAMPLE), "--help"],
         check=True,

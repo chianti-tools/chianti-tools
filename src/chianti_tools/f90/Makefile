@@ -56,9 +56,9 @@ endif
 ifneq ($(filter default undefined,$(origin FC)),)
   FC := gfortran
 endif
-# Preserve the v0.3.122 separate multiply/add rounding on macOS (including ARM64).
+# Preserve the v0.3.122 separate multiply/add rounding on macOS and Windows.
 # External compiler flags remain fully supported; custom builds must qualify separately.
-ifeq ($(PLATFORM),macos)
+ifneq ($(filter macos windows,$(PLATFORM)),)
   SCIENCE_FP_FLAGS := -ffp-contract=off
 endif
 FFLAGS ?= -O3 $(PIC_FLAGS) -ffree-line-length-none $(SCIENCE_FP_FLAGS)
