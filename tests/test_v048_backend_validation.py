@@ -3,8 +3,8 @@ from chianti_tools import compiled_backend_status, cpp_backend, f90_backend
 
 def test_compiled_backend_status_shape():
     status = compiled_backend_status()
-    assert set(status) == {"cpp", "f90"}
-    for key in ("cpp", "f90"):
+    assert set(status) == {"cpp", "f90", "pie"}
+    for key in ("cpp", "f90", "pie"):
         item = status[key]
         for field in ("backend", "file_found", "loadable", "usable", "path", "error", "missing_symbols", "required_symbols"):
             assert field in item

@@ -3,88 +3,33 @@
 from __future__ import annotations
 
 import ctypes
-import os
 from pathlib import Path
 from typing import Iterable
 
 import numpy as np
+
+from . import native_runtime
 
 _LIB = None
 _LIB_ERROR: Exception | None = None
 
 
 def candidate_library_paths() -> list[Path]:
-    """Return possible locations for the optional C++ shared library."""
-
-    here = Path(__file__).resolve().parent
-    names = ["libctcel.so", "ctcel.dll", "libctcel.dylib", "libctpop.so", "ctpop.dll", "libctpop.dylib"]
-    dirs: list[Path] = [here, here / "cpp"]
-    env = os.environ.get("CHIANTI_TOOLS_CEL_CPP_LIB") or os.environ.get("CHIANTI_TOOLS_CPP_LIB")
-    paths: list[Path] = []
-    if env:
-        paths.append(Path(env).expanduser())
-    for d in dirs:
-        for name in names:
-            paths.append(d / name)
-    return paths
+    """Return host-native library candidates."""
+    return native_runtime.candidate_library_paths("cpp")
 
 
 def find_library_path() -> Path | None:
-    """Find the optional C++ shared library, if present."""
-
-    for path in candidate_library_paths():
-        try:
-            if path.is_file():
-                return path
-        except OSError:
-            continue
-    return None
-
+    """Find the optional shared library, if present."""
+    return native_runtime.find_library_path("cpp")
 
 
 _REQUIRED_SYMBOLS = ['ct_solve_populations_from_rates', 'ct_solve_temperature_equib', 'ct_solve_density_equib', 'ct_solve_temperature_mc', 'ct_solve_density_mc', 'ct_solve_cross_temden_mc', 'ct_solve_abundance', 'ct_solve_abundance_mc', 'ct_solve_abundance_mc_summary']
 
 
 def backend_status() -> dict[str, object]:
-    """Return detailed validation status for the C++ CEL backend.
-
-    The library is considered usable only if the file exists, can be loaded
-    by ctypes on this machine, and exposes all symbols required by the public
-    compiled diagnostic/abundance APIs.
-    """
-
-    path = find_library_path()
-    status: dict[str, object] = {
-        "backend": "C++",
-        "file_found": path is not None,
-        "loadable": False,
-        "usable": False,
-        "path": str(path) if path is not None else None,
-        "error": None,
-        "missing_symbols": [],
-        "required_symbols": list(_REQUIRED_SYMBOLS),
-    }
-    if path is None:
-        status["error"] = "library file not found"
-        return status
-    try:
-        lib = ctypes.CDLL(str(path))
-        missing_required = [name for name in _REQUIRED_SYMBOLS if not hasattr(lib, name)]
-        if missing_required:
-            raise RuntimeError(
-                "Compiled CEL backend is present but is not compatible with this chianti-tools version; "
-                "missing required symbols: " + ", ".join(missing_required)
-            )
-        status["loadable"] = True
-        missing = [name for name in _REQUIRED_SYMBOLS if not hasattr(lib, name)]
-        status["missing_symbols"] = missing
-        if missing:
-            status["error"] = "missing required symbols: " + ", ".join(missing)
-        else:
-            status["usable"] = True
-    except Exception as exc:
-        status["error"] = str(exc)
-    return status
+    """Report library discovery, loading and required ABI symbols."""
+    return native_runtime.backend_status("cpp", "C++", _REQUIRED_SYMBOLS)
 
 
 def require_available(feature: str | None = None) -> None:
@@ -132,13 +77,7 @@ def load_library():
         )
         raise _LIB_ERROR
     try:
-        lib = ctypes.CDLL(str(path))
-        missing_required = [name for name in _REQUIRED_SYMBOLS if not hasattr(lib, name)]
-        if missing_required:
-            raise RuntimeError(
-                "Compiled CEL backend is present but is not compatible with this chianti-tools version; "
-                "missing required symbols: " + ", ".join(missing_required)
-            )
+        lib = native_runtime.load_library(path, _REQUIRED_SYMBOLS)
         lib.ct_solve_populations_from_rates.argtypes = [
             ctypes.c_int,
             np.ctypeslib.ndpointer(dtype=np.float64, ndim=2, flags=("C_CONTIGUOUS", "ALIGNED")),

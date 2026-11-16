@@ -15,7 +15,6 @@ def test_backend_wrappers_prefer_new_library_names():
 
     cpp_names = [p.name for p in cpp_backend.candidate_library_paths()]
     f90_names = [p.name for p in f90_backend.candidate_library_paths()]
-    assert "libctcel.so" in cpp_names
-    assert "libctcel_f90.so" in f90_names
-    assert cpp_names.index("libctcel.so") < cpp_names.index("libctpop.so")
-    assert f90_names.index("libctcel_f90.so") < f90_names.index("libctpop_f90.so")
+    from chianti_tools.native_runtime import library_names
+    for names, modern, legacy in [(cpp_names, "ctcel", "ctpop"), (f90_names, "ctcel_f90", "ctpop_f90")]:
+        assert names.index(library_names(modern)[0]) < names.index(library_names(legacy)[0])

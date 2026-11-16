@@ -2,13 +2,47 @@
 from __future__ import annotations
 
 import argparse
+import json
+import platform
+import sys
 import numpy as np
 
 from .io import available_ions, read_aij, read_elj, read_omij
 
 
+def doctor(argv=None) -> int:
+    """Inspect native runtime without requiring atomic data."""
+    from . import __version__, compiled_backend_status
+
+    ap = argparse.ArgumentParser(prog="chianti-tools doctor", description="Validate all native backends.")
+    ap.add_argument("--json", action="store_true", help="Emit machine-readable status.")
+    args = ap.parse_args(argv)
+    backends = compiled_backend_status()
+    ok = all(item["usable"] for item in backends.values())
+    result = dict(version=__version__, platform=platform.system(),
+                  architecture=platform.machine(), python=platform.python_version(),
+                  usable=ok, backends=backends)
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(f"chianti-tools {__version__} | {result['platform']} {result['architecture']} | Python {result['python']}")
+        for key, item in backends.items():
+            print(f"{key}: {'OK' if item['usable'] else 'FAIL'} | {item['path'] or item['expected_filename']}")
+            if item["error"]:
+                print(f"  {item['error']}")
+            if not item["file_found"]:
+                for path in item["candidates"]:
+                    print(f"  checked: {path}")
+            for directory in item["dll_directories"]:
+                print(f"  DLL directory: {directory}")
+    return 0 if ok else 1
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Inspect raw CHIANTI atomic data.")
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["doctor"]:
+        return doctor(argv[1:])
+    ap = argparse.ArgumentParser(description="Inspect raw CHIANTI atomic data.", epilog="Use chianti-tools doctor [--json] to validate native libraries.")
     ap.add_argument("chianti_root", help="Path to CHIANTI data root")
     ap.add_argument("--atom", help="Element symbol, e.g. o")
     ap.add_argument("--ion", help="Ion stage, e.g. iii or 3")

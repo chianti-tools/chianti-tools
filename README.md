@@ -60,6 +60,50 @@ print(ct.compiled_backend_status())
 
 A compiled backend is considered usable only if its shared library exists, loads on the current machine, and exposes all required symbols. This catches stale `.so` files copied from another computer or built for an incompatible compiler/runtime.
 
+#### Native runtime diagnostics (v0.3.125)
+
+```bash
+chianti-tools doctor
+chianti-tools doctor --json
+# From an uninstalled source checkout:
+PYTHONPATH=src python -m chianti_tools.cli doctor
+```
+
+Doctor checks all three backends without accessing or downloading atomic data.
+It exits 0 when all three are usable, 1 otherwise. The
+`compiled_backend_status()` dictionary retains the `cpp` and `f90` keys
+and adds `pie`. Status distinguishes file discovery, OS loading, and missing
+required symbols; `usable` requires all three. Older PIE libraries may still
+work for individual features that only require a subset of modern exports.
+
+| Backend | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| C++ CEL | libctcel.so | libctcel.dylib | ctcel.dll |
+| C++ PIE | libctpie.so | libctpie.dylib | ctpie.dll |
+| Fortran CEL | libctcel_f90.so | libctcel_f90.dylib | ctcel_f90.dll |
+
+The installed package root and source backend directories are searched using
+host-native names. Existing CEL `ctpop` names and PIE `pieicf_hheo` names
+remain supported; PIE also retains its working-directory fallback.
+Environment overrides are `CHIANTI_TOOLS_CEL_CPP_LIB`,
+`CHIANTI_TOOLS_CEL_F90_LIB`, and `CHIANTI_TOOLS_PIE_CPP_LIB` (legacy aliases
+`CHIANTI_TOOLS_CPP_LIB`, `CHIANTI_TOOLS_F90_LIB`, and
+`CHIANTI_TOOLS_PIE_LIB`). A primary variable takes precedence over its alias;
+a nonexistent environment path falls back to normal discovery. An explicitly
+passed PIE library path remains strict. Set overrides before the first
+native call; CEL wrappers retain their previously loaded handles.
+
+On Windows, dependency directories are registered through
+`os.add_dll_directory`: the selected library directory, package/backend and
+vendored library directories, Python/Conda runtime directories, and
+`MINGW_PREFIX/bin` if configured. Additional directories may be supplied in
+`CHIANTI_TOOLS_DLL_DIRS` (semicolon-separated on Windows). Use only trusted
+directories. Runtime loading does not modify PATH.
+
+M2 qualifies actual Linux loading; macOS and Windows discovery are simulated
+in tests. Wheel/source-install build hooks and distribution packaging are
+separate milestones.
+
 #### Pure-Python opt-out install
 
 The default Linux/macOS source install is the full install and builds the compiled CEL backends. Users who intentionally want a pure-Python install can opt out explicitly:

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.125 — 2026-11-16
+
+- M2: centralized platform-aware native discovery, required symbol validation, Windows DLL dependency directories and legacy names.
+- Added C++ PIE to compiled_backend_status() and a data-independent doctor command with JSON and exit status.
+- No scientific algorithms or native build changes; Linux loading and frozen regression parity accepted.
+
 ## v0.3.124 — 2026-11-16
 
 - M1: platform-aware GNU Make for Linux, macOS and MinGW Windows; configurable compilers and flags, parallel C++ targets, portable artifact cleanup and print-config.

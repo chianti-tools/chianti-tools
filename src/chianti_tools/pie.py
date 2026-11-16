@@ -72,6 +72,8 @@ import argparse
 import json
 import math
 import ctypes
+
+from . import native_runtime
 import time
 import csv
 import statistics
@@ -356,32 +358,9 @@ def bundled_atomic_path() -> Path:
 
 
 def find_ctpie_library(pie_cpp_lib: Optional[str | Path] = None) -> Optional[Path]:
-    """Locate the optional ``libctpie`` C++ PIE backend.
+    """Locate the host-native PIE library, preserving explicit/legacy paths."""
+    return native_runtime.find_library_path("pie", pie_cpp_lib)
 
-    Search order when ``pie_cpp_lib`` is not supplied:
-
-    1. ``src/chianti_tools/cpp/libctpie.so`` beside this module;
-    2. ``./libctpie.so`` in the current working directory;
-    3. the legacy development names, if present, for backward compatibility.
-
-    The caller may pass an explicit path to override discovery.  The function
-    returns ``None`` when no candidate is found; higher-level code then falls
-    back to the pure-Python backend.
-    """
-    if pie_cpp_lib not in (None, "", "auto"):
-        return Path(pie_cpp_lib)
-    here = Path(__file__).resolve()
-    candidates = [
-        here.parent / "cpp" / "libctpie.so",
-        Path.cwd() / "libctpie.so",
-        here.parent / "cpp" / "libpieicf_hheo_v1_41.so",
-        Path.cwd() / "libpieicf_hheo_v1_41.so",
-        Path.cwd() / "libpieicf_hheo.so",
-    ]
-    for cand in candidates:
-        if cand.exists():
-            return cand
-    return None
 
 def parse_col(path: Path) -> Dict[Tuple[int, int], ColFit]:
     data = {}
@@ -2479,8 +2458,8 @@ class HHeOPIEBackend:
             try:
                 cpp_path = find_ctpie_library(cpp_lib)
                 if cpp_path is None:
-                    raise FileNotFoundError("libctpie.so was not found")
-                self.lib = ctypes.CDLL(str(cpp_path))
+                    raise FileNotFoundError("C++ PIE shared library was not found")
+                self.lib = native_runtime.load_library(cpp_path, ("pieicf_solve_adjacent_chain",))
                 fn = self.lib.pieicf_solve_adjacent_chain
                 fn.argtypes = [ctypes.c_int, ctypes.c_double,
                                ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double),
@@ -7291,10 +7270,8 @@ def eval_ohe_teff_grid_cpp(
 
     cpp_path = find_ctpie_library(pie_cpp_lib)
     if cpp_path is None:
-        raise FileNotFoundError("libctpie.so was not found")
-    lib = ctypes.CDLL(str(cpp_path))
-    if not hasattr(lib, "ctpie_eval_ohe_teff_grid_many"):
-        raise RuntimeError("libctpie does not export ctpie_eval_ohe_teff_grid_many")
+        raise FileNotFoundError("C++ PIE shared library was not found")
+    lib = native_runtime.load_library(cpp_path, ("ctpie_eval_ohe_teff_grid_many",))
 
     rate_data = load_atomic_rate_data(atomic_data_root)
     z_o = ATOMIC_NUMBERS["O"]
@@ -7383,10 +7360,8 @@ def eval_teff_logu_proxy_many_cpp(
         return [], []
     cpp_path = find_ctpie_library(pie_cpp_lib)
     if cpp_path is None:
-        raise FileNotFoundError("libctpie.so was not found")
-    lib = ctypes.CDLL(str(cpp_path))
-    if not hasattr(lib, "ctpie_eval_teff_logu_proxy_many"):
-        raise RuntimeError("libctpie does not export ctpie_eval_teff_logu_proxy_many")
+        raise FileNotFoundError("C++ PIE shared library was not found")
+    lib = native_runtime.load_library(cpp_path, ("ctpie_eval_teff_logu_proxy_many",))
     fn = lib.ctpie_eval_teff_logu_proxy_many
     fn.argtypes = [
         ctypes.c_int,

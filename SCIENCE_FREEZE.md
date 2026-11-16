@@ -171,3 +171,14 @@ is retained in qualification/m1/SCIENCE_FREEZE_v0.3.123.1_ACCEPT.md; it was not
 rerun with unavailable full datasets in this sandbox. macOS and Windows
 configuration tests pass; native execution remains unqualified.
 See qualification/m1/M1_ACCEPT.md and evidence.
+
+## 11. v0.3.125 M2 — Linux ACCEPT
+All three native libraries load with 22/22 required exports. 361 tests pass,
+including 10 new loader tests. 596 frozen synthetic numeric leaves and 53
+partial real-data numeric leaves are exactly identical to v0.3.122. All three
+Linux native binaries are byte-identical to the original sandbox baseline.
+No changes to numerical implementation, compiler flags, or solver selection.
+Full external data are unavailable here; the two previous incomplete O II
+fixture failures remain unchanged. macOS/Windows discovery and Windows DLL
+registration are simulated; native execution is not qualified. See
+qualification/m2/M2_ACCEPT.md and evidence.
