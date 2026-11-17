@@ -260,3 +260,12 @@ FAIL, waived only for Linux AArch64 packaging on matching observed values.
 Original v0.3.122 baseline and comparator unchanged. No scientific algorithms
 modified. Future scientific correction requires separate milestone and refreeze.
 See qualification/native/M3_4_ACCEPT_WITH_EXCEPTION.md.
+
+## 22. v0.3.130 M3.5 — five-platform closure candidate
+Unified CI requires all five native jobs from the same version, Git commit,
+workflow run and attempt, plus independent replay of both science captures.
+Retain original comparator and CT-M3.4-ARM64-NUMPY-001 only for observed
+seven ARM64 NumPy values. New scientific deviations fail. Historical records
+are evidence of earlier milestones, not a substitute for same-version closure.
+Linux x86-64 local strict qualification passed; remaining native CI pending.
+No science algorithms, data, Makefiles or tolerances modified.

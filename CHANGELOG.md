@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.130 — 2026-11-17
+
+- M3.5: unified five-platform native qualification workflow, independent evidence audit, same-commit/run/attempt provenance and historical replay tests.
+- Preserve CT-M3.4-ARM64-NUMPY-001 only for its seven observed values; all other scientific and ABI gates unchanged. No scientific or native build changes.
+- Native closure pending same-version five-platform CI; local Linux x86-64 strict qualification PASS.
+
 ## v0.3.129.2 — 2026-11-17
 
 - M3.4 packaging acceptance with user-authorized exception CT-M3.4-ARM64-NUMPY-001; seven observed NumPy leaves remain strict failures. Preserve all four native artifacts, original comparator and frozen baseline.

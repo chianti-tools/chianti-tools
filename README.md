@@ -109,6 +109,10 @@ Default macOS, Windows and Linux ARM64 builds disable FP contraction to preserve
 scientific rounding semantics. Wheel/source-install build hooks and
 distribution packaging are separate milestones.
 
+The v0.3.130 five-platform native closure workflow consolidates all native
+qualification runs and checks their common commit and workflow provenance.
+See `qualification/native/M3_5_STATUS.md`; closure is pending CI evidence.
+
 #### Pure-Python opt-out install
 
 The default Linux/macOS source install is the full install and builds the compiled CEL backends. Users who intentionally want a pure-Python install can opt out explicitly:
