@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## v0.3.129.1 — 2026-11-16
+
+- M3.4: ARM64 native ABI/tests pass; seven coupled NumPy MC leaves fail frozen comparison. Preserve evidence and add runtime diagnostic profiles and iteration traces. No science or tolerance changes; ARM64 remains pending.
+
 ## v0.3.129 — 2026-11-16
 
 - M3.3 Windows v0.3.128.1 ACCEPT; incorporate native evidence.

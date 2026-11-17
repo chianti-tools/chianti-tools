@@ -244,3 +244,10 @@ macOS ARM64 experiment. Native qualification via GNU compilers, ELF64
 AArch64 headers, dependency and export inspection, doctor, all tests,
 and two frozen comparisons with exact same-host repeatability. No science
 algorithm or tolerance changes. Native ARM64 run pending.
+
+## 20. v0.3.129.1 M3.4 — NumPy runtime investigation
+Native ARM64 all 361 tests and 22 symbols passed, 589/596 frozen numeric
+leaves passed; seven coupled NumPy MC leaves failed, both captures identical.
+All compiled scientific outputs passed. Qualification-only diagnostic profiles
+and iteration traces added; no science or tolerance changes. M3.4 not accepted.
+See qualification/native/M3_4_FIX_STATUS.md.

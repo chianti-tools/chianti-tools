@@ -102,8 +102,8 @@ directories. Runtime loading does not modify PATH.
 
 Native Linux x86-64 (M3.1) and both macOS architectures (M3.2) are qualified.
 Windows x86-64 (M3.3) is qualified with MinGW-w64 UCRT64 and native CPython.
-Linux ARM64 (M3.4) native qualification is pending; see
-`qualification/native/M3_4_STATUS.md` for instructions.
+Linux ARM64 (M3.4) native build and ABI pass, but frozen NumPy coupled MC
+qualification is pending; see `qualification/native/M3_4_FIX_STATUS.md`.
 Default macOS, Windows and Linux ARM64 builds disable FP contraction to preserve frozen
 scientific rounding semantics. Wheel/source-install build hooks and
 distribution packaging are separate milestones.
