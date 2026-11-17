@@ -1,15 +1,31 @@
-include README.md
-include CHANGELOG.md
-include LICENSE
-include pyproject.toml
-include setup.py
+include README.md CHANGELOG.md LICENSE AUTHORS.md CONTRIBUTING.md SCIENCE_FREEZE.md
+include pyproject.toml setup.py build_support.py
 recursive-include docs *.md *.rst *.py *.tex *.csv *.txt *.in *.png *.eps *.ico Makefile make.bat
-recursive-include examples *.py *.md
+recursive-include examples *.py *.md *.dat *.txt *.csv
 recursive-include tests *.py
+recursive-include src/chianti_tools/cpp *.cpp *.sh *.md Makefile
+recursive-include src/chianti_tools/f90 *.f90 *.sh *.md Makefile
+include atomic/README.md
+include atomic/auger/table2
+include atomic/col/cfit.dat
+include atomic/col/cfit.f
+include atomic/col/cfit.txt
+include atomic/die/hdr.dat
+include atomic/die/hdr.txt
+include atomic/die/ldr.dat
+include atomic/die/ldr.txt
+include atomic/photo/verner95/table1.dat
+include atomic/photo/verner95/table1.txt
+include atomic/photo/verner96/photo.dat
+include atomic/photo/verner96/photo.txt
+include atomic/rec/ReadMe.txt
+include atomic/rec/table1.dat
+recursive-include qualification *.py *.sh *.md *.json
+prune qualification/native/evidence
+prune qualification/real_data/results
+prune chianti
+prune rc_data
+prune build
+prune dist
 global-exclude __pycache__ *.py[cod] .DS_Store
-
-recursive-include src/chianti_tools/cpp *.cpp *.sh *.md *.so
-
-recursive-include src/chianti_tools/f90 *.f90 *.sh *.md Makefile *.so
-
-recursive-include atomic *.dat *.txt *.md *.f
+global-exclude *.so *.so.* *.dylib *.dll *.dll.a *.o *.obj *.mod *.smod *.a *.lib *.pyd *.exe native_build.json

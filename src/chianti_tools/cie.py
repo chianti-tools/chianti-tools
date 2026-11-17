@@ -140,6 +140,8 @@ def default_atomic_path(path: str | Path | None = None) -> Path:
         out = Path(path).expanduser()
     else:
         out = Path(__file__).resolve().parents[2] / "atomic"
+        if not out.exists():
+            out = Path(__file__).absolute().parent / "atomic"
     if not out.exists():
         raise FileNotFoundError(
             f"Atomic rate-fit folder not found: {out}. "

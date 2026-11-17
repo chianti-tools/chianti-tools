@@ -350,6 +350,7 @@ def bundled_atomic_path() -> Path:
         here.parents[2] / "atomic" if len(here.parents) > 2 else None,
         here.parents[1] / "atomic" if len(here.parents) > 1 else None,
         Path.cwd() / "atomic",
+        Path(__file__).absolute().parent / "atomic",
     ]
     for cand in candidates:
         if cand is not None and cand.exists():

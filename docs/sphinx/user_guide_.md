@@ -20,26 +20,7 @@ From the source tree:
 pip install .
 ```
 
-`pip install .` builds the required compiled CEL backends (`libctcel.so` and `libctcel_f90.so`) from source. A working `make`, `g++`, and `gfortran` are required.
-
-If the compiled backend build fails, the install error includes this reminder:
-
-```text
-chianti-tools requires compiled CEL backends for MC diagnostics/abundances.
-Could not build the C++/Fortran backends.
-
-Please install:
-  g++, gfortran, make
-
-Fedora:
-  sudo dnf install gcc gcc-c++ gcc-gfortran make
-
-Ubuntu:
-  sudo apt install build-essential gfortran make
-
-macOS:
-  brew install gcc make
-```
+Default source builds compile C++ CEL, C++ PIE, and Fortran CEL using GNU Make, C++17 and GNU Fortran in an isolated temporary stage. Set `CHIANTI_TOOLS_NATIVE=required` (the default) or `CHIANTI_TOOLS_NATIVE=off` for a Python-only build. See the README for Linux, macOS and MinGW-w64 UCRT64 prerequisites.
 
 Check compiled backend status with:
 
@@ -52,29 +33,29 @@ A compiled backend is considered usable only if its shared library exists, loads
 
 #### Pure-Python opt-out install
 
-The default Linux/macOS source install is the full install and builds the compiled CEL backends. Users who intentionally want a pure-Python install can opt out explicitly:
+The default source installation builds all three compiled backends. Users who intentionally want a pure-Python install can opt out explicitly:
 
 ```bash
-CHIANTI_TOOLS_SKIP_CEL_BACKEND=1 pip install .
+CHIANTI_TOOLS_NATIVE=off pip install .
 ```
 
 For a public PyPI source install, force source mode so the environment variable is honored:
 
 ```bash
-CHIANTI_TOOLS_SKIP_CEL_BACKEND=1 pip install --no-binary chianti-tools chianti-tools
+CHIANTI_TOOLS_NATIVE=off pip install --no-binary chianti-tools chianti-tools
 ```
 
 Windows shell examples:
 
 ```powershell
 # PowerShell
-$env:CHIANTI_TOOLS_SKIP_CEL_BACKEND = "1"
+$env:CHIANTI_TOOLS_NATIVE = "off"
 pip install --no-binary chianti-tools chianti-tools
 ```
 
 ```batch
 REM Command Prompt
-set CHIANTI_TOOLS_SKIP_CEL_BACKEND=1
+set CHIANTI_TOOLS_NATIVE=off
 pip install --no-binary chianti-tools chianti-tools
 ```
 
@@ -84,11 +65,10 @@ Prebuilt wheels, when available, are installed as-is by pip. The skip variable a
 
 
 
-For development:
+For development (strict editable link tree; reinstall after native code changes or adding modules; keep the build directory):
 
 ```bash
 pip install -e ".[dev]"
-CHIANTI_TOOLS_NO_PROMPT=1 pytest -q
 ```
 
 Optional plotting examples use Matplotlib:

@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 from threading import RLock
 
-PACKAGE_ROOT = Path(__file__).resolve().parent
+# Strict editable installs link Python sources but keep native artifacts in the link tree.
+PACKAGE_ROOT = Path(__file__).absolute().parent
 _STEMS = {
     "cpp": ("ctcel", "ctpop"),
     "f90": ("ctcel_f90", "ctpop_f90"),

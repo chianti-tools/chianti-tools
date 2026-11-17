@@ -26,30 +26,25 @@ From a source checkout:
 pip install .
 ```
 
-`pip install .` builds the required compiled CEL backends (`libctcel.so` and
-`libctcel_f90.so`) from source.  A working `make`, `g++`, and `gfortran` are
-therefore required for source installs.  This prevents users from requesting
-`diag_solver="cpp_fast"` or `pop_solver="cpp_fast"` while unknowingly running a
-slow fallback path.
+Source builds require GNU Make, a C++17 compiler, and GNU Fortran. On Linux
+install GCC/GFortran (e.g. `sudo apt install build-essential gfortran`);
+on macOS use Clang and GNU Fortran (e.g. Homebrew GCC); on Windows use
+MinGW-w64 UCRT64 Make/GCC/GFortran and native CPython. Set
+`CHIANTI_TOOLS_DLL_DIRS` to the UCRT64 bin directory if needed for local
+DLL dependencies.
 
-If the compiled backend build fails, the install error includes this reminder:
+The default `CHIANTI_TOOLS_NATIVE=required` builds all three ctypes libraries
+in a temporary source-only staging tree and fails if compilation fails.
+`CHIANTI_TOOLS_NATIVE=off` explicitly builds Python-only. Both legacy truthy
+skip variables remain supported; conflicting settings are rejected.
+`CHIANTI_TOOLS_NATIVE_JOBS` (default 2), `CHIANTI_TOOLS_MAKE`, and the existing
+compiler/flag environment variables are supported.
 
-```text
-chianti-tools requires compiled CEL backends for MC diagnostics/abundances.
-Could not build the C++/Fortran backends.
-
-Please install:
-  g++, gfortran, make
-
-Fedora:
-  sudo dnf install gcc gcc-c++ gcc-gfortran make
-
-Ubuntu:
-  sudo apt install build-essential gfortran make
-
-macOS:
-  brew install gcc make
-```
+Local wheels use `py3-none-<host platform>` (no CPython ABI dependency);
+Python-only wheels use `py3-none-any`. These native wheels are **not yet**
+repaired or qualified for general PyPI redistribution. External CHIANTI/RC
+databases are not bundled; only the existing compact atomic/ rate-fit
+tables are installed with the package.
 
 Check compiled backend status with:
 
@@ -111,33 +106,34 @@ distribution packaging are separate milestones.
 
 The v0.3.130 five-platform native closure workflow consolidates all native
 qualification runs and checks their common commit and workflow provenance.
-See `qualification/native/M3_5_STATUS.md`; closure is pending CI evidence.
+See `qualification/native/M3_5_ACCEPT.md`; all five platform runs were accepted
+with the previously authorized ARM64 NumPy exception.
 
 #### Pure-Python opt-out install
 
-The default Linux/macOS source install is the full install and builds the compiled CEL backends. Users who intentionally want a pure-Python install can opt out explicitly:
+The default source installation builds all three compiled backends. Users who intentionally want a pure-Python install can opt out explicitly:
 
 ```bash
-CHIANTI_TOOLS_SKIP_CEL_BACKEND=1 pip install .
+CHIANTI_TOOLS_NATIVE=off pip install .
 ```
 
 For a public PyPI source install, force source mode so the environment variable is honored:
 
 ```bash
-CHIANTI_TOOLS_SKIP_CEL_BACKEND=1 pip install --no-binary chianti-tools chianti-tools
+CHIANTI_TOOLS_NATIVE=off pip install --no-binary chianti-tools chianti-tools
 ```
 
 Windows shell examples:
 
 ```powershell
 # PowerShell
-$env:CHIANTI_TOOLS_SKIP_CEL_BACKEND = "1"
+$env:CHIANTI_TOOLS_NATIVE = "off"
 pip install --no-binary chianti-tools chianti-tools
 ```
 
 ```cmd
 REM Command Prompt
-set CHIANTI_TOOLS_SKIP_CEL_BACKEND=1
+set CHIANTI_TOOLS_NATIVE=off
 pip install --no-binary chianti-tools chianti-tools
 ```
 
@@ -148,12 +144,21 @@ Prebuilt wheels, when available, are installed as-is by pip. The skip variable a
 
 
 
-For development:
+For development (PEP 660 strict editable link tree, including generated
+native libraries; existing source Python edits are live):
 
 ```bash
 pip install -e ".[dev]"
-CHIANTI_TOOLS_NO_PROMPT=1 pytest -q
 ```
+
+Reinstall after changing C++/Fortran sources or adding Python modules.
+Do not delete the editable link tree under `build/` while using this install.
+For source-tree native regression tests, run the qualification scripts
+rather than relying on editable installation (the test suite intentionally
+imports the source tree). For installed-package qualification run
+`python qualification/packaging/qualify_packaging.py <new-output-directory>`.
+Set `SOURCE_DATE_EPOCH` to a fixed Unix timestamp for reproducible archives;
+the qualification script does so automatically.
 
 Optional plotting examples use Matplotlib:
 

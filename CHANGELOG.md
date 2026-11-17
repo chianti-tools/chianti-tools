@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.3.131 — 2026-11-17
+
+- M4: setuptools metadata/build separation, clean staged GNU Make compilation, platform-specific ctypes wheels, explicit Python-only builds and strict editable installs.
+- Source distributions include both Makefiles, compact atomic data and build support, exclude native outputs and external databases. Reproducible archives with fixed SOURCE_DATE_EPOCH.
+- Preserve GPL-3.0-only and accepted M3.5 evidence; no scientific algorithm or tolerance changes.
+
 ## v0.3.130 — 2026-11-17
 
 - M3.5: unified five-platform native qualification workflow, independent evidence audit, same-commit/run/attempt provenance and historical replay tests.
