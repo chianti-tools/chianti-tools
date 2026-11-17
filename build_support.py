@@ -6,6 +6,8 @@ import json
 import tarfile
 import os
 import platform
+import re
+import struct
 import shutil
 import subprocess
 import tempfile
@@ -60,6 +62,27 @@ def is_generated(path):
             or ".so." in name or name == META)
 
 
+def macos_native_tag(plat, machine):
+    """A host-native build must never inherit the CPython universal2 tag."""
+    match = re.fullmatch(r"macosx_(\d+)_(\d+)_.+", plat)
+    if match is None or machine not in {"x86_64", "arm64"}:
+        raise RuntimeError(f"Unsupported macOS native wheel tag: {plat}, {machine}")
+    return f"macosx_{match[1]}_{match[2]}_{machine}"
+
+
+def validate_macos_library(path, machine):
+    """Require a thin 64-bit Mach-O dylib matching the native interpreter."""
+    expected = {"x86_64": 0x01000007, "arm64": 0x0100000C}.get(machine)
+    with path.open("rb") as f:
+        header = f.read(16)
+    if len(header) != 16 or header[:4] not in (b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf"):
+        raise RuntimeError(f"Expected a thin 64-bit Mach-O dylib: {path}")
+    endian = "<" if header[:4] == b"\xcf\xfa\xed\xfe" else ">"
+    cpu, _, filetype = struct.unpack_from(endian + "III", header, 4)
+    if expected is None or cpu != expected or filetype != 6:
+        raise RuntimeError(f"Mach-O dylib architecture mismatch: {path}, expected {machine}, CPU={cpu:#x}")
+
+
 def build_native(destination, version):
     """Copy only explicit sources to a fresh stage; one Make call per directory."""
     destination = Path(destination)
@@ -93,11 +116,17 @@ def build_native(destination, version):
                     shutil.copyfile(ROOT / "src" / "chianti_tools" / folder / filename,
                                     target / filename)
                 print(f"chianti-tools: building {folder} in isolated stage", flush=True)
-                subprocess.run([make, f"PLATFORM={PLATFORMS[system][0]}", f"-j{jobs}", "all"],
-                               cwd=target, env=env, check=True)
+                try:
+                    subprocess.run([make, f"PLATFORM={PLATFORMS[system][0]}", f"-j{jobs}", "all"],
+                                   cwd=target, env=env, check=True)
+                except FileNotFoundError as exc:
+                    # WinError 2 may not include the requested executable.
+                    raise RuntimeError(f"chianti-tools: GNU Make executable not found: {make}") from exc
             for rel in artifacts:
                 if not (stage / rel).is_file():
                     raise RuntimeError(f"Native build did not produce {rel}")
+                if system == "Darwin":
+                    validate_macos_library(stage / rel, platform.machine())
             for rel in artifacts:
                 target = destination / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -148,6 +177,8 @@ class ChiantiWheel(bdist_wheel):
         python, abi, plat = super().get_tag()
         # The three libraries use ctypes, not the CPython C ABI.
         if native_policy() == "required":
+            if platform.system() == "Darwin":
+                plat = macos_native_tag(plat, platform.machine())
             return "py3", "none", plat
         return python, abi, plat
 

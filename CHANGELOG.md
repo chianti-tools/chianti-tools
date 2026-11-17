@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v0.3.131.1 — 2026-11-17
+
+- M4 qualification correction: report the missing GNU Make executable explicitly on Windows; retain the required-failure gate for both regular and editable installs.
+- Correct macOS native wheel architecture tags inherited from universal2 CPython; verify thin Mach-O payloads against the host architecture. No solver, native Makefile, atomic data or tolerance changes.
+
 ## v0.3.131 — 2026-11-17
 
 - M4: setuptools metadata/build separation, clean staged GNU Make compilation, platform-specific ctypes wheels, explicit Python-only builds and strict editable installs.
