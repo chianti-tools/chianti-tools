@@ -251,3 +251,12 @@ leaves passed; seven coupled NumPy MC leaves failed, both captures identical.
 All compiled scientific outputs passed. Qualification-only diagnostic profiles
 and iteration traces added; no science or tolerance changes. M3.4 not accepted.
 See qualification/native/M3_4_FIX_STATUS.md.
+
+## 21. v0.3.129.2 — M3.4 packaging acceptance with authorized exception
+Maintainer explicitly authorized Approach A on 2026-12-09. Four native ARM64
+profiles each pass 589/596 leaves, all 361 tests, all native ABI and loading
+gates, exact repeated science. Seven known coupled NumPy leaves remain strict
+FAIL, waived only for Linux AArch64 packaging on matching observed values.
+Original v0.3.122 baseline and comparator unchanged. No scientific algorithms
+modified. Future scientific correction requires separate milestone and refreeze.
+See qualification/native/M3_4_ACCEPT_WITH_EXCEPTION.md.

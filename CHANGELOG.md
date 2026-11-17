@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v0.3.129.2 — 2026-11-17
+
+- M3.4 packaging acceptance with user-authorized exception CT-M3.4-ARM64-NUMPY-001; seven observed NumPy leaves remain strict failures. Preserve all four native artifacts, original comparator and frozen baseline.
+- Separate exception comparator rejects new drift and non-ARM64 evidence; restore single default ARM64 workflow. No production science changes.
+
 ## v0.3.129.1 — 2026-11-16
 
 - M3.4: ARM64 native ABI/tests pass; seven coupled NumPy MC leaves fail frozen comparison. Preserve evidence and add runtime diagnostic profiles and iteration traces. No science or tolerance changes; ARM64 remains pending.
