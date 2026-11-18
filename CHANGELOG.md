@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.132.1 — 2026-11-17
+
+- Correct portable consumer checks: permit the auditwheel-policy system zlib
+  dependency; validate the requested slice of FAT-formatted bundled macOS
+  runtimes while keeping project dylibs thin; preserve the frozen baseline's
+  exact LF bytes on Windows consumer checkouts.
+- Retain dependency logs on failed inspection. No science or native build changes.
+
 ## v0.3.132 — 2026-11-17
 
 - M5: native portable wheel candidate build/repair workflow for five platforms.
