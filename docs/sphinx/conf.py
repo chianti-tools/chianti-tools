@@ -1,6 +1,6 @@
 project = "chianti-tools"
 author = "Ashkbiz Danehkar"
-release = "0.3.134"
+release = "0.3.135"
 
 extensions = [
     "myst_parser",

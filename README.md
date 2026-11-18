@@ -553,3 +553,7 @@ workflow to build and qualify five portable wheels, test CPython 3.9–3.13
 on each native platform, and verify the source distribution. See
 `qualification/release/README.md`. This stages qualification artifacts
 only; it does not upload to PyPI or TestPyPI.
+
+### Bundled runtime source information
+
+For third-party runtime notices and corresponding-source availability, see the [runtime redistribution record](https://github.com/chianti-tools/chianti-tools/blob/main/qualification/release/RUNTIME_REVIEW.md).

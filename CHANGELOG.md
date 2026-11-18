@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.135 — 2026-11-18
+
+- M8: combine runtime redistribution review and TestPyPI qualification.
+- Generate a wheel-hash-bound approval template; require reviewed public
+  source archives and independent checksum verification before publishing.
+- TestPyPI-only protected workflow reuses the exact qualified distributions;
+  verify five platform wheels and all 25 Python cases from TestPyPI.
+- Preserve eight-artifact build workflow and scientific baseline.
+
 ## v0.3.134 — 2026-11-18
 
 - M7: consolidate release artifacts and preserve all 25 compatibility cases
