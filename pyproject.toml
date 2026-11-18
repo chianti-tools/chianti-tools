@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chianti-tools"
-version = "0.3.131.1"
+version = "0.3.132"
 description = "CHIANTI atomic-data, level-population, emissivity, and diagnostic toolkit for UV, optical, and X-ray work"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -77,3 +77,19 @@ chianti_tools = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+# The ctypes libraries have no CPython ABI dependency; build once per architecture.
+# M5 uses cibuildwheel on Linux; macOS and Windows use native host toolchains.
+[tool.cibuildwheel]
+build = "cp312-manylinux_*"
+skip = "*-musllinux_*"
+build-verbosity = 1
+
+[tool.cibuildwheel.linux]
+archs = ["native"]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+before-all = "g++ --version && gfortran --version && make --version"
+before-build = "python -m pip install wheel==0.48.0"
+environment = { CHIANTI_TOOLS_NATIVE="required", CHIANTI_TOOLS_NATIVE_JOBS="2", CXX="g++", FC="gfortran" }
+repair-wheel-command = "python /project/qualification/portable/repair_wheel.py {wheel} {dest_dir}"

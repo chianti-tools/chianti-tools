@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.3.132 — 2026-11-17
+
+- M5: native portable wheel candidate build/repair workflow for five platforms.
+- Build one ctypes wheel per architecture; manylinux 2.28, macOS 15.0,
+  Windows UCRT64. Audit repaired payloads and test independently installed wheels.
+- Include compiler runtime license texts, binary hashes and provenance;
+  exact corresponding-source review remains a public-release gate.
+- Preserve M4 source/editable/native-off installation, GNU Make, and the
+  v0.3.122 frozen scientific algorithms and ARM64 exception policy.
+
 ## v0.3.131.1 — 2026-11-17
 
 - M4 qualification correction: report the missing GNU Make executable explicitly on Windows; retain the required-failure gate for both regular and editable installs.

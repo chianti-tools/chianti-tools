@@ -524,3 +524,24 @@ Extinction workflow update: `examples/ic4997_mcmc_balmer_extinction.py` supports
 ## License
 
 CHIANTI-tools is licensed under the GNU General Public License, version 3 only (SPDX: `GPL-3.0-only`). See [LICENSE](LICENSE). Third-party atomic data retain their original notices and terms.
+
+### Portable native wheels (M5 qualification)
+
+Portable wheel candidates are built by the manually dispatched
+**M5 portable wheel qualification** GitHub Actions workflow
+(`.github/workflows/portable-wheels-m5.yml`). It produces one ctypes
+`py3-none` platform wheel per architecture, targeting manylinux 2.28 on
+Linux x86-64 and aarch64, macOS 15.0 on Intel and Apple Silicon, and Windows
+AMD64/UCRT64. The wheel repair step vendors non-system compiler runtime
+libraries with auditwheel, delocate or delvewheel. The resulting wheel is
+tested away from the build environment; Linux uses a compiler-free container,
+while macOS and Windows use separate runner jobs and restricted consumer
+library search paths. No CHIANTI/RC database download is needed for the
+frozen fixture qualification.
+
+These are qualification candidates, not a PyPI release. Install an appropriate
+repaired wheel with `python -m pip install --only-binary=:all: /path/to/wheel.whl`
+and verify with `chianti-tools doctor --json`. For an explicit Python-only
+source installation, retain `CHIANTI_TOOLS_NATIVE=off`. The public release
+must also close the runtime corresponding-source and notice review described
+in `qualification/portable/README.md`.

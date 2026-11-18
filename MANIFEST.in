@@ -29,3 +29,4 @@ prune build
 prune dist
 global-exclude __pycache__ *.py[cod] .DS_Store
 global-exclude *.so *.so.* *.dylib *.dll *.dll.a *.o *.obj *.mod *.smod *.a *.lib *.pyd *.exe native_build.json
+recursive-include qualification/portable *.txt
