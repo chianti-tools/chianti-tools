@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.134 — 2026-11-18
+
+- M7: consolidate release artifacts and preserve all 25 compatibility cases
+  in five platform jobs with independent virtual environments.
+- Add runtime inventory, candidate provenance and redistribution review gate.
+- Keep publication disabled pending exact corresponding-source review.
+- Preserve all scientific tests, algorithms and tolerances.
+
 ## v0.3.133.2 — 2026-11-17
 
 - Rename the M6 workflow to PyPI cross-platform release and its verified
