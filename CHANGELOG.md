@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.133.2 — 2026-11-17
+
+- Rename the M6 workflow to PyPI cross-platform release and its verified
+  aggregate to chianti-tools-<version>-pypi-release, following XSTAR-tools.
+- Collect all available qualification artifacts into a separate download
+  even on failed runs. Retain individual artifacts and no-publication gate.
+- No scientific or native build changes.
+
 ## v0.3.133.1 — 2026-11-17
 
 - Restore the caller working directory before deleting the isolated pip
