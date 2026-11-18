@@ -545,3 +545,11 @@ and verify with `chianti-tools doctor --json`. For an explicit Python-only
 source installation, retain `CHIANTI_TOOLS_NATIVE=off`. The public release
 must also close the runtime corresponding-source and notice review described
 in `qualification/portable/README.md`.
+
+### PyPI release-candidate qualification
+
+Run the manually dispatched **M6 PyPI release candidate qualification**
+workflow to build and qualify five portable wheels, test CPython 3.9–3.13
+on each native platform, and verify the source distribution. See
+`qualification/release/README.md`. This stages qualification artifacts
+only; it does not upload to PyPI or TestPyPI.

@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.133 — 2026-11-17
+
+- M6: non-publishing PyPI candidate pipeline, same-run five-platform
+  wheel set audit, CPython 3.9–3.13 compatibility smoke matrix,
+  PEP 517 source distribution native/off install qualification,
+  Twine metadata checks and six-distribution checksum manifest.
+- Preserve accepted v0.3.132.1 M5 evidence and v0.3.122 frozen science.
+- Public redistribution review and publication remain separate gates.
+
 ## v0.3.132.1 — 2026-11-17
 
 - Correct portable consumer checks: permit the auditwheel-policy system zlib
