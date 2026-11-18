@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.133.1 — 2026-11-17
+
+- Restore the caller working directory before deleting the isolated pip
+  smoke-test directory, including on exceptions (Windows compatibility).
+- Capture and retain compatibility logs on failed jobs; use UTF-8 output.
+- No scientific, native loader, wheel repair or numerical changes.
+
 ## v0.3.133 — 2026-11-17
 
 - M6: non-publishing PyPI candidate pipeline, same-run five-platform
