@@ -546,14 +546,97 @@ source installation, retain `CHIANTI_TOOLS_NATIVE=off`. The public release
 must also close the runtime corresponding-source and notice review described
 in `qualification/portable/README.md`.
 
-### PyPI release-candidate qualification
+### PyPI cross-platform release
 
-Run the manually dispatched **M6 PyPI release candidate qualification**
-workflow to build and qualify five portable wheels, test CPython 3.9–3.13
-on each native platform, and verify the source distribution. See
-`qualification/release/README.md`. This stages qualification artifacts
-only; it does not upload to PyPI or TestPyPI.
+The complete cross-platform release is built by
+`.github/workflows/pypi-release.yml` (**PyPI cross-platform release**).
+Manual workflow_dispatch runs build and qualify all five portable wheels,
+CPython 3.9–3.13 on each platform, and both native and Python-only source
+installations. The workflow never publishes to PyPI or TestPyPI.
+
+Download and extract `chianti-tools-<version>-pypi-release.zip`. Its
+`dist/` contains exactly five native platform wheels and one source
+distribution; `SHA256SUMS` binds their bytes. No Python-only control wheel
+is included. A previously qualified v0.3.135 bundle may be used with these
+instructions; do not relabel it as v0.3.136 or rebuild merely to rename a
+workflow.
+
+### Manual TestPyPI and PyPI publication (maintainers)
+
+**Before uploading to either index**, review the exact runtime corresponding
+sources, distribution patches/build scripts and notices, make the required
+sources accessible, and complete the version-specific runtime approval
+receipt. See [TESTPYPI.md](qualification/release/TESTPYPI.md) and
+[RUNTIME_REVIEW.md](qualification/release/RUNTIME_REVIEW.md).
+The `NOT_FOR_UPLOAD.txt` marker denotes an unapproved candidate; only
+completed redistribution review and explicit maintainer approval permit
+manual publication.
+
+In the repository checkout, verify the extracted candidate and receipt:
+
+```bash
+REPO="$(pwd)"   # repository checkout
+BUNDLE=/absolute/path/to/extracted-release
+VERSION=0.3.135   # change only to the version actually built
+RUN_ID=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["run_id"])' "$BUNDLE/qualification.json")
+COMMIT=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$BUNDLE/qualification.json")
+
+python qualification/release/runtime_approval.py verify "$BUNDLE" "$BUNDLE/approval.json" \
+    --receipt "qualification/release/runtime-source-approval-${VERSION}.json" \
+    --run-id "$RUN_ID" --version "$VERSION" --commit "$COMMIT"
+(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
+```
+
+Continue only if the review and all checks pass. Use separate TestPyPI and
+PyPI accounts/API tokens (enter securely when Twine prompts; never embed
+tokens in scripts or Git). No GitHub Trusted Publishing linkage is needed.
+
+```bash
+cd "$BUNDLE"
+python -m pip install --upgrade twine
+python -m twine check --strict dist/*
+python -m twine upload --repository testpypi dist/*
+```
+
+In a separate clean environment, install dependencies from ordinary PyPI
+and select the actual platform wheel from TestPyPI:
+
+```bash
+python -m venv /tmp/chianti-testpypi
+source /tmp/chianti-testpypi/bin/activate
+python -m pip install numpy
+python -m pip install --index-url https://test.pypi.org/simple/ \
+    --no-deps --only-binary=:all: "chianti-tools==${VERSION}"
+chianti-tools doctor --json
+deactivate
+```
+
+On Windows activate the venv using its Scripts directory. Confirm all three
+native backends (C++ CEL, C++ PIE and Fortran CEL) are usable. The build
+workflow already tests all five architectures and Python versions; local
+TestPyPI smoke testing is an additional publication check, not proof of
+index installation on every platform. Optional manual hash/index and
+scientific checks are described in TESTPYPI.md.
+
+Verify the published TestPyPI inventory against the approved hashes:
+
+```bash
+python "$REPO/qualification/release/index_download.py" inventory "$VERSION" "$BUNDLE/approval.json"
+```
+
+After TestPyPI verification, confirm the reviewed source availability and
+production publication approval. Upload the exact same tested files:
+
+```bash
+(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
+python -m twine upload --repository pypi "$BUNDLE"/dist/*
+```
+
+Do not upload the Python-only control wheel or metadata files outside
+`dist/`. Do not upload an unreviewed candidate. Do not rebuild or change
+the distributions between TestPyPI and PyPI.
 
 ### Bundled runtime source information
 
-For third-party runtime notices and corresponding-source availability, see the [runtime redistribution record](https://github.com/chianti-tools/chianti-tools/blob/main/qualification/release/RUNTIME_REVIEW.md).
+For third-party runtime notices and corresponding-source availability, see
+the [runtime redistribution record](https://github.com/chianti-tools/chianti-tools/blob/main/qualification/release/RUNTIME_REVIEW.md).

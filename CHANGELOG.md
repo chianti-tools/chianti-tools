@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.3.136 — 2026-11-18
+
+- M9: rename the cross-platform release workflow to pypi-release.yml.
+- Adopt the XSTAR-style manual TestPyPI and PyPI publication procedure;
+  remove the dedicated automated TestPyPI workflow.
+- Retain redistribution approval, eight-artifact architecture and all
+  scientific and compatibility tests. Reuse qualified v0.3.135 artifacts
+  without rebuilding or relabeling, subject to review.
+
 ## v0.3.135 — 2026-11-18
 
 - M8: combine runtime redistribution review and TestPyPI qualification.
