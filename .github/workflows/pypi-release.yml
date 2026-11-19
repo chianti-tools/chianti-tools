@@ -1,0 +1,210 @@
+name: PyPI cross-platform release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    uses: ./.github/workflows/portable-wheels-m5.yml
+    with:
+      release_version: "0.3.136"
+  python-compatibility:
+    name: Compatibility ${{ matrix.target }} (Python 3.9–3.13)
+    needs: portable
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-x86_64, runner: ubuntu-24.04, arch: x64, wheel: linux}
+          - {target: linux-aarch64, runner: ubuntu-24.04-arm, arch: arm64, wheel: linux-arm64}
+          - {target: macos-x86_64, runner: macos-15-intel, arch: x64, wheel: macos-x86_64}
+          - {target: macos-arm64, runner: macos-15, arch: arm64, wheel: macos-arm64}
+          - {target: windows-x86_64, runner: windows-2025, arch: x64, wheel: windows}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-wheel-${{ matrix.wheel }}-0.3.136
+          path: wheelhouse
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: "3.9"
+          architecture: ${{ matrix.arch }}
+      - name: Qualify Python 3.9
+        if: always()
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8
+        run: python qualification/release/compatibility_case.py 3.9 0.3.136 wheelhouse compatibility-evidence
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: "3.10"
+          architecture: ${{ matrix.arch }}
+      - name: Qualify Python 3.10
+        if: always()
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8
+        run: python qualification/release/compatibility_case.py 3.10 0.3.136 wheelhouse compatibility-evidence
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: "3.11"
+          architecture: ${{ matrix.arch }}
+      - name: Qualify Python 3.11
+        if: always()
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8
+        run: python qualification/release/compatibility_case.py 3.11 0.3.136 wheelhouse compatibility-evidence
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: "3.12"
+          architecture: ${{ matrix.arch }}
+      - name: Qualify Python 3.12
+        if: always()
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8
+        run: python qualification/release/compatibility_case.py 3.12 0.3.136 wheelhouse compatibility-evidence
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: "3.13"
+          architecture: ${{ matrix.arch }}
+      - name: Qualify Python 3.13
+        if: always()
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8
+        run: python qualification/release/compatibility_case.py 3.13 0.3.136 wheelhouse compatibility-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compatibility-${{ matrix.target }}
+          path: compatibility-evidence/
+          if-no-files-found: warn
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare source build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source-evidence
+          exec > >(tee source-evidence/build.log) 2>&1
+          sudo apt-get update
+          sudo apt-get install -y make g++ gfortran
+          python -m pip install build twine
+          python -m build --sdist --outdir source-dist
+          python qualification/release/check_sdist.py 0.3.136 source-dist/*.tar.gz
+          python -m twine check --strict source-dist/*
+      - name: Install source distribution in independent native and off environments
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source-evidence
+          exec > >(tee source-evidence/install.log) 2>&1
+          for mode in source off; do
+            python -m venv "$RUNNER_TEMP/ct-${mode}"
+            py="$RUNNER_TEMP/ct-${mode}/bin/python"
+            "$py" -m pip install --only-binary=:all: numpy==2.3.5
+            policy=required
+            if [ "$mode" = off ]; then policy=off; fi
+            CHIANTI_TOOLS_NATIVE="$policy" "$py" -m pip install --no-cache-dir source-dist/*.tar.gz
+            "$py" -m pip check
+            "$py" qualification/release/pip_smoke.py 0.3.136 "source-evidence/${mode}.json" --mode "$mode" --distribution source-dist/*.tar.gz
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-sdist-0.3.136
+          path: source-dist/*.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-source-evidence
+          path: source-evidence/
+          if-no-files-found: error
+  assemble:
+    name: Verify and assemble release candidate (no publication)
+    needs: [portable, python-compatibility, source]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Verify same-run evidence and stage six distributions
+        shell: bash
+        run: |
+          python -m pip install numpy==2.3.5 packaging twine
+          python qualification/release/assemble_candidate.py artifacts candidate 0.3.136 "$GITHUB_SHA" "$GITHUB_RUN_ID"
+          python -m twine check --strict candidate/dist/*
+          python qualification/release/runtime_audit.py candidate/dist candidate/runtime-audit.json
+          python qualification/release/runtime_approval.py template candidate candidate/runtime-source-approval.template.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chianti-tools-0.3.136-pypi-release
+          path: candidate/
+          if-no-files-found: error
+  collect-artifacts:
+    name: Consolidate qualification evidence
+    needs: [portable, python-compatibility, source, assemble]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+      - name: Collect evidence without duplicate distributions
+        if: always()
+        shell: bash
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python qualification/release/consolidate_evidence.py all-artifacts consolidated
+      - name: Upload consolidated evidence
+        if: always()
+        id: evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-qualification-0.3.136
+          path: consolidated/
+          if-no-files-found: error
+      - name: Verify uploaded archive before removing temporary evidence
+        if: ${{ success() && needs.portable.result == 'success' && needs.python-compatibility.result == 'success' && needs.source.result == 'success' && needs.assemble.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: release-qualification-0.3.136
+          path: verified-evidence
+      - name: Remove only redundant current-run staging artifacts
+        if: ${{ success() && needs.portable.result == 'success' && needs.python-compatibility.result == 'success' && needs.source.result == 'success' && needs.assemble.result == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python qualification/release/consolidate_evidence.py all-artifacts consolidated --cleanup verified-evidence

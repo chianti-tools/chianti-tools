@@ -1,0 +1,2 @@
+# The frozen scientific reference is hashed byte-for-byte. Never convert it.
+qualification/baseline/scientific-baseline-full.json -text
