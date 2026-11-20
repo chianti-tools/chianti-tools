@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.3.136.1 — 2026-11-20
+
+- Reuse preinstalled macOS GNU Fortran, including versioned GCC kegs.
+- Eliminate Homebrew GCC installation from all qualification workflows.
+- Record runtime provenance from the selected installed compiler receipt.
+- Preserve all scientific algorithms, tests and release gates.
+
 ## v0.3.136 — 2026-11-18
 
 - M9: rename the cross-platform release workflow to pypi-release.yml.
