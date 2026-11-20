@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.3.136.2 — 2026-11-20
+
+- Archive historical M1–M3 raw evidence separately with SHA-256 inventory.
+- Keep baseline, acceptance summaries and all active qualification tests.
+- Historical audit scripts accept an external extracted evidence root.
+- Exclude historical evidence from Git and source distributions.
+- Preserve the v0.3.136.1 macOS toolchain fix; no scientific changes.
+
 ## v0.3.136.1 — 2026-11-20
 
 - Reuse preinstalled macOS GNU Fortran, including versioned GCC kegs.

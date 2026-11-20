@@ -22,6 +22,8 @@ include atomic/rec/ReadMe.txt
 include atomic/rec/table1.dat
 recursive-include qualification *.py *.sh *.md *.json
 prune qualification/native/evidence
+prune qualification/m1/evidence
+prune qualification/m2/evidence
 prune qualification/real_data/results
 prune chianti
 prune rc_data

@@ -561,6 +561,10 @@ is included. A previously qualified v0.3.135 bundle may be used with these
 instructions; do not relabel it as v0.3.136 or rebuild merely to rename a
 workflow.
 
+Historical raw qualification logs are kept outside the source tree. See
+[historical evidence](qualification/HISTORICAL_EVIDENCE.md) for archive
+verification and offline replay. Fresh release qualification is unchanged.
+
 ### Manual TestPyPI and PyPI publication (maintainers)
 
 **Before uploading to either index**, review the exact runtime corresponding
