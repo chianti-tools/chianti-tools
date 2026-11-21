@@ -1,0 +1,20 @@
+chianti-tools is GPL-3.0-only. Bundled third-party runtime libraries retain
+their own copyright and licensing terms; they are not relicensed by this wheel.
+
+GNU runtime libraries (libgfortran, libgcc, libstdc++ where bundled):
+Copyright Free Software Foundation, Inc. and contributors; individual files
+are governed by their upstream notices, generally GPL-3.0-or-later with the
+GCC Runtime Library Exception 3.1. libquadmath includes LGPL-covered code
+and additional file-specific notices. See the accompanying GPL, LGPL and
+GCC Runtime Library Exception texts and upstream source references.
+Windows winpthread, when bundled, retains its upstream license/copyright
+as supplied by MSYS2 (included separately).
+
+provenance.json identifies the actual compiler and distribution packages,
+upstream source location and bundled binary hashes. These are qualification
+artifacts, not a public release. Before PyPI publication, retain and make
+available the exact corresponding source (including distribution patches
+and build scripts) and review the upstream notices for every bundled runtime.
+
+Runtime source availability and reviewed distribution-specific records:
+https://github.com/chianti-tools/chianti-tools/blob/main/qualification/release/RUNTIME_REVIEW.md

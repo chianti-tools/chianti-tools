@@ -1,0 +1,225 @@
+{
+  "version": "0.3.123.1",
+  "partial": true,
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "numpy": "2.3.5",
+  "nsample": 1000,
+  "science": {
+    "rl_emiss_h_i": 1.239096910013008e-25,
+    "rl_emiss_he_i": 6.382282998859986e-26,
+    "rl_abund_he_i": 0.019428784342867447,
+    "rl_emiss_he_ii": 1.4989133899436318e-24,
+    "rl_abund_he_ii": 0.0008272659436624497,
+    "rl_emiss_c_ii": 5.471951245383365e-26,
+    "rl_abund_c_ii": 0.022661020619402932,
+    "rl_emiss_c_iii": 7.574963381871508e-25,
+    "rl_abund_c_iii": 0.001636971609615411,
+    "rl_emiss_n_ii": 4.531796375584596e-25,
+    "rl_abund_n_ii": 0.0027362217920482833,
+    "rl_emiss_n_iii": 4.7908644518960745e-24,
+    "rl_abund_n_iii": 0.0002588259410072115,
+    "rl_emiss_ne_ii": 1.5996880873323758e-25,
+    "rl_abund_ne_ii": 0.007751511121570029,
+    "pie_fractions_cpp": {
+      "H": {
+        "H I": 0.02496088235905624,
+        "H II": 0.9750391176409438
+      },
+      "He": {
+        "He I": 0.01371356467753304,
+        "He II": 0.7459542128736385,
+        "He III": 0.24033222244882843
+      },
+      "O": {
+        "O I": 0.0005153283136223098,
+        "O II": 0.1335828506699866,
+        "O III": 0.7657535200696018,
+        "O IV": 0.09985454736145669,
+        "O V": 0.0002937257480381249,
+        "O VI": 2.783718918900843e-08,
+        "O VII": 1.0515359073052374e-13,
+        "O VIII": 1.9515087916449087e-47,
+        "O IX": 4.909688977811052e-88
+      }
+    },
+    "pie_icfs": {
+      "N": 8.417765208675476,
+      "Ne": 1.9804861036430905,
+      "S": 3.52887342053846,
+      "Cl": 1.7665404224288843,
+      "Ar": 1.4203754497900443,
+      "O": 2.271955615871345
+    },
+    "pie_icfs_mc": {
+      "O": {
+        "value": null,
+        "median": 2.2836562671375775,
+        "lower": 2.217114963963319,
+        "upper": 2.3599060501049687
+      },
+      "N": {
+        "value": null,
+        "median": 8.48474698926464,
+        "lower": 8.157964748275852,
+        "upper": 8.987318790797374
+      },
+      "Ne": {
+        "value": null,
+        "median": 1.9779683192561117,
+        "lower": 1.9540952133922032,
+        "upper": 2.0109934017275903
+      },
+      "S": {
+        "value": null,
+        "median": 3.5430642056144963,
+        "lower": 3.3572696014563848,
+        "upper": 3.7458815666121392
+      },
+      "Cl": {
+        "value": null,
+        "median": 1.7638493210924207,
+        "lower": 1.7292740981312877,
+        "upper": 1.793965956184377
+      },
+      "Ar": {
+        "value": null,
+        "median": 1.416705167222792,
+        "lower": 1.404554184211481,
+        "upper": 1.4303337319383087
+      }
+    }
+  },
+  "errors": {
+    "rl_emiss_o_ii": "AssertionError: Nonpositive: 0.0",
+    "rl_abund_o_ii": "AssertionError: Nonfinite result: nan"
+  },
+  "timings": {
+    "rl_emiss_h_i": 0.019086559000243142,
+    "rl_emiss_he_i": 0.00874278100036463,
+    "rl_abund_he_i": 0.017599152000002505,
+    "rl_emiss_he_ii": 0.021340220999263693,
+    "rl_abund_he_ii": 0.03346191800028464,
+    "rl_emiss_c_ii": 0.0003330179997647065,
+    "rl_abund_c_ii": 0.01213470699985919,
+    "rl_emiss_c_iii": 0.00034056900040013716,
+    "rl_abund_c_iii": 0.012648515999899246,
+    "rl_emiss_n_ii": 0.003148231000523083,
+    "rl_abund_n_ii": 0.016664113000842917,
+    "rl_emiss_n_iii": 0.00042500600011408096,
+    "rl_abund_n_iii": 0.013280562000545615,
+    "rl_emiss_ne_ii": 0.00017946800016943598,
+    "rl_abund_ne_ii": 0.014391739000529924,
+    "pie_fractions_cpp": 0.040488962000381434,
+    "pie_icfs": 0.6654678510003578,
+    "pie_icfs_mc": 0.37040822300059517
+  },
+  "rc_manifest": {
+    "rc_PPB91/c_ii_aeff.dat": "e0f5b1d999adce326cc7c500055f629b46369bb1b53649b5389e22d859840308",
+    "rc_PPB91/c_iii_aeff.dat": "65683160f6740bb369d8c776d01a23c9e65579e3166c7def0c64d7fdcc4392dc",
+    "rc_PPB91/c_iv_aeff.dat": "054528537b18119b33ad0c0b7565df72ddc651fb95040dd37a95b6184f13ce6c",
+    "rc_PPB91/c_v_aeff.dat": "4f53279e9dd64a3536c914a2378c8cf2c5a2eb455cf9f6aff2c7f750994999de",
+    "rc_PPB91/c_vii_aeff.dat": "9f59a61544a8bf31e6be67017cf9f329f6d1aecd26fcd50f974925a9a1251769",
+    "rc_PPB91/h_ii_aeff.dat": "31710606af30bd57e6d95a29ca3befe240bf36c8d43fcbfb3a79594d7745a572",
+    "rc_PPB91/he_ii_aeff.dat": "09bad03da4fadf950cfdfe0590a16e6c16b4d4c28d2b2cc6b35ecc5490d4f8c6",
+    "rc_PPB91/he_iii_aeff.dat": "c9e30a0fe22d50ab55a3fb19590b3fe5261bce64c77139fa8810dbe3890c89f6",
+    "rc_PPB91/list_rc_PPB91.txt": "de701544e080557458842c67e172e95a49c6583f418defec2bf9ae7ef605a1ef",
+    "rc_PPB91/n_ii_aeff.dat": "4a180b7e6fac65951d0958130a675c153427312af147ad04262f1307436d8d56",
+    "rc_PPB91/n_iii_aeff.dat": "e1fa98c0d82b93edaf13b08345dfd792dead1b94d61c9862a42a6c3c9a26732d",
+    "rc_PPB91/n_iv_aeff.dat": "7a441e92d9598fff1495891d773091c48fc8feabc3444fea89dbb7f81e2ab16f",
+    "rc_PPB91/n_v_aeff.dat": "e8ab40055462dab3923d533dfaace14ebf472fd18079f0d1b693ac69f941c472",
+    "rc_PPB91/n_vi_aeff.dat": "e1cdf654c2ef6fff7088cc943a2d430da5e077909673db69b3df5353c6f6e22c",
+    "rc_PPB91/n_viii_aeff.dat": "f4717bd37dc8ae98c9d631920139b448779544f94c1f20e6ed13c5712f2caad6",
+    "rc_PPB91/o_ii_aeff.dat": "0a4cd7557b17596951a8bc873ef45d86a8d152591aa3d40a3056ca5f113c1680",
+    "rc_PPB91/o_iii_aeff.dat": "a58ba4a18a23f6edd9002f60f18698db387e0366b76d6ee1fa732ea933694eed",
+    "rc_PPB91/o_iv_aeff.dat": "8a6f87ef9a83fe8d25c57937f81a35ab25e6790c0445e5e662ee108ce140693c",
+    "rc_PPB91/o_ix_aeff.dat": "45d1d9a657170fd2d2c0e357f51c1b8095e064eb0049d1d3f9f8565f88a402a4",
+    "rc_PPB91/o_v_aeff.dat": "a59e623d6ee8bfcfbcb5cb4e834dde68ab50f9865875aadd75bc0b854dc72fdc",
+    "rc_PPB91/o_vi_aeff.dat": "2a862e4290b3864d953a7d6019b13057696a361f29e61ec389dbd28f4c50ae57",
+    "rc_PPB91/o_vii_aeff.dat": "3fd05001b9df2c8492ae84376d0c016b403161c2cb34b4379ab6c4b9a59849fb",
+    "rc_PPB91/rc_PPB91_references.txt": "c0ac02c837d019e112ceed80b50876a1a8d6c8eadded68c2055b6f630cb13589",
+    "rc_SH95/b_vi_aeff_a.dat": "5236a0d4b17ea7fb5f36a7ddcc7cbc285454b8fe99f438800edfc3d7c33c2450",
+    "rc_SH95/b_vi_aeff_b.dat": "f6fad08f62927048293c3b3085d3d35e1b6486e805813e0f2d174e7a58af8576",
+    "rc_SH95/be_v_aeff_a.dat": "4b922fc7f2d71886e573e077cdecbdf0962fc7005e4cb9e82f7156ee411ad442",
+    "rc_SH95/be_v_aeff_b.dat": "bbebbef9ba27dbfb29b2ae0717d28cb90c66f83fc95319bde01827bef254df9f",
+    "rc_SH95/c_vii_aeff_a.dat": "55c5d629fa1f4128076e640653e6296446d860650ef2b7803f171c6761148cd2",
+    "rc_SH95/c_vii_aeff_b.dat": "88c11687cddf02066ce8289e75ecf200175aa836aff82aa5c192974178d59d81",
+    "rc_SH95/h_ii_aeff_a.dat": "c4dc0234b0b32f9778207fa64bb8925425a7505746fcd142a2c0da3e90b425a8",
+    "rc_SH95/h_ii_aeff_b.dat": "0804d16592e839cf99a1700684345ec40b4cd961cb4dad87b783f00e66e421c4",
+    "rc_SH95/he_iii_aeff_a.dat": "0e006fc6317c0d307704ab7cc98ec5cdba8b165e04a9f36f225550d4e9ef87de",
+    "rc_SH95/he_iii_aeff_b.dat": "e0d6162ead5c5806c2879e78b9a4de658464e8968e9e0440175f76c5ce34f2f1",
+    "rc_SH95/li_iv_aeff_a.dat": "e1c870b0b53a0b35005ec49223ec1953e9e86e795d1e824c08f197ae37fc6a64",
+    "rc_SH95/li_iv_aeff_b.dat": "03c8f1de4475fb881426d5f06364739f8b36dfac3ff235e6ba641e119460f302",
+    "rc_SH95/list_rc_SH95.txt": "32efbb86de57cb68ce1d5730988d468e4ccef6bc86642976538e6d21eb159b15",
+    "rc_SH95/n_viii_aeff_a.dat": "d7d0cc19944272882241729b1777010ab3587df043286e4f4a91d84a6697c65e",
+    "rc_SH95/n_viii_aeff_b.dat": "7dc25fca970f6fa0f1bf111db1e9aa6a996ee9b14bc7c467af78f749058dee9c",
+    "rc_SH95/o_ix_aeff_a.dat": "ce92bc224036329f412c18a5dbd4e5f6fbdb565f41bf98bd4ea82c2aa2b04d80",
+    "rc_SH95/o_ix_aeff_b.dat": "e00edb06bd41e890136ba732f59e648e2cd8b874c488ef84d8c1bbc087e1de50",
+    "rc_SH95/rc_SH95_references.txt": "d23934200913506ea863999f5c32c0c2ec878eb34a45f5e164161ff592b80d8b",
+    "rc_collection/c_iii_aeff.dat": "696044342dc4094a4d7eae9434cafd7202f411a7062c4a373e5c3940caf72f27",
+    "rc_collection/list_rc_collection.txt": "9838c37239f11238c86df7226c012709fdf4adfb42d2ec6da7cde2b5afd18cba",
+    "rc_collection/n_iii_aeff.dat": "c908eea71076cc44c62783468a27a75e95316792a25f95830f3d43c59b55d061",
+    "rc_collection/n_iii_br.dat": "98a703010e2e3b61b574372474795942bd75662330b18bc886cc3796912ffa0a",
+    "rc_collection/ne_iii_aeff.dat": "6770bc899cd399ccb666c8c6e5ed6f47801531a83924313c7b0daf627c73c422",
+    "rc_collection/o_iii_aeff.dat": "d4d240aef75e8a5647023b9c57126b5cd3912eae0e85150fb655c3e9cb7bf788",
+    "rc_collection/o_iii_br.dat": "9349c2c48d34eee99b120fea41844f1f1371a456e4a3a7c6a63b4edfab3423fb",
+    "rc_collection/rc_collection_references.txt": "810dc0a52ae93fbd730e838f084cab141c6fbc92c5cd87c27e8eb10051051bc0",
+    "rc_he_ii_PFSD12/he_ii_aeff_PFSD12.dat": "5cffc4690b5e39730d37994d76d9aa54b05fa71c3d39f66d497b5f67a8f6d181",
+    "rc_he_ii_PFSD12/he_ii_aeff_PFSD13.dat": "a9705c3fa24a37cdf297d6a3ab573f760a8282090bf772e01d0591dda46f73ec",
+    "rc_he_ii_PFSD12/he_ii_wavelength.dat": "d81dc241ddf9375c11a8da110c80bf29df7cff37d131586da9e8f803896aaf58",
+    "rc_he_ii_PFSD12/header.txt": "da4f4fdc1c2625e760aff626eabe46ce709ad0629f03aef00874e0754578b54c",
+    "rc_he_ii_PFSD12/list_rc_he_ii_PFSD12.txt": "80bfab70761ec6012a954ad38712c35a9dd9793452d69bbe5f5969b3a187851c",
+    "rc_he_ii_PFSD12/rc_he_ii_PFSD12_references.txt": "5c55866c567bc0e786f694df1dd0f53380056332573b406e627fb1fa359003bc",
+    "rc_he_ii_S96/RHei_smits1996.dat": "3a6d8ca586b278208e42388d28085a388a13fdc6a9a73141f3e662bd3ef6ca80",
+    "rc_he_ii_S96/RHei_smits1996_coeffs.dat": "75dfd2dbe06bae93d029df61f23117ace05c3a3ec87d98e0b58dbae2513c72a5",
+    "rc_n_iii_FSL13/references.txt": "3e588c30a3f3b3b945f9194a2e1bf0ce2d1ca1dc4af21e12dacf5e766896665c",
+    "rc_n_iii_FSL13/table3.dat": "4c11cfe2cc793d86598f1e380158ef730b81a284c1cb1d0e776f398843be076d",
+    "rc_n_iii_FSL13/table4.dat": "206d8185bd907ad25425fb8844f9f0edb203c88ffaf7c6fe55728755cdca126b",
+    "rc_n_iii_FSL13/table5.dat": "63fe3c8c9ba4b4f1bda1cbe45486e9da005bdd014d8123c89cd6057c26c9120e",
+    "rc_n_iii_FSL13/table6.dat": "57fe41da0d07545060308f63627389b3538fe152a51efc4684f2cf0efd9c9e0b",
+    "rc_o_iii_SSB17/OIIlines_ABC.txt": "62657077c95856fd4cc6e01b5cc15347b97af189380bd656f4c0172b68e8eefe",
+    "rc_o_iii_SSB17/references.txt": "d8308d5a3f6b794bc7b0594efeb38da45a98e8fd3de5b86d6dbd67836a367449"
+  },
+  "chianti_manifest": null,
+  "backend_status": {
+    "cpp": {
+      "backend": "C++",
+      "file_found": true,
+      "loadable": true,
+      "usable": true,
+      "path": "/workspace/scratch/dff22abb4fda/realwork/candidate/src/chianti_tools/cpp/libctcel.so",
+      "error": null,
+      "missing_symbols": [],
+      "required_symbols": [
+        "ct_solve_populations_from_rates",
+        "ct_solve_temperature_equib",
+        "ct_solve_density_equib",
+        "ct_solve_temperature_mc",
+        "ct_solve_density_mc",
+        "ct_solve_cross_temden_mc",
+        "ct_solve_abundance",
+        "ct_solve_abundance_mc",
+        "ct_solve_abundance_mc_summary"
+      ]
+    },
+    "f90": {
+      "backend": "Fortran",
+      "file_found": true,
+      "loadable": true,
+      "usable": true,
+      "path": "/workspace/scratch/dff22abb4fda/realwork/candidate/src/chianti_tools/f90/libctcel_f90.so",
+      "error": null,
+      "missing_symbols": [],
+      "required_symbols": [
+        "ct_f90_solve_populations_from_rates",
+        "ct_f90_solve_temperature_equib",
+        "ct_f90_solve_density_equib",
+        "ct_f90_solve_temperature_mc",
+        "ct_f90_solve_density_mc",
+        "ct_f90_solve_cross_temden_mc",
+        "ct_f90_solve_abundance",
+        "ct_f90_solve_abundance_mc"
+      ]
+    }
+  },
+  "peak_rss_kib_linux": 39436
+}

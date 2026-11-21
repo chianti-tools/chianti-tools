@@ -1,0 +1,77 @@
+# M9 — PyPI release-candidate qualification (v0.3.136.2)
+
+Development base v0.3.134 technically accepted on all five platforms (run
+48592782029, commit f72f2f45b92e0483cd6922ec7d2a3872c83d9a2b).
+See M5_ACCEPT_v0.3.132.1.json for independently verified wheel hashes and
+frozen scientific comparisons.
+
+Run **PyPI cross-platform release** manually. The existing M5
+workflow is called with versioned release-wheel artifact names; scientific
+consumer qualification is unchanged. It builds five repaired wheels and runs the full 29-case,
+596-value Python 3.12 frozen qualification, including the sole authorized
+ARM64 exception. Each repaired wheel is then installed via pip's local
+index selection on Python 3.9, 3.10, 3.11, 3.12 and 3.13 on its native host
+(25 combinations). Compatibility smoke checks exercise both CEL native
+solvers and native PIE against Python, the atomic table payload, package
+metadata, and console doctor. This is a compatibility smoke, not a new
+scientific freeze for each NumPy release. Linux M5 already tests a clean
+compiler-free container; other compatibility jobs do not compile.
+
+The source job builds an isolated PEP 517 sdist, inspects its boundary and
+metadata, checks it with Twine, then installs it with pip in two independent
+environments: native required and explicit CHIANTI_TOOLS_NATIVE=off.
+The final job independently replays both frozen captures from every M5
+artifact, verifies exact repeatability, wheel RECORD and bundled runtime
+hashes, matching run and commit, and every compatibility/source test.
+It stages exactly five platform wheels and one sdist, plus SHA256SUMS and
+qualification evidence. No py3-none-any fallback wheel is staged.
+
+**No upload to PyPI or TestPyPI is performed by the build workflow.** The build and assembly jobs have read-only permissions; only the cleanup
+job has actions:write. There is no publishing action or publishing credential. Candidate artifact
+contains NOT_FOR_UPLOAD.txt. Before any public distribution, inspect precise
+runtime source provenance, obtain or retain corresponding sources including
+distribution patches/build scripts and review redistribution obligations.
+The M5 notices are not a certification of those obligations. The macOS
+minimum remains 15.0; only advertised CPython 3.9–3.13 are smoke-tested.
+Conda-forge follows manual public release.
+
+## Downloadable artifacts
+
+- `chianti-tools-0.3.136.2-pypi-release`: the verified candidate, with five
+  repaired wheels, one sdist, SHA256SUMS, qualification.json and
+  NOT_FOR_UPLOAD.txt. Available only after successful assembly and Twine checks.
+- `release-qualification-0.3.136.2`: available diagnostic evidence
+  in its original directory, without duplicate distributions, plus job outcomes, commit and run ID.
+  Collection runs even if qualification fails; missing/failed job evidence
+  is not treated as a pass. Individual wheel/sdist artifacts remain available; redundant evidence artifacts remain on failed runs.
+
+The release artifact follows the XSTAR-tools naming convention, but remains
+an unpublished candidate until runtime redistribution obligations are reviewed.
+
+## M7 release consolidation (v0.3.136.2)
+
+The successful run retains five release-wheel-* artifacts, release-sdist,
+release-qualification and the versioned PyPI release. Five platform jobs
+each run all five Python versions in independent venvs. The native consumer
+science gates and frozen comparator remain unchanged. The aggregate accepts
+only matching same-run evidence and wheel hashes.
+
+The diagnostic bundle contains no duplicate wheels/sdist. Eleven intermediate
+evidence artifacts are removed ONLY after all upstream jobs pass, the
+consolidated download is byte-verified, and the current-run exact allowlist
+is checked. Failed runs retain staging evidence; no deletion of other run
+artifacts. Cleanup has job-local actions:write permission; if it is denied,
+the run fails safely with evidence retained. After successful cleanup,
+rerun all jobs rather than only a subset (intermediate artifacts are gone).
+
+See RUNTIME_REVIEW.md. The technical runtime inventory is not a legal
+approval; publication is intentionally disabled.
+
+## M9 — Manual publication
+
+See TESTPYPI.md and the README for the manual TestPyPI/PyPI procedure.
+The main workflow is now .github/workflows/pypi-release.yml. There is no
+automated publishing workflow. Existing v0.3.135 distributions can be
+reviewed and published unchanged; a source-only v0.3.136.2 update does not
+establish a v0.3.136.2 binary release. All prepublication scientific and
+compatibility gates remain unchanged.

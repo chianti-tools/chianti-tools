@@ -1,0 +1,19 @@
+{
+  "baseline_version": "0.3.122",
+  "baseline_git_commit": null,
+  "git_commit_reason": "Source ZIP has no .git directory or commit identifier; do not invent a commit.",
+  "archive_sha256": "d70e0d8fdbab912243fcef2fa7fef7d7e3caf9e0cd0c0f7c0cc86a72c60080fb",
+  "xref_archive_sha256": "53828b476a1fe52acbb25fe0eab29be93aa29895f01305764afa4514bf39c906",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "machine": "x86_64",
+  "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+  "numpy": "2.3.5",
+  "pytest": "9.2.0",
+  "cxx": "GCC 14.2.0 Debian 14.2.0-19",
+  "fortran": "GNU Fortran 14.2.0 Debian 14.2.0-19 (locally extracted matching Debian compiler and development package; original flags unchanged)",
+  "env": {
+    "CHIANTI_TOOLS_NO_PROMPT": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MPLBACKEND": "Agg"
+  }
+}

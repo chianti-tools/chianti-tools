@@ -1,0 +1,8 @@
+[
+  "pyproject.toml",
+  "CHANGELOG.md",
+  "SCIENCE_FREEZE.md",
+  "tests/test_v0123_docs_examples.py",
+  "docs/sphinx/conf.py",
+  "src/chianti_tools/__init__.py"
+]

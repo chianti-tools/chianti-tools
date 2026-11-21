@@ -1,0 +1,215 @@
+{
+  "status": "PASS",
+  "version": "0.3.132.1",
+  "commit": "4d9819b739598329979e10d9cdea61159379f811",
+  "run_id": "48426290008",
+  "platforms": {
+    "linux-x86_64": {
+      "wheel": "chianti_tools-0.3.132.1-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "84ef1723028fe7d72765ffc17e711f28393146b45f5fc388cc74fece41f95d79",
+      "binary_count": 5,
+      "comparisons": [
+        {
+          "status": "PASS",
+          "numeric_leaves": 596,
+          "all_numeric_exact": false,
+          "max_relative_difference": 2.1635999686072062e-14
+        },
+        {
+          "status": "PASS",
+          "numeric_leaves": 596,
+          "all_numeric_exact": false,
+          "max_relative_difference": 2.1635999686072062e-14
+        }
+      ]
+    },
+    "linux-aarch64": {
+      "wheel": "chianti_tools-0.3.132.1-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "99e04f048824156d3782373e4aefddac2c142c8da5bd4c242e7d57de2e9421c2",
+      "binary_count": 4,
+      "comparisons": [
+        {
+          "status": "PASS_WITH_AUTHORIZED_EXCEPTION",
+          "strict_status": "FAIL",
+          "exception_id": "CT-M3.4-ARM64-NUMPY-001",
+          "numeric_leaves": 596,
+          "strict_passed": 589,
+          "strict_failed": 7,
+          "authorized_exceptions": 7,
+          "unapproved_failures": 0,
+          "failures": [
+            {
+              "path": "/cross_mc_numpy/0/samples/7",
+              "reference": 70710.67811865476,
+              "actual": 10775.999424287076,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/0/samples/15",
+              "reference": 70710.67811865476,
+              "actual": 10770.578851578324,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/0/samples/25",
+              "reference": 70710.67811865476,
+              "actual": 10797.709009290962,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/1/err_minus",
+              "reference": 2131.452841720926,
+              "actual": 3079.368212372199,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/1/samples/7",
+              "reference": 30030.978025779306,
+              "actual": 11464.11536244499,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/1/samples/15",
+              "reference": 31765.52245270495,
+              "actual": 12137.619429633505,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/1/samples/25",
+              "reference": 31765.52245270495,
+              "actual": 12148.983950655971,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            }
+          ]
+        },
+        {
+          "status": "PASS_WITH_AUTHORIZED_EXCEPTION",
+          "strict_status": "FAIL",
+          "exception_id": "CT-M3.4-ARM64-NUMPY-001",
+          "numeric_leaves": 596,
+          "strict_passed": 589,
+          "strict_failed": 7,
+          "authorized_exceptions": 7,
+          "unapproved_failures": 0,
+          "failures": [
+            {
+              "path": "/cross_mc_numpy/0/samples/7",
+              "reference": 70710.67811865476,
+              "actual": 10775.999424287076,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/0/samples/15",
+              "reference": 70710.67811865476,
+              "actual": 10770.578851578324,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/0/samples/25",
+              "reference": 70710.67811865476,
+              "actual": 10797.709009290962,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/1/err_minus",
+              "reference": 2131.452841720926,
+              "actual": 3079.368212372199,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/1/samples/7",
+              "reference": 30030.978025779306,
+              "actual": 11464.11536244499,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/1/samples/15",
+              "reference": 31765.52245270495,
+              "actual": 12137.619429633505,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            },
+            {
+              "path": "/cross_mc_numpy/1/samples/25",
+              "reference": 31765.52245270495,
+              "actual": 12148.983950655971,
+              "strict_status": "FAIL",
+              "authorized_exception": true
+            }
+          ]
+        }
+      ]
+    },
+    "macos-x86_64": {
+      "wheel": "chianti_tools-0.3.132.1-py3-none-macosx_15_0_x86_64.whl",
+      "sha256": "3ac77ae5945be15800a3032fea6a63b265abafff7fb68edf63845c96516361c5",
+      "binary_count": 6,
+      "comparisons": [
+        {
+          "status": "PASS",
+          "numeric_leaves": 596,
+          "all_numeric_exact": false,
+          "max_relative_difference": 5.4089999215180154e-15
+        },
+        {
+          "status": "PASS",
+          "numeric_leaves": 596,
+          "all_numeric_exact": false,
+          "max_relative_difference": 5.4089999215180154e-15
+        }
+      ]
+    },
+    "macos-arm64": {
+      "wheel": "chianti_tools-0.3.132.1-py3-none-macosx_15_0_arm64.whl",
+      "sha256": "94dbde22bd390d102c9be65aaf007d0d1d85988afda87566450c0f3cf3e0fc11",
+      "binary_count": 6,
+      "comparisons": [
+        {
+          "status": "PASS",
+          "numeric_leaves": 596,
+          "all_numeric_exact": false,
+          "max_relative_difference": 2.704499960759008e-14
+        },
+        {
+          "status": "PASS",
+          "numeric_leaves": 596,
+          "all_numeric_exact": false,
+          "max_relative_difference": 2.704499960759008e-14
+        }
+      ]
+    },
+    "windows-x86_64": {
+      "wheel": "chianti_tools-0.3.132.1-py3-none-win_amd64.whl",
+      "sha256": "e8672a3e024594ded9203bb67e7a1102caf537ca28fd77f1bb941ee31d3fa409",
+      "binary_count": 8,
+      "comparisons": [
+        {
+          "status": "PASS",
+          "numeric_leaves": 596,
+          "all_numeric_exact": false,
+          "max_relative_difference": 4.2204950966546565e-16
+        },
+        {
+          "status": "PASS",
+          "numeric_leaves": 596,
+          "all_numeric_exact": false,
+          "max_relative_difference": 4.2204950966546565e-16
+        }
+      ]
+    }
+  },
+  "publication_authorized": false,
+  "runtime_source_review": "pending before public distribution"
+}
