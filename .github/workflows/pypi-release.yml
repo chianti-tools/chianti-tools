@@ -4,10 +4,212 @@ on:
 permissions:
   contents: read
 jobs:
+  linux:
+    name: Build Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: x86_64}
+          - {runner: ubuntu-24.04-arm, arch: aarch64}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pypa/cibuildwheel@v4.2.1
+        env:
+          CIBW_ARCHS_LINUX: ${{ matrix.arch }}
+        with:
+          output-dir: wheelhouse
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-wheel-${{ matrix.arch == 'aarch64' && 'linux-arm64' || 'linux' }}-0.3.136.2
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+      - name: Qualify in compiler-free Linux container
+        shell: bash
+        run: |
+          mkdir portable-evidence
+          docker run --rm -v "$PWD:/source:ro" -v "$PWD/portable-evidence:/evidence"             -e GITHUB_RUN_ID -e GITHUB_SHA python:3.12-slim-bookworm             bash -euc '
+              for tool in make gcc g++ gfortran; do
+                if command -v "$tool"; then exit 1; fi
+              done
+              python -m pip install --only-binary=:all: numpy==2.3.5 scipy==1.17.0 pytest==9.2.0 packaging
+              python /source/qualification/portable/qualify_wheel.py /source/wheelhouse/*.whl /evidence/consumer
+            '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portable-evidence-linux-${{ matrix.arch }}
+          path: portable-evidence/
+          if-no-files-found: warn
+  macos-build:
+    name: Build macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15-intel, arch: x86_64, python_arch: x64}
+          - {runner: macos-15, arch: arm64, python_arch: arm64}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: ${{ matrix.python_arch }}
+      - name: Prepare native toolchain
+        shell: bash
+        run: python qualification/portable/macos_toolchain.py
+      - name: Build and repair wheel
+        shell: bash
+        env:
+          CHIANTI_TOOLS_NATIVE: required
+          CXX: clang++
+          MACOSX_DEPLOYMENT_TARGET: "15.0"
+        run: |
+          python -m pip install setuptools==84.2.1 wheel==0.48.0 delocate
+          python -m pip wheel --no-build-isolation --no-deps --no-cache-dir -w raw-wheelhouse .
+          export DYLD_LIBRARY_PATH="$(dirname "$("$FC" -print-file-name=libgfortran.dylib)")"
+          python qualification/portable/repair_wheel.py raw-wheelhouse/*.whl wheelhouse
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-wheel-macos-${{ matrix.arch }}-0.3.136.2
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+  macos-consumer:
+    name: Qualify macOS ${{ matrix.arch }}
+    needs: macos-build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15-intel, arch: x86_64, python_arch: x64}
+          - {runner: macos-15, arch: arm64, python_arch: arm64}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: ${{ matrix.python_arch }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-wheel-macos-${{ matrix.arch }}-0.3.136.2
+          path: wheelhouse
+      - name: Qualify installed wheel without build setup
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/ct-consumer"
+          py="$RUNNER_TEMP/ct-consumer/bin/python"
+          "$py" -m pip install --only-binary=:all: numpy==2.3.5 scipy==1.17.0 pytest==9.2.0 packaging
+          "$py" qualification/portable/qualify_wheel.py wheelhouse/*.whl portable-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portable-evidence-macos-${{ matrix.arch }}
+          path: portable-evidence/
+          if-no-files-found: warn
+  windows-build:
+    name: Build Windows AMD64
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Preserve LF checkout
+        run: git config --global core.autocrlf input
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - shell: pwsh
+        run: |
+          python -m pip install setuptools==84.2.1 wheel==0.48.0 delvewheel
+          "CT_PYTHON=$(python -c 'import sys; print(sys.executable)')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-gcc-fortran
+            mingw-w64-ucrt-x86_64-binutils
+      - name: Build and repair native wheel
+        shell: msys2 {0}
+        run: |
+          export CXX=g++ FC=gfortran CHIANTI_TOOLS_NATIVE=required PYTHONUTF8=1 PYTHONIOENCODING=utf-8
+          export MSYS2_ENV_CONV_EXCL="CHIANTI_WHEEL_DLL_DIR"
+          export CHIANTI_WHEEL_DLL_DIR="$(cygpath -w /ucrt64/bin)"
+          export MSYS2_ARG_CONV_EXCL="*"
+          py="$(cygpath -u "$CT_PYTHON")"
+          "$py" -m pip wheel --no-build-isolation --no-deps --no-cache-dir -w raw-wheelhouse .
+          "$py" qualification/portable/repair_wheel.py raw-wheelhouse/*.whl wheelhouse
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-wheel-windows-0.3.136.2
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+  windows-consumer:
+    name: Qualify Windows AMD64
+    needs: windows-build
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Preserve LF checkout
+        run: git config --global core.autocrlf input
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-wheel-windows-0.3.136.2
+          path: wheelhouse
+      - shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP/ct-consumer"
+          $py = "$env:RUNNER_TEMP/ct-consumer/Scripts/python.exe"
+          & $py -m pip install --only-binary=:all: numpy==2.3.5 scipy==1.17.0 pytest==9.2.0 packaging pefile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $wheels = @(Get-ChildItem wheelhouse/*.whl)
+          if ($wheels.Count -ne 1) { throw "Expected one wheel" }
+          & $py qualification/portable/qualify_wheel.py $wheels[0].FullName portable-evidence
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portable-evidence-windows-x86_64
+          path: portable-evidence/
+          if-no-files-found: warn
+  # Keep a single portable qualification result for downstream release and
+  # evidence-cleanup gates, without calling a reusable workflow.
   portable:
-    uses: ./.github/workflows/portable-wheels-m5.yml
-    with:
-      release_version: "0.3.136.2"
+    name: Verify portable wheel qualification
+    needs: [linux, macos-build, macos-consumer, windows-build, windows-consumer]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require successful builds and independent consumers
+        shell: bash
+        env:
+          LINUX_RESULT: ${{ needs.linux.result }}
+          MACOS_BUILD_RESULT: ${{ needs.macos-build.result }}
+          MACOS_CONSUMER_RESULT: ${{ needs.macos-consumer.result }}
+          WINDOWS_BUILD_RESULT: ${{ needs.windows-build.result }}
+          WINDOWS_CONSUMER_RESULT: ${{ needs.windows-consumer.result }}
+        run: |
+          set -euo pipefail
+          for result in "$LINUX_RESULT" "$MACOS_BUILD_RESULT" "$MACOS_CONSUMER_RESULT" "$WINDOWS_BUILD_RESULT" "$WINDOWS_CONSUMER_RESULT"; do
+            if [[ "$result" != success ]]; then
+              echo "Portable wheel qualification did not pass ($result)."
+              exit 1
+            fi
+          done
   python-compatibility:
     name: Compatibility ${{ matrix.target }} (Python 3.9–3.13)
     needs: portable
