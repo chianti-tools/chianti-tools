@@ -5,10 +5,14 @@ Accepted development base: v0.3.131.1, Git commit
 Frozen science: v0.3.122, unchanged baseline SHA256
 e38887f9b0e0247d4e3621b7f4118d2caac69d9f3a8d878b2770e8d0a59394d2.
 
-Run **M5 portable wheel qualification** from Actions (workflow_dispatch).
-Download each portable-wheel and portable-evidence artifact. Require
-all five consumer summary.json files to report PASS from the same commit/run.
-Raw platform wheels are never uploaded as portable artifacts.
+Run **PyPI cross-platform release** from Actions (workflow_dispatch).
+The M5 build and consumer qualification jobs are integrated directly into
+`.github/workflows/pypi-release.yml`; no separate workflow is needed.
+Download the five versioned `release-wheel-*` artifacts and the consolidated
+`release-qualification-<version>` evidence. Require all five consumer
+summary.json files to report PASS from the same commit/run. Individual
+`portable-evidence-*` artifacts are retained if qualification fails. Raw
+platform wheels are never uploaded as release-wheel artifacts.
 
 * Linux: cibuildwheel, native x86_64/aarch64 manylinux_2_28 containers,
   auditwheel repair with explicit policy; consumer Python 3.12 slim
@@ -20,8 +24,9 @@ Raw platform wheels are never uploaded as portable artifacts.
   CPython. delvewheel analyzes existing DLLs because these are ctypes
   libraries, not Python extensions. Consumer is a separate Windows job.
 * Repaired wheels use py3-none because none of the three libraries
-  links against the Python ABI. Only Python 3.12 is qualified in M5;
-  test other supported Python versions separately before publication.
+  links against the Python ABI. The frozen scientific consumer qualification
+  uses Python 3.12; the integrated release workflow additionally smoke-tests
+  CPython 3.9–3.13 on all five platforms.
 
 Consumer gates: filename and WHEEL tag agreement, wheel RECORD hashes,
 native and vendored binary architecture checks, inventory hashes, installed
@@ -44,9 +49,12 @@ including distribution patches/build scripts as applicable. Do not publish
 qualification wheels automatically. The manylinux system-library allowlist
 (e.g. libc, libstdc++, libgcc_s) is not vendored; auditwheel enforces policy.
 
-The M4 source distribution, editable and explicit Python-only native-off
-qualification workflow remains available, upgraded to the current version.
-No CMake or Ninja. No scientific code or Makefile changes.
+The release workflow qualifies native and explicit Python-only native-off
+source installations. The separate M4 development workflow is no longer
+part of the public workflow set; its editable and other development
+qualification checks remain available through the scripts in
+`qualification/packaging/`. No CMake or Ninja. No scientific code or
+Makefile changes.
 
 ### v0.3.132.1 consumer-gate correction
 

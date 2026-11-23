@@ -528,8 +528,9 @@ CHIANTI-tools is licensed under the GNU General Public License, version 3 only (
 ### Portable native wheels (M5 qualification)
 
 Portable wheel candidates are built by the manually dispatched
-**M5 portable wheel qualification** GitHub Actions workflow
-(`.github/workflows/portable-wheels-m5.yml`). It produces one ctypes
+**PyPI cross-platform release** GitHub Actions workflow
+(`.github/workflows/pypi-release.yml`), which integrates the M5 portable
+wheel qualification jobs directly. It produces one ctypes
 `py3-none` platform wheel per architecture, targeting manylinux 2.28 on
 Linux x86-64 and aarch64, macOS 15.0 on Intel and Apple Silicon, and Windows
 AMD64/UCRT64. The wheel repair step vendors non-system compiler runtime
@@ -550,6 +551,7 @@ in `qualification/portable/README.md`.
 
 The complete cross-platform release is built by
 `.github/workflows/pypi-release.yml` (**PyPI cross-platform release**).
+This is the only release workflow and does not call any other workflow YAML.
 Manual workflow_dispatch runs build and qualify all five portable wheels,
 CPython 3.9–3.13 on each platform, and both native and Python-only source
 installations. The workflow never publishes to PyPI or TestPyPI.

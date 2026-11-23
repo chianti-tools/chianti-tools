@@ -5,23 +5,25 @@ Development base v0.3.134 technically accepted on all five platforms (run
 See M5_ACCEPT_v0.3.132.1.json for independently verified wheel hashes and
 frozen scientific comparisons.
 
-Run **PyPI cross-platform release** manually. The existing M5
-workflow is called with versioned release-wheel artifact names; scientific
-consumer qualification is unchanged. It builds five repaired wheels and runs the full 29-case,
+Run **PyPI cross-platform release** manually. The single
+`.github/workflows/pypi-release.yml` workflow integrates the M5 portable
+wheel build and consumer jobs directly, with versioned release-wheel artifact
+names and no dependency on other workflow YAML files. Scientific consumer
+qualification is unchanged. It builds five repaired wheels and runs the full 29-case,
 596-value Python 3.12 frozen qualification, including the sole authorized
 ARM64 exception. Each repaired wheel is then installed via pip's local
 index selection on Python 3.9, 3.10, 3.11, 3.12 and 3.13 on its native host
 (25 combinations). Compatibility smoke checks exercise both CEL native
 solvers and native PIE against Python, the atomic table payload, package
 metadata, and console doctor. This is a compatibility smoke, not a new
-scientific freeze for each NumPy release. Linux M5 already tests a clean
+scientific freeze for each NumPy release. The Linux consumer job tests a clean
 compiler-free container; other compatibility jobs do not compile.
 
 The source job builds an isolated PEP 517 sdist, inspects its boundary and
 metadata, checks it with Twine, then installs it with pip in two independent
 environments: native required and explicit CHIANTI_TOOLS_NATIVE=off.
-The final job independently replays both frozen captures from every M5
-artifact, verifies exact repeatability, wheel RECORD and bundled runtime
+The assembly job independently replays both frozen captures from every portable
+qualification artifact, verifies exact repeatability, wheel RECORD and bundled runtime
 hashes, matching run and commit, and every compatibility/source test.
 It stages exactly five platform wheels and one sdist, plus SHA256SUMS and
 qualification evidence. No py3-none-any fallback wheel is staged.
@@ -70,7 +72,8 @@ approval; publication is intentionally disabled.
 ## M9 — Manual publication
 
 See TESTPYPI.md and the README for the manual TestPyPI/PyPI procedure.
-The main workflow is now .github/workflows/pypi-release.yml. There is no
+The sole workflow is `.github/workflows/pypi-release.yml`. The former
+development workflows are not required for this release workflow. There is no
 automated publishing workflow. Existing v0.3.135 distributions can be
 reviewed and published unchanged; a source-only v0.3.136.2 update does not
 establish a v0.3.136.2 binary release. All prepublication scientific and
