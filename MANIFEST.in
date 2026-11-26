@@ -1,6 +1,6 @@
 include README.md CHANGELOG.md LICENSE AUTHORS.md CONTRIBUTING.md SCIENCE_FREEZE.md
 include pyproject.toml setup.py build_support.py
-recursive-include docs *.md *.rst *.py *.tex *.csv *.txt *.in *.png *.eps *.ico Makefile make.bat
+recursive-include docs *.md *.rst *.py *.tex *.csv *.txt *.in *.png *.eps *.ico *.css *.js Makefile make.bat
 recursive-include examples *.py *.md *.dat *.txt *.csv
 recursive-include tests *.py
 recursive-include src/chianti_tools/cpp *.cpp *.sh *.md Makefile

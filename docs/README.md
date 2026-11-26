@@ -71,3 +71,25 @@ python -m compileall -q src examples docs/generate_doc_outputs.py setup.py
 
 The `--list` command lists tagged text-output blocks and figure jobs without
 executing them.
+
+## Read the Docs (hosted HTML)
+
+The repository-root `.readthedocs.yaml` uses `docs/conf.py` and
+`docs/requirements.txt` with Python 3.13. The existing local
+`docs/sphinx/conf.py` shares these settings. Both entry points document
+the same active Markdown and API sources.
+
+Commit the actual generated PNG/EPS figures before building on Read the Docs,
+including both oxygen ion-fraction plots. The hosted build does not regenerate
+scientific examples, download atomic databases, or compile native libraries.
+
+Test the hosted layout locally from the repository root:
+
+```bash
+python -m pip install -r docs/requirements.txt
+python -m sphinx -W --keep-going -b html docs docs/_build/html
+```
+
+The existing `cd docs/sphinx && make html` workflow is unchanged.
+The hosted build is HTML-only initially; the existing LaTeX/EPS workflow
+remains available separately.
