@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v0.3.137 — 2026-12-10
+## v0.3.137 — 2026-11-27
 
 - Introduce a conda-forge v1 recipe based on the existing v0.3.136.2 release sdist and GNU Make.
 - Native Conda targets: Linux x86-64/ARM64 and macOS Intel/ARM64; Windows remains PyPI-only.
