@@ -23,7 +23,7 @@ jobs:
           output-dir: wheelhouse
       - uses: actions/upload-artifact@v4
         with:
-          name: release-wheel-${{ matrix.arch == 'aarch64' && 'linux-arm64' || 'linux' }}-0.3.136.2
+          name: release-wheel-${{ matrix.arch == 'aarch64' && 'linux-arm64' || 'linux' }}-0.3.137
           path: wheelhouse/*.whl
           if-no-files-found: error
       - name: Qualify in compiler-free Linux container
@@ -75,7 +75,7 @@ jobs:
           python qualification/portable/repair_wheel.py raw-wheelhouse/*.whl wheelhouse
       - uses: actions/upload-artifact@v4
         with:
-          name: release-wheel-macos-${{ matrix.arch }}-0.3.136.2
+          name: release-wheel-macos-${{ matrix.arch }}-0.3.137
           path: wheelhouse/*.whl
           if-no-files-found: error
   macos-consumer:
@@ -97,7 +97,7 @@ jobs:
           architecture: ${{ matrix.python_arch }}
       - uses: actions/download-artifact@v4
         with:
-          name: release-wheel-macos-${{ matrix.arch }}-0.3.136.2
+          name: release-wheel-macos-${{ matrix.arch }}-0.3.137
           path: wheelhouse
       - name: Qualify installed wheel without build setup
         shell: bash
@@ -149,7 +149,7 @@ jobs:
           "$py" qualification/portable/repair_wheel.py raw-wheelhouse/*.whl wheelhouse
       - uses: actions/upload-artifact@v4
         with:
-          name: release-wheel-windows-0.3.136.2
+          name: release-wheel-windows-0.3.137
           path: wheelhouse/*.whl
           if-no-files-found: error
   windows-consumer:
@@ -167,7 +167,7 @@ jobs:
           architecture: x64
       - uses: actions/download-artifact@v4
         with:
-          name: release-wheel-windows-0.3.136.2
+          name: release-wheel-windows-0.3.137
           path: wheelhouse
       - shell: pwsh
         run: |
@@ -228,7 +228,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: release-wheel-${{ matrix.wheel }}-0.3.136.2
+          name: release-wheel-${{ matrix.wheel }}-0.3.137
           path: wheelhouse
       - uses: actions/setup-python@v5
         if: always()
@@ -241,7 +241,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: utf-8
-        run: python qualification/release/compatibility_case.py 3.9 0.3.136.2 wheelhouse compatibility-evidence
+        run: python qualification/release/compatibility_case.py 3.9 0.3.137 wheelhouse compatibility-evidence
       - uses: actions/setup-python@v5
         if: always()
         with:
@@ -253,7 +253,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: utf-8
-        run: python qualification/release/compatibility_case.py 3.10 0.3.136.2 wheelhouse compatibility-evidence
+        run: python qualification/release/compatibility_case.py 3.10 0.3.137 wheelhouse compatibility-evidence
       - uses: actions/setup-python@v5
         if: always()
         with:
@@ -265,7 +265,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: utf-8
-        run: python qualification/release/compatibility_case.py 3.11 0.3.136.2 wheelhouse compatibility-evidence
+        run: python qualification/release/compatibility_case.py 3.11 0.3.137 wheelhouse compatibility-evidence
       - uses: actions/setup-python@v5
         if: always()
         with:
@@ -277,7 +277,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: utf-8
-        run: python qualification/release/compatibility_case.py 3.12 0.3.136.2 wheelhouse compatibility-evidence
+        run: python qualification/release/compatibility_case.py 3.12 0.3.137 wheelhouse compatibility-evidence
       - uses: actions/setup-python@v5
         if: always()
         with:
@@ -289,7 +289,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: utf-8
-        run: python qualification/release/compatibility_case.py 3.13 0.3.136.2 wheelhouse compatibility-evidence
+        run: python qualification/release/compatibility_case.py 3.13 0.3.137 wheelhouse compatibility-evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -314,7 +314,7 @@ jobs:
           sudo apt-get install -y make g++ gfortran
           python -m pip install build twine
           python -m build --sdist --outdir source-dist
-          python qualification/release/check_sdist.py 0.3.136.2 source-dist/*.tar.gz
+          python qualification/release/check_sdist.py 0.3.137 source-dist/*.tar.gz
           python -m twine check --strict source-dist/*
       - name: Install source distribution in independent native and off environments
         shell: bash
@@ -330,11 +330,11 @@ jobs:
             if [ "$mode" = off ]; then policy=off; fi
             CHIANTI_TOOLS_NATIVE="$policy" "$py" -m pip install --no-cache-dir source-dist/*.tar.gz
             "$py" -m pip check
-            "$py" qualification/release/pip_smoke.py 0.3.136.2 "source-evidence/${mode}.json" --mode "$mode" --distribution source-dist/*.tar.gz
+            "$py" qualification/release/pip_smoke.py 0.3.137 "source-evidence/${mode}.json" --mode "$mode" --distribution source-dist/*.tar.gz
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: release-sdist-0.3.136.2
+          name: release-sdist-0.3.137
           path: source-dist/*.tar.gz
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -360,13 +360,13 @@ jobs:
         shell: bash
         run: |
           python -m pip install numpy==2.3.5 packaging twine
-          python qualification/release/assemble_candidate.py artifacts candidate 0.3.136.2 "$GITHUB_SHA" "$GITHUB_RUN_ID"
+          python qualification/release/assemble_candidate.py artifacts candidate 0.3.137 "$GITHUB_SHA" "$GITHUB_RUN_ID"
           python -m twine check --strict candidate/dist/*
           python qualification/release/runtime_audit.py candidate/dist candidate/runtime-audit.json
           python qualification/release/runtime_approval.py template candidate candidate/runtime-source-approval.template.json
       - uses: actions/upload-artifact@v4
         with:
-          name: chianti-tools-0.3.136.2-pypi-release
+          name: chianti-tools-0.3.137-pypi-release
           path: candidate/
           if-no-files-found: error
   collect-artifacts:
@@ -395,14 +395,14 @@ jobs:
         id: evidence
         uses: actions/upload-artifact@v4
         with:
-          name: release-qualification-0.3.136.2
+          name: release-qualification-0.3.137
           path: consolidated/
           if-no-files-found: error
       - name: Verify uploaded archive before removing temporary evidence
         if: ${{ success() && needs.portable.result == 'success' && needs.python-compatibility.result == 'success' && needs.source.result == 'success' && needs.assemble.result == 'success' }}
         uses: actions/download-artifact@v4
         with:
-          name: release-qualification-0.3.136.2
+          name: release-qualification-0.3.137
           path: verified-evidence
       - name: Remove only redundant current-run staging artifacts
         if: ${{ success() && needs.portable.result == 'success' && needs.python-compatibility.result == 'success' && needs.source.result == 'success' && needs.assemble.result == 'success' }}

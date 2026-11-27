@@ -1,5 +1,10 @@
 # chianti-tools
 
+[![PyPI](https://img.shields.io/pypi/v/chianti-tools.svg)](https://pypi.org/project/chianti-tools/)
+[![Documentation](https://readthedocs.org/projects/chianti-tools/badge/?version=latest)](https://chianti-tools.readthedocs.io/en/latest/)
+
+[Documentation](https://chianti-tools.readthedocs.io/en/latest/) · [PyPI](https://pypi.org/project/chianti-tools/)
+
 `chianti-tools` is a lightweight Python toolkit for reading raw CHIANTI atomic data and computing nebular/plasma line diagnostics.  It focuses on direct, transparent calculations with optional validation examples against established tools such as ChiantiPy, PyNeb, pyEQUIB, AtomDB/APEC, XSTAR, and Cloudy.
 
 The full workflow guide is in [`docs/user_guide.md`](docs/user_guide.md).  The README is intentionally shorter: it gives the package purpose, installation commands, data setup, and a few representative examples.
@@ -19,6 +24,33 @@ The full workflow guide is in [`docs/user_guide.md`](docs/user_guide.md).  The R
 - Run optional validation examples without making external packages required dependencies.
 
 ## Installation
+
+### Install from PyPI
+
+Published portable wheels are available via [PyPI](https://pypi.org/project/chianti-tools/):
+
+```bash
+python -m pip install chianti-tools
+chianti-tools doctor --json
+```
+
+### Conda-forge (in preparation)
+
+The proposed [Conda recipe](conda/recipe/recipe.yaml) builds the released PyPI
+source distribution using conda-forge C++ and Fortran compilers and GNU Make.
+
+| Target | Conda status |
+| --- | --- |
+| linux-64 | Recipe prepared; qualification pending |
+| linux-aarch64 | Recipe prepared; qualification pending |
+| osx-64 | Recipe prepared; qualification pending |
+| osx-arm64 | Recipe prepared; qualification pending |
+| win-64 | Not supported; use PyPI |
+
+See [Conda packaging](docs/developer/conda_packaging.md). Public conda-forge
+installation will be documented after feedstock approval and availability.
+
+### Install from source
 
 From a source checkout:
 
@@ -41,8 +73,7 @@ skip variables remain supported; conflicting settings are rejected.
 compiler/flag environment variables are supported.
 
 Local wheels use `py3-none-<host platform>` (no CPython ABI dependency);
-Python-only wheels use `py3-none-any`. These native wheels are **not yet**
-repaired or qualified for general PyPI redistribution. External CHIANTI/RC
+Python-only wheels use `py3-none-any`. These locally built native wheels are not repaired portable release wheels; the published PyPI wheels are repaired by the release workflow. External CHIANTI/RC
 databases are not bundled; only the existing compact atomic/ rate-fit
 tables are installed with the package.
 

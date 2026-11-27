@@ -1,4 +1,4 @@
-# M9 — PyPI release-candidate qualification (v0.3.136.2)
+# M9 — PyPI release-candidate qualification (v0.3.137)
 
 Development base v0.3.134 technically accepted on all five platforms (run
 48592782029, commit f72f2f45b92e0483cd6922ec7d2a3872c83d9a2b).
@@ -39,10 +39,10 @@ Conda-forge follows manual public release.
 
 ## Downloadable artifacts
 
-- `chianti-tools-0.3.136.2-pypi-release`: the verified candidate, with five
+- `chianti-tools-0.3.137-pypi-release`: the verified candidate, with five
   repaired wheels, one sdist, SHA256SUMS, qualification.json and
   NOT_FOR_UPLOAD.txt. Available only after successful assembly and Twine checks.
-- `release-qualification-0.3.136.2`: available diagnostic evidence
+- `release-qualification-0.3.137`: available diagnostic evidence
   in its original directory, without duplicate distributions, plus job outcomes, commit and run ID.
   Collection runs even if qualification fails; missing/failed job evidence
   is not treated as a pass. Individual wheel/sdist artifacts remain available; redundant evidence artifacts remain on failed runs.
@@ -50,7 +50,7 @@ Conda-forge follows manual public release.
 The release artifact follows the XSTAR-tools naming convention, but remains
 an unpublished candidate until runtime redistribution obligations are reviewed.
 
-## M7 release consolidation (v0.3.136.2)
+## M7 release consolidation (v0.3.137)
 
 The successful run retains five release-wheel-* artifacts, release-sdist,
 release-qualification and the versioned PyPI release. Five platform jobs
@@ -75,6 +75,6 @@ See TESTPYPI.md and the README for the manual TestPyPI/PyPI procedure.
 The sole workflow is `.github/workflows/pypi-release.yml`. The former
 development workflows are not required for this release workflow. There is no
 automated publishing workflow. Existing v0.3.135 distributions can be
-reviewed and published unchanged; a source-only v0.3.136.2 update does not
-establish a v0.3.136.2 binary release. All prepublication scientific and
+reviewed and published unchanged; a source-only v0.3.137 update does not
+establish a v0.3.137 binary release. All prepublication scientific and
 compatibility gates remain unchanged.

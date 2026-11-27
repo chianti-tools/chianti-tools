@@ -61,11 +61,11 @@ def inspect_wheel(path, native):
         libs = {n for n in names if n.endswith((".so", ".dylib", ".dll", ".mod", ".o", ".a"))}
         assert libs == (LIBS if native else set()), libs
         m = json.loads(z.read("chianti_tools/native_build.json"))
-        assert m["native_built"] == native and m["package_version"] == "0.3.136.2"
+        assert m["native_built"] == native and m["package_version"] == "0.3.137"
         wheel = z.read(next(n for n in names if n.endswith(".dist-info/WHEEL"))).decode()
         metadata = z.read(next(n for n in names if n.endswith(".dist-info/METADATA"))).decode()
         assert "License-Expression: GPL-3.0-only" in metadata
-        assert "Version: 0.3.136.2" in metadata
+        assert "Version: 0.3.137" in metadata
         assert "Tag: py3-none-" in wheel
         assert ("Root-Is-Purelib: false" if native else "Root-Is-Purelib: true") in wheel
         assert path.name.endswith("-any.whl") != native
@@ -109,7 +109,7 @@ import numpy as np
 import chianti_tools as ct
 from chianti_tools import native_runtime, pie, cie
 p = Path(ct.__file__).absolute().parent
-assert ct.__version__ == "0.3.136.2"
+assert ct.__version__ == "0.3.137"
 m = json.loads((p / "native_build.json").read_text())
 assert m["native_built"] == (sys.argv[1] == "required")
 assert (p / "atomic/auger/table2").is_file()

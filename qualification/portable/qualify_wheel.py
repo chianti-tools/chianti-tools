@@ -19,7 +19,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 SYSTEM = platform.system()
 MACHINE = platform.machine()
-VERSION = "0.3.136.2"
+VERSION = "0.3.137"
 BASE = ROOT / "qualification/baseline/scientific-baseline-full.json"
 PREFIX, SUFFIX = {"Linux": ("lib", ".so"), "Darwin": ("lib", ".dylib"),
                   "Windows": ("", ".dll")}[SYSTEM]

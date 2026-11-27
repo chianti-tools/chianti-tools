@@ -1,0 +1,19 @@
+# Proposed feedstock settings, not an active feedstock.
+conda_build_tool: rattler-build
+github:
+  branch_name: main
+  tooling_branch_name: main
+conda_build:
+  error_overlinking: true
+  conda_forge_output_validation: true
+provider:
+  linux_64: default
+  linux_aarch64: native
+  osx_64: default
+  osx_arm64: native
+  win_64: null
+build_platform:
+  linux_64: linux_64
+  linux_aarch64: linux_aarch64
+  osx_64: osx_64
+  osx_arm64: osx_arm64
