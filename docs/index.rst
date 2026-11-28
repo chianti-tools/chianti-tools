@@ -9,3 +9,4 @@ chianti-tools documentation
    sphinx/api_reference
    sphinx/validation_report
    sphinx/teff_pie_methods
+   developer/conda_packaging
