@@ -25,12 +25,12 @@ requirements:
     - ${{ stdlib('c') }}
     - make
   host:
-    - python >=3.9
+    - python
     - pip
     - setuptools >=77
     - wheel
   run:
-    - python >=3.9
+    - python
     - numpy >=1.22
 
 tests:
