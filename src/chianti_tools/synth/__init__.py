@@ -3,3 +3,4 @@ from . import readers
 from .readers import read_snapshot
 from .model import Composition, PlasmaState, plasma_state
 from .emission import CIEModel, LineEmission, cie_model
+from .projection import EmissionMap, luminosity, project

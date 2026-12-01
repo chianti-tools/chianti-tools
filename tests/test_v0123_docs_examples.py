@@ -41,6 +41,12 @@ def test_docs_are_current_and_synced():
         "DiagnosticResult",
         'law="GAL"',
         "redlaw_fm",
+        "synth.read_snapshot",
+        "synth.plasma_state",
+        "synth.cie_model",
+        "synth.project",
+        "synth.luminosity",
+        "surface_brightness_arcsec2",
     ]:
         assert needle in md
         assert needle.replace("_", "\\_") in latex or needle in latex

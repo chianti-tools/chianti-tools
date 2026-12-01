@@ -26,6 +26,7 @@ MODULE_ORDER = [
     "chianti_tools.convert",
     "chianti_tools.synth.model",
     "chianti_tools.synth.emission",
+    "chianti_tools.synth.projection",
     "chianti_tools.synth.readers",
 ]
 

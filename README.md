@@ -33,7 +33,7 @@ from chianti_tools import synth
 cells = synth.read_snapshot("simulation.athdf")
 ```
 
-The reader returns aligned physical cell positions, widths, volume, temperature, pressure, mass density and velocity components. The default unit system matches the supplied superwind simulations (pc, Myr, solar mass); use `CodeUnits` to specify other conventions. CIE emission-line synthesis is available in v0.4.2; projections and PV/PPV products are planned, not yet implemented. See [reader qualification](qualification/synth/M10_1_STATUS.md) for the accepted M10.1 validation status.
+The reader returns aligned physical cell positions, widths, volume, temperature, pressure, mass density and velocity components. The default unit system matches the supplied superwind simulations (pc, Myr, solar mass); use `CodeUnits` to specify other conventions. CIE emission-line synthesis and axis-aligned emission maps/luminosities are available; PV/PPV products are planned. See [reader qualification](qualification/synth/M10_1_STATUS.md) for the accepted M10.1 validation status.
 
 ### Plasma state (M10.2)
 
@@ -76,12 +76,29 @@ The default log-temperature/log-density grid interpolates only the underlying
 atomic coefficient. Exact local ion fractions and densities are multiplied
 after interpolation. The default steps are 0.0125 and 0.125 dex; they can be
 refined for a specific line, and `method="direct"` is available for small
-reference samples. Wavelengths are in Angstrom; `max_delta` controls the
+reference samples. Wavelengths are in Angstrom, using the atomic-file convention
+(e.g. [O III] 5007 air corresponds to 5008.24 A vacuum); `max_delta` controls the
 nearest-transition tolerance (use a suitably small value for X-rays).
 An optional `nlevels` sets the level-count cap, not a convergence guarantee.
 This release supports individual collisionally excited, optically thin lines;
-recombination emissivity, continuum, projections and PV/PPV are not included.
+recombination emissivity, continuum and PV/PPV are not included.
 See [M10.3 qualification](qualification/synth/M10_3_STATUS.md).
+
+### Emission maps and luminosities (M10.4)
+
+```python
+L = synth.luminosity(line)          # erg s^-1
+m = synth.project(line, axis="z")
+I = m.surface_brightness           # erg cm^-2 s^-1 sr^-1
+I_arcsec = m.surface_brightness_arcsec2
+F = m.flux(distance_pc=1000.0)     # erg cm^-2 s^-1
+```
+
+Maps conserve intrinsic line luminosity; use the physical grid edges and
+surface brightness arrays to plot the projection. Axes x, y and z are
+supported for complete uniform Cartesian grids. Other orientations,
+AMR, attenuation, velocity-resolved products and FITS outputs are deferred.
+See the [user guide](docs/user_guide.md) and [M10.4 qualification](qualification/synth/M10_4_STATUS.md).
 
 ## Installation
 

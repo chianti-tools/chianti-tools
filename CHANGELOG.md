@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.4.3 — M10.4 emission maps and luminosities candidate - 2026-12-01
+
+- Add conservative Cartesian projection, intrinsic luminosity, column emissivity, isotropic surface brightness and optional far-field flux.
+- Add eight analytical projection tests and independent real-snapshot map qualification.
+- Add plotting example and synchronize Markdown, Sphinx Markdown and LaTeX user guides for M10.1–M10.4.
+
 ## v0.4.2 — M10.3 CIE 3D emission-line emissivity candidate - 2026-12-01
 
 - Add synth.cie_model(), single-line volumetric emissivity and matched-transition metadata.

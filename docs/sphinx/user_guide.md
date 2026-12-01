@@ -3256,3 +3256,113 @@ The companion two-zone-column all-object example `examples/benchmark_pie_hybrid_
 python examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py \
     table4.dat table6.dat table13.dat
 ```
+
+## 12. Synthetic Emission from 3D Simulations
+
+### Simulation readers and physical plasma state (M10.1–M10.2)
+
+The synthesis interface reads Athena++ ATHDF, AthenaK VTK and AthenaPK PHDF
+snapshots. Athena++/AthenaPK require the optional synthesis dependencies
+`yt` and `h5py` (install with `pip install 'chianti-tools[synth]'`); AthenaK
+uses NumPy. The qualified geometry is a uniform Cartesian lattice.
+The default code units are pc, Myr and solar mass; specify other units
+with `synth.readers.CodeUnits` when required. The hydrodynamic temperature
+is preserved using the specified hydro molecular weight (default 0.61).
+
+```python
+from chianti_tools import synth
+
+cells = synth.read_snapshot("simulation.athdf")
+composition = synth.Composition({"H": 1.0, "He": 0.1, "O": 4.9e-4})
+# Or use an explicitly selected CHIANTI abundance file:
+# composition = synth.Composition.from_chianti("path/to/mixture.abund")
+plasma = synth.plasma_state(cells, composition, ionization="cie")
+
+Te = plasma.temperature                      # K
+ne = plasma.electron_density                 # cm^-3
+nH = plasma.hydrogen_density                 # cm^-3
+mu = plasma.mean_molecular_weight
+n_OVI = plasma.ion_density("O VI")            # cm^-3
+```
+
+The illustrative H/He/O mixture is not a full solar abundance table.
+Abundances are number ratios relative to H=1; omitted elements have zero
+abundance. CIE electron density is obtained from temperature-dependent ionic
+fractions. Use `ionization="fully_ionized"` or `ionization="fixed"` with an
+explicit `electron_per_hydrogen` for other electron-density conventions
+(only the CIE state supports the current emission model). The CIE table
+is selected with `root` or `ioneq_path`; out-of-range temperatures raise
+unless `bounds="clip"` is explicitly requested. The composition-derived
+molecular weight need not equal `plasma.hydro_mu`; the original pressure
+and temperature are not overwritten.
+
+### CIE volumetric line emissivity (M10.3)
+
+```python
+model = synth.cie_model(plasma)
+line = model.line_emissivity("O III", 5008.24, nlevels=5)
+epsilon = line.emissivity                    # erg cm^-3 s^-1
+```
+
+The optically thin collisionally excited line emissivity is
+$\epsilon_{ul}=n_e n_{Z,q}\Lambda_{ul}(T,n_e)$, integrated over all solid angles.
+The default method interpolates the atomic coefficient on a log temperature
+and log density grid (0.0125 and 0.125 dex); refine as necessary and use
+`method="direct"` for small reference samples. The local densities and
+ionic fractions are not interpolated. The supplied level count is a cap,
+not a convergence guarantee. Use atomic-file wavelengths in Angstrom:
+[O III] 5007 in air is approximately 5008.24 in vacuum. The matched
+wavelength and transition are returned; `max_delta` controls the tolerance.
+No continuum or recombination cascades are included in this synthesis.
+
+### Emission maps and luminosities (M10.4)
+
+```python
+L = synth.luminosity(line)                  # erg s^-1
+m = synth.project(line, axis="z")           # LOS along z
+I = m.surface_brightness                  # erg cm^-2 s^-1 sr^-1
+I_arcsec = m.surface_brightness_arcsec2      # erg cm^-2 s^-1 arcsec^-2
+pixel_L = m.luminosity_map                  # erg s^-1 per pixel
+column = m.column_emissivity                # erg cm^-2 s^-1
+F = m.flux(distance_pc=1000.0)              # erg cm^-2 s^-1
+```
+
+The intrinsic line luminosity and isotropic intensity are
+$$L=\sum_i\epsilon_i\Delta V_i,\qquad
+ I=\frac{1}{4\pi}\int\epsilon\,ds.$$
+The projected luminosity map conserves the same total $L$ along every
+Cartesian axis. The column emissivity has no $4\pi$ division; surface
+brightness does. The total observed flux in the unobscured Euclidean
+far-field approximation is $F=L/(4\pi D^2)$ for distance $D$.
+The surface brightness per square arcsecond is the per-steradian intensity
+divided by $(180\times3600/\pi)^2$.
+
+For LOS x, the horizontal and vertical axes are y and z; for LOS y, x and
+z; for LOS z, x and y. Output arrays have shape (vertical, horizontal),
+with increasing physical axes. Edges in cm and pc are available through
+`horizontal_edges_cm`, `vertical_edges_cm`, `horizontal_edges_pc` and
+`vertical_edges_pc`. Maps require a complete uniform Cartesian lattice,
+including potentially unequal spacing between axes; shuffled cells are
+supported. Missing or duplicate cells and nonuniform AMR are rejected.
+There is no inclination rotation, attenuation, instrumental PSF, FITS WCS
+or velocity broadening in this milestone.
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+
+sb = m.surface_brightness_arcsec2
+logsb = np.full(sb.shape, np.nan)
+logsb[sb > 0] = np.log10(sb[sb > 0])
+plt.pcolormesh(m.horizontal_edges_pc, m.vertical_edges_pc, logsb,
+               shading="flat", cmap="magma")
+plt.gca().set_aspect("equal")
+plt.xlabel(m.horizontal_axis + " (pc)")
+plt.ylabel(m.vertical_axis + " (pc)")
+plt.colorbar(label="log10 surface brightness (erg cm^-2 s^-1 arcsec^-2)")
+plt.show()
+```
+
+The optional Matplotlib example is `examples/synth_emission_map.py`.
+Qualification scripts and their evidence are in `qualification/synth/`.
+The next stages add velocity-resolved PPV, long-slit PV and IFU products.

@@ -767,6 +767,26 @@ Functions
 
 .. autofunction:: chianti_tools.synth.emission.cie_model
 
+chianti_tools.synth.projection
+------------------------------
+
+.. automodule:: chianti_tools.synth.projection
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.projection.EmissionMap
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.projection.luminosity
+
+.. autofunction:: chianti_tools.synth.projection.project
+
 chianti_tools.synth.readers
 ---------------------------
 
