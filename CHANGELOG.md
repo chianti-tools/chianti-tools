@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.4.4 — M10.5 velocity-resolved synthetic observations (accepted) - 2026-12-01
+
+- Add conservative velocity channels, PPV cubes, integrated profiles and finite or full-width axis-aligned PV slits.
+- Add optional bin-integrated thermal and instrumental Gaussian broadening, explicit velocity sign and window-loss diagnostics.
+- Add eight analytical tests and real-superwind qualification, plotting examples, and synchronized Markdown and LaTeX documentation.
+- All 27 real-data cases passed; 390 regression tests passed, 8 skipped. Improve PV example display with bounded relative-log contrast and independent plotting of saved NPZ cubes.
+
 ## v0.4.3 — M10.4 emission maps and luminosities candidate - 2026-12-01
 
 - Add conservative Cartesian projection, intrinsic luminosity, column emissivity, isotropic surface brightness and optional far-field flux.

@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.4.3}
+\date{v0.4.4}
 
 \begin{document}
 \maketitle
@@ -4044,7 +4044,56 @@ plt.show()
 The optional Matplotlib example is
 \passthrough{\lstinline!examples/synth\_emission\_map.py!}.
 Qualification scripts and their evidence are in
-\passthrough{\lstinline!qualification/synth/!}. The next stages add
-velocity-resolved PPV, long-slit PV and IFU products.
+\passthrough{\lstinline!qualification/synth/!}. 
 
+
+\subsection{Velocity-resolved synthetic observations (M10.5)}
+\begin{lstlisting}[language=Python]
+velocity_edges = np.linspace(-1000, 1000, 101)
+q = synth.ppv(line, velocity_edges, axis="z", thermal=True,
+              instrumental_fwhm_kms=20)
+profile = q.profile()
+slit = q.pv(along="x", slit_center_pc=0, slit_width_pc=2)
+\end{lstlisting}
+PPV arrays are ordered (velocity, vertical, horizontal); PV arrays are
+(velocity, position). Channel luminosities are integrated over the bin
+(erg s$^{-1}$); divide by bin width for spectral density. The cube provides
+channel-integrated intensity per steradian and intensity per km/s.
+Positive velocity denotes recession for an observer on the negative
+LOS axis; use \verb|los_sign=-1| to reverse the convention.
+The matched wavelength remains in Angstrom.
+
+Without broadening, cell power is deposited into half-open velocity bins
+with the final edge included. Optional thermal Gaussian dispersion is
+$\sigma_T=\sqrt{k_BT/m_{ion}}$; instrumental FWHM is converted to sigma by
+division by $\sqrt{8\ln 2}$ and combined in quadrature. Channel weights
+are Gaussian CDF differences. Broadening requires SciPy (synthesis extra).
+Tails outside the window are not renormalized; inspect
+\verb|q.input_luminosity|, \verb|q.total_luminosity| and
+\verb|q.lost_luminosity|. The output cube memory limit is 512 MiB by
+default; working memory is additional.
+
+Full-width slits sum the perpendicular sky dimension. Finite slits specify
+center and width in pc with fractional boundary-pixel overlap assuming
+uniform pixel intensity. Only axis-aligned uniform Cartesian grids are
+supported; no rotated slits, angular WCS, PSF, opacity, continuum or FITS
+export. The example \verb|examples/synth_velocity.py| writes PPV NPZ and
+profile/PV PNG outputs. Regenerate the M10.4 comparison figure using:
+\begin{lstlisting}[language=bash]
+PYTHONPATH="$PWD/src" python examples/synth_superwind_maps.py \
+  qualification/synth/evidence_m10_4/projection_maps \
+  --out superwind_maps.png
+\end{lstlisting}
+
+
+For a clearer PV display, the examples use the inferno color map and a
+three-decade log range relative to the peak. Only the display is masked;
+the calculated cube is unchanged. Automatic velocity zoom can be
+overridden by \verb|--plot-vmax|, independently of the simulation velocity
+window. Options include \verb|--cmap gray_r --decades 2| and
+\verb|--absolute|. Replot an existing cube without recomputing emission:
+\begin{lstlisting}[language=bash]
+PYTHONPATH="$PWD/src" python examples/plot_synth_velocity.py OIII.npz \
+  --plot-vmax 150 --decades 3 --out OIII-pv.png
+\end{lstlisting}
 \end{document}

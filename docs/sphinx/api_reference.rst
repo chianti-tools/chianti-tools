@@ -787,6 +787,36 @@ Functions
 
 .. autofunction:: chianti_tools.synth.projection.project
 
+chianti_tools.synth.spectra
+---------------------------
+
+.. automodule:: chianti_tools.synth.spectra
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.spectra.LineProfile
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.spectra.PositionVelocity
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.spectra.PPVCube
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.spectra.ppv
+
+.. autofunction:: chianti_tools.synth.spectra.line_profile
+
+.. autofunction:: chianti_tools.synth.spectra.pv
+
 chianti_tools.synth.readers
 ---------------------------
 

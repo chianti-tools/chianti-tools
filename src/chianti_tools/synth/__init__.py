@@ -4,3 +4,4 @@ from .readers import read_snapshot
 from .model import Composition, PlasmaState, plasma_state
 from .emission import CIEModel, LineEmission, cie_model
 from .projection import EmissionMap, luminosity, project
+from .spectra import PPVCube, PositionVelocity, LineProfile, ppv, pv, line_profile

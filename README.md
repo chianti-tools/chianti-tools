@@ -33,7 +33,7 @@ from chianti_tools import synth
 cells = synth.read_snapshot("simulation.athdf")
 ```
 
-The reader returns aligned physical cell positions, widths, volume, temperature, pressure, mass density and velocity components. The default unit system matches the supplied superwind simulations (pc, Myr, solar mass); use `CodeUnits` to specify other conventions. CIE emission-line synthesis and axis-aligned emission maps/luminosities are available; PV/PPV products are planned. See [reader qualification](qualification/synth/M10_1_STATUS.md) for the accepted M10.1 validation status.
+The reader returns aligned physical cell positions, widths, volume, temperature, pressure, mass density and velocity components. The default unit system matches the supplied superwind simulations (pc, Myr, solar mass); use `CodeUnits` to specify other conventions. CIE emission-line synthesis and axis-aligned emission maps/luminosities are available; PV/PPV products are available. See [reader qualification](qualification/synth/M10_1_STATUS.md) for the accepted M10.1 validation status.
 
 ### Plasma state (M10.2)
 
@@ -99,6 +99,22 @@ surface brightness arrays to plot the projection. Axes x, y and z are
 supported for complete uniform Cartesian grids. Other orientations,
 AMR, attenuation, velocity-resolved products and FITS outputs are deferred.
 See the [user guide](docs/user_guide.md) and [M10.4 qualification](qualification/synth/M10_4_STATUS.md).
+
+### Velocity-resolved observations (M10.5)
+
+```python
+import numpy as np
+q = synth.ppv(line, np.linspace(-1000, 1000, 101), axis="z",
+              thermal=True, instrumental_fwhm_kms=20)
+profile = q.profile()
+slit = q.pv(along="x", slit_center_pc=0, slit_width_pc=2)
+```
+
+PPV order is (velocity, vertical, horizontal); PV order is (velocity, position).
+Channel luminosities are integrated, not spectral densities. Check
+`q.lost_luminosity` for window losses. See [M10.5 qualification](qualification/synth/M10_5_STATUS.md).
+Examples: `examples/synth_velocity.py`, `examples/plot_synth_velocity.py` (replot a saved NPZ with adjustable color scale and velocity range), and `examples/synth_superwind_maps.py`.
+
 
 ## Installation
 

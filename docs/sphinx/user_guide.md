@@ -3365,4 +3365,59 @@ plt.show()
 
 The optional Matplotlib example is `examples/synth_emission_map.py`.
 Qualification scripts and their evidence are in `qualification/synth/`.
-The next stages add velocity-resolved PPV, long-slit PV and IFU products.
+### Velocity-resolved synthetic observations (M10.5)
+
+```python
+velocity_edges = np.linspace(-1000, 1000, 101)  # km/s
+q = synth.ppv(line, velocity_edges, axis="z", thermal=True,
+              instrumental_fwhm_kms=20)
+profile = q.profile()
+slit = q.pv(along="x", slit_center_pc=0, slit_width_pc=2)
+```
+
+PPV arrays are ordered (velocity, vertical, horizontal); the PV array is
+(velocity, position). Channel luminosities are integrated over the bin
+(erg s^-1), not per km/s; divide by bin width for spectral density.
+`q.surface_brightness` is the channel-integrated intensity per steradian,
+and `q.surface_brightness_density` is per km/s. Positive velocity is
+recession for an observer on the negative LOS axis; use `los_sign=-1` to
+reverse the convention. The matched wavelength remains in Angstrom.
+
+By default cell power is deposited in the channel containing its velocity
+(half-open bins, inclusive final edge). Optional thermal Gaussian dispersion
+is $\sigma_T=\sqrt{k_BT/m_{ion}}$; instrumental FWHM is converted to sigma
+by division by $\sqrt{8\ln 2}$ and added in quadrature. Gaussian weights
+are bin-integrated CDF differences. Broadening requires SciPy (included
+in the synth extra). Tails outside the chosen velocity window are not
+renormalized; inspect `q.input_luminosity`, `q.total_luminosity` and
+`q.lost_luminosity` and enlarge the window if necessary. The cube output
+is bounded by `max_cube_bytes` (default 512 MiB); working memory is extra.
+
+A full-width slit sums the perpendicular sky dimension. A finite slit
+uses the physical center and width in pc on the perpendicular axis, with
+fractional boundary-pixel overlap under the uniform intensity assumption.
+The qualified grid remains uniform Cartesian; no rotated slits, angular
+WCS, PSF, attenuation, continuum, or FITS export is included.
+
+The example `examples/synth_velocity.py` writes a PPV NPZ and a profile/PV
+PNG. To regenerate the M10.4 comparison figure directly from retained maps:
+
+```bash
+PYTHONPATH="$PWD/src" python examples/synth_superwind_maps.py \
+  qualification/synth/evidence_m10_4/projection_maps --out superwind_maps.png
+```
+
+
+For clearer PV diagrams, the plotting examples default to the inferno
+colormap and a three-decade log range relative to the displayed PV peak.
+Fainter values are masked only for display. The velocity axis automatically
+zooms to significant emission; set `--plot-vmax` to a fixed symmetric
+display range without changing the simulated velocity bins (`--vmax`).
+Use `--cmap gray_r --decades 2` for a grayscale presentation, or
+`--absolute` for an absolute luminosity colorbar. Replot an existing cube
+without rerunning the simulation or CHIANTI:
+
+```bash
+PYTHONPATH="$PWD/src" python examples/plot_synth_velocity.py OIII.npz \
+  --plot-vmax 150 --decades 3 --out OIII-pv.png
+```
