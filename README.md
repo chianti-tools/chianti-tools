@@ -33,7 +33,33 @@ from chianti_tools import synth
 cells = synth.read_snapshot("simulation.athdf")
 ```
 
-The reader returns aligned physical cell positions, widths, volume, temperature, pressure, mass density and velocity components. The default unit system matches the supplied superwind simulations (pc, Myr, solar mass); use `CodeUnits` to specify other conventions. Full CIE emissivity modeling, projections and PV/PPV products are planned, not yet implemented. See [reader qualification](qualification/synth/M10_1_STATUS.md) for the candidate's validation status.
+The reader returns aligned physical cell positions, widths, volume, temperature, pressure, mass density and velocity components. The default unit system matches the supplied superwind simulations (pc, Myr, solar mass); use `CodeUnits` to specify other conventions. Full CIE emissivity modeling, projections and PV/PPV products are planned, not yet implemented. See [reader qualification](qualification/synth/M10_1_STATUS.md) for the accepted M10.1 validation status.
+
+### Plasma state (M10.2)
+
+Choose a composition explicitly. Number ratios are relative to hydrogen (H=1);
+unlisted elements have zero abundance. The following is an illustrative H/He/O
+mixture, not a complete solar abundance set.
+
+```python
+composition = synth.Composition({"H": 1.0, "He": 0.1, "O": 4.9e-4})
+# Or load a CHIANTI abundance file:
+# composition = synth.Composition.from_chianti("chianti/abundance/example.abund")
+plasma = synth.plasma_state(cells, composition, ionization="cie")
+ne = plasma.electron_density           # cm^-3
+nH = plasma.hydrogen_density           # cm^-3
+n_OVI = plasma.ion_density("O VI")         # cm^-3
+mu = plasma.mean_molecular_weight      # particle-count molecular weight
+```
+
+Use `ionization="fully_ionized"` or `ionization="fixed",
+electron_per_hydrogen=...` for explicitly chosen electron densities.
+CIE uses the existing CHIANTI ion-equilibrium table; set `root` or
+`ioneq_path` to select it. Out-of-range temperatures raise by default;
+`bounds="clip"` is explicit and records the number of clipped cells.
+The hydrodynamic temperature and pressure are preserved; `hydro_mu` and
+`mean_molecular_weight` are intentionally distinct. See
+[the M10.2 model notes](qualification/synth/M10_2_STATUS.md).
 
 ## Installation
 

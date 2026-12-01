@@ -722,3 +722,36 @@ Functions
 .. autofunction:: chianti_tools.convert.run_chianti2atomneb
 
 .. autofunction:: chianti_tools.convert.run_rc2atomneb
+
+chianti_tools.synth.model
+-------------------------
+
+.. automodule:: chianti_tools.synth.model
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.model.Composition
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.model.PlasmaState
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.model.plasma_state
+
+chianti_tools.synth.readers
+---------------------------
+
+.. automodule:: chianti_tools.synth.readers
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.readers.read_snapshot

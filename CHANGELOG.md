@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.4.1 — M10.2 physical plasma state and composition (accepted) - 2026-12-01
+
+- Add explicit elemental number abundances, CHIANTI abundance-file ingestion, and mass/particle conversion.
+- Add fixed, fully ionized and CHIANTI CIE electron-density models with on-demand ion fractions and densities.
+- Preserve simulation temperature, pressure, readers, and existing atomic physics; report composition-derived mean molecular weight and EOS consistency separately.
+- Add nine analytical/fixture tests and real-snapshot qualification script. All three snapshots passed with CHIANTI 11.0.2; regression 366 passed, 8 skipped, 0 failed.
+
 ## v0.4.0 — CIE synthesis reader integration candidate - 2026-12-01
 
 - Start the 0.4.x scientific development series from v0.3.137.

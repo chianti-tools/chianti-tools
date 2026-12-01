@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def test_sphinx_conf_loads_local_api_generator_by_absolute_path():
-    conf = Path('docs/sphinx/conf.py').read_text()
+    conf = Path('docs/conf.py').read_text()
     assert 'spec_from_file_location' in conf
     assert 'generate_api_reference.py' in conf
     assert 'from generate_api_reference import build_api_reference' not in conf

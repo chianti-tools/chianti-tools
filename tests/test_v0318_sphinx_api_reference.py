@@ -51,7 +51,7 @@ def test_api_reference_lists_public_functions_under_module_groups():
 
 
 def test_api_reference_generator_is_called_by_sphinx_conf():
-    conf = Path("docs/sphinx/conf.py").read_text(encoding="utf-8")
+    conf = Path("docs/conf.py").read_text(encoding="utf-8")
     assert "spec_from_file_location" in conf
     assert "generate_api_reference.py" in conf
     assert "build_api_reference" in conf

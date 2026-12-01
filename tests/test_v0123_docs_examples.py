@@ -8,9 +8,9 @@ import chianti_tools as ct
 
 def test_version_bumped():
     # Keep this test future-proof: the package version should be a semantic
-    # development version in the active v0.1/v0.2/v0.3 line, not a hard-coded
+    # development version in an active pre-1.0 series, not a hard-coded
     # historical whitelist that must be edited every release.
-    assert re.match(r"^0\.[123]\.\d+(?:\.\d+)*$", ct.__version__)
+    assert re.match(r"^0\.[1-9]\d*\.\d+(?:\.\d+)*$", ct.__version__)
 
 
 def test_docs_are_current_and_synced():

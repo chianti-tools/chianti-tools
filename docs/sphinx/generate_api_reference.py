@@ -24,6 +24,8 @@ MODULE_ORDER = [
     "chianti_tools.solver",
     "chianti_tools.emissivity",
     "chianti_tools.convert",
+    "chianti_tools.synth.model",
+    "chianti_tools.synth.readers",
 ]
 
 
@@ -34,8 +36,10 @@ def _underline(text: str, marker: str = "=") -> str:
 def _module_path(src_root: Path, module: str) -> Path:
     if module == "chianti_tools":
         return src_root / "chianti_tools" / "__init__.py"
-    short = module.rsplit(".", 1)[-1]
-    return src_root / "chianti_tools" / f"{short}.py"
+    rel = src_root.joinpath(*module.split("."))
+    if rel.is_dir():
+        return rel / "__init__.py"
+    return rel.with_suffix(".py")
 
 
 def _public_defs(path: Path) -> tuple[list[str], list[str]]:
