@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.4.2 — M10.3 CIE 3D emission-line emissivity candidate - 2026-12-01
+
+- Add synth.cie_model(), single-line volumetric emissivity and matched-transition metadata.
+- Reuse the accepted atomic emissivity calculation, with direct and bounded log T/log ne grid modes.
+- Preserve exact cell density and ion fraction in both modes; no 4*pi factor, projection or broadening.
+- Add eight emissivity tests and sampled direct-population real-snapshot qualification covering UV, optical and X-ray lines.
+
 ## v0.4.1 — M10.2 physical plasma state and composition (accepted) - 2026-12-01
 
 - Add explicit elemental number abundances, CHIANTI abundance-file ingestion, and mass/particle conversion.

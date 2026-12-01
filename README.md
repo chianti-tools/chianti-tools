@@ -33,7 +33,7 @@ from chianti_tools import synth
 cells = synth.read_snapshot("simulation.athdf")
 ```
 
-The reader returns aligned physical cell positions, widths, volume, temperature, pressure, mass density and velocity components. The default unit system matches the supplied superwind simulations (pc, Myr, solar mass); use `CodeUnits` to specify other conventions. Full CIE emissivity modeling, projections and PV/PPV products are planned, not yet implemented. See [reader qualification](qualification/synth/M10_1_STATUS.md) for the accepted M10.1 validation status.
+The reader returns aligned physical cell positions, widths, volume, temperature, pressure, mass density and velocity components. The default unit system matches the supplied superwind simulations (pc, Myr, solar mass); use `CodeUnits` to specify other conventions. CIE emission-line synthesis is available in v0.4.2; projections and PV/PPV products are planned, not yet implemented. See [reader qualification](qualification/synth/M10_1_STATUS.md) for the accepted M10.1 validation status.
 
 ### Plasma state (M10.2)
 
@@ -60,6 +60,28 @@ CIE uses the existing CHIANTI ion-equilibrium table; set `root` or
 The hydrodynamic temperature and pressure are preserved; `hydro_mu` and
 `mean_molecular_weight` are intentionally distinct. See
 [the M10.2 model notes](qualification/synth/M10_2_STATUS.md).
+
+### CIE emission-line synthesis (M10.3)
+
+```python
+model = synth.cie_model(plasma)
+line = model.line_emissivity("O VI", 1031.93, nlevels=5)
+epsilon = line.emissivity             # erg cm^-3 s^-1, original cell order
+print(line.matched_wavelength, line.lower_level, line.upper_level)
+```
+
+The volume emissivity is integrated over solid angle:
+epsilon = ne * n_ion * coefficient(T, ne), with no division by 4*pi.
+The default log-temperature/log-density grid interpolates only the underlying
+atomic coefficient. Exact local ion fractions and densities are multiplied
+after interpolation. The default steps are 0.0125 and 0.125 dex; they can be
+refined for a specific line, and `method="direct"` is available for small
+reference samples. Wavelengths are in Angstrom; `max_delta` controls the
+nearest-transition tolerance (use a suitably small value for X-rays).
+An optional `nlevels` sets the level-count cap, not a convergence guarantee.
+This release supports individual collisionally excited, optically thin lines;
+recombination emissivity, continuum, projections and PV/PPV are not included.
+See [M10.3 qualification](qualification/synth/M10_3_STATUS.md).
 
 ## Installation
 

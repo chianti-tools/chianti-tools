@@ -745,6 +745,28 @@ Functions
 
 .. autofunction:: chianti_tools.synth.model.plasma_state
 
+chianti_tools.synth.emission
+----------------------------
+
+.. automodule:: chianti_tools.synth.emission
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.emission.LineEmission
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.emission.CIEModel
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.emission.cie_model
+
 chianti_tools.synth.readers
 ---------------------------
 
