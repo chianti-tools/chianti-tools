@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.4.0 — CIE synthesis reader integration candidate - 2026-12-01
+
+- Start the 0.4.x scientific development series from v0.3.137.
+- Add the shared Athena++/AthenaPK and AthenaK snapshot readers under synth.readers.
+- Preserve cell geometry, all velocity components and code-unit conversion.
+- Add optional synth dependencies and reader tests, with real HDF5 qualification pending.
+- Preserve existing atomic physics, native solvers and conda recipe. Conda staged-recipe tests reported passing; merge/feedstock publication pending.
+
 ## v0.3.137 — 2026-11-27
 
 - Introduce a conda-forge v1 recipe based on the existing v0.3.136.2 release sdist and GNU Make.

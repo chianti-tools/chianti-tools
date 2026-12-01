@@ -11,6 +11,7 @@ Cloudy-converted CHIANTI 9-style data.
 """
 
 from . import atom, cel, cie, convert, cpp_backend, f90_backend, diagnostics, emissivity, ext, icf, io, obs, pie, rc, solver, xray
+from . import synth
 from .data import CHIANTI_DATABASE_URLS, CHIANTI_VERSION_ALIASES, resolve_chianti_version
 from .backend_status import compiled_backend_status
 
@@ -106,7 +107,7 @@ from .pie import (
 )
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
-__version__ = "0.3.137"
+__version__ = "0.4.0"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
@@ -115,6 +116,7 @@ prompt_download_chianti_if_missing()
 prompt_download_rc_if_missing()
 
 __all__ = [
+    "synth",
     "__version__",
     "atom",
     "convert",

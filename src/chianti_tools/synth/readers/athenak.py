@@ -1,0 +1,44 @@
+"""Cartesian AthenaK legacy VTK reader using the recovered parser."""
+import re
+from pathlib import Path
+import numpy as np
+from ._vtk import parse_vtk_legacy, cell_centers_1d, flatten_xyz
+from ._common import CodeUnits, physical_cells, MYR
+
+def read_athenak(filename, *, units=CodeUnits(), gamma=5/3, mu=0.61):
+    """Read native cell data; return aligned flat cells (x fastest in VTK)."""
+    vtk = parse_vtk_legacy(filename)
+    if vtk["dataset"] not in ("STRUCTURED_POINTS", "RECTILINEAR_GRID"):
+        raise ValueError("Only Cartesian structured VTK grids are supported")
+    if vtk["cell_data_n"] is None or min(vtk["dims"]) < 2:
+        raise ValueError("Expected three-dimensional CELL_DATA")
+    axes = cell_centers_1d(vtk)
+    pos = flatten_xyz(*axes)
+    if vtk["cell_data_n"] != pos[0].size:
+        raise ValueError("VTK geometry and CELL_DATA count mismatch")
+    if vtk["dataset"] == "STRUCTURED_POINTS":
+        widths = tuple(np.full(pos[0].size, s) for s in vtk["spacing"])
+    else:
+        widths = flatten_xyz(*(np.diff(vtk[k]) for k in ("xcoords","ycoords","zcoords")))
+    f=vtk["fields"]
+    def field(*names):
+        for name in names:
+            if name in f:
+                return f[name]
+        raise KeyError(f"Required native field missing: {names}")
+    rho=field("dens","density","rho")
+    vel=tuple(field(*names) for names in (("velx","vx","vel1"),("vely","vy","vel2"),("velz","vz","vel3")))
+    if not np.isfinite(gamma) or gamma <= 1:
+        raise ValueError("gamma must exceed 1")
+    if "press" in f:
+        p=f["press"]
+    else:
+        p=(gamma-1)*field("eint")
+    time=vtk["time"]
+    if time is None:
+        with open(filename,"rb") as stream:
+            stream.readline()
+            match=re.search(rb"\btime\s*=\s*([+\-0-9.eE]+)",stream.readline())
+        time=float(match.group(1)) if match else None
+    return physical_cells(pos,widths,vel,rho,p,units=units,mu=mu,
+                          time=None if time is None else time*units.time_s/MYR,source=str(Path(filename)))

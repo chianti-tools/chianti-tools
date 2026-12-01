@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chianti-tools"
-version = "0.3.137"
+version = "0.4.0"
 description = "CHIANTI atomic-data, level-population, emissivity, and diagnostic toolkit for UV, optical, and X-ray work"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -32,6 +32,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+synth = [
+  "yt>=4",
+  "h5py>=3",
+]
 docs = [
   "sphinx>=7",
   "myst-parser>=2",

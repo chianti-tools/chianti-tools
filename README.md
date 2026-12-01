@@ -23,6 +23,18 @@ The full workflow guide is in [`docs/user_guide.md`](docs/user_guide.md).  The R
 - Use compact X-ray helper functions for line/band emissivity checks and CHIANTI/AtomDB-style comparisons.
 - Run optional validation examples without making external packages required dependencies.
 
+## Synthetic emission (0.4.x development)
+
+The first 0.4.x milestone integrates Cartesian three-dimensional Athena++ (`.athdf`), AthenaK (`.vtk`) and AthenaPK (`.phdf`) readers. Athena++ and AthenaPK require the optional `synth` extra; AthenaK uses NumPy only.
+
+```python
+from chianti_tools import synth
+
+cells = synth.read_snapshot("simulation.athdf")
+```
+
+The reader returns aligned physical cell positions, widths, volume, temperature, pressure, mass density and velocity components. The default unit system matches the supplied superwind simulations (pc, Myr, solar mass); use `CodeUnits` to specify other conventions. Full CIE emissivity modeling, projections and PV/PPV products are planned, not yet implemented. See [reader qualification](qualification/synth/M10_1_STATUS.md) for the candidate's validation status.
+
 ## Installation
 
 ### Install from PyPI
