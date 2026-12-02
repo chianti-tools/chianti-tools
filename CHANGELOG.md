@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.4.8 — M10.9 spatial region selection (candidate) - 2026-12-02
+
+- Add spatial primitives and Boolean region expressions, exact box-only overlap and deterministic fractional subcell sampling.
+- Preserve parent geometry and intrinsic CIE state; use aligned volume weights across projection and PPV, with weighted emissivity FITS extensions.
+- Add region examples, tests and real-snapshot qualification; synchronize Markdown and LaTeX guides.
+
 ## v0.4.7 — M10.8 FITS/WCS and scientific validation (candidate) - 2026-12-02
 
 - Export IFU cubes with velocity, wavelength and energy WCS, exact bin edges, conservative spectral rebinning and calibrated physical units.

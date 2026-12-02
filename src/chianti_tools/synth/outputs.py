@@ -268,7 +268,10 @@ def write_channel_fits(cube,path,vmin_kms,vmax_kms,*,distance_pc=None,sky_center
     return _write(path,[f.PrimaryHDU(header=_base(cube.ion,cube.wavelength)),_image("SCI",m.luminosity_map,h,"erg s-1")],overwrite)
 
 def write_emissivity_fits(line,path,*,overwrite=False):
-    """Write a complete uniform Cartesian emissivity lattice (FITS x,y,z)."""
+    """Write a complete uniform Cartesian emissivity lattice (FITS x,y,z).
+
+    SCI is intrinsic; selected lines add REGWEIGHT and EFFEMIS (SCI * weight).
+    """
     f=_fits();project(line,axis="z") # accepted geometry checks
     c=line.plasma.cells
     info=[_uniform_axis(p,w,line.emissivity.size) for p,w in zip(c.position_cm,c.width_cm)]
@@ -276,4 +279,12 @@ def write_emissivity_fits(line,path,*,overwrite=False):
     a=np.empty((nz,ny,nx));a[iz,iy,ix]=line.emissivity
     h=_base(line.ion,line.matched_wavelength)
     for i,e in enumerate((xe,ye,ze),1):_linear(h,i,e/PC,"LINEAR","pc","xyz"[i-1])
-    return _write(path,[f.PrimaryHDU(header=_base(line.ion,line.matched_wavelength)),_image("SCI",a,h,"erg s-1 cm-3")],overwrite)
+    hdus=[f.PrimaryHDU(header=_base(line.ion,line.matched_wavelength)),_image("SCI",a,h,"erg s-1 cm-3")]
+    if line.plasma.selection is not None:
+        selection=line.plasma.selection
+        weights=np.empty_like(a); weights[iz,iy,ix]=selection.weights
+        hdus[0].header["REGMETH"]=selection.method
+        hdus[0].header["REGSUB"]=selection.subdivisions
+        hdus[0].header["REGVOL"]=(selection.effective_volume_cm3,"Selected volume (cm3)")
+        hdus.extend([_image("REGWEIGHT",weights,h,"1"),_image("EFFEMIS",a*weights,h,"erg s-1 cm-3")])
+    return _write(path,hdus,overwrite)

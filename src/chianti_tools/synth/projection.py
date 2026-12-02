@@ -17,6 +17,11 @@ def _cell_power(line):
     if np.any(~np.isfinite(e)) or np.any(e<0) or np.any(~np.isfinite(v)) or np.any(v<=0):
         raise ValueError("Emissivity must be finite/nonnegative and volumes finite/positive")
     power=e*v
+    selection=line.plasma.selection
+    if selection is not None:
+        if selection.cells is not line.plasma.cells or selection.weights.shape!=e.shape:
+            raise ValueError("Selection does not match line geometry")
+        power=power*selection.weights
     if np.any(~np.isfinite(power)):
         raise ValueError("Nonfinite cell luminosity")
     return power

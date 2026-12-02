@@ -3605,3 +3605,93 @@ No calibration-specific instrument format, real observation metadata,
 cosmological redshift, noise covariance, or AMR rasterization is implied.
 Astropy validation covers WCS including -TAB; external viewers may have
 limited tabular-axis support and are not yet qualified.
+
+### Spatial region selection (M10.9)
+
+Select a region of a Cartesian MHD snapshot without changing the parent grid,
+its temperature, density, velocity, or volume. Use physical pc (default) or cm.
+All primitive boundaries are closed; complement is relative to the parent
+domain. The following example selects a shell intersected with an oblique slab:
+
+```python
+from chianti_tools import synth
+import numpy as np
+
+cells = synth.read_snapshot("superwind.out1.00020.athdf")
+shell = synth.shell(center=(0, 0, 0), inner_radius=10, outer_radius=15)
+slab = synth.slab(center=(0, 0, 0), axis=(1, 0, 1), thickness=8)
+selection = synth.select_region(cells, shell & slab, method="fractional",
+                                subdivisions=4)
+print(selection.effective_volume_pc3, selection.selected_cells,
+      selection.partial_cells)
+state = synth.plasma_state(selection, synth.Composition(
+    {"H": 1, "He": .1, "O": 4.9e-4}))
+line = synth.cie_model(state).line_emissivity("O III", 5008.24, nlevels=5)
+m = synth.project(line, axis="z")
+q = synth.ppv(line, np.linspace(-150, 150, 61), axis="z", thermal=True)
+```
+
+Alternatively compute an unselected intrinsic line once, then use
+`selection.apply(full_line)` for each independent region. The intrinsic
+emissivity is unchanged, including outside the region; the CIE solver still
+operates on the full parent state so the interpolation grid is identical.
+The selected luminosity is
+
+```text
+L_region = sum(epsilon_i * DeltaV_i * w_i)
+V_region = sum(DeltaV_i * w_i)
+```
+
+where a center selection has weights 0 or 1, and a fractional selection
+has weights from 0 to 1. A single box or a Boolean expression made entirely
+of axis-aligned boxes uses exact rectangular overlap. Other fractional
+expressions use a uniform midpoint grid of `subdivisions**3` subcells;
+conservative interior/exterior tests avoid sampling cells away from boundaries.
+Increase subdivisions and check convergence. Thin structures can be missed
+at coarse resolution; subdivision is not a bound on integration error.
+For mixed shapes, all Boolean operations are evaluated at identical sample
+points; a separately evaluated exact box need not match its sampled
+contribution in a mixed expression.
+
+Geometry factories:
+
+```python
+box = synth.box(xlim=(-10,10), ylim=(-8,8), zlim=(-15,15))
+sphere = synth.sphere(center=(0,0,0), radius=12)
+shell = synth.shell(inner_radius=10, outer_radius=15)
+cylinder = synth.cylinder(axis=(1,0,1), radius=5, height=20)
+cone = synth.cone(axis=(0,0,1), half_opening_angle=35, outer_radius=20)
+bicone = synth.bicone(axis=(0,0,1), half_opening_angle=35,
+                      inner_radius=2, outer_radius=20)
+slab = synth.slab(axis=(0,0,1), thickness=4)
+region = ((shell | bicone) & box) - sphere
+```
+
+Cylinder height is total axial length. Cones have spherical radial bounds
+(not axial truncation), half-opening angle in degrees. Slab thickness is total
+normal width. Operators `&`, `|`, `-`, `~` mean intersection, union,
+difference and complement; use parentheses for clarity. Empty selections
+are valid, with zero selected luminosity. Apply a selection only once;
+combine regions before sampling rather than multiply independently sampled
+weights. Preserve the original lattice, including cells with zero weight.
+Oblique views still deposit selected cell luminosity at the parent cell center;
+fractional selection is not geometric subcell image deposition.
+
+Maps, PPV, PV, profiles, instrumental response and derived FITS products
+inherit selected luminosity. Intrinsic emissivity FITS retains SCI (unweighted)
+and, for selected lines, adds REGWEIGHT (dimensionless) and EFFEMIS
+(weighted volume emissivity). Region metadata in the primary header includes
+REGMETH, REGSUB and REGVOL (cm^3). Other FITS products contain selected
+luminosity, not the full region expression; keep the selection/NPZ for
+provenance. Read and plotting example:
+
+```bash
+PYTHONPATH="$PWD/src" python examples/synth_regions.py \
+  ../athena/athenapp/superwind.out1.00020.athdf \
+  --region shell --inner-radius 10 --radius 15 --method fractional \
+  --subdivisions 4 --thermal --fits --out OIII_shell
+```
+
+Physical plasma filtering and exhaustive region-aware scientific validation
+are separate M10.10 and M10.11 milestones. The current projection restrictions
+(complete nonoverlapping uniform Cartesian parent lattice) remain unchanged.

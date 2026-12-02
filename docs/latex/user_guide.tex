@@ -4221,4 +4221,55 @@ profiles are supported. The example \verb|examples/synth_fits.py|
 converts saved PPV or instrument NPZ files. No instrument-specific
 calibration, cosmological redshift or noise covariance is implied.
 External FITS viewers have not yet been qualified.
+\subsection{Spatial region selection (M10.9)}
+Geometric selection retains the complete parent Cartesian lattice and
+physical plasma state. For volume emissivity $\epsilon_i$, volume $\Delta V_i$
+and region $R$, the selected luminosity and volume are
+\[
+w_i=\frac{1}{\Delta V_i}\int_{\mathrm{cell}\ i}
+\mathbf{1}_R(\boldsymbol{x})\,dV,\quad
+L_R=\sum_i\epsilon_i\Delta V_iw_i,\quad V_R=\sum_i\Delta V_iw_i.
+\]
+Center selection instead assigns $w_i=\mathbf{1}_R(\boldsymbol{x}_i)$.
+For box-only expressions, fractional integration uses exact overlap;
+other expressions use uniform midpoint subcells per axis with conservative
+interior/exterior shortcuts. Refine the subdivision count to assess
+convergence, especially for thin structures. Boolean membership is evaluated
+before integration. A separately exact box can differ from a sampled box
+inside a mixed expression.
+
+\begin{lstlisting}[language=Python]
+shell = synth.shell(inner_radius=10, outer_radius=15)
+slab = synth.slab(axis=(1,0,1), thickness=8)
+sel = synth.select_region(cells, shell & slab,
+                         method="fractional", subdivisions=4)
+state = synth.plasma_state(sel, synth.Composition(
+    {"H":1, "He":.1, "O":4.9e-4}))
+line = synth.cie_model(state).line_emissivity(
+    "O III", 5008.24, nlevels=5)
+m = synth.project(line, axis="z")
+q = synth.ppv(line, np.linspace(-150,150,61), thermal=True)
+\end{lstlisting}
+All factory coordinates default to pc; cm is supported. Boxes accept
+three coordinate limits, spheres and shells radial bounds, cylinders
+radius and total height, cones and bicones spherical radial bounds
+and half-opening angle in degrees, and slabs total normal thickness.
+Use intersection, union, difference and complement operators
+\verb|&|, \verb+|+, \verb|-| and \verb|~|. Combine geometry before
+sampling, never multiply separately sampled weights.
+The intrinsic emissivity and full-state CIE interpolation grid are unchanged.
+Use \verb|sel.apply(full_line)| to reuse a previously synthesized line;
+the cell weights enter luminosity once. Empty selections are valid.
+Oblique projection retains parent-cell-center deposition.
+Selected intrinsic emissivity FITS contains unweighted SCI, REGWEIGHT
+and EFFEMIS; other products contain selected luminosity.
+\begin{lstlisting}[language=bash]
+PYTHONPATH="$PWD/src" python examples/synth_regions.py \
+  ../athena/athenapp/superwind.out1.00020.athdf \
+  --region shell --inner-radius 10 --radius 15 \
+  --method fractional --subdivisions 4 --thermal --fits \
+  --out OIII_shell
+\end{lstlisting}
+Physical filtering and exhaustive region-aware scientific validation are
+reserved for M10.10 and M10.11.
 \end{document}

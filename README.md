@@ -129,6 +129,22 @@ Oblique sky binning conserves luminosity by projected cell centers, not
 exact voxel ray tracing. See examples/synth_view.py, examples/plot_synth_channels.py (PPV channel mosaics), and the
 [M10.6 qualification](qualification/synth/M10_6_STATUS.md).
 
+### Spatial region selection (M10.9)
+
+```python
+region = synth.shell(inner_radius=10, outer_radius=15)
+selected = synth.select_region(cells, region, method="fractional",
+                              subdivisions=4)
+region_line = selected.apply(line)
+image = synth.project(region_line, axis="z")
+```
+
+Supports boxes, spheres, shells, cylinders, cones/bicones, slabs and
+Boolean combinations; exact overlap for box-only expressions and
+midpoint subcell weights for curved/mixed regions. Parent cell geometry
+and intrinsic emissivity remain intact. See `examples/synth_regions.py`
+and [M10.9 qualification](qualification/synth/M10_9_STATUS.md).
+
 ### FITS/WCS synthetic IFU observations (M10.8)
 
 Export the same PPV as velocity, vacuum wavelength or photon energy, with

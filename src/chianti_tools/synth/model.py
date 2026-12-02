@@ -156,6 +156,7 @@ class PlasmaState:
     ioneq_source: str | None = None
     _table: object = field(default=None, repr=False)
     _bounds: str = field(default="raise", repr=False)
+    selection: object = field(default=None, repr=False)
 
     @property
     def temperature(self):
@@ -196,7 +197,13 @@ def plasma_state(cells, composition, *, ionization="cie", electron_per_hydrogen=
     or 'fixed' (explicit electron/H scalar or cell-shaped array).
     bounds: 'raise' or 'clip' for temperatures outside the CIE table.
     root and ioneq_path select the same data as chianti_tools.cie.read_ioneq.
+    cells may be a RegionSelection; the full parent state is retained and
+    region fractions affect only luminosity integration, not CIE densities.
     """
+    from .regions import RegionSelection
+    selection = cells if isinstance(cells, RegionSelection) else None
+    if selection is not None:
+        cells = selection.cells
     if not isinstance(cells, HydroCells) or not isinstance(composition, Composition):
         raise TypeError("Expected HydroCells and Composition")
     if ionization not in ("cie","fully_ionized","fixed"):
@@ -236,4 +243,4 @@ def plasma_state(cells, composition, *, ionization="cie", electron_per_hydrogen=
     ne = nh*ratio
     mu = (composition.mass_per_hydrogen/MH)/(composition.nuclei_per_hydrogen+ratio)
     return PlasmaState(cells,composition,ionization,nh,ne,ratio,mu,clipped,
-                       str(table.path) if table is not None else None,table,bounds)
+                       str(table.path) if table is not None else None,table,bounds,selection)

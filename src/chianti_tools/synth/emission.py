@@ -10,7 +10,9 @@ class LineEmission:
     """Volume emissivity (integrated over solid angle) in erg cm^-3 s^-1.
 
     Arrays have the original flat cell order. No projection or velocity
-    broadening is performed by this module.
+    broadening is performed by this module. Region-selected plasma retains
+    intrinsic emissivity on the full parent grid; downstream integration
+    applies the selection fractions once.
     """
     plasma: PlasmaState
     ion: str

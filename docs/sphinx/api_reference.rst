@@ -723,6 +723,42 @@ Functions
 
 .. autofunction:: chianti_tools.convert.run_rc2atomneb
 
+chianti_tools.synth.regions
+---------------------------
+
+.. automodule:: chianti_tools.synth.regions
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.regions.Region
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.regions.RegionSelection
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.regions.box
+
+.. autofunction:: chianti_tools.synth.regions.sphere
+
+.. autofunction:: chianti_tools.synth.regions.shell
+
+.. autofunction:: chianti_tools.synth.regions.cylinder
+
+.. autofunction:: chianti_tools.synth.regions.slab
+
+.. autofunction:: chianti_tools.synth.regions.cone
+
+.. autofunction:: chianti_tools.synth.regions.bicone
+
+.. autofunction:: chianti_tools.synth.regions.select_region
+
 chianti_tools.synth.model
 -------------------------
 

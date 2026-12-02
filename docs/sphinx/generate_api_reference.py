@@ -24,6 +24,7 @@ MODULE_ORDER = [
     "chianti_tools.solver",
     "chianti_tools.emissivity",
     "chianti_tools.convert",
+    "chianti_tools.synth.regions",
     "chianti_tools.synth.model",
     "chianti_tools.synth.emission",
     "chianti_tools.synth.projection",
