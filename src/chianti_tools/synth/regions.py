@@ -167,7 +167,9 @@ class RegionSelection:
         return int(np.count_nonzero(self.weights))
     @property
     def partial_cells(self):
-        return int(np.count_nonzero((self.weights>0)&(self.weights<1)))
+        """Count genuine boundary fractions, ignoring endpoint roundoff only."""
+        tol=1e-12
+        return int(np.count_nonzero((self.weights>tol)&(self.weights<1-tol)))
 
     def apply(self,line):
         """Attach selection to existing intrinsic line emission without recomputing it."""

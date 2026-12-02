@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.4.10 — M10.11 region-aware scientific validation (accepted) - 2026-12-02
+
+- Add independent exact box and sampled sphere-weight references, geometric/physical complement conservation and multi-line end-to-end real-snapshot qualification.
+- Verify maps, PPV, slit, instrumental response and FITS/WCS through region selection; report cross-format luminosity ratios.
+- Correct partial-cell counting diagnostic without changing weights or intrinsic CIE calculations.
+- Add regression tests, convergence plot example and synchronized Markdown/LaTeX documentation. Workstation: 9/9 line-reader and 27/27 IFU FITS spectral-axis cases passed; 453 passed, 8 skipped.
+
 ## v0.4.9 — M10.10 physical plasma filtering (accepted) - 2026-12-02
 
 - Add Boolean cell-averaged physical range predicates, hydro/plasma selection, and conservative composition with spatial weights.

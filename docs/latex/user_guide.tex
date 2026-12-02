@@ -4324,4 +4324,23 @@ MPLBACKEND=Agg PYTHONPATH="$PWD/src" python examples/synth_filters.py \
   --temperature 10000 100000 --ion-fraction-min .01 \
   --shell 10 15 --thermal --fits --out OIII_filtered
 \end{lstlisting}
+
+\section{M10.11: Region-aware scientific validation}
+For geometric cell weight $w_i$, cell-averaged physical mask
+$m_i\in\{0,1\}$, intrinsic emissivity $\epsilon_i$ and cell volume $V_i$,
+\[
+L_{R,m}=\sum_i\epsilon_i V_iw_im_i.
+\]
+The complementary weights obey $w_i+(1-w_i)=1$ and
+$w_im_i+w_i(1-m_i)=w_i$. Their luminosities, maps and PPV cubes must
+therefore partition the parent product, including after linear noise-free
+instrumental response. Account for spatial and spectral losses separately.
+The analytical sphere volume is $4\pi R^3/3$; compare midpoint quadrature
+at 1, 2, 4 and 8 subdivisions per axis. The box reference is the product
+of axis-wise overlap lengths divided by cell volume. Only the partial-cell
+diagnostic ignores endpoint rounding within $10^{-12}$.
+The qualification covers three reader formats and O III, O VI and O VII
+lines, with independent FITS/WCS checks and volume and luminosity gates.
+See \verb|qualification/synth/M10_11_STATUS.md| for commands and evidence.
+
 \end{document}

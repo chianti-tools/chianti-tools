@@ -3788,5 +3788,31 @@ MPLBACKEND=Agg PYTHONPATH="$PWD/src" python examples/synth_filters.py \
 ```
 
 Use `examples/synth_filter_phases.py` for a geometry and temperature phase
-slice without CHIANTI data. M10.11 will qualify region-aware science and
-FITS products comprehensively across the three formats.
+slice without CHIANTI data.
+
+
+### M10.11 — Region-aware scientific validation
+
+For intrinsic emissivity $\epsilon_i$ and cell volume $V_i$, geometric
+weight $w_i$ and physical mask $m_i\in\{0,1\}$, the selected luminosity is
+
+$$ L_{R,m}=\sum_i\epsilon_i V_i w_i m_i. $$
+
+The discrete identities $w_i+(1-w_i)=1$ and $w_im_i+w_i(1-m_i)=w_i$
+require corresponding luminosity, map and PPV partitions to sum to their
+parent products. Linear noise-free instrumental response preserves these
+partitions. Spatial and spectral window losses must be accounted for
+separately; detector noise does not satisfy deterministic additivity.
+
+For box regions the independent reference is the product of the three
+overlap lengths divided by the cell volume. For a sphere the analytical
+volume is $4\pi R^3/3$; curved-boundary weights use midpoint quadrature.
+Evaluate convergence at 1, 2, 4, 8 subcells per axis (not necessarily
+monotonic). Only the diagnostic partial-cell count treats fractions
+within $10^{-12}$ of endpoints as full/empty; actual weights are unchanged.
+
+See qualification/synth/M10_11_STATUS.md for the three-reader, three-line
+qualification command, conservation thresholds, independent FITS checks
+and local evidence. The plotting example is
+examples/plot_region_validation.py. Full real-data acceptance requires
+the complete CHIANTI database.

@@ -160,6 +160,14 @@ ion densities and explicitly requested passive scalars are supported.
 See `examples/synth_filters.py` and
 [M10.10 qualification](qualification/synth/M10_10_STATUS.md).
 
+### Region-aware scientific validation (M10.11)
+
+Validate exact box overlap, fractional spheres, region and plasma-mask
+partitions, luminosity, maps, PPV, instrument response and FITS/WCS for
+all three Athena formats and optical, UV and X-ray CIE lines.
+See [M10.11 qualification](qualification/synth/M10_11_STATUS.md)
+for the from-source command and numerical acceptance gates.
+
 ### FITS/WCS synthetic IFU observations (M10.8)
 
 Export the same PPV as velocity, vacuum wavelength or photon energy, with
