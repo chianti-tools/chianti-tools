@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.4.9 — M10.10 physical plasma filtering (accepted) - 2026-12-02
+
+- Add Boolean cell-averaged physical range predicates, hydro/plasma selection, and conservative composition with spatial weights.
+- Add opt-in passive scalar loading for all three simulation readers; preserve intrinsic plasma and emission.
+- Export physical mask and optional independent geometry weights in selected emissivity FITS.
+- Add filtering examples, regression tests, real-snapshot qualification and Markdown/LaTeX documentation.
+- Workstation: 75/75 physical-field and combined region checks, 3/3 real CIE line checks, 448 passed, 8 skipped; independent FITS/NPZ audit passed.
+
 ## v0.4.8 — M10.9 spatial region selection (candidate) - 2026-12-02
 
 - Add spatial primitives and Boolean region expressions, exact box-only overlap and deterministic fractional subcell sampling.

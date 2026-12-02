@@ -5,7 +5,7 @@ import numpy as np
 from ._vtk import parse_vtk_legacy, cell_centers_1d, flatten_xyz
 from ._common import CodeUnits, physical_cells, MYR
 
-def read_athenak(filename, *, units=CodeUnits(), gamma=5/3, mu=0.61):
+def read_athenak(filename, *, units=CodeUnits(), gamma=5/3, mu=0.61, scalars=None):
     """Read native cell data; return aligned flat cells (x fastest in VTK)."""
     vtk = parse_vtk_legacy(filename)
     if vtk["dataset"] not in ("STRUCTURED_POINTS", "RECTILINEAR_GRID"):
@@ -41,4 +41,5 @@ def read_athenak(filename, *, units=CodeUnits(), gamma=5/3, mu=0.61):
             match=re.search(rb"\btime\s*=\s*([+\-0-9.eE]+)",stream.readline())
         time=float(match.group(1)) if match else None
     return physical_cells(pos,widths,vel,rho,p,units=units,mu=mu,
-                          time=None if time is None else time*units.time_s/MYR,source=str(Path(filename)))
+                          time=None if time is None else time*units.time_s/MYR,source=str(Path(filename)),
+                          passive_scalars={name:field(native_name) for name,native_name in (scalars or {}).items()})

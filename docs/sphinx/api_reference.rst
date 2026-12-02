@@ -759,6 +759,32 @@ Functions
 
 .. autofunction:: chianti_tools.synth.regions.select_region
 
+chianti_tools.synth.filters
+---------------------------
+
+.. automodule:: chianti_tools.synth.filters
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.filters.PhysicalFilter
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.filters.FilterSelection
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.filters.field_range
+
+.. autofunction:: chianti_tools.synth.filters.filter_cells
+
+.. autofunction:: chianti_tools.synth.filters.filter_plasma
+
 chianti_tools.synth.model
 -------------------------
 

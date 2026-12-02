@@ -145,6 +145,21 @@ midpoint subcell weights for curved/mixed regions. Parent cell geometry
 and intrinsic emissivity remain intact. See `examples/synth_regions.py`
 and [M10.9 qualification](qualification/synth/M10_9_STATUS.md).
 
+### Physical plasma filtering (M10.10)
+
+```python
+cool = synth.field_range("temperature", 1e4, 1e5)
+ion = synth.field_range("ion_fraction", .01, ion="O III")
+selected = synth.filter_plasma(plasma, cool & ion)
+line_filtered = selected.apply(line)
+```
+
+Combine cell-averaged physical predicates with optional spatial volume
+fractions. Temperature, density, pressure, velocities, ion fractions,
+ion densities and explicitly requested passive scalars are supported.
+See `examples/synth_filters.py` and
+[M10.10 qualification](qualification/synth/M10_10_STATUS.md).
+
 ### FITS/WCS synthetic IFU observations (M10.8)
 
 Export the same PPV as velocity, vacuum wavelength or photon energy, with

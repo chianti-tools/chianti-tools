@@ -4272,4 +4272,56 @@ PYTHONPATH="$PWD/src" python examples/synth_regions.py \
 \end{lstlisting}
 Physical filtering and exhaustive region-aware scientific validation are
 reserved for M10.10 and M10.11.
+\subsection{Physical plasma filtering (M10.10)}
+Physical predicates are evaluated on original cell-averaged quantities,
+with inclusive bounds and Boolean intersection, union, difference and
+complement. With geometry weight $w_i$ and binary predicate $m_i$,
+\[
+ L_{R,F}=\sum_i\epsilon_i\Delta V_iw_im_i,\qquad
+ V_{R,F}=\sum_i\Delta V_iw_im_i.
+\]
+Complementary predicates partition the same geometry exactly up to
+floating-point summation. No temperature, density or intrinsic atomic
+emissivity is changed; no subcell physical structure is inferred.
+\begin{lstlisting}[language=Python]
+cool = synth.field_range("temperature", 1e4, 1e5)
+dense = synth.field_range("electron_density", 1.)
+oxygen = synth.field_range("ion_fraction", .01, ion="O III")
+g = synth.select_region(cells, synth.shell(
+    inner_radius=10, outer_radius=15), method="fractional")
+sel = synth.filter_plasma(plasma, cool & dense & oxygen,
+                         geometry=g)
+line = sel.apply(full_line)
+q = synth.ppv(line, np.linspace(-150,150,61), thermal=True)
+\end{lstlisting}
+Use \verb|sel.state()| to construct a model from the selected original
+plasma. Hydro-only criteria can be evaluated with \verb|filter_cells|
+before calling \verb|plasma_state|. Combine predicates before selection,
+and do not rebuild a plasma-dependent selection with another composition.
+Temperature is in K, mass density in g cm$^{-3}$, pressure in dyn cm$^{-2}$,
+and hydrogen, electron, nuclei and ion number densities in cm$^{-3}$.
+Fractions and mean molecular weight are dimensionless. Velocity components,
+speed, signed LOS velocity along a supplied axis, and outward radial
+velocity about a specified center are in km/s. The radial velocity is
+defined as zero at the exact origin. Ion fractions and ion densities
+require a CIE state and an explicit ion string.
+All readers accept optional scalar-name mappings. They retain raw native
+scalar values, without assuming conserved density or mass fraction:
+\begin{lstlisting}[language=Python]
+cells = synth.read_snapshot("snapshot.athdf",
+                            scalars={"wind": "tracer"})
+wind = synth.field_range("passive_scalar", .5, scalar="wind")
+selected = synth.filter_cells(cells, wind)
+\end{lstlisting}
+Missing fields raise errors. The combined selection retains the binary
+mask, geometric fractions and weighted volume; selected emissivity FITS
+includes SCI, REGWEIGHT, EFFEMIS, FILTMASK and optional GEOWEIGHT.
+The complete parent state is retained; this is not a performance
+optimization of the intrinsic calculation.
+\begin{lstlisting}[language=bash]
+MPLBACKEND=Agg PYTHONPATH="$PWD/src" python examples/synth_filters.py \
+  ../athena/athenapp/superwind.out1.00020.athdf \
+  --temperature 10000 100000 --ion-fraction-min .01 \
+  --shell 10 15 --thermal --fits --out OIII_filtered
+\end{lstlisting}
 \end{document}

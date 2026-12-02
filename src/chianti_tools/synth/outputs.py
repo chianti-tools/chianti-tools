@@ -287,4 +287,14 @@ def write_emissivity_fits(line,path,*,overwrite=False):
         hdus[0].header["REGSUB"]=selection.subdivisions
         hdus[0].header["REGVOL"]=(selection.effective_volume_cm3,"Selected volume (cm3)")
         hdus.extend([_image("REGWEIGHT",weights,h,"1"),_image("EFFEMIS",a*weights,h,"erg s-1 cm-3")])
+        from .filters import FilterSelection
+        if isinstance(selection,FilterSelection):
+            mask=np.empty(a.shape,dtype=np.uint8); mask[iz,iy,ix]=selection.mask
+            hdus[0].header["PHYFILT"]=(True,"Physical cell filter applied")
+            hdus[0].header["FILTCNT"]=selection.matching_cells
+            hdus[0].header.add_history("Physical filter: "+ascii(selection.predicate))
+            hdus.append(_image("FILTMASK",mask,h,"1"))
+            if selection.geometry is not None:
+                geom=np.empty_like(a); geom[iz,iy,ix]=selection.geometry.weights
+                hdus.append(_image("GEOWEIGHT",geom,h,"1"))
     return _write(path,hdus,overwrite)

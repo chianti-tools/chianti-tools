@@ -199,8 +199,13 @@ def plasma_state(cells, composition, *, ionization="cie", electron_per_hydrogen=
     root and ioneq_path select the same data as chianti_tools.cie.read_ioneq.
     cells may be a RegionSelection; the full parent state is retained and
     region fractions affect only luminosity integration, not CIE densities.
+    A hydro-only FilterSelection is also accepted; a plasma-dependent
+    FilterSelection must use its state() method to preserve its composition.
     """
     from .regions import RegionSelection
+    from .filters import FilterSelection
+    if isinstance(cells,FilterSelection) and cells.source_plasma is not None:
+        raise ValueError("Use selection.state() for plasma-dependent filters")
     selection = cells if isinstance(cells, RegionSelection) else None
     if selection is not None:
         cells = selection.cells

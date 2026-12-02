@@ -1,6 +1,7 @@
 """Shared physical cell representation for Cartesian simulations."""
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from types import MappingProxyType
 import numpy as np
 
 PC = 3.0856775814913673e18
@@ -32,6 +33,19 @@ class HydroCells:
     time_myr: float | None
     source: str
     mu: float
+    passive_scalars: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        values={}
+        for name, data in self.passive_scalars.items():
+            if not isinstance(name,str) or not name.strip():
+                raise ValueError("Passive scalar names must be nonempty strings")
+            a=np.array(data,dtype=float,copy=True)
+            if a.shape!=self.cell_volume.shape or not np.isfinite(a).all():
+                raise ValueError(f"Invalid aligned passive scalar: {name}")
+            a.flags.writeable=False
+            values[name]=a
+        self.passive_scalars=MappingProxyType(values)
 
     def model_inputs(self, *, hydrogen_mass_fraction, electron_per_hydrogen):
         """Explicit composition convention; electron_per_hydrogen may be an array.
@@ -47,7 +61,7 @@ class HydroCells:
         ne = np.broadcast_to(nH * ratio, self.mass_density.shape)
         return dict(temperature=self.temperature, electron_density=ne, hydrogen_density=nH)
 
-def physical_cells(pos, widths, vel, rho, p, *, units, mu, time, source):
+def physical_cells(pos, widths, vel, rho, p, *, units, mu, time, source, passive_scalars=None):
     """Convert native code units once; reject mismatched or invalid cells."""
     if not np.isfinite(mu) or mu <= 0:
         raise ValueError("mu must be finite and positive")
@@ -70,4 +84,5 @@ def physical_cells(pos, widths, vel, rho, p, *, units, mu, time, source):
         raise ValueError("Nonpositive density/cell width or negative pressure")
     T = p * mu * MH / (rho * KB)
     vol = widths[0]*widths[1]*widths[2]
-    return HydroCells(pos,widths,vel,rho,p,T,vol,time,source,mu)
+    return HydroCells(pos,widths,vel,rho,p,T,vol,time,source,mu,
+                      {name:arr(x) for name,x in (passive_scalars or {}).items()})

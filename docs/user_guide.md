@@ -3695,3 +3695,98 @@ PYTHONPATH="$PWD/src" python examples/synth_regions.py \
 Physical plasma filtering and exhaustive region-aware scientific validation
 are separate M10.10 and M10.11 milestones. The current projection restrictions
 (complete nonoverlapping uniform Cartesian parent lattice) remain unchanged.
+
+### Physical plasma filtering (M10.10)
+
+A physical filter selects original cell-averaged fields, without changing
+temperature, density, velocity, composition, ion fraction, pressure, intrinsic
+emissivity, or the parent lattice. Range boundaries are inclusive; omit either
+bound with `None`. Boolean operators `&`, `|`, `-`, `~` mean intersection,
+union, difference and complement, with parentheses recommended. For a
+geometric volume fraction $w_i$ and physical membership $m_i$ (0 or 1),
+the effective volume weight is $w_i m_i$; no subcell physical reconstruction
+is assumed.
+
+```python
+from chianti_tools import synth
+import numpy as np
+
+cells = synth.read_snapshot("superwind.out1.00020.athdf")
+composition = synth.Composition({"H": 1, "He": .1, "O": 4.9e-4})
+plasma = synth.plasma_state(cells, composition)
+cool = synth.field_range("temperature", 1e4, 1e5)
+dense = synth.field_range("electron_density", lower=1)
+oxygen = synth.field_range("ion_fraction", .01, ion="O III")
+outflow = synth.field_range("radial_velocity_kms", 50,
+                            center_pc=(0, 0, 0))
+geometry = synth.select_region(cells, synth.shell(
+    inner_radius=10, outer_radius=15), method="fractional")
+selection = synth.filter_plasma(plasma, cool & oxygen & dense,
+                               geometry=geometry)
+full = synth.cie_model(plasma).line_emissivity("O III", 5008.24, nlevels=5)
+line = selection.apply(full)
+image = synth.project(line)
+cube = synth.ppv(line, np.linspace(-150,150,61), thermal=True)
+```
+
+Alternatively construct a selected model using `synth.cie_model(selection.state())`.
+The selected state retains the same full-domain CIE interpolation grid.
+For hydro-only predicates use `synth.filter_cells(cells, cool & outflow)`,
+then pass that selection to `synth.plasma_state(selection, composition)`.
+For plasma-dependent predicates use `filter_plasma` after constructing the
+state; do not rebuild that state with a different composition after
+selection. If a plasma already has an ordinary geometric selection,
+`filter_plasma` inherits it. Combine multiple physical predicates before
+making a selection instead of applying filters sequentially.
+
+| Field string | Unit or interpretation |
+| --- | --- |
+| temperature | K |
+| mass_density | g cm^-3 |
+| pressure | dyn cm^-2 |
+| hydrogen_density, electron_density, nuclei_density | cm^-3 |
+| electron_per_hydrogen, mean_molecular_weight | dimensionless |
+| vx_kms, vy_kms, vz_kms | signed Cartesian km/s |
+| speed_kms | magnitude in km/s |
+| los_velocity_kms | dot product with supplied unit-normalized axis, km/s; positive along axis |
+| radial_velocity_kms | signed outward velocity from center_pc, km/s; zero at exact origin |
+| ion_fraction, ion_density | explicit ion string; dimensionless or cm^-3; requires CIE state |
+| passive_scalar | explicitly loaded native scalar values; no assumed physical units |
+
+Example of loading a scalar from a snapshot in which the native field
+is called `tracer` (substitute the actual field name in your file):
+
+```python
+cells = synth.read_snapshot("snapshot.athdf", scalars={"wind": "tracer"})
+wind = synth.field_range("passive_scalar", .5, scalar="wind")
+selected = synth.filter_cells(cells, wind)
+```
+
+All three readers accept the same optional alias-to-native-name mapping.
+Missing or ambiguous fields raise errors. Scalars are aligned, finite,
+read-only arrays in `cells.passive_scalars`; no guessed conversion from
+conserved scalar density to mass fraction is performed. Inspect the native
+definition before choosing a threshold. A user-supplied aligned mapping may
+also be attached with `dataclasses.replace(cells, passive_scalars=...)`.
+The supplied superwind qualification does not assume a tracer exists.
+
+The combined selection exposes `mask`, `weights`, `matching_cells`
+(before geometry), `selected_cells` (after geometry) and effective volume.
+An empty physical selection is valid, giving zero luminosity. A selected
+emissivity FITS retains intrinsic SCI, combined REGWEIGHT, EFFEMIS,
+FILTMASK, and GEOWEIGHT if geometry was supplied. Physical predicate
+provenance is recorded in the primary header HISTORY. Keep the original
+selection or NPZ for derived observation provenance. There is no change to
+the accepted intrinsic atomic calculations, and filtering does not yet
+reduce the computational cost of these calculations.
+
+```bash
+MPLBACKEND=Agg PYTHONPATH="$PWD/src" python examples/synth_filters.py \
+  ../athena/athenapp/superwind.out1.00020.athdf \
+  --temperature 10000 100000 --ion-fraction-min .01 --shell 10 15 \
+  --thermal --fits --out OIII_filtered
+```
+
+Use `examples/synth_filter_phases.py` for a geometry and temperature phase
+slice without CHIANTI data. M10.11 will qualify region-aware science and
+FITS products comprehensively across the three formats.

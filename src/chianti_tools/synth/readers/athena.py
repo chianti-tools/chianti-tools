@@ -13,7 +13,7 @@ def _load(filename, units):
         "mass_unit": (units.mass_g, "g"),
     })
 
-def _read(filename, *, units, mu, kind):
+def _read(filename, *, units, mu, kind, scalars):
     ds=_load(filename,units)
     geometry=getattr(ds.geometry,"value",ds.geometry)
     if str(geometry).lower() != "cartesian":
@@ -41,12 +41,13 @@ def _read(filename, *, units, mu, kind):
         vel=tuple(field([f"prim_velocity_{i}",f"prim.velocity_{i}",f"prim.velocity_{a}"]) for i,a in enumerate("xyz",1))
     # Primitive fields in these supplied outputs are in native code units.
     return physical_cells(pos,widths,vel,rho,p,units=units,mu=mu,
-                          time=float(ds.current_time.to_value("Myr")),source=str(filename))
+                          time=float(ds.current_time.to_value("Myr")),source=str(filename),
+                          passive_scalars={name:field([native_name]) for name,native_name in (scalars or {}).items()})
 
-def read_athenapp(filename, *, units=CodeUnits(), mu=0.61):
+def read_athenapp(filename, *, units=CodeUnits(), mu=0.61, scalars=None):
     """Read Cartesian ATHDF primitive output through yt's AMR-aware cell selection."""
-    return _read(filename,units=units,mu=mu,kind="athenapp")
+    return _read(filename,units=units,mu=mu,kind="athenapp",scalars=scalars)
 
-def read_athenapk(filename, *, units=CodeUnits(), mu=0.61):
+def read_athenapk(filename, *, units=CodeUnits(), mu=0.61, scalars=None):
     """Read Cartesian PHDF primitive output through yt's AMR-aware cell selection."""
-    return _read(filename,units=units,mu=mu,kind="athenapk")
+    return _read(filename,units=units,mu=mu,kind="athenapk",scalars=scalars)
