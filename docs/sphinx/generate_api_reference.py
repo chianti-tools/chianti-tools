@@ -30,6 +30,7 @@ MODULE_ORDER = [
     "chianti_tools.synth.spectra",
     "chianti_tools.synth.geometry",
     "chianti_tools.synth.instrument",
+    "chianti_tools.synth.outputs",
     "chianti_tools.synth.readers",
 ]
 

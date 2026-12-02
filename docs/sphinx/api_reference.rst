@@ -881,6 +881,27 @@ Functions
 
 .. autofunction:: chianti_tools.synth.instrument.detector_counts
 
+chianti_tools.synth.outputs
+---------------------------
+
+.. automodule:: chianti_tools.synth.outputs
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.outputs.write_fits
+
+.. autofunction:: chianti_tools.synth.outputs.write_profile_fits
+
+.. autofunction:: chianti_tools.synth.outputs.write_pv_fits
+
+.. autofunction:: chianti_tools.synth.outputs.write_map_fits
+
+.. autofunction:: chianti_tools.synth.outputs.write_channel_fits
+
+.. autofunction:: chianti_tools.synth.outputs.write_emissivity_fits
+
 chianti_tools.synth.readers
 ---------------------------
 

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.4.7 — M10.8 FITS/WCS and scientific validation (candidate) - 2026-12-02
+
+- Export IFU cubes with velocity, wavelength and energy WCS, exact bin edges, conservative spectral rebinning and calibrated physical units.
+- Export emissivity, maps, channels, PV, spectra, moments and optional detector extensions; provide NPZ conversion example.
+- Add Astropy round-trip, flux conservation, expanding-shell, bipolar and rotation tests. Workstation qualification pending.
+
 ## v0.4.6 — M10.7 instrumental response (candidate) - 2026-12-02
 
 - Add separable bin-integrated Gaussian PSF/LSF, conservative spectral/spatial rebinning, distance/angle conversion and separate response losses.

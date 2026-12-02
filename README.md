@@ -129,6 +129,21 @@ Oblique sky binning conserves luminosity by projected cell centers, not
 exact voxel ray tracing. See examples/synth_view.py, examples/plot_synth_channels.py (PPV channel mosaics), and the
 [M10.6 qualification](qualification/synth/M10_6_STATUS.md).
 
+### FITS/WCS synthetic IFU observations (M10.8)
+
+Export the same PPV as velocity, vacuum wavelength or photon energy, with
+physical or ICRS TAN sky WCS, flux-density units, exact channel bounds,
+moments, spectra and optional detector extensions. Requires Astropy
+(included in the synthesis extra).
+
+```python
+synth.write_fits(obs, "OIII_IFU.fits", spectral_axis="wavelength",
+                 quantity="flux_density", sky_center_deg=(180., 30.),
+                 detector=counts)
+```
+
+See `examples/synth_fits.py` and [M10.8 qualification](qualification/synth/M10_8_STATUS.md).
+
 ### Instrumental response (M10.7)
 
 ```python

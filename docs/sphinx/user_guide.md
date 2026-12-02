@@ -3535,7 +3535,7 @@ per detected photon. Background is expected electrons per voxel.
 Optional Poisson draws and Gaussian read noise use a seeded NumPy RNG.
 Negative read-noise samples are allowed; counts are never substituted for
 luminosities. No wavelength-dependent throughput, real instrument
-calibration, saturation, cosmological distances or FITS/WCS yet.
+calibration, saturation or cosmological distances; FITS/WCS export is described in M10.8 below.
 
 Apply a spatial response to a previously broadened example without a new LSF:
 
@@ -3545,3 +3545,63 @@ PYTHONPATH="$PWD/src" python examples/synth_instrument.py OIII_view45.npz \
   --vmax 150 --channels 15 --exposure 100 --area-cm2 1000 \
   --out OIII_instrument
 ```
+
+### FITS/WCS synthetic observations (M10.8)
+
+Install the optional synthesis dependencies (including Astropy), or install
+Astropy in the existing source-testing environment. Export an intrinsic
+PPV or instrument-response product:
+
+```python
+from chianti_tools import synth
+synth.write_fits(obs, "OIII_IFU.fits", spectral_axis="wavelength",
+                 quantity="flux_density", sky_center_deg=(180., 30.),
+                 sky_pa_deg=27., detector=counts, chianti_version="11.0.2")
+```
+
+The same cube supports `velocity` (optical recession, km/s), `wavelength`
+(vacuum Angstrom), and `energy` (keV), using the matched rest wavelength:
+lambda = lambda0(1 + v/c), E = hc/lambda. These coordinates represent
+the same line and luminosity; energy channels reverse order. Native energy
+bins are nonuniform and use ENER-TAB; explicit ascending `spectral_edges`
+can instead conservatively rebin onto a desired grid, assuming uniform
+density in native velocity bins. Rebinning noisy detector data is rejected.
+Exact channel boundaries are in AXES; tabular WCS interpolates centers.
+The exported NumPy shape is (spectral, vertical, horizontal); FITS axes
+are horizontal, vertical, spectral. The physical sky axes use pc; distance
+plus sky center enables ICRS TAN WCS. At PA zero +u is west and +v north;
+PA is measured north through east for +v. Pointing is chosen by the user,
+not inferred from the simulation. No observer-frame correction or redshift
+is applied.
+
+SCI stores the selected quantity (default integrated luminosity per voxel;
+also luminosity_density, flux, flux_density or surface_brightness).
+Flux = L/(4 pi D^2); density divides by the exact output channel width.
+LUMINOSITY always retains integrated power, AXES contains exact bin edges
+and native velocity bounds, SPECTRUM contains integrated and differential
+luminosity, and MOMENT0/1/2 store luminosity, velocity centroid and velocity
+dispersion. EXPECT, BACKGROUND, VAR and COUNTS are optional detector
+extensions, with VAR the model Poisson plus read-noise variance in electron
+squared, not calibration uncertainty. Checksums are written in all HDUs.
+For tabular WCS use the full HDUList:
+```python
+from astropy.io import fits
+from astropy.wcs import WCS
+with fits.open("OIII_IFU.fits", checksum=True) as f:
+    wcs = WCS(f["SCI"].header, fobj=f)
+    cube = f["SCI"].data
+```
+
+Use synth.write_fits for LineEmission (Cartesian 3D emissivity), EmissionMap,
+PV and LineProfile; synth.write_channel_fits for a selected velocity range.
+For existing saved intrinsic or instrument NPZ:
+```bash
+PYTHONPATH="$PWD/src" python examples/synth_fits.py OIII_instrument.npz \
+  --spectral-axis wavelength --quantity flux_density \
+  --ra 180 --dec 30 --pa 27 --out OIII_IFU.fits
+```
+
+No calibration-specific instrument format, real observation metadata,
+cosmological redshift, noise covariance, or AMR rasterization is implied.
+Astropy validation covers WCS including -TAB; external viewers may have
+limited tabular-axis support and are not yet qualified.

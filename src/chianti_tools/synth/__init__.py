@@ -7,3 +7,4 @@ from .projection import EmissionMap, luminosity, project
 from .spectra import PPVCube, PositionVelocity, LineProfile, ppv, pv, line_profile
 from .geometry import ViewingGeometry, ViewedPPVCube, ChannelMap, MomentMaps, SlitPV, view_ppv, channel_map, moment_maps, slit_pv
 from .instrument import InstrumentObservation, DetectorCounts, observe, detector_counts
+from .outputs import write_fits, write_pv_fits, write_map_fits, write_channel_fits, write_emissivity_fits, write_profile_fits

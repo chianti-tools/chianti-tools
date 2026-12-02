@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.4.6}
+\date{v0.4.7}
 
 \begin{document}
 \maketitle
@@ -4178,7 +4178,7 @@ photon energy and constant throughput. Background (electrons per voxel),
 Poisson sampling and Gaussian read noise are optional. The noisy
 electrons are separate from luminosity, with negative read-noise
 samples permitted. No saturation, calibrated instrument-dependent
-response, cosmology or FITS/WCS yet.
+response, cosmology in M10.7; FITS/WCS export is described below.
 Replot a saved PPV using \verb|examples/synth_instrument.py|:
 \begin{lstlisting}[language=bash]
 PYTHONPATH="$PWD/src" python examples/synth_instrument.py OIII_view45.npz \
@@ -4186,4 +4186,39 @@ PYTHONPATH="$PWD/src" python examples/synth_instrument.py OIII_view45.npz \
   --vmax 150 --channels 15 --exposure 100 --area-cm2 1000 \
   --out OIII_instrument
 \end{lstlisting}
+
+\subsection{FITS/WCS synthetic IFU observations (M10.8)}
+\begin{lstlisting}[language=Python]
+synth.write_fits(obs, "OIII_IFU.fits", spectral_axis="wavelength",
+                 quantity="flux_density", sky_center_deg=(180., 30.),
+                 sky_pa_deg=27., detector=counts)
+\end{lstlisting}
+Astropy is required for FITS export. The spectral coordinate can be
+optical velocity, vacuum wavelength or photon energy. With positive
+velocity denoting recession, $\lambda=\lambda_0(1+v/c)$ and
+$E=hc/\lambda$. Energy is ascending and reverses the native velocity
+order. Nonuniform bins use tabular WCS; AXES retains exact edges.
+Optional conservative rebinning assumes uniform density in each
+native velocity bin; detector arrays cannot be rebinned.
+Physical sky coordinates are in pc, or ICRS TAN with a supplied
+distance and pointing. At zero PA, positive $u$ is west and
+positive $v$ north; PA of $v$ increases toward east.
+The FITS axis order is horizontal, vertical, spectral.
+SCI contains the requested quantity; LUMINOSITY retains integrated
+power per voxel. Flux is $L/(4\pi D^2)$ and spectral density divides
+by exact channel width. SPECTRUM and MOMENT0/1/2 provide the
+integrated spectrum and kinematics. Optional detector extensions
+contain expected source, background, variance and sampled electrons.
+All HDUs have checksums. Tabular WCS requires the full HDUList:
+\begin{lstlisting}[language=Python]
+from astropy.io import fits
+from astropy.wcs import WCS
+with fits.open("OIII_IFU.fits", checksum=True) as f:
+    wcs = WCS(f["SCI"].header, fobj=f)
+\end{lstlisting}
+Standalone intrinsic emissivity, emission maps, PV, channel maps and
+profiles are supported. The example \verb|examples/synth_fits.py|
+converts saved PPV or instrument NPZ files. No instrument-specific
+calibration, cosmological redshift or noise covariance is implied.
+External FITS viewers have not yet been qualified.
 \end{document}
