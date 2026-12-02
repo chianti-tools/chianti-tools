@@ -129,6 +129,20 @@ Oblique sky binning conserves luminosity by projected cell centers, not
 exact voxel ray tracing. See examples/synth_view.py, examples/plot_synth_channels.py (PPV channel mosaics), and the
 [M10.6 qualification](qualification/synth/M10_6_STATUS.md).
 
+### Instrumental response (M10.7)
+
+```python
+obs = synth.observe(q, distance_pc=1e6, psf_fwhm_arcsec=0.6,
+                    pixel_scale_arcsec=0.2)
+observed_cube = obs.cube
+```
+
+The response supports finite-bin Gaussian PSF/LSF and conservative
+rebinning, angular sampling and optional ideal detector noise.
+Avoid applying an instrumental LSF twice. See examples/synth_instrument.py
+and [M10.7 qualification](qualification/synth/M10_7_STATUS.md).
+
+
 
 
 ## Installation

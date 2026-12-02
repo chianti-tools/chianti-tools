@@ -857,6 +857,30 @@ Functions
 
 .. autofunction:: chianti_tools.synth.geometry.slit_pv
 
+chianti_tools.synth.instrument
+------------------------------
+
+.. automodule:: chianti_tools.synth.instrument
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.instrument.InstrumentObservation
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.instrument.DetectorCounts
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.instrument.observe
+
+.. autofunction:: chianti_tools.synth.instrument.detector_counts
+
 chianti_tools.synth.readers
 ---------------------------
 

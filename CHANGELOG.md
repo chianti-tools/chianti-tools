@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.4.6 — M10.7 instrumental response (candidate) - 2026-12-02
+
+- Add separable bin-integrated Gaussian PSF/LSF, conservative spectral/spatial rebinning, distance/angle conversion and separate response losses.
+- Add ideal detector expectations, seeded Poisson/read noise, safety against double LSF and new NPZ plotting example.
+- Preserve all accepted synthesis implementations. Add 11 analytical tests, independent reference qualification and synchronize documentation.
+
 ## v0.4.5 — M10.6 advanced long-slit and IFU observations (accepted) - 2026-12-02
 
 - Add conservative oblique cell-center PPV projection, explicit physical sky geometry and separate spatial/spectral window accounting.

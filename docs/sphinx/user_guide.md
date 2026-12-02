@@ -3489,3 +3489,59 @@ of the full integrated-map peak, not an observed reference image.
 Use --cmap gray_r --decades 2 for grayscale, or --no-contour to
 omit the reference. The sky crop and contrast only affect display.
 No smoothing/interpolation of the sky data is performed.
+
+### Instrumental response and detector sampling (M10.7)
+
+Generate a thermal-only PPV cube before applying a new instrumental LSF.
+Do not include the same LSF twice.
+
+```python
+q = synth.view_ppv(line, np.linspace(-1000, 1000, 201),
+                   viewing=view, thermal=True)
+obs = synth.observe(q, distance_pc=1e6, psf_fwhm_arcsec=0.6,
+                    pixel_scale_arcsec=0.2, resolving_power=15000,
+                    velocity_edges_kms=np.linspace(-150, 150, 31))
+observed_cube = obs.cube
+counts = synth.detector_counts(obs, exposure_s=100,
+                              collecting_area_cm2=1000, throughput=0.3,
+                              background_e=1, read_noise_e=2,
+                              sample=True, seed=42)
+```
+
+The PSF is an axis-aligned separable Gaussian; specify FWHM in physical pc
+or arcsec (scalar or horizontal/vertical pair). The LSF is Gaussian
+with FWHM in km/s or c/R under the narrow-line approximation. The response
+integrates Gaussian transfer probabilities over both input and output
+bins, assuming constant luminosity density within each input voxel.
+Without broadening, transfer is exact geometric bin overlap. The
+default window matches input; set uniform physical sky edges or angular
+sampling, and arbitrary increasing velocity edges, for rebinning.
+Angular offsets use the small-angle Euclidean approximation.
+The exterior is zero-filled; never renormalize clipped PSF/LSF tails.
+`source_luminosity`, `spatial_lost_luminosity` and
+`spectral_lost_luminosity` refer to the supplied PPV window, not
+unobserved simulation cells. The response preserves intrinsic inputs.
+`obs.cube` is a PPVCube suitable for profiles, moments, slits and channels.
+`obs.viewing` retains an input oblique view if available.
+The output instrumental FWHM records nominal quadrature combination,
+not an exact fit to the post-binning profile.
+
+If the input has nonzero instrumental FWHM, a further LSF raises unless
+allow_additional_lsf=True explicitly requests a second convolution.
+The memory guard covers individual intermediate arrays, not total RSS.
+Flux is L/(4*pi*D^2), in erg cm^-2 s^-1 per voxel. Detector expectations
+use rest-wavelength photon energy, constant throughput, and one electron
+per detected photon. Background is expected electrons per voxel.
+Optional Poisson draws and Gaussian read noise use a seeded NumPy RNG.
+Negative read-noise samples are allowed; counts are never substituted for
+luminosities. No wavelength-dependent throughput, real instrument
+calibration, saturation, cosmological distances or FITS/WCS yet.
+
+Apply a spatial response to a previously broadened example without a new LSF:
+
+```bash
+PYTHONPATH="$PWD/src" python examples/synth_instrument.py OIII_view45.npz \
+  --distance-pc 1000000 --psf-arcsec 0.6 --pixel-arcsec 0.2 \
+  --vmax 150 --channels 15 --exposure 100 --area-cm2 1000 \
+  --out OIII_instrument
+```

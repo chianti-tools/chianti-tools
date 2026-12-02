@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.4.5}
+\date{v0.4.6}
 
 \begin{document}
 \maketitle
@@ -4147,4 +4147,43 @@ PYTHONPATH="$PWD/src" python examples/plot_synth_channels.py OIII_view45.npz \
 Panels share a logarithmic intensity scale; optional contour marks
 10 percent of the integrated-map peak. Grayscale is available via
 \verb|--cmap gray_r --decades 2|. Cropping and contrast are display-only.
+
+\subsection{Instrumental response and detector sampling (M10.7)}
+\begin{lstlisting}[language=Python]
+q = synth.view_ppv(line, np.linspace(-1000, 1000, 201),
+                   viewing=view, thermal=True)
+obs = synth.observe(q, distance_pc=1e6, psf_fwhm_arcsec=0.6,
+                    pixel_scale_arcsec=0.2, resolving_power=15000,
+                    velocity_edges_kms=np.linspace(-150, 150, 31))
+counts = synth.detector_counts(obs, exposure_s=100,
+                              collecting_area_cm2=1000, throughput=0.3,
+                              background_e=1, read_noise_e=2,
+                              sample=True, seed=42)
+\end{lstlisting}
+The separable axis-aligned Gaussian PSF takes a scalar or horizontal
+and vertical FWHM in pc or arcsec; the Gaussian LSF takes km/s or
+$c/R$ (narrow-line approximation). Transfer probabilities are integrated
+over both input and output bins assuming uniform density within each
+input voxel. With no broadening the weights are exact overlaps.
+The exterior is zero-filled, with separate spatial and spectral losses
+and no renormalization. Angular offsets use the small-angle Euclidean
+approximation. The observed cube remains a PPVCube for existing
+diagnostics, and the intrinsic input is unchanged. A second instrumental
+LSF requires explicit \verb|allow_additional_lsf=True|. The nominal
+instrumental FWHM is a quadrature combination, not a fitted linewidth.
+The memory limit covers individual arrays rather than total memory.
+
+Flux is $L/(4\pi D^2)$. Expected detector electrons use rest-wavelength
+photon energy and constant throughput. Background (electrons per voxel),
+Poisson sampling and Gaussian read noise are optional. The noisy
+electrons are separate from luminosity, with negative read-noise
+samples permitted. No saturation, calibrated instrument-dependent
+response, cosmology or FITS/WCS yet.
+Replot a saved PPV using \verb|examples/synth_instrument.py|:
+\begin{lstlisting}[language=bash]
+PYTHONPATH="$PWD/src" python examples/synth_instrument.py OIII_view45.npz \
+  --distance-pc 1000000 --psf-arcsec 0.6 --pixel-arcsec 0.2 \
+  --vmax 150 --channels 15 --exposure 100 --area-cm2 1000 \
+  --out OIII_instrument
+\end{lstlisting}
 \end{document}
