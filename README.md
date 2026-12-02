@@ -115,6 +115,21 @@ Channel luminosities are integrated, not spectral densities. Check
 `q.lost_luminosity` for window losses. See [M10.5 qualification](qualification/synth/M10_5_STATUS.md).
 Examples: `examples/synth_velocity.py`, `examples/plot_synth_velocity.py` (replot a saved NPZ with adjustable color scale and velocity range), and `examples/synth_superwind_maps.py`.
 
+### Advanced viewing geometry (M10.6)
+
+```python
+view = synth.ViewingGeometry(45, 30, 0)
+q = synth.view_ppv(line, np.linspace(-1000, 1000, 101), viewing=view)
+pv = synth.slit_pv(q, np.linspace(-20, 20, 101), pa_deg=37, width_pc=2)
+moments = synth.moment_maps(q)
+channel = synth.channel_map(q, -100, 0)
+```
+
+Oblique sky binning conserves luminosity by projected cell centers, not
+exact voxel ray tracing. See examples/synth_view.py, examples/plot_synth_channels.py (PPV channel mosaics), and the
+[M10.6 qualification](qualification/synth/M10_6_STATUS.md).
+
+
 
 ## Installation
 

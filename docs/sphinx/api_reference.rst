@@ -817,6 +817,46 @@ Functions
 
 .. autofunction:: chianti_tools.synth.spectra.pv
 
+chianti_tools.synth.geometry
+----------------------------
+
+.. automodule:: chianti_tools.synth.geometry
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.geometry.ViewingGeometry
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.geometry.ViewedPPVCube
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.geometry.ChannelMap
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.geometry.MomentMaps
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.geometry.SlitPV
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.geometry.view_ppv
+
+.. autofunction:: chianti_tools.synth.geometry.channel_map
+
+.. autofunction:: chianti_tools.synth.geometry.moment_maps
+
+.. autofunction:: chianti_tools.synth.geometry.slit_pv
+
 chianti_tools.synth.readers
 ---------------------------
 

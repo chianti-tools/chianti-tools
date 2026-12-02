@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.4.5 — M10.6 advanced long-slit and IFU observations (accepted) - 2026-12-02
+
+- Add conservative oblique cell-center PPV projection, explicit physical sky geometry and separate spatial/spectral window accounting.
+- Add exact area-overlap rotated finite slits, velocity-channel maps and luminosity-weighted moments.
+- Preserve the accepted axis-aligned implementation and both PV plotting styles. Add ten analytical tests, real-snapshot qualifier, advanced example and synchronized docs.
+- Workstation: 27/27 views passed, 400 passed, 8 skipped. Add shared-scale PPV channel mosaics (color/grayscale) and explicit full-field versus slit profile comparison.
+
 ## v0.4.4 — M10.5 velocity-resolved synthetic observations (accepted) - 2026-12-01
 
 - Add conservative velocity channels, PPV cubes, integrated profiles and finite or full-width axis-aligned PV slits.

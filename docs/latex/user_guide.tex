@@ -124,7 +124,7 @@
 
 \title{\texttt{chianti-tools} User Guide}
 \author{Documentation for \texttt{chianti-tools}}
-\date{v0.4.4}
+\date{v0.4.5}
 
 \begin{document}
 \maketitle
@@ -4096,4 +4096,55 @@ window. Options include \verb|--cmap gray_r --decades 2| and
 PYTHONPATH="$PWD/src" python examples/plot_synth_velocity.py OIII.npz \
   --plot-vmax 150 --decades 3 --out OIII-pv.png
 \end{lstlisting}
+
+\subsection{Advanced viewing geometry and IFU diagnostics (M10.6)}
+\begin{lstlisting}[language=Python]
+view = synth.ViewingGeometry(inclination_deg=45, azimuth_deg=30,
+                             roll_deg=0, origin_pc=(0, 0, 0))
+q = synth.view_ppv(line, np.linspace(-1000, 1000, 201), viewing=view,
+                   thermal=True, instrumental_fwhm_kms=20)
+pv = synth.slit_pv(q, np.linspace(-20, 20, 101), pa_deg=37,
+                   center_pc=(0, 0), width_pc=2)
+moments = synth.moment_maps(q, min_luminosity=0)
+blue = synth.channel_map(q, -100, 0)
+\end{lstlisting}
+Inclination is from +z, azimuth from +x toward +y, and roll rotates
+the sky basis around the LOS. Zero angles reproduce x,y on the sky
+and z along the LOS. Positive velocity is recession for an observer
+on the negative LOS side. Sky u,v are physical pc relative to the
+Cartesian origin, not celestial coordinates. The basis rows give the
+u,v,LOS unit vectors.
+
+Oblique projections conservatively deposit each cell luminosity into
+the pixel containing its projected center; this is not exact rotated
+voxel-footprint integration. Choose pixels comparable to cell size
+and test spatial convergence. Default edges enclose the domain;
+custom uniform sky edges permit cropping. Spatial and spectral losses
+are separate and not renormalized. Axis-aligned synthesis is unchanged.
+
+Slit PA is from positive vertical toward positive horizontal; position
+zero is the slit center and position edges specify length and sampling.
+Pixel/slit intersection areas are used with uniform pixel intensity.
+Velocity channels are interval sums with constant spectral density for
+fractional bins. Moment zero is luminosity per pixel; moment one is
+the luminosity-weighted bin-center velocity and moment two its standard
+deviation, both km/s. Empty or below-threshold kinematics are NaN.
+There is no sub-bin or instrumental deconvolution correction.
+The example \verb|examples/synth_view.py| exports the derived products
+and a PNG, with color and grayscale PV options. No AMR, exact ray
+tracing, spatial PSF or FITS/WCS is included.
+
+The full IFU spectrum and the position-integrated finite-slit PV
+spectrum sample different apertures. The plotting example compares
+separately peak-normalized shapes and annotates the slit luminosity
+fraction. Create a multi-panel velocity mosaic directly from a saved PPV:
+\begin{lstlisting}[language=bash]
+PYTHONPATH="$PWD/src" python examples/plot_synth_channels.py OIII_view45.npz \
+  --vmin -120 --vmax 120 --dv 20 --sky-limit 18 \
+  --cmap inferno --decades 3 --out OIII_channels.png \
+  --profile-out OIII_profiles.png --maps-out OIII_channels.npz
+\end{lstlisting}
+Panels share a logarithmic intensity scale; optional contour marks
+10 percent of the integrated-map peak. Grayscale is available via
+\verb|--cmap gray_r --decades 2|. Cropping and contrast are display-only.
 \end{document}

@@ -3421,3 +3421,71 @@ without rerunning the simulation or CHIANTI:
 PYTHONPATH="$PWD/src" python examples/plot_synth_velocity.py OIII.npz \
   --plot-vmax 150 --decades 3 --out OIII-pv.png
 ```
+
+### Advanced viewing geometry and IFU diagnostics (M10.6)
+
+```python
+view = synth.ViewingGeometry(inclination_deg=45, azimuth_deg=30,
+                             roll_deg=0, origin_pc=(0, 0, 0))
+q = synth.view_ppv(line, np.linspace(-1000, 1000, 201), viewing=view,
+                   thermal=True, instrumental_fwhm_kms=20)
+pv = synth.slit_pv(q, np.linspace(-20, 20, 101), pa_deg=37,
+                   center_pc=(0, 0), width_pc=2)
+moments = synth.moment_maps(q, min_luminosity=0)
+blue = synth.channel_map(q, -100, 0)
+```
+
+Inclination is from +z, azimuth is from +x toward +y, roll rotates the
+sky basis about the LOS. At all-zero angles the sky axes are x,y and
+LOS is z; positive recession is the dot product with the LOS unit vector
+(observer on its negative side), or reversed by los_sign=-1.
+Coordinates u,v are physical pc relative to origin_pc, not celestial
+coordinates. The basis rows are the u,v,LOS unit vectors.
+
+The oblique projection conservatively assigns cell luminosity to the
+sky pixel containing the projected cell center. It is not an exact
+rotated voxel-footprint or ray integral. Choose a pixel pitch comparable
+to cell size and test spatial convergence (overly fine pixels can create
+sampling artifacts). Default sky edges enclose the projected domain;
+specify pixel_size_pc or explicit uniform sky_edges_pc=(u_edges,v_edges)
+for custom sampling or cropping. Spatial and spectral losses are tracked
+separately; no renormalization. Axis-aligned synth.ppv is unchanged.
+
+Slit PA is measured from +v toward +u (or the vertical toward horizontal
+axis of an axis-aligned cube); slit position zero is center_pc, and
+position edges specify length and sampling. Rectangular pixel/slit
+overlap is computed geometrically, assuming uniform intensity within
+each pixel. Slit luminosities are bin-integrated erg/s.
+
+Channel maps are sums over velocity intervals (fractional bins assume
+constant spectral density). Moment 0 is integrated luminosity per pixel;
+moment 1 is luminosity-weighted bin-center velocity; moment 2 is its
+weighted standard deviation, both km/s. Empty/below-threshold pixels
+have NaN kinematics. No instrumental deconvolution or sub-bin correction.
+
+The example examples/synth_view.py exports PPV, moments, a channel map,
+rotated slit and six-panel PNG. Color and grayscale PV styles remain
+available via --cmap inferno or --cmap gray_r and --decades. This milestone
+does not implement AMR, exact ray tracing, spatial PSF or FITS/WCS.
+
+The full IFU line profile and the spectrum integrated over a finite slit
+are different spatial apertures. Compare their shapes using separately
+peak-normalized profiles in synth_view.py; actual slit luminosity
+fraction is annotated. Integrating the PV array over position gives the
+slit spectrum, not the full IFU spectrum.
+
+To make a velocity-channel mosaic directly from a saved PPV NPZ:
+
+```bash
+PYTHONPATH="$PWD/src" python examples/plot_synth_channels.py OIII_view45.npz \
+  --vmin -120 --vmax 120 --dv 20 --sky-limit 18 \
+  --cmap inferno --decades 3 --out OIII_channels.png \
+  --profile-out OIII_profiles.png --maps-out OIII_channels.npz
+```
+
+Each panel integrates an interval of velocity channels, with a common
+logarithmic intensity scale across panels. The optional contour is 10%
+of the full integrated-map peak, not an observed reference image.
+Use --cmap gray_r --decades 2 for grayscale, or --no-contour to
+omit the reference. The sky crop and contrast only affect display.
+No smoothing/interpolation of the sky data is performed.

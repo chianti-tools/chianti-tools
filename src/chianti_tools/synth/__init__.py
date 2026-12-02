@@ -5,3 +5,4 @@ from .model import Composition, PlasmaState, plasma_state
 from .emission import CIEModel, LineEmission, cie_model
 from .projection import EmissionMap, luminosity, project
 from .spectra import PPVCube, PositionVelocity, LineProfile, ppv, pv, line_profile
+from .geometry import ViewingGeometry, ViewedPPVCube, ChannelMap, MomentMaps, SlitPV, view_ppv, channel_map, moment_maps, slit_pv
