@@ -243,3 +243,14 @@ def test_mixed_level_shared_face_area(snapshot):
     assert np.count_nonzero(mask)==4
     assert np.all(rows["source_center_cm"][mask,0]>PC)
     assert np.sum(widths[mask,1]*widths[mask,2])==pytest.approx(4*PC**2)
+
+
+def test_streamed_global_leaf_audit(snapshot):
+    path,rows=snapshot
+    meta=synth.blackholeweather_metadata(path)
+    r=synth.validate_leaf_geometry(synth.iter_blackholeweather(path,chunk_size=3),
+        expected_mass_g=meta["source_mass_g"],expected_cell_count=len(rows))
+    assert r["status"]=="PASS"
+    assert r["root_dimensions"]==[2,2,2]
+    assert r["covered_finest_cells"]==64
+    assert r["duplicate_id_rows"]==r["uncovered_finest_cells"]==0

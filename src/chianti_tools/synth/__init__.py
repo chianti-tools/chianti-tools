@@ -11,3 +11,4 @@ from .instrument import InstrumentObservation, DetectorCounts, observe, detector
 from .outputs import write_fits, write_pv_fits, write_map_fits, write_channel_fits, write_emissivity_fits, write_profile_fits
 from .regions import Region, RegionSelection, box, sphere, shell, cylinder, cone, bicone, slab, select_region
 from .filters import PhysicalFilter, FilterSelection, field_range, filter_cells, filter_plasma
+from .leaf import validate_leaf_geometry

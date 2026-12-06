@@ -759,6 +759,17 @@ Functions
 
 .. autofunction:: chianti_tools.synth.regions.select_region
 
+chianti_tools.synth.leaf
+------------------------
+
+.. automodule:: chianti_tools.synth.leaf
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.leaf.validate_leaf_geometry
+
 chianti_tools.synth.filters
 ---------------------------
 

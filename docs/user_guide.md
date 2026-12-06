@@ -3368,13 +3368,62 @@ BlackHoleWeather iteration remains bounded by the input chunk length;
 the mesh identity arrays are views of the original member records. Native
 Athena readers remain eager in this release. M11.2 validates retained
 geometry, alignment and aggregate volume; it does not establish global
-leaf non-overlap or gap-free coverage. M11.3 will qualify that geometry;
+leaf non-overlap or gap-free coverage. M11.3 (below) qualifies that geometry;
 M11.4 will qualify conservative projection. Do not use the uniform-grid
 M10 projection/PPV algorithms as qualified multiresolution synthesis.
 
 See `qualification/synth/M11_2_STATUS.md` for
 real uniform superwind and synthetic mixed-level evidence, limits and
 workstation instructions.
+
+### Global AMR leaf-cell geometry and conservation (M11.3, v0.5.2)
+
+Use `synth.validate_leaf_geometry(cells)` for a full Cartesian,
+dyadically refined snapshot or an iterator of chunks. It checks the
+native widths and center alignment, per-cell volume, global uniqueness
+of source IDs, duplicate physical cells, ancestor/descendant overlap,
+full domain coverage and integrated mass/volume. Unknown root dimensions
+are inferred from the native widths and levels, not reference voxels.
+
+For maximum level $L$, one level-$\ell$ cell occupies $8^{L-\ell}$ finest
+cell equivalents. An exact, disjoint leaf partition satisfies
+
+$$ \sum_i 8^{L-\ell_i}=N_xN_yN_z8^L. $$
+
+The equality alone is insufficient: overlaps can cancel gaps. The
+validator represents the integer lattice positions as 63-bit Morton
+keys; a finer key shifted right by $3(\ell_f-\ell_c)$ bits is its
+coarse-level ancestor. Sorted keys identify duplicates and overlaps,
+and the union of all leaves is counted exactly with integer arithmetic.
+The aggregate physical checks are $V=\sum_iV_i$ and
+$M=\sum_i\rho_iV_i$.
+
+```python
+from chianti_tools import synth
+path = "snapshot_high_turb_02080.rhdf"
+meta = synth.blackholeweather_metadata(path)
+report = synth.validate_leaf_geometry(
+    synth.iter_blackholeweather(path),
+    expected_mass_g=meta["source_mass_g"],
+    expected_cell_count=meta["source_cell_count"],
+)
+print(report["status"], report["uncovered_finest_cells"])
+print(report["duplicate_id_rows"], report["descendant_overlap_cells"])
+```
+
+No finest-level dense array is allocated. Field arrays are streamed;
+the audit retains sparse O(N) geometry and identity keys. The supported
+lattice has at most 21 bits per finest coordinate. Displaced centers,
+non-dyadic or stretched coordinates and invalid metadata are rejected.
+Coverage is exact on the validated integer lattice, with floating-point
+tolerances for physical coordinates and widths. The API returns PASS/FAIL
+for topological/conservation checks and raises ValueError for invalid
+lattice or metadata. This is a full-domain audit, not a region-selection
+operation. Projection still requires M11.4; no CIE or projection algorithm
+is changed.
+
+See `qualification/synth/M11_3_STATUS.md` for the workstation command
+and the full-size synthetic 11-level benchmark.
 
 ### Simulation readers and physical plasma state (M10.1–M10.2)
 

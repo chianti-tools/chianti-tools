@@ -4023,6 +4023,42 @@ requires M11.4. M10 uniform-grid projection and CIE algorithms are
 unchanged and not qualified for heterogeneous cell geometry by this
 reader milestone alone.
 
+\subsection{Global AMR leaf geometry and conservation (M11.3, v0.5.2)}
+The function \verb|synth.validate_leaf_geometry| validates full Cartesian
+dyadic meshes, including streamed BlackHoleWeather cells. Native widths
+and centers must align with the common integer lattice. Unknown root
+dimensions are inferred from the native cells and refinement levels,
+not the reference voxels. At maximum level $L$, a cell of level $\ell$
+occupies $8^{L-\ell}$ finest-cell equivalents, so
+\[
+ \sum_i8^{L-\ell_i}=N_xN_yN_z8^L,\qquad
+ V=\sum_iV_i,\qquad M=\sum_i\rho_iV_i.
+\]
+Volume equality alone does not establish a partition: overlaps can
+cancel gaps. Sort sparse 63-bit Morton keys, detect duplicate cells
+and ancestor/descendant pairs using a right shift of
+$3(\ell_f-\ell_c)$ bits, and count the exact integer union. Verify
+global source ID uniqueness independently.
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import synth
+path = "snapshot_high_turb_02080.rhdf"
+meta = synth.blackholeweather_metadata(path)
+r = synth.validate_leaf_geometry(
+    synth.iter_blackholeweather(path),
+    expected_mass_g=meta["source_mass_g"],
+    expected_cell_count=meta["source_cell_count"],
+)
+print(r["status"], r["uncovered_finest_cells"])
+\end{lstlisting}
+No dense array is constructed; sparse key storage is linear in leaf
+count. The limit is 21 bits per finest coordinate. Native physical
+coordinates are tested with numerical tolerances, while canonical
+dyadic coverage is exact. Stretched or non-dyadic grids and invalid
+metadata are rejected. The full-domain proof does not qualify
+projection, which remains M11.4.
+See \verb|qualification/synth/M11_3_STATUS.md|.
+
 \subsection{Simulation readers and physical plasma state
 (M10.1--M10.2)}\label{simulation-readers-and-physical-plasma-state-m10.1m10.2}
 

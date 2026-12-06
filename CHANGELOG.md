@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.5.2 — M11.3 global AMR leaf geometry and conservation (candidate) - 2026-12-06
+
+- Add sparse dyadic lattice audit with global source-ID uniqueness, duplicate/ancestor detection, exact integer coverage and gap/excess counts, and physical mass/volume gates.
+- Support streamed BlackHoleWeather and eager native Athena readers; no dense maximum-resolution cube.
+- Add adversarial tests, independent dense-oracle regression, full-size synthetic nested benchmark and qualification CLI. No changes to emission or projection physics.
+
 ## v0.5.1 — M11.2 unified SMR/AMR cell model (candidate) - 2026-12-06
 
 - Add shared MeshInfo with aligned native refinement, block and local-cell IDs, domain bounds and provenance. Retain BlackHoleWeather IDs without copying the member arrays.
