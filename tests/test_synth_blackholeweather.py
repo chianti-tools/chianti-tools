@@ -60,6 +60,12 @@ def test_reader_preserves_source_fields(snapshot):
     s=synth.read_snapshot(path)
     assert isinstance(s,synth.BlackHoleWeatherCells)
     assert s.time_myr==1.
+    np.testing.assert_array_equal(s.refinement_level,rows["level"])
+    np.testing.assert_array_equal(s.grid_id,rows["grid_id"])
+    np.testing.assert_array_equal(s.local_cell_id,rows["local_cell_id"])
+    assert np.shares_memory(s.refinement_level,s.members)
+    assert s.mesh.root_dimensions is None  # reference voxels are not the root mesh
+    assert s.mesh.domain_right_cm==(2*PC,)*3
     assert s.mu==.59259259259
     assert s.metadata["source_cell_count"]==15
     assert s.metadata["assumptions"]["hydrogen_mass_fraction"]==.62
@@ -201,3 +207,39 @@ def test_examples_cli(snapshot,tmp_path):
         assert result.returncode==0,result.stdout+result.stderr
     assert json.loads(qjson.read_text())["status"]=="PASS"
     assert out.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+
+@pytest.mark.parametrize("level",[0,5,10])
+def test_shared_face_slice_roundoff(level):
+    from chianti_tools.synth.readers.blackholeweather import _slice_mask
+    # Introduce a small coordinate construction error compared with the
+    # overall domain, large relative to the ulp of a refined cell.
+    half_domain=50000*PC
+    width=2*half_domain/(128*2**level)
+    err=8*np.finfo(float).eps*half_domain
+    centers=np.array([-width/2+err,width/2-err])
+    widths=np.full(2,width)
+    meta={"left_edge_cm":[-half_domain]*3,"shape_xyz":[1000]*3,
+          "pixel_size_cm":2*half_domain/1000}
+    naive=(centers-widths/2<=0)&(0<centers+widths/2)
+    assert naive.tolist()==[True,True]
+    assert _slice_mask(centers,widths,0.,meta).tolist()==[False,True]
+    # A genuinely interior point is not shifted to the adjoining cell.
+    assert _slice_mask(centers,widths,-width/4,meta).tolist()==[True,False]
+    assert _slice_mask(centers,widths,width/4,meta).tolist()==[False,True]
+
+
+def test_mixed_level_shared_face_area(snapshot):
+    from chianti_tools.synth.readers.blackholeweather import _slice_mask
+    path,rows=snapshot
+    meta=synth.blackholeweather_metadata(path)
+    # At x=1 pc, the smaller cells on the negative side and the
+    # coarse cells on the positive side share the plane.
+    widths=rows["source_width_cm"]
+    center=rows["source_center_cm"][:,0].copy()
+    error=4*np.finfo(float).eps*PC
+    center+=np.where(center<PC,error,-error)
+    mask=_slice_mask(center,widths[:,0],PC,meta)
+    assert np.count_nonzero(mask)==4
+    assert np.all(rows["source_center_cm"][mask,0]>PC)
+    assert np.sum(widths[mask,1]*widths[mask,2])==pytest.approx(4*PC**2)

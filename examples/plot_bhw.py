@@ -10,6 +10,7 @@ from matplotlib.cm import ScalarMappable
 from matplotlib.ticker import MaxNLocator
 from chianti_tools import synth
 from chianti_tools.synth.readers._common import PC
+from chianti_tools.synth.readers.blackholeweather import _slice_mask
 
 KPC = 1000*PC
 
@@ -35,8 +36,7 @@ def main():
     for cells in synth.iter_blackholeweather(a.filename,chunk_size=a.chunk_size):
         rows=cells.members
         center=rows["source_center_cm"][:,los]
-        half=rows["source_width_cm"][:,los]*.5
-        mask=(center-half<=a.plane*KPC)&(a.plane*KPC<center+half)
+        mask=_slice_mask(center,rows["source_width_cm"][:,los],a.plane*KPC,cells.metadata)
         if np.any(mask):
             batches.append(rows[mask])
         time=cells.time_myr

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.5.1 — M11.2 unified SMR/AMR cell model (candidate) - 2026-12-06
+
+- Add shared MeshInfo with aligned native refinement, block and local-cell IDs, domain bounds and provenance. Retain BlackHoleWeather IDs without copying the member arrays.
+- Extend Athena++/AthenaPK yt adapters and add full Cartesian AthenaK binary v1.1 primitive output support; recognize primitive-bearing compatible native Parthenon RHDF signatures. Legacy VTK identifies only the exported grid.
+- Add mixed-level actual-format fixtures, raw-field identity checks, mesh inspection and qualification scripts, and Markdown/LaTeX documentation. No changes to CIE atomic physics or projection algorithms.
+- Native SMR/AMR production qualification remains pending; global leaf overlap/gaps and conservative projection are separate milestones.
+
 ## v0.5.0 — M11.1 BlackHoleWeather HDF5 reader (candidate) - 2026-12-06
 
 - Add validated schema-v2 exported active-cell reader, metadata and chunk iteration; preserve all raw member fields and original physical geometry.

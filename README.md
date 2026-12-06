@@ -69,7 +69,8 @@ for snapshot 02080 is about 3.84 GB uncompressed, plus 0.49 GB for
 converted velocities; iteration avoids loading the full table.
 
 Use the bundled examples to inspect and visualize the snapshot without
-interpolation:
+interpolation. A plane coincident with a shared face selects the cell
+on its positive-coordinate side using a roundoff-aware half-open rule:
 
 ```bash
 export PYTHONPATH="$PWD/src"
@@ -82,12 +83,74 @@ python qualification/synth/qualify_blackholeweather.py \
 ```
 
 M11.1 qualifies schema, physical field alignment, mass, volume and local
-geometry; the real snapshot qualification is pending. Global active-cell
-non-overlap, native SMR/AMR readers, conservative multiresolution projection
+geometry; all 18 real snapshot gates passed (481 regression tests passed,
+8 skipped). Global active-cell
+non-overlap, conservative multiresolution projection
 and high-temperature CIE/relativistic spectral treatment are later M11
 milestones. The accepted M10 uniform-grid science baseline is unchanged.
 The existing M10 projection algorithms are not qualified for this
 multiresolution dataset.
+
+### Unified SMR/AMR cells (M11.2, v0.5.1)
+
+Every simulation reader now exposes a shared `HydroCells.mesh`
+(`synth.MeshInfo`). It retains per-cell refinement levels, grid IDs and
+local cell IDs, physical domain bounds, root dimensions when available,
+and the provenance and selection convention. The arrays align with the
+original physical fields, not with a resampled grid. A cell's volume is
+$V_i=\Delta x_i\Delta y_i\Delta z_i$ and its mass is $\rho_iV_i$.
+For a uniform Cartesian dyadic hierarchy, each successive level halves
+each width and reduces cell volume by a factor of eight.
+
+| Input | Geometry / identity |
+|---|---|
+| Athena++ `.athdf` | yt active-cell selection; native level and block index |
+| AthenaPK `.phdf` | yt active-cell selection; native level and block index |
+| AthenaPK `.rhdf` | only yt-compatible primitive-bearing files with full headers; not general restart decoding |
+| AthenaK `.bin` | full active Cartesian binary v1.1 meshblocks; native level, file block ordinal |
+| AthenaK `.vtk` | exported structured or rectilinear grid; level 0 describes the export only |
+| BlackHoleWeather `.rhdf` | original source level and IDs; reference voxels are not mesh IDs |
+
+```python
+import numpy as np
+from chianti_tools import synth
+
+cells = synth.read_snapshot("superwind.out1.00020.athdf")
+levels, counts = np.unique(cells.refinement_level, return_counts=True)
+print(dict(zip(levels, counts)))
+print(cells.mesh.provenance, cells.mesh.root_dimensions)
+print(cells.grid_id[:5], cells.local_cell_id[:5])
+print(np.sum(cells.mass_density * cells.cell_volume))
+```
+
+IDs identify a cell within one snapshot, not across timesteps. For Athena
+native output, the local index convention is
+$i_{\rm local}=i+n_x(j+n_y k)$ (zero-based, x fastest); BlackHoleWeather
+retains the export's own local ID convention. The original source
+refinement cannot be reconstructed from legacy VTK alone. For new
+AthenaK runs, choose `file_type = bin` in the output block and output the
+Newtonian primitive fields (density, three velocities, pressure or internal
+energy density), for full active 3D meshblocks. The binary reader supports
+single-file native-endian v1.1 snapshots, not rank fragments, slices,
+coarsened or ghost-inclusive output, or relativistic hydrodynamics.
+
+```bash
+export PYTHONPATH="$PWD/src"
+python examples/inspect_mesh.py snapshot_high_turb_02080.rhdf
+python examples/inspect_mesh.py superwind.out1.00020.athdf
+```
+
+BlackHoleWeather iteration remains bounded by the input chunk length;
+the mesh identity arrays are views of the original member records. Native
+Athena readers remain eager in this release. M11.2 validates retained
+geometry, alignment and aggregate volume; it does not establish global
+leaf non-overlap or gap-free coverage. M11.3 will qualify that geometry;
+M11.4 will qualify conservative projection. Do not use the uniform-grid
+M10 projection/PPV algorithms as qualified multiresolution synthesis.
+
+See [M11.2 qualification](qualification/synth/M11_2_STATUS.md) for
+real uniform superwind and synthetic mixed-level evidence, limits and
+workstation instructions.
 
 ### Plasma state (M10.2)
 

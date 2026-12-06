@@ -3957,17 +3957,71 @@ python qualification/synth/qualify_blackholeweather.py \
     --out blackholeweather_qualification.json
 \end{lstlisting}
 
+A plane coincident with a shared cell face selects the cell on the
+positive-coordinate side using a roundoff-aware half-open rule.
+
 The reader qualification checks schema, field alignment, mass and local
 geometry, with conservation targets
 \[
 \sum_i \rho_i V_i = M_{\mathrm{source}},\qquad
 \sum_i V_i = V_{\mathrm{domain}}.
 \]
-The real snapshot test is pending. These checks do not prove leaf
+All 18 real snapshot gates passed (481 regression tests passed, 8 skipped).
+These checks do not prove leaf
 non-overlap; native SMR/AMR ingestion, conservative multiresolution
 projection, and handling of extreme temperatures and velocities remain
 later milestones. The accepted M10 uniform-grid synthesis baseline is
 unchanged.
+
+\subsection{Unified SMR/AMR cells (M11.2, v0.5.1)}
+All readers expose a shared \verb|HydroCells.mesh| (\verb|synth.MeshInfo|).
+Refinement levels, grid IDs and local cell IDs align with the
+hydrodynamic arrays. Domain bounds and root dimensions are recorded
+when available, together with identity provenance. No dense finest-level
+mesh is allocated. For Cartesian dyadic refinement,
+\[
+ V_i=\Delta x_i\Delta y_i\Delta z_i,\qquad M_i=\rho_i V_i,
+ \qquad V_{\ell+1}=V_\ell/8.
+\]
+Native Athena++ ATHDF and AthenaPK PHDF preserve yt-selected active
+cells and native levels; the zero-based local index is
+$i_{\rm local}=i+n_x(j+n_y k)$. AthenaK binary v1.1 preserves native
+meshblocks, with file block ordinal as grid ID. Legacy VTK retains only
+the exported grid identity (level zero), not the original refinement.
+BlackHoleWeather preserves the source export's IDs as views of the raw
+table, not the reference voxel IDs. IDs are snapshot-local.
+
+\begin{lstlisting}[language=Python]
+import numpy as np
+from chianti_tools import synth
+cells = synth.read_snapshot("superwind.out1.00020.athdf")
+levels, counts = np.unique(cells.refinement_level, return_counts=True)
+print(dict(zip(levels, counts)))
+print(cells.mesh.provenance, cells.mesh.root_dimensions)
+print(cells.grid_id[:5], cells.local_cell_id[:5])
+print(np.sum(cells.mass_density * cells.cell_volume))
+\end{lstlisting}
+
+For AthenaK, select native \verb|file_type = bin| for a full active
+snapshot with Newtonian primitive fields. Native-endian format 1.1 is
+supported; slices, coarsened data, rank fragments, ghosts and relativistic
+hydrodynamics are not supported. Only primitive-bearing native Parthenon
+RHDF files with compatible yt headers are supported, not arbitrary restart
+state decoding. BHW iteration remains bounded by the chunk size;
+native Athena reads remain eager.
+
+\begin{lstlisting}[language=bash]
+export PYTHONPATH="$PWD/src"
+python examples/inspect_mesh.py snapshot_high_turb_02080.rhdf
+python examples/inspect_mesh.py superwind.out1.00020.athdf
+\end{lstlisting}
+
+See \verb|qualification/synth/M11_2_STATUS.md| for mixed-level fixtures
+and real uniform-grid raw-field comparisons. Global non-overlap and
+gap-free geometry require M11.3; conservative multiresolution projection
+requires M11.4. M10 uniform-grid projection and CIE algorithms are
+unchanged and not qualified for heterogeneous cell geometry by this
+reader milestone alone.
 
 \subsection{Simulation readers and physical plasma state
 (M10.1--M10.2)}\label{simulation-readers-and-physical-plasma-state-m10.1m10.2}

@@ -10,7 +10,7 @@ import json
 import operator
 import numpy as np
 
-from ._common import HydroCells, MYR
+from ._common import HydroCells, MeshInfo, MYR
 
 # Exact schema-v2 field types, independent of byte order and padding.
 MEMBER_DTYPE = np.dtype([
@@ -25,7 +25,7 @@ MEMBER_DTYPE = np.dtype([
 ])
 
 
-@dataclass
+@dataclass(init=False)
 class BlackHoleWeatherCells(HydroCells):
     """HydroCells with the original structured rows and export metadata.
 
@@ -38,9 +38,19 @@ class BlackHoleWeatherCells(HydroCells):
     members: np.ndarray = field(default=None, repr=False)
     metadata: dict = field(default_factory=dict, repr=False)
 
-    @property
-    def refinement_level(self):
-        return self.members["level"]
+    def __init__(self, position_cm, width_cm, velocity_cm_s, mass_density,
+                 pressure, temperature, cell_volume, time_myr, source, mu,
+                 passive_scalars=None, members=None, metadata=None, *, mesh=None):
+        # Preserve the v0.5.0 constructor argument order, including on Python 3.9.
+        self.members=members
+        self.metadata={} if metadata is None else metadata
+        if mesh is None and members is not None:
+            mesh=MeshInfo(members["level"],members["grid_id"],members["local_cell_id"],
+                          "BlackHoleWeather source member IDs","exported active cells",
+                          local_id_order="source export convention")
+        super().__init__(position_cm,width_cm,velocity_cm_s,mass_density,pressure,
+                         temperature,cell_volume,time_myr,source,mu,
+                         {} if passive_scalars is None else passive_scalars,mesh=mesh)
 
     @property
     def hydrogen_density_exported(self):
@@ -125,6 +135,28 @@ def _header(f):
     return m
 
 
+
+def _slice_mask(center_cm, width_cm, plane_cm, meta):
+    """Half-open native-cell slice with domain-scaled roundoff tolerance.
+
+    A plane within tolerance of a shared face belongs to the cell on its
+    positive-coordinate side. Never select both adjacent layers merely
+    because subtraction of large physical coordinates shifts a face by
+    a few floating-point ulps.
+    """
+    left = np.asarray(meta["left_edge_cm"], dtype=float)
+    right = left + np.asarray(meta["shape_xyz"])*meta["pixel_size_cm"]
+    scale = max(np.max(np.abs(left)), np.max(np.abs(right)),
+                float(meta["pixel_size_cm"]), abs(plane_cm))
+    # Same roundoff convention as local geometry validation; cap the
+    # tolerance relative to each cell so a tiny cell cannot disappear.
+    width = np.asarray(width_cm, dtype=float)
+    tol = np.minimum(64*np.finfo(float).eps*scale, width*1e-6)
+    delta = plane_cm - np.asarray(center_cm, dtype=float)
+    half = .5*width
+    return (delta >= -half-tol) & (delta < half-tol)
+
+
 def _validate(rows, meta):
     for name in MEMBER_DTYPE.names:
         a = rows[name]
@@ -178,6 +210,11 @@ def _as_cells(rows, meta, filename):
         rows["source_volume_cm3"], float(meta["time_s"])/MYR, str(filename),
         float(meta["assumptions"]["mu"]), members=rows,
         metadata=meta,
+        mesh=MeshInfo(rows["level"], rows["grid_id"], rows["local_cell_id"],
+                      "BlackHoleWeather source member IDs", "exported active cells",
+                      meta["left_edge_cm"],
+                      np.asarray(meta["left_edge_cm"]) + np.asarray(meta["shape_xyz"])*meta["pixel_size_cm"],
+                      local_id_order="source export convention"),
     )
 
 

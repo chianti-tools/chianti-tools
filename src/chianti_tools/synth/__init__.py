@@ -1,7 +1,7 @@
 """Synthetic plasma emission and observation tools."""
 from . import readers
 from .readers import (read_snapshot, read_blackholeweather, iter_blackholeweather,
-                      blackholeweather_metadata, BlackHoleWeatherCells)
+                      blackholeweather_metadata, BlackHoleWeatherCells, HydroCells, MeshInfo, CodeUnits)
 from .model import Composition, PlasmaState, plasma_state
 from .emission import CIEModel, LineEmission, cie_model
 from .projection import EmissionMap, luminosity, project

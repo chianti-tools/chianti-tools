@@ -137,9 +137,19 @@ def test_yt_scalar_adapter(suffix,names):
     class DS:
         geometry="cartesian"; current_time=A(.1)
         field_list=[("native",n) for n in names+["tracer"]]
+        domain_left_edge=A([0,0,0])
+        domain_right_edge=A([2,1,1])
+        domain_dimensions=np.array([2,1,1])
+        from types import SimpleNamespace
+        index=SimpleNamespace(grid_dimensions=np.array([[2,1,1]]),
+                              grid_left_edge=A([[0,0,0]]),
+                              grid_right_edge=A([[2,1,1]]),
+                              grids=[SimpleNamespace(Level=0)])
         def all_data(self):
             d={("native",n):A(v) for n,v in zip(names+["tracer"],([1,2],[2,4],[0,0],[0,0],[0,0],[.2,.8]))}
-            d.update({("index",a):A([.5,1.5]) for a in "xyz"})
+            d.update({("index",a):A([.5,1.5] if a=="x" else [.5,.5]) for a in "xyz"})
+            d[("index","grid_level")]=A([0,0])
+            d[("index","grid_indices")]=A([0,0])
             d.update({("index","d"+a):A([1,1]) for a in "xyz"})
             return d
     with patch.object(athena,"_load",lambda f,u:DS()):
