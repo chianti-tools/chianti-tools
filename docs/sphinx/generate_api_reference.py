@@ -30,6 +30,7 @@ MODULE_ORDER = [
     "chianti_tools.synth.model",
     "chianti_tools.synth.emission",
     "chianti_tools.synth.projection",
+    "chianti_tools.synth.multiresolution",
     "chianti_tools.synth.spectra",
     "chianti_tools.synth.geometry",
     "chianti_tools.synth.instrument",

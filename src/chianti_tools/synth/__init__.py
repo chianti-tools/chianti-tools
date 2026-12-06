@@ -12,3 +12,4 @@ from .outputs import write_fits, write_pv_fits, write_map_fits, write_channel_fi
 from .regions import Region, RegionSelection, box, sphere, shell, cylinder, cone, bicone, slab, select_region
 from .filters import PhysicalFilter, FilterSelection, field_range, filter_cells, filter_plasma
 from .leaf import validate_leaf_geometry
+from .multiresolution import MultiresolutionMap, project_amr

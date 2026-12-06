@@ -3419,8 +3419,8 @@ Coverage is exact on the validated integer lattice, with floating-point
 tolerances for physical coordinates and widths. The API returns PASS/FAIL
 for topological/conservation checks and raises ValueError for invalid
 lattice or metadata. This is a full-domain audit, not a region-selection
-operation. Projection still requires M11.4; no CIE or projection algorithm
-is changed.
+operation. M11.3 itself changes no CIE or projection algorithm; see M11.4 for
+conservative multiresolution projection.
 
 See `qualification/synth/M11_3_STATUS.md` for the workstation command
 and the full-size synthetic 11-level benchmark.
@@ -3982,3 +3982,54 @@ qualification command, conservation thresholds, independent FITS checks
 and local evidence. The plotting example is
 examples/plot_region_validation.py. Full real-data acceptance requires
 the complete CHIANTI database.
+
+### Conservative multiresolution projection (M11.4, v0.5.3)
+
+For a qualified Cartesian leaf partition, let cell i have intrinsic
+volume emissivity $\epsilon_i$, widths $\Delta x_i,\Delta y_i,\Delta z_i$,
+and physical volume $V_i$. For an axis-aligned pixel p and optional
+line-of-sight depth window, intersect the cell's physical intervals with
+the pixel prism. Let $d_{i,p,a}$ be the corresponding overlap length
+along coordinate a. The luminosity and isotropic intensity are
+
+$$ L_p=\sum_i\epsilon_i V_i\prod_{a=x,y,z}\frac{d_{i,p,a}}{\Delta a_i},
+\qquad I_p=\frac{L_p}{4\pi A_p}. $$
+
+The volume map uses the same overlap weights without emissivity.
+The effective path length is $V_p/A_p$. Full coverage conserves
+$\sum_p L_p=\sum_i\epsilon_i V_i$; cropped maps report the luminosity
+outside the prism separately. Arbitrary increasing pixel edges are
+supported, including unequal pixel areas. All arrays have shape
+(vertical, horizontal), and edges are in cm. This is piecewise-constant
+native-cell reconstruction, not interpolation to a finest-level grid.
+
+```python
+import numpy as np
+from chianti_tools import synth
+from chianti_tools.synth.readers._common import PC
+edges = np.linspace(-10, 10, 513) * 1000 * PC
+# Geometry/mass-column test: unit specific power, 1 erg/s/g (not CIE).
+m = synth.project_amr(
+    synth.iter_blackholeweather("snapshot_high_turb_02080.rhdf"),
+    lambda c: c.mass_density, axis="y",
+    horizontal_edges_cm=edges, vertical_edges_cm=edges,
+)
+print(m.total_luminosity, m.lost_luminosity)
+# For this proxy only, column_emissivity is numerically in g/cm^2.
+```
+
+For actual emissivity on an already loaded native mesh, pass the aligned
+`LineEmission` from `synth.cie_model(plasma).line_emissivity(...)`:
+`synth.project_amr(cells, line, axis="y", horizontal_edges_cm=edges,
+vertical_edges_cm=edges)`. CIE validity and atomic grid convergence
+must be checked independently. A streaming callable may return an
+emissivity vector or a matching intrinsic LineEmission per chunk.
+Pre-selected LineEmission objects are rejected: scalar fractional
+region weights cannot reconstruct exact spatial footprints. Use
+pixel bounds and `depth_cm=(lower, upper)` for exact box clipping.
+Only axis-aligned projections are implemented here; arbitrary viewing
+angles, AMR PPV, and efficient shared atomic grids for large runs are
+separate developments. The existing uniform-grid `synth.project` is unchanged.
+
+See `qualification/synth/M11_4_STATUS.md` and
+`examples/synth_amr_projection.py`. 

@@ -4481,4 +4481,38 @@ The qualification covers three reader formats and O III, O VI and O VII
 lines, with independent FITS/WCS checks and volume and luminosity gates.
 See \verb|qualification/synth/M10_11_STATUS.md| for commands and evidence.
 
+
+\section{M11.4: Conservative multiresolution projection}
+Let cell $i$ have intrinsic volume emissivity $\epsilon_i$, volume $V_i$,
+and widths $\Delta a_i$ for $a=x,y,z$. Intersect the cell with the pixel
+prism (including the optional line-of-sight window) to obtain overlap
+lengths $d_{i,p,a}$. The pixel luminosity and isotropic intensity are
+\[
+L_p=\sum_i\epsilon_i V_i\prod_{a=x,y,z}\frac{d_{i,p,a}}{\Delta a_i},
+\qquad I_p=\frac{L_p}{4\pi A_p}.
+\]
+For a complete field, $\sum_pL_p=\sum_i\epsilon_iV_i$.
+Without emissivity, the overlap sum gives pixel volume and effective path
+length $V_p/A_p$. Nonuniform pixel edges are supported. Native cells
+are assumed piecewise constant, with no dense finest-level cube.
+Positive footprint contributions are batched to bound temporary memory.
+\begin{lstlisting}[language=Python]
+import numpy as np
+from chianti_tools import synth
+from chianti_tools.synth.readers._common import PC
+edges = np.linspace(-10, 10, 513) * 1000 * PC
+m = synth.project_amr(
+    synth.iter_blackholeweather("snapshot_high_turb_02080.rhdf"),
+    lambda c: c.mass_density, axis="y",
+    horizontal_edges_cm=edges, vertical_edges_cm=edges)
+print(m.total_luminosity, m.lost_luminosity)
+\end{lstlisting}
+This example assumes unit specific power (1 erg/s/g) so that its
+column emissivity is numerically the mass column in g/cm$^2$, not CIE.
+For a loaded native mesh, pass its intrinsic LineEmission instead of
+the density callback. Fractional region weights do not specify an exact
+footprint and are rejected; use pixel and depth bounds for exact box
+clipping. The existing uniform projection is unchanged.
+See \verb|qualification/synth/M11_4_STATUS.md|.
+
 \end{document}

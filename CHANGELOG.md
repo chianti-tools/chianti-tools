@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.5.3 — M11.4 conservative multiresolution projection (candidate) - 2026-12-06
+
+- Add exact axis-aligned Cartesian leaf footprints, arbitrary pixel edges and optional LOS depth clipping. Accumulate only positive contributions in fixed-size batches; no finest-grid allocation.
+- Provide streamed emissivity callables, intrinsic LineEmission support, volume/path-length maps, intensity and independently accumulated lost luminosity. Preserve existing uniform projection.
+- Add independent overlap oracle, uniform-grid parity, full-size synthetic benchmark, workstation qualification and plotting example. Real BHW projection qualification pending.
+
 ## v0.5.2 — M11.3 global AMR leaf geometry and conservation (candidate) - 2026-12-06
 
 - Add sparse dyadic lattice audit with global source-ID uniqueness, duplicate/ancestor detection, exact integer coverage and gap/excess counts, and physical mass/volume gates.

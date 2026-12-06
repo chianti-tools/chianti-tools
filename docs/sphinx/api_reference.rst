@@ -860,6 +860,24 @@ Functions
 
 .. autofunction:: chianti_tools.synth.projection.project
 
+chianti_tools.synth.multiresolution
+-----------------------------------
+
+.. automodule:: chianti_tools.synth.multiresolution
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.multiresolution.MultiresolutionMap
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.multiresolution.project_amr
+
 chianti_tools.synth.spectra
 ---------------------------
 
