@@ -3259,6 +3259,60 @@ python examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py \
 
 ## 12. Synthetic Emission from 3D Simulations
 
+### BlackHoleWeather multiresolution export (M11.1, v0.5.0)
+
+The schema-v2 HDF5 `members` export (including files with a `.rhdf`
+extension) is distinct from native Parthenon restart output. The reader
+requires `h5py`, uses the original active-cell centers, widths and volumes,
+and preserves the exported temperature, density and pressure in physical
+units. Only velocity is converted from km/s to cm/s. No voxel averaging
+or dense grid is constructed.
+
+```python
+from chianti_tools import synth
+
+path = "snapshot_high_turb_02080.rhdf"
+meta = synth.blackholeweather_metadata(path)
+for cells in synth.iter_blackholeweather(path, chunk_size=65536):
+    native_levels = cells.refinement_level
+    nH_export = cells.hydrogen_density_exported
+    gas_mass = (cells.mass_density * cells.cell_volume).sum()
+    # Process this chunk before advancing the iterator.
+
+# Eager access only when sufficient RAM is available:
+# cells = synth.read_snapshot(path, format="blackholeweather")
+```
+
+The original structured rows are available as `cells.members`, including
+source IDs, reference voxel IDs, relative radial velocity, metallicity and
+optional subgrid dispersion (NaN means unavailable). These are preserved
+as input metadata, not silently substituted for the explicit
+`Composition` used by the plasma state. In particular, the exported
+hydrogen mass fraction 0.62 is not an abundance mixture. The full table
+for snapshot 02080 is about 3.84 GB uncompressed, plus 0.49 GB for
+converted velocities; iteration avoids loading the full table.
+
+Use the bundled examples to inspect and visualize the snapshot without
+interpolation:
+
+```bash
+export PYTHONPATH="$PWD/src"
+python examples/inspect_bhw.py snapshot_high_turb_02080.rhdf
+python examples/plot_bhw.py snapshot_high_turb_02080.rhdf --axis y \
+    --fov 100 20 2 0.2 --out bhw_xz.png
+python qualification/synth/qualify_blackholeweather.py \
+    snapshot_high_turb_02080.rhdf --reference-snapshot \
+    --out blackholeweather_qualification.json
+```
+
+M11.1 qualifies schema, physical field alignment, mass, volume and local
+geometry; the real snapshot qualification is pending. Global active-cell
+non-overlap, native SMR/AMR readers, conservative multiresolution projection
+and high-temperature CIE/relativistic spectral treatment are later M11
+milestones. The accepted M10 uniform-grid science baseline is unchanged.
+The existing M10 projection algorithms are not qualified for this
+multiresolution dataset.
+
 ### Simulation readers and physical plasma state (M10.1–M10.2)
 
 The synthesis interface reads Athena++ ATHDF, AthenaK VTK and AthenaPK PHDF

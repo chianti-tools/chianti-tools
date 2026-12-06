@@ -34,6 +34,7 @@ MODULE_ORDER = [
     "chianti_tools.synth.instrument",
     "chianti_tools.synth.outputs",
     "chianti_tools.synth.readers",
+    "chianti_tools.synth.readers.blackholeweather",
 ]
 
 

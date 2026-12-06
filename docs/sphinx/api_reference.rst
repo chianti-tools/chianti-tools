@@ -974,3 +974,25 @@ Functions
 ~~~~~~~~~
 
 .. autofunction:: chianti_tools.synth.readers.read_snapshot
+
+chianti_tools.synth.readers.blackholeweather
+--------------------------------------------
+
+.. automodule:: chianti_tools.synth.readers.blackholeweather
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.readers.blackholeweather.BlackHoleWeatherCells
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.readers.blackholeweather.blackholeweather_metadata
+
+.. autofunction:: chianti_tools.synth.readers.blackholeweather.iter_blackholeweather
+
+.. autofunction:: chianti_tools.synth.readers.blackholeweather.read_blackholeweather

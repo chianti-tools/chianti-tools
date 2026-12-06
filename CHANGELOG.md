@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.5.0 — M11.1 BlackHoleWeather HDF5 reader (candidate) - 2026-12-06
+
+- Add validated schema-v2 exported active-cell reader, metadata and chunk iteration; preserve all raw member fields and original physical geometry.
+- Add snapshot inspection and native density/temperature slice examples; qualification checks alignment, mass, volume, refinement and slice counts.
+- Preserve accepted M10 CIE and observation algorithms. Native restart decoding and conservative SMR/AMR projections remain future milestones.
+- Real BlackHoleWeather snapshot acceptance pending workstation qualification.
+
 ## v0.4.10 — M10.11 region-aware scientific validation (accepted) - 2026-12-02
 
 - Add independent exact box and sampled sphere-weight references, geometric/physical complement conservation and multi-line end-to-end real-snapshot qualification.
