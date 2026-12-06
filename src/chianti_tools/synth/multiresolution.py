@@ -77,13 +77,14 @@ def _emissivity(cells, value):
     return a
 
 
-def project_amr(cells, emissivity, *, axis="z", horizontal_edges_cm,
+def project_amr(cells, emissivity=None, *, axis="z", horizontal_edges_cm,
                 vertical_edges_cm, depth_cm=None, chunk_size=65536,
                 pair_budget=262144):
     """Conservatively project nonoverlapping Cartesian leaf cells.
 
     Supply HydroCells and an aligned emissivity array or LineEmission, or an
-    iterable of HydroCells and a callable returning either per chunk.
+    iterable of HydroCells and a callable returning either per chunk, or
+    an iterable of (HydroCells, emissivity) pairs with emissivity omitted.
     Emissivity is integrated over solid angle, erg cm^-3 s^-1.
     Explicit increasing pixel edges may be nonuniform. Optional depth_cm
     clips the LOS interval. Uniform emissivity within each native cell is
@@ -110,15 +111,18 @@ def project_amr(cells, emissivity, *, axis="z", horizontal_edges_cm,
     lin=lwin=vin=vwin=lost=0.
     count=0
     if isinstance(cells,HydroCells):
-        chunks=(cells,)
-    else:
-        if not callable(emissivity):
-            raise TypeError("Streaming projection requires an emissivity callable")
+        if emissivity is None: raise TypeError("Expected aligned emissivity")
+        chunks=((cells,emissivity(cells) if callable(emissivity) else emissivity),)
+    elif emissivity is None:
         chunks=iter(cells)
-    for c in chunks:
+    elif callable(emissivity):
+        chunks=((c,emissivity(c)) for c in cells)
+    else:
+        raise TypeError("Streaming projection requires a callable or paired chunks")
+    for c,value in chunks:
         if not isinstance(c,HydroCells):
             raise TypeError("Expected HydroCells chunks")
-        e=_emissivity(c,emissivity(c) if callable(emissivity) else emissivity)
+        e=_emissivity(c,value)
         n=e.size
         if e.ndim!=1 or len(c.position_cm)!=3 or len(c.width_cm)!=3:
             raise ValueError("Expected aligned Cartesian cell arrays")

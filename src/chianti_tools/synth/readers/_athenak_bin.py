@@ -5,11 +5,12 @@ writer. No uniform-grid conversion or interpolation is performed.
 """
 from pathlib import Path
 import numpy as np
-from ._common import CodeUnits, MeshInfo, physical_cells, MYR
+from dataclasses import replace
+from ._common import CodeUnits, MeshInfo, HydroCells, physical_cells, MYR
 from ._vtk import flatten_xyz
 
 
-def read_athenak_binary(filename, *, units=CodeUnits(), gamma=5/3, mu=0.61, scalars=None):
+def iter_athenak_binary(filename, *, units=CodeUnits(), gamma=5/3, mu=0.61, scalars=None):
     """Read a single full-domain AthenaK .bin snapshot (native byte order).
 
     Slices, coarsened output, ghost-inclusive output and rank fragments
@@ -30,8 +31,7 @@ def read_athenak_binary(filename, *, units=CodeUnits(), gamma=5/3, mu=0.61, scal
     def read_array(f, dtype, n):
         return np.frombuffer(exact(f,np.dtype(dtype).itemsize*n),dtype=dtype)
     filename=Path(filename)
-    parts=[[] for _ in range(11)]
-    levels=[]; gids=[]; lids=[]; extras={k:[] for k in (scalars or {})}
+    volume=0.
     with filename.open("rb") as f:
         if f.readline().strip()!=b"Athena binary output version=1.1":
             raise ValueError("Only AthenaK binary output version 1.1 is supported")
@@ -112,24 +112,29 @@ def read_athenak_binary(filename, *, units=CodeUnits(), gamma=5/3, mu=0.61, scal
             vals=read_array(f,f"=f{varsize}",n*nvars).reshape(nvars,n)
             width=(geom[:,1]-geom[:,0])/dims
             xyz=flatten_xyz(*(geom[a,0]+(np.arange(dims[a])+.5)*width[a] for a in range(3)))
-            for a in range(3):
-                parts[a].append(xyz[a]); parts[a+3].append(np.full(n,width[a]))
-            for a,i in enumerate(index):
-                parts[6+a].append(vals[i] if a!=4 or pressure else (gamma-1)*vals[i].astype(float))
-            for k,i in scalar_index.items(): extras[k].append(vals[i])
-            levels.append(np.full(n,lev,dtype=np.int32))
-            gids.append(np.full(n,block_id,dtype=np.int64))
-            lids.append(np.arange(n,dtype=np.int64))
+            volume+=n*float(np.prod(width))
+            meta=MeshInfo(np.full(n,lev,dtype=np.int32),np.full(n,block_id,dtype=np.int64),
+                np.arange(n,dtype=np.int64),"AthenaK v1.1 binary block ordinal; native level",
+                "full active output blocks",lo*units.length_cm,hi*units.length_cm,root)
+            yield physical_cells(xyz,tuple(np.full(n,w) for w in width),
+                tuple(vals[i] for i in index[1:4]),vals[index[0]],
+                vals[index[4]] if pressure else (gamma-1)*vals[index[4]].astype(float),
+                units=units,mu=mu,time=float(hdr["time"])*units.time_s/MYR,
+                source=str(filename),mesh=meta,passive_scalars={k:vals[i] for k,i in scalar_index.items()})
             block_id+=1
     if not block_id: raise ValueError("No AthenaK meshblocks")
-    a=[np.concatenate(p) for p in parts]
-    volume=np.sum(a[3]*a[4]*a[5])
-    # Reject a sliced/rank-fragment file rather than silently call it full.
     if not np.isclose(volume,np.prod(hi-lo),rtol=1e-5,atol=0):
         raise ValueError("AthenaK binary file does not cover full domain volume; rank fragments unsupported")
-    meta=MeshInfo(np.concatenate(levels),np.concatenate(gids),np.concatenate(lids),
-                  "AthenaK v1.1 binary block ordinal; native level","full active output blocks",
-                  lo*units.length_cm,hi*units.length_cm,root)
-    return physical_cells(a[:3],a[3:6],a[7:10],a[6],a[10],units=units,mu=mu,
-                          time=float(hdr["time"])*units.time_s/MYR,source=str(filename),mesh=meta,
-                          passive_scalars={k:np.concatenate(v) for k,v in extras.items()})
+
+def read_athenak_binary(filename, *, units=CodeUnits(), gamma=5/3, mu=0.61, scalars=None):
+    """Read full native AthenaK binary snapshot, preserving block order."""
+    blocks=list(iter_athenak_binary(filename,units=units,gamma=gamma,mu=mu,scalars=scalars))
+    first=blocks[0]
+    cat=lambda name: np.concatenate([getattr(b,name) for b in blocks])
+    vec=lambda name: tuple(np.concatenate([getattr(b,name)[a] for b in blocks]) for a in range(3))
+    meta=replace(first.mesh,**{name:np.concatenate([getattr(b.mesh,name) for b in blocks])
+                                  for name in ("level","grid_id","local_cell_id")})
+    return HydroCells(vec("position_cm"),vec("width_cm"),vec("velocity_cm_s"),
+        cat("mass_density"),cat("pressure"),cat("temperature"),cat("cell_volume"),
+        first.time_myr,first.source,first.mu,
+        {k:np.concatenate([b.passive_scalars[k] for b in blocks]) for k in first.passive_scalars},mesh=meta)

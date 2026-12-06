@@ -4515,4 +4515,31 @@ footprint and are rejected; use pixel and depth bounds for exact box
 clipping. The existing uniform projection is unchanged.
 See \verb|qualification/synth/M11_4_STATUS.md|.
 
+
+\section{M11.5: Chunk-based and out-of-core processing}
+The snapshot iterator consumes BHW HDF5 rows or native ATHDF, PHDF and
+AthenaK binary meshblocks, with bounded caller-facing chunks. Legacy
+VTK requires an explicit eager-reader opt-in. A single-line emissivity
+evaluator is called once per chunk. The conservation law becomes
+\[
+L=\sum_b\sum_{i\in b}\epsilon_i V_i.
+\]
+An HDF5 emission store retains the aligned geometry, hydro fields, IDs,
+BHW native member fields and intrinsic emissivity, with checksummed
+chunks, completeness and atomic no-overwrite publication.
+\begin{lstlisting}[language=Python]
+from chianti_tools import synth
+chunks = synth.iter_snapshot("snapshot_high_turb_02080.rhdf",
+                             chunk_size=65536)
+synth.write_emission_store(
+    "snapshot_emission.h5", chunks, lambda c: c.mass_density,
+    label="mass proxy (1 erg/s/g)", compression="lzf")
+pairs = synth.iter_emission_store("snapshot_emission.h5", chunk_size=32768)
+# Pass pairs directly to synth.project_amr with physical pixel edges.
+\end{lstlisting}
+The density proxy is not CIE; an intrinsic LineEmission can be passed
+instead. Strict temperature bounds remain in effect; shared atomic
+grids, extreme-temperature treatment and disk-backed PPV outputs are
+later milestones. See \verb|qualification/synth/M11_5_STATUS.md|.
+
 \end{document}

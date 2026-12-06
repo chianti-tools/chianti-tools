@@ -4033,3 +4033,57 @@ separate developments. The existing uniform-grid `synth.project` is unchanged.
 
 See `qualification/synth/M11_4_STATUS.md` and
 `examples/synth_amr_projection.py`. 
+
+### Chunk-based and out-of-core processing (M11.5, v0.5.4)
+
+`synth.iter_snapshot` yields aligned chunks of native active cells.
+BHW uses HDF5 row reads; Athena++ and AthenaPK use one yt native
+I/O meshblock at a time; AthenaK native binary uses one block at a time.
+The legacy VTK parser remains eager: explicitly supply
+`allow_eager=True` for VTK. The caller-facing row bound does not
+eliminate the underlying native meshblock or grid index memory.
+No uniform covering grid is made.
+
+```python
+from chianti_tools import synth
+chunks = synth.iter_snapshot("snapshot_high_turb_02080.rhdf",
+                             chunk_size=65536)
+# Test field only: numerical mass proxy for unit specific power, not CIE.
+summary = synth.write_emission_store(
+    "snapshot_emission.h5", chunks, lambda c: c.mass_density,
+    label="mass proxy (1 erg/s/g)", compression="lzf")
+```
+
+A completed HDF5 emission store contains aligned cgs cell geometry,
+hydrodynamic fields, native IDs and auxiliary BHW member fields, plus
+one intrinsic emissivity vector, label, metadata and integrated totals.
+It is self-contained, with chunk-level checksums, explicit completeness
+and atomic no-overwrite publication. All arrays may be replayed in a
+different chunk size without the input simulation or atomic database:
+
+```python
+import numpy as np
+from chianti_tools import synth
+from chianti_tools.synth.readers._common import PC
+edges = np.linspace(-10, 10, 513)*1000*PC
+m = synth.project_amr(
+    synth.iter_emission_store("snapshot_emission.h5", chunk_size=32768),
+    axis="y", horizontal_edges_cm=edges, vertical_edges_cm=edges)
+```
+
+The total luminosity is $L=\sum_b\sum_{i\in b}\epsilon_i V_i$.
+An evaluator is called once for each input batch; the returned vector
+(or intrinsic matching LineEmission) is consumed immediately. For
+geometry already validated in M11.3, replay and direct projection
+must agree to numerical precision. A small caller-owned map remains
+in memory. The stored per-cell fields are on disk, not in RAM. The
+store is a single-line replay product, not a shared multi-line atomic
+cache; large PPV output buffers, extreme-temperature policies, atomic
+table caching and C++ acceleration are later milestones.
+
+Use `examples/synth_stream.py` for mass proxy or explicit CIE input
+with a CHIANTI abundance file. CIE uses strict temperature bounds (the
+BHW snapshot extends outside those bounds; M11.7 will address this).
+No implicit extrapolation is performed. Per-chunk CIE grids are not yet
+shared, so different chunk sizes can lead to different interpolation
+errors. See `qualification/synth/M11_5_STATUS.md`.

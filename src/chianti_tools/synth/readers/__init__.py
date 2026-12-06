@@ -15,13 +15,18 @@ def read_snapshot(filename, *, format=None, **kwargs):
     Optional scalars maps user aliases to native scalar field names. Values
     retain native units; missing fields raise rather than fabricate data.
     """
+    key=_snapshot_format(filename,format)
+    funcs={"athenapp":read_athenapp,"athenak":read_athenak,"athenapk":read_athenapk,"blackholeweather":read_blackholeweather}
+    if key not in funcs:
+        raise ValueError(f"Unsupported simulation format: {key}")
+    return funcs[key](filename,**kwargs)
+
+
+def _snapshot_format(filename,format):
     key=format.lower() if format else {".athdf":"athenapp",".vtk":"athenak",".bin":"athenak",".phdf":"athenapk",".rhdf":"blackholeweather"}.get(Path(filename).suffix.lower())
     if format is None and Path(filename).suffix.lower()==".rhdf":
         from .blackholeweather import _h5py
         with _h5py().File(filename,"r") as f:
             if "members" not in f and all(k in f for k in ("Info","Params","Locations","Levels")):
                 key="athenapk"
-    funcs={"athenapp":read_athenapp,"athenak":read_athenak,"athenapk":read_athenapk,"blackholeweather":read_blackholeweather}
-    if key not in funcs:
-        raise ValueError(f"Unsupported simulation format: {key}")
-    return funcs[key](filename,**kwargs)
+    return key

@@ -878,6 +878,36 @@ Functions
 
 .. autofunction:: chianti_tools.synth.multiresolution.project_amr
 
+chianti_tools.synth.stream
+--------------------------
+
+.. automodule:: chianti_tools.synth.stream
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.stream.iter_cell_chunks
+
+.. autofunction:: chianti_tools.synth.stream.iter_snapshot
+
+.. autofunction:: chianti_tools.synth.stream.iter_emissivity
+
+chianti_tools.synth.emission_store
+----------------------------------
+
+.. automodule:: chianti_tools.synth.emission_store
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.emission_store.write_emission_store
+
+.. autofunction:: chianti_tools.synth.emission_store.emission_store_metadata
+
+.. autofunction:: chianti_tools.synth.emission_store.iter_emission_store
+
 chianti_tools.synth.spectra
 ---------------------------
 

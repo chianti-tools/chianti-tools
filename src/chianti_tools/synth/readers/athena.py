@@ -13,7 +13,7 @@ def _load(filename, units):
         "mass_unit": (units.mass_g, "g"),
     })
 
-def _mesh_info(ds, ad, pos, units, kind):
+def _mesh_info(ds, ad, pos, units, kind, index_arrays=None):
     # yt geometric fields use exactly the same leaf selection as primitive fields.
     def integer_field(name):
         a=np.asarray(ad["index",name])
@@ -22,11 +22,7 @@ def _mesh_info(ds, ad, pos, units, kind):
         return a.astype(np.int64)
     level=integer_field("grid_level")
     gid=integer_field("grid_indices")
-    index=ds.index
-    dims=np.asarray(index.grid_dimensions,dtype=np.int64)
-    left=np.asarray(index.grid_left_edge.to_value("code_length"))
-    right=np.asarray(index.grid_right_edge.to_value("code_length"))
-    native_levels=np.asarray([g.Level for g in index.grids])
+    dims,left,right,native_levels=_index_arrays(ds) if index_arrays is None else index_arrays
     if np.any(gid >= len(dims)) or np.any(level != native_levels[gid]):
         raise ValueError("yt leaf IDs/levels do not match meshblock index")
     local=np.zeros(gid.size,dtype=np.int64)
@@ -61,7 +57,14 @@ def _mesh_info(ds, ad, pos, units, kind):
                     ds.domain_right_edge.to_value("code_length")*units.length_cm,
                     ds.domain_dimensions)
 
-def _read(filename, *, units, mu, kind, scalars):
+def _index_arrays(ds):
+    index=ds.index
+    return (np.asarray(index.grid_dimensions,dtype=np.int64),
+            np.asarray(index.grid_left_edge.to_value("code_length")),
+            np.asarray(index.grid_right_edge.to_value("code_length")),
+            np.asarray([g.Level for g in index.grids]))
+
+def _validated_dataset(filename, units, kind):
     ds=_load(filename,units)
     geometry=getattr(ds.geometry,"value",ds.geometry)
     if str(geometry).lower() != "cartesian":
@@ -70,7 +73,9 @@ def _read(filename, *, units, mu, kind, scalars):
         raise ValueError("Expected a three-dimensional Cartesian snapshot")
     if kind=="athenapk" and hasattr(ds,"_handle") and ds._handle["Info"].attrs.get("IncludesGhost",0):
         raise ValueError("Ghost-inclusive Parthenon snapshots are not supported; save active cells only")
-    ad=ds.all_data()
+    return ds
+
+def _read_selection(ds, ad, filename, *, units, mu, kind, scalars, index_arrays=None):
     native=list(ds.field_list)
     # The supplied scripts use native fields (not yt-derived gas aliases).
     def field(names):
@@ -94,8 +99,22 @@ def _read(filename, *, units, mu, kind, scalars):
     # Primitive fields in these supplied outputs are in native code units.
     return physical_cells(pos,widths,vel,rho,p,units=units,mu=mu,
                           time=float(ds.current_time.to_value("Myr")),source=str(filename),
-                          mesh=_mesh_info(ds,ad,pos,units,kind),
+                          mesh=_mesh_info(ds,ad,pos,units,kind,index_arrays),
                           passive_scalars={name:field([native_name]) for name,native_name in (scalars or {}).items()})
+
+def _read(filename, *, units, mu, kind, scalars):
+    ds=_validated_dataset(filename,units,kind)
+    return _read_selection(ds,ds.all_data(),filename,units=units,mu=mu,kind=kind,scalars=scalars)
+
+def iter_athena_hdf5(filename, *, kind, units=CodeUnits(), mu=0.61, scalars=None):
+    """Read one yt I/O meshblock at a time with the same active-cell selector."""
+    ds=_validated_dataset(filename,units,kind)
+    ad=ds.all_data()
+    arrays=_index_arrays(ds)
+    for sub in ad.chunks([], "io", chunk_sizing="just_one"):
+        if np.asarray(sub["index","x"]).size:
+            yield _read_selection(ds,sub,filename,units=units,mu=mu,
+                                  kind=kind,scalars=scalars,index_arrays=arrays)
 
 def read_athenapp(filename, *, units=CodeUnits(), mu=0.61, scalars=None):
     """Read Cartesian ATHDF primitive output through yt's AMR-aware cell selection."""

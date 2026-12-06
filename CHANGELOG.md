@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.5.4 — M11.5 chunk-based and out-of-core processing (candidate) - 2026-12-06
+
+- Add native-leaf streaming for BHW, Athena++/AthenaPK HDF5 and AthenaK binary, with explicit eager opt-in for legacy VTK. Preserve existing readers and native field identity.
+- Add bounded single-line emissivity evaluation, validated checksummed HDF5 store with atomic no-overwrite publication and independent replay chunk sizes. Project paired streams directly.
+- Add native and synthetic large-scale qualification, example and Markdown/LaTeX documentation. CIE grid sharing and extreme-temperature handling remain separate milestones.
+
 ## v0.5.3 — M11.4 conservative multiresolution projection (candidate) - 2026-12-06
 
 - Add exact axis-aligned Cartesian leaf footprints, arbitrary pixel edges and optional LOS depth clipping. Accumulate only positive contributions in fixed-size batches; no finest-grid allocation.
