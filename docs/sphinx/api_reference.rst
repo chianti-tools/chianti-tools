@@ -1180,6 +1180,8 @@ Functions
 
 .. autofunction:: chianti_tools.synth.outputs.write_fits
 
+.. autofunction:: chianti_tools.synth.outputs.read_fits_provenance
+
 .. autofunction:: chianti_tools.synth.outputs.write_profile_fits
 
 .. autofunction:: chianti_tools.synth.outputs.write_pv_fits

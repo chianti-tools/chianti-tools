@@ -1,4 +1,9 @@
-# CHIANTI-tools scientific baseline freeze — M0
+# chianti-tools scientific freezes
+
+- Latest CIE multiresolution baseline: [M11 scientific freeze (v0.5.10)](qualification/synth/M11_SCIENCE_FREEZE.md).
+- Historical M0 atomic baseline follows; its original scope and hash are unchanged.
+
+## CHIANTI-tools scientific baseline freeze — M0
 
 **Revision:** v0.3.123 (2026-12-09)  
 **Scientific reference:** v0.3.122, supplied source snapshot  

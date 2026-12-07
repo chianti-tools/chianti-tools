@@ -14,6 +14,13 @@ from chianti_tools import rc, ext, icf
 
 ### 1.1 Installing chianti-tools
 
+Install from PyPI (when a matching release is published):
+
+```bash
+python -m pip install chianti-tools
+python -m pip install "chianti-tools[synth,plot]"
+```
+
 From the source tree:
 
 ```bash
@@ -21,6 +28,8 @@ pip install .
 ```
 
 Default source builds compile C++ CEL, C++ PIE, and Fortran CEL using GNU Make, C++17 and GNU Fortran in an isolated temporary stage. Set `CHIANTI_TOOLS_NATIVE=required` (the default) or `CHIANTI_TOOLS_NATIVE=off` for a Python-only build. See the README for Linux, macOS and MinGW-w64 UCRT64 prerequisites.
+
+#### Native runtime diagnostics
 
 Check compiled backend status with:
 
@@ -30,6 +39,15 @@ print(ct.compiled_backend_status())
 ```
 
 A compiled backend is considered usable only if its shared library exists, loads on the current machine, and exposes all required symbols. This catches stale `.so` files copied from another computer or built for an incompatible compiler/runtime.
+
+The optional AMR synthesis backend is a separate manual GNU Make build on qualified Linux systems:
+
+```bash
+make -C src/chianti_tools/cpp synth OPENMP=1
+python -c "from chianti_tools import synth; print(synth.native_synth_status())"
+```
+
+The standard native wheels build the three CEL/PIE libraries, not the optional AMR synthesis library.
 
 #### Pure-Python opt-out install
 
@@ -78,6 +96,8 @@ pip install chianti-tools[plot]
 ```
 
 ### 1.2 CHIANTI data: full vs cleaned/minimal database
+
+Cleaned downloads preserve the complete `abundance/` directory and nested `.abund` references as of v0.5.7. Restore any tables removed by older downloads before using `synth.Composition.from_chianti()`.
 
 `chianti-tools` can work directly from raw CHIANTI directory trees.  The core CEL readers need only the level, radiative transition, and collision-strength files used by the n-level solver.  A cleaned/minimal database is therefore sufficient for normal `chianti-tools` calculations, while external packages such as ChiantiPy require the full uncleaned CHIANTI tree.
 
@@ -2557,709 +2577,7 @@ rows = xray.summarize_atomdb_linelist(linelist, mask=mask)
 
 These helpers are used by `examples/benchmark_atomdb.py` to compare CHIANTI line-only coefficients and APEC/CIE line or band coefficients without making AtomDB a dependency of `chianti-tools`.
 
-## 8. Validation and Benchmarks
-
-Long benchmark interpretation is kept in `docs/validation_report.md`.  The user
-guide only lists how to run each optional example.
-
-### 8.1 ChiantiPy benchmark
-
-Requires ChiantiPy and a full uncleaned CHIANTI tree:
-
-```bash
-export XUVTOP=/path/to/full/CHIANTI_11.0.2_database
-python examples/benchmark_chiantipy.py
-```
-
-### 8.2 PyNeb benchmark
-
-The PyNeb benchmark compares selected ionic quantities and emissivity-style outputs against PyNeb using the configured atomic data. It is useful for checking conventions and for identifying differences caused by using different collision strengths or transition probabilities.
-
-```bash
-export XUVTOP=/path/to/CHIANTI_database
-python examples/benchmark_pyneb.py
-```
-
-### 8.3 pyEQUIB benchmark
-
-The pyEQUIB benchmark is intended for AtomNeb-style validation. Point the example at the pyEQUIB AtomNeb data directory so that the comparison uses the same external files expected by that package.
-
-```bash
-python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
-```
-
-### 8.4 AtomDB/APEC benchmark
-
-The AtomDB/APEC benchmark is optional and requires a local AtomDB/PyAtomDB installation. It compares CHIANTI line-only X-ray coefficients with APEC/CIE line-list or band-integrated products without making AtomDB a core dependency.
-
-```bash
-export ATOMDB=/path/to/atomdb
-python examples/benchmark_atomdb.py
-```
-
-### 8.5 XSTAR wavelength benchmark
-
-The XSTAR benchmark uses bundled CSV line lists to check wavelength and transition identification for selected O VII and O VIII lines. It is not an absolute emissivity benchmark because the XSTAR output used here is model-context dependent rather than a local coefficient table.
-
-```bash
-python examples/benchmark_xstar.py
-```
-
-### 8.6 Cloudy line-ratio benchmark
-
-The Cloudy benchmark compares robust line ratios, such as [O III] ratios and H alpha/H beta, against bundled Cloudy output tables. Differences should be interpreted in the context of Cloudy's model physics and the CHIANTI version embedded in the Cloudy run.
-
-```bash
-python examples/benchmark_cloudy.py
-```
-
-### 8.7 Validation caveats: atomic-data differences
-
-External packages use different atomic databases and physical assumptions.
-Benchmarks validate line-ratio scale, wavelength matching, unit conventions, and
-bookkeeping; exact equality is not always expected.
-
-## 9. Observational Line Tables
-
-The first observation-table workflow supports real CDS/VizieR emission-line lists such as `table4.dat` from Danehkar (2021, ApJS, 257, 58).  The reader keeps the original observational information, but it also adds analysis-friendly fields such as CHIANTI-style ion names, compact line labels, line classifications, and blend flags.  The output is a lightweight `LineTable`, which behaves like a list of dictionaries and therefore does not require pandas.
-
-### 9.1 Reading a CDS/VizieR line table
-
-Use `read_line_table(..., format="cds")` for the pipe-delimited `table4.dat` file.  The parser normalizes columns such as `F(lambda)`, `I(lambda)`, wavelength, ion label, multiplet, lower/upper terms, and statistical weights.
-
-```python
-import chianti_tools as ct
-
-tab = ct.read_line_table("table4.dat", format="cds", readme="ReadMe")
-print(len(tab))
-print(tab.object_names[:5])
-```
-
-Each row contains original columns and derived columns.  For example, `[O III] 5006.84` is converted into `ion="o_iii"`, `line_label="O3_5007A"`, and `line_kind="CEL"`.  Hydrogen rows such as `H 4` are treated as H I lines and become labels such as `H1_4861A`.
-
-### 9.2 Selecting one object
-
-Large CDS tables often contain many nebulae or several apertures for the same nebula.  Use `select_object(...)` to work on one object before computing ratios or abundances.
-
-```python
-pb6 = ct.select_object(tab, name="PB 6")
-# or
-pb6 = ct.select_object(tab, png="PNG278.8+04.9")
-```
-
-The selected table remains a `LineTable`, so it can be passed directly to the line-intensity and line-ratio helpers.
-
-### 9.3 Compact line labels
-
-Compact labels make observational tables easier to connect to existing CHIANTI-style calculations.  The label parser is intentionally simple and covers common optical and infrared line notation.
-
-```python
-ct.parse_line_label("O3_5007A")
-ct.parse_line_label("Ne3_15.5um")
-ct.make_line_label("[N II]", 6583.50)
-ct.make_line_label("H 4", 4861.33)
-```
-
-The parser returns the element, ion stage, CHIANTI-style ion name, wavelength, and unit.  The generated labels are useful when extracting intensities or writing compact ratio expressions.
-
-### 9.4 Line intensities and ratios from tables
-
-The helper `get_line_intensity(...)` extracts one line from a selected object using either a compact label or an ion plus wavelength.  By default it uses the dereddened intensity column and ignores rows marked as blended-only entries.
-
-```python
-I5007 = ct.get_line_intensity(pb6, "O3_5007A")
-I4363 = ct.get_line_intensity(pb6, ion="o_iii", wavelength=4363)
-```
-
-Line ratios can then be computed directly from the table.  Wavelength-only expressions require an `ion=` argument, while compact label expressions already encode the ion.
-
-```python
-ratio_o3 = ct.calc_line_ratio_from_table(
-    pb6,
-    ion="o_iii",
-    wave_ratio="4363/(5007+4959)",
-    value_col="intensity_dered",
-)
-
-ratio_o3_label = ct.calc_line_ratio_from_table(
-    pb6,
-    ratio="O3_4363A/(O3_5007A+O3_4959A)",
-)
-```
-
-The resulting ratios can be passed to the existing diagnostic functions, for example `ct.calc_temperature(...)` or `ct.calc_density(...)`.  This keeps the first observation-table implementation lightweight while connecting it to the mature CEL solver and diagnostic API.
-
-### 9.5 Blend handling
-
-The CDS table marks blended rows with `*`.  The reader records these rows with `is_blend=True` and stores `blend_parent_index` when the blend belongs to the previous measured line.  This prevents blank blended components from being accidentally treated as independent measurements.
-
-```python
-for row in pb6:
-    if row["is_blend"]:
-        print(row["line_label"], "is blended with row", row["blend_parent_index"])
-```
-
-Future abundance-table helpers can use these blend flags to combine or skip blended features consistently.
-
-## 10. Examples
-
-### 10.1 Basic examples
-
-These examples cover data setup, root discovery, direct CHIANTI readers, AtomNeb-compatible collision data, and simple wavelength discovery. They are good first checks after installing the package or changing the local CHIANTI data path.
-
-```bash
-python examples/download_data.py
-python examples/roots_and_available_data.py
-python examples/read_o3.py
-python examples/atomneb_compatible_omij.py
-python examples/cel_wavelengths.py
-```
-
-### 10.2 Diagnostic and abundance examples
-
-These scripts demonstrate the common CEL analysis path: compute line diagnostics, use named diagnostic definitions, and convert observed line intensities into ionic abundances. They are the closest examples to a small PyNeb-style nebular-analysis workflow.
-
-```bash
-python examples/diagnostics_o3.py
-python examples/equib_like_diagnostics.py
-python examples/temperature_density_abundance_examples.py
-python examples/builtin_diagnostics.py
-python examples/diagnostic_monte_carlo.py
-python examples/benchmark_diagnostic_monte_carlo.py
-python examples/benchmark_cross_temden_monte_carlo.py
-```
-
-### 10.3 Recombination-line examples
-
-The recombination examples show the H I, He I, He II, and heavy-element RL APIs, including vectorized calls and generic dispatchers. They are also useful for checking that `rc_data` has been installed and discovered correctly.
-
-```bash
-python examples/simple_recombination.py
-python examples/equib_like_recombination.py
-python examples/vectorized_recombination.py
-python examples/generic_recombination_dispatch.py
-python examples/h_i_recombination.py
-python examples/h_i_series_recombination.py
-python examples/he_i_wavelength_linenum.py
-python examples/he_wavelength_sources.py
-```
-
-### 10.4 Extinction examples
-
-These examples combine reddening corrections with abundance post-processing. Use them as templates for dereddening observed line intensities before computing ionic and elemental abundances.  `extinction_law_values.py` prints numerical `f(lambda)` and `X(lambda)` tables at common nebular wavelengths for quick validation and comparison.
-
-```bash
-python examples/reddening_extinction.py
-python examples/extinction_law_values.py
-python examples/ic4997_mcmc_balmer_extinction.py tablea1.dat table3.dat --nsample 10000 --ci 90
-python examples/ic4997_iterative_balmer_extinction.py tablea1.dat --nsample 10000 --ci 90
-python examples/ic4997_iterative_balmer_extinction.py tablea1.dat \
-    --nsample 10000 --ci 90 \
-    --temp-recombination-correction liu2000 \
-    --recombination-temperature 7400 \
-    --recombination-abundance 9.938e-5
-python examples/pn_icf_abundance_workflow.py
-```
-
-For the IC 4997 iterative Balmer-extinction benchmark, the first command uses
-uncorrected `Te([N II])`, while the second command applies the Liu et al.
-auroral recombination correction to [N II] 5755 using fixed ORL inputs. To
-reproduce the Danehkar & Parthasarathy (2022) low-ionization-zone solution with
-`Ne([O II])` close to `3.0e4 cm^-3`, use CHIANTI 7.1.4-style [O II] atomic data.
-Later CHIANTI versions can give different [O II] diagnostic curves and may not
-reproduce the published [O II] intersection.
-
-
-### 10.5 Plotting examples
-
-The plotting examples require the optional plotting dependency.  They are useful for visually checking common diagnostics and for comparing extinction-law shapes.
-
-```
-
-The final `c(Hbeta)` confidence interval uses the Balmer flux percentage-error
-column. For the IC 4997 reader this is `flux_obs_err_percent`; if the printed
-uncertainty is `-0.00000 +0.00000`, check that `--balmer-err-col` points to a
-nonzero error column.
-bash
-python examples/diagnostic_grid_plot.py
-python examples/ic4997_cross_diagnostic_plot.py tablea1.dat --c-hbeta 0.65
-python examples/extinction_law_plot.py
-```
-
-`diagnostic_grid_plot.py` builds diagnostic grids and produces contour plots for common line ratios. `ic4997_cross_diagnostic_plot.py` defaults to a fast [N II]--[Cl III] grid-contour overlay; the [O II] version is useful for CHIANTI-7 validation but is not used as a bundled documentation image because later CHIANTI versions can move the [O II] curve. `extinction_law_plot.py` plots selected available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `ext.redlaw_x(...)`.
-
-### 10.6 Benchmark examples
-
-Benchmark examples are optional QA scripts for users who have the corresponding external packages or data installed. They are not required for normal `chianti-tools` calculations, but they help validate units, wavelength matching, and expected atomic-data differences.
-
-```bash
-python examples/benchmark_pyneb.py
-python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
-python examples/benchmark_atomdb.py
-python examples/benchmark_xstar.py
-python examples/benchmark_cloudy.py
-```
-
-## 11. API Reference Summary
-
-### 11.1 chianti_tools top-level CEL API
-
-The top-level namespace exposes the user-facing CEL reader, solver, diagnostic, wavelength-matching, and grid helpers. Very low-level parser and container utilities are intentionally kept internal or module-scoped so the public namespace remains focused on analysis workflows.
-
-```text
-read_elj, read_aij, read_omij
-calc_populations, calc_crit_density, calc_emissivity
-calc_temperature, calc_density, calc_abundance, print_ionic
-get_wavelengths, get_energies, match_wavelength, match_wave_ratio
-list_diagnostics, get_diagnostic, list_lines, get_line
-calc_cross_temden, calc_emissivity_grid, calc_ratio_grid
-```
-
-### 11.2 chianti_tools.rc
-
-The `rc` module contains recombination-data readers, emissivity and abundance calculators, and wavelength/energy discovery utilities for supported recombination ions. Most user scripts should call these high-level functions rather than reading the raw rc tables directly.
-
-```text
-H I, He I, He II, and heavy-element recombination emissivities and abundances;
-RL wavelength and energy helpers; generic calc_emiss_rl/calc_abund_rl dispatchers.
-```
-
-Common wavelength/energy helper names include `get_h_i_wavelengths`, `available_h_i_wavelengths`, `get_h_i_energies`, `available_h_i_energies`, `get_he_i_wavelengths`, `available_he_i_wavelengths`, `get_he_i_energies`, `available_he_i_energies`, `get_he_ii_wavelengths`, `available_he_ii_wavelengths`, `get_he_ii_energies`, `available_he_ii_energies`, `get_rl_wavelengths`, `available_rl_wavelengths`, `get_rl_energies`, and `available_rl_energies`. The `available_*` forms are aliases of the corresponding `get_*` forms.
-
-### 11.3 chianti_tools.obs
-
-The `obs` module contains lightweight observational emission-line-table helpers.  They are designed to read real CDS/VizieR line lists, normalize columns, parse line labels, select objects, and compute line ratios before calling the existing diagnostic and abundance functions.
-
-```text
-LineTable, read_line_table, read_cds_line_table, select_object
-parse_line_label, make_line_label, classify_line
-get_line_intensity, calc_line_ratio_from_table
-```
-
-### 11.4 chianti_tools.ext
-
-The `ext` module groups reddening laws, `c(Hbeta)` estimators, and dereddening helpers. The API distinguishes relative H beta-normalized intensities from absolute observed fluxes because the correction formula differs by a factor of `1 + f(lambda)`.
-
-```text
-Extinction laws, c(Hβ) from Balmer decrement, c(Hβ) from radio/Hβ, and
-relative/absolute dereddening helpers.
-```
-
-`ext.c_hbeta_from_radio(...)` is an alias for `ext.c_hbeta_from_radio_hbeta(...)`. `ext.deredden_intensity(...)` is an alias-style convenience wrapper around `ext.apply_extinction_correction(...)`, whose `relative=True` mode is for Hβ-normalized line intensities and whose `relative=False` mode is for absolute observed fluxes. Use `ext.list_ext_laws()` to list the supported public extinction-law names. `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC` are the public laws; duplicate `IRAF_*` aliases are intentionally omitted from the public API. The public `SMC` and `LMC` curves are the smooth chianti-tools SMC/LMC-style curves, not the jagged pyEQUIB/IRAF tabulated SMC/LMC variants.
-
-### 11.5 chianti_tools.icf
-
-The `icf` module performs classical PN ionization-correction post-processing after ionic abundances have been measured. It returns structured result objects so scripts can report both the corrected abundance and the selected ICF branch.
-
-```text
-Classical PN ICF helpers, total elemental abundances, abundance ratios, and ADFs.
-```
-
-### 11.6 chianti_tools.xray
-
-The `xray` module provides lightweight utilities for line-window selection, band integration, CHIANTI line coefficients, optional AtomDB/APEC comparisons, and volume-emissivity scaling. These helpers are designed for post-processing and validation rather than replacing a full X-ray plasma-code backend.
-
-```text
-X-ray wavelength/energy conversion, line-window masks, band parsing, band sums,
-binned-spectrum integration, CHIANTI and AtomDB/APEC volume-emissivity scaling,
-transition matching, and coronal direct-excitation fallback helpers.
-```
-
-## Appendix A. Package Layers and Design Notes
-
-The main guide is organized around workflows, but the package layers are useful when navigating the source tree or deciding where to add new functionality.
-
-| Layer | Role |
-|---|---|
-| `chianti_tools.io` | read CHIANTI `.elvlc`, `.wgfa`, `.scups`, and `.splups` files |
-| `chianti_tools.atom` | level, transition, and collision containers |
-| `chianti_tools.solver` | compact n-level statistical-equilibrium solver |
-| `chianti_tools.emissivity` | CEL emissivity utilities |
-| `chianti_tools.diagnostics` | temperature, density, abundance, `print_ionic`, wavelength matching, built-in diagnostics, grids |
-| `chianti_tools.xray` | X-ray line, band, AtomDB/APEC, and coronal-fallback helper layer |
-| `chianti_tools.convert` | optional converter wrappers such as `chianti2atomneb` |
-| `chianti_tools.rc` | recombination-data readers and RL emissivities/abundances |
-| `chianti_tools.ext` | reddening laws, Balmer/radio extinction estimates, and dereddening helpers |
-| `chianti_tools.icf` | classical PN ICFs, total abundances, ratios, and ADF helpers |
-
-The package intentionally keeps heavy optional comparisons in `examples/` and `docs/validation/`.  ChiantiPy, PyNeb, pyEQUIB, AtomDB/PyAtomDB, XSTAR, and Cloudy are not required by the core package.  Their benchmark examples validate units, line matching, and physical scale against external tools while keeping the installed package lightweight.
-
-## Appendix B. Full versus Minimal Data Philosophy
-
-`chianti-tools` only needs a compact subset of CHIANTI files for the current CEL calculations: level files, radiative transition files, and collision-strength files such as `.elvlc`, `.wgfa`, `.scups`, and `.splups`.  A cleaned/minimal database is therefore enough for most `chianti-tools` CEL examples and diagnostics.
-
-Some external tools need a full uncleaned CHIANTI database.  In particular, `examples/benchmark_chiantipy.py` requires a full ChiantiPy-compatible database through `XUVTOP`, including auxiliary files such as ionization-potential and abundance tables.  Do not point ChiantiPy at a cleaned/minimal `chianti-tools` database unless those extra files are still present.
-
-The saved `datapath` file is used only to remember local CHIANTI and `rc_data` roots for convenience.  Examples should not normally call `ct.set_root(...)` or `rc.set_rc_root(...)` unless the user intentionally wants to override the saved data paths for that Python process.
-
-
-
-### Compiled Monte Carlo diagnostic entry points
-
-The public Python API uses `error_method="mc"`.  When `diag_solver="cpp_fast"` is selected, the optional C++ backend uses `ct_solve_temperature_mc` and `ct_solve_density_mc` internally.  When `diag_solver="f90_fast"` is selected, the optional Fortran90 backend uses `ct_f90_solve_temperature_mc` and `ct_f90_solve_density_mc` internally.
-
-
-In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.
-
-### O II and N II optical recombination-line sources
-
-``chianti-tools`` can use the larger AtomNeb/rc2atomneb recombination-line data families for O II and N II optical recombination-line work.  The O II Storey, Sochi & Bastin (2017) data are optional because the full CDS ``OIIlines_ABC`` file is large; download it explicitly with:
-
-```python
-import chianti_tools as ct
-ct.download_rc_oii()
-```
-
-Then select the source explicitly when computing ORL emissivities or abundances:
-
-```python
-from chianti_tools import rc
-
-abund_o2_orl = rc.calc_abund_o_ii_rl(
-    temperature=10000.0,
-    density=5000.0,
-    wavelength=4649.13,
-    line_flux=1.20,
-    o_ii_source="SSB17",
-)
-
-abund_n2_orl = rc.calc_abund_n_ii_rl(
-    temperature=10000.0,
-    density=5000.0,
-    wavelength=5679.56,
-    line_flux=0.35,
-    n_ii_source="FSL13",
-)
-```
-
-By default, the SSB17 O II implementation reads the compact ``rc_o_iii_SSB17/OIIlines_ABC_ORL_b`` Case-B optical cache for speed.  This cache is built from the full ``OIIlines_ABC`` table by ``download_rc_oii()`` or ``build_o_ii_ssb17_orl_b_cache()``.  Use ``o_ii_source="SSB17_full"`` to force the full table.  The interpolation follows the AtomNeb/proEQUIB temperature/density-grid workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
-
-
-### ORL abundance Monte Carlo
-
-```bash
-python examples/orl_abundance_monte_carlo.py
-```
-
-This synthetic example is the recombination-line counterpart of `cel_abundance_monte_carlo.py`. It samples Te, ne, Hβ, and recombination-line intensity uncertainties, then propagates them through the generic `rc.calc_abund_rl(...)` dispatcher for He+, He++, C++, C3+, N2+, N3+, and O++.  The example is intended as a compact API demonstration before the larger PB 6 ORL abundance benchmark.  O++ uses O II recombination lines and defaults to SSB17; N2+ uses N II recombination lines and defaults to FSL13. Alternative O II/N II sources can be selected with `--o-ii-source` and `--n-ii-source`.
-
-```bash
-python examples/orl_abundance_monte_carlo.py --sample-distribution uniform --ci 90 --list-sources
-```
-
-
-### PB 6 ORL ionic-abundance benchmark
-
-`examples/pb6_mcmc_orl_ionic_abundances.py` is the real-data ORL counterpart of `pb6_mcmc_cel_ionic_abundances.py`. It reads the PB 6 dereddened line intensities from Danehkar (2021) `table4.dat` and compares line-by-line ORL ionic abundances with `table12.dat`. By default, `--condition-mode table10` uses the paper-style PB 6 ORL assumptions, Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3, for both He and heavy-element recombination lines. Use `--condition-mode table7-table8` to test the table7/table8 ORL diagnostic Te/ne values.
-
-```bash
-python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat table6.dat table8.dat \
-    --nsample 10000 --sample-distribution uniform --ci 90 \
-    --condition-mode table10
-```
-
-The ORL and CEL benchmarks are intentionally kept separate. The combined `pb6_mcmc_abundance_analysis.py` example combines their retained samples to compute ADFs, ICFs, and total elemental abundances.
-
-### General ORL ionic-abundance dispatch and source selection
-
-The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels.  For heavy-element ORLs, the label names the recombining ion abundance: `O++` is measured from O II lines, `N2+` from N II lines, `C++` from C II lines, `C3+` from C III lines, and `N3+` from N III lines.  Helium aliases are also supported: `He+` uses He I lines and `He++` uses He II lines.
-
-```python
-from chianti_tools import rc
-
-he1 = rc.calc_abund_rl("He+", 10000.0, 5000.0, 4471.50, line_flux=2.10)
-he2 = rc.calc_abund_rl("He++", 10000.0, 5000.0, 4686.0, line_flux=0.40)
-c2  = rc.calc_abund_rl("C++", 10000.0, 5000.0, 6151.43, line_flux=0.028)
-c3  = rc.calc_abund_rl("C3+", 10000.0, 5000.0, 4647.42, line_flux=0.030)
-n3  = rc.calc_abund_rl("N3+", 10000.0, 5000.0, 4640.64, line_flux=0.040)
-o2  = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4649.13, line_flux=1.20)
-n2  = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 5679.56, line_flux=0.35)
-```
-
-The default heavy-element ORL sources are chosen for the best current optical workflow: O II uses Storey, Sochi & Bastin (2017; `SSB17`) and N II uses Fang, Storey & Liu (2013; `FSL13`).  Older AtomNeb/pyEQUIB-style collection data remain available explicitly:
-
-```python
-o2_old = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4613.68, line_flux=0.009, source="collection")
-n2_old = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 4442.02, line_flux=0.010, source="collection")
-```
-
-To inspect supported sources, use:
-
-```python
-rc.available_rl_sources("O++")
-rc.available_rl_sources("N2+")
-rc.available_rl_sources()
-```
-
-### AtomNeb-compatible N II/O II ORL readers
-
-For direct comparisons with AtomNeb-py, `chianti-tools` provides AtomNeb-style reader wrappers for the FSL13 N II and SSB17 O II recombination datasets:
-
-```python
-from chianti_tools import rc
-
-oii = rc.read_aeff_o_ii_ssb17(
-    None, "o", "iii", "B", [5320.0, 5330.0], wavelength=True
-)
-nii = rc.read_aeff_n_ii_fsl13(
-    None, "n", "iii", [4400.0, 7100.0], wavelength=True
-)
-```
-
-These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, and `trans`, while the lower-level `read_o_ii_ssb17_data()` and `read_n_ii_fsl13_data()` functions return the full internal `chianti-tools` records.
-
-### AtomNeb/proEQUIB O II/N II ORL abundance benchmark
-
-For abundance-level validation, `examples/benchmark_atomneb_oii_nii_orl_abundances.py` compares the chianti-tools O II SSB17 and N II FSL13 ORL abundance helpers against AtomNeb-py FITS data evaluated with the embedded proEQUIB-compatible Python helper.  The default benchmark uses O II 4649.13 Å with `I(λ)=1.20` and N II 5679.56 Å with `I(λ)=0.35`, both on the usual `Hβ=100` intensity scale, at `T_e=10000 K` and `n_e=5000 cm^-3`.
-
-Run it with the AtomNeb-py directory that contains `atomic-data-rc`, or set one of the supported environment variables:
-
-```bash
-python examples/benchmark_atomneb_oii_nii_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
-# or
-ATOMNEB_BASE_DIR=/path/to/AtomNeb-py/atomneb python examples/benchmark_atomneb_oii_nii_orl_abundances.py
-```
-
-The reference side reads `rc_o_iii_SSB17_orl_case_b.fits` and `rc_n_iii_FSL13.fits` with AtomNeb-py, then evaluates the attached proEQUIB-style `recomb_o_ii_new` and `recomb_n_ii_new` equations.  The chianti-tools side calls:
-
-```python
-from chianti_tools import rc
-
-abund_o2_orl = rc.calc_abund_o_ii_rl(
-    temperature=10000.0,
-    density=5000.0,
-    wavelength=4649.13,
-    line_flux=1.20,
-    o_ii_source="SSB17",
-)
-
-abund_n2_orl = rc.calc_abund_n_ii_rl(
-    temperature=10000.0,
-    density=5000.0,
-    wavelength=5679.56,
-    line_flux=0.35,
-    n_ii_source="FSL13",
-)
-```
-
-Use `--rtol`, `--atol`, or `--no-check` to control the comparison check.  This benchmark complements `benchmark_atomneb_oii_nii.py`: the older example validates reader wavelength/count compatibility, while the abundance benchmark validates the full emissivity-to-abundance calculation.
-
-### Scalar CEL abundance-solver benchmark
-
-`examples/benchmark_abundance_solvers.py` compares the reference NumPy scalar CEL abundance path with the optional C++ and Fortran scalar abundance backends using `pop_solver="cpp"` and `pop_solver="f90"`. Build the optional libraries first with `make` in `src/chianti_tools/cpp` and `src/chianti_tools/f90`. The Fortran backend now builds with `-ffree-line-length-none` by default.
-
-A second timing example exercises the same abundance calculation in Monte Carlo mode:
-
-```bash
-python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
-```
-
-This example calls `ct.calc_abundance(..., error_method="mc")` with `pop_solver="numpy"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"`.  The abundance API does not use `diag_solver`; `diag_solver` is reserved for diagnostic inversions such as `calc_temperature`, `calc_density`, and `calc_cross_temden`.  For abundance work, `pop_solver="cpp"` and `pop_solver="f90"` select the scalar compiled abundance backends, while `pop_solver="cpp_fast"` and `pop_solver="f90_fast"` select dedicated compiled abundance-Monte-Carlo loop backends.  The C++ fast path also provides `ct_solve_abundance_mc_summary`, a summary-only backend used when `keep_samples=False`.
-
-
-### Abundance Monte Carlo solver benchmark update
-
-`examples/benchmark_abundance_monte_carlo_solvers.py` keeps samples by default so `numpy`, `cpp`, `f90`, `cpp_fast`, and `f90_fast` can be compared by both summary values and sample arrays. Use `--summary-only` to test the optimized production path where samples are not returned. In v0.2.25/v0.2.26, the compiled fast abundance MC loops precompute collision-transition metadata and line-emissivity coefficients outside the sample loop. The `--summary-only` mode tests the no-sample-return path; timings can remain similar to the default keep-samples mode because the per-sample level-population solve dominates.
-
-The ORL Monte Carlo examples preload H I and source-specific ORL recombination data once before the sample loops, and use vectorized NumPy interpolation for supported cached ORL sources. This avoids repeated `rc_data` file reads for every Monte Carlo draw.
-
-The combined PB 6 post-processing example keeps the ionic-abundance benchmarks separate but combines their retained MC samples for ADFs, ICFs, and total abundances:
-
-```bash
-python examples/pb6_mcmc_abundance_analysis.py \
-    table4.dat table6.dat table11.dat table12.dat table13.dat table6.dat table8.dat \
-    --nsample 10000 --sample-distribution uniform --ci 90
-```
-
-The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N2+) comparison, and reports KB94-style adf(O) and adf(N) when `table13.dat` is supplied.
-
-Note for the ApJS 257, 58 PIE benchmark: objects with He II 4686/Hbeta = 0 are included by default, but the default benchmark does not report a single `PIE_Teff`/`logU` for those rows. [O III] 5007/Hbeta alone provides only one detected constraint for the two PIE unknowns Teff and logU, so their default status is `zero_HeII_degenerate`. The `--zero-heii-mode upper-limit` and `--zero-heii-mode fixed-logu` options are available only as conditional diagnostics.
-
-### PIE Teff/logU estimators from [O III]/Hbeta and He II/Hbeta
-
-The benchmark script `examples/benchmark_pie_line_ratio_dm90_apjs257.py` keeps the flux-ratio Teff estimator separate from the abundance-dependent PIE diagnostic. The default benchmark reports a one-zone, flux-proxy PIE estimate using only `[O III] 5007/Hbeta` and `He II 4686/Hbeta` as estimator inputs. Table13 ionic abundances and ionic fractions are not used in the default `PIE_Teff` estimate.
-
-For rows with usable He II, the table reports three temperature constraints:
-
-- `PIE_Teff`: the joint one-zone proxy solution using both [O III] and He II.
-- `Teff_O3`: the one-zone solution using [O III] alone.
-- `Teff_HeII`: the one-zone solution using He II alone.
-
-A single `logU` column is printed because `Teff_O3` and `Teff_HeII` use the same flux-closure ionization parameter as the joint one-zone proxy. Two-zone diagnostic columns, such as `logU_high` and `weight_high`, are no longer printed by default. Use `--show-twozone-details` when explicitly inspecting optional two-zone fallback rows.
-
-A detailed derivation and method description is available in `docs/teff_pie_methods.md` and `docs/latex/teff_pie_methods.tex`.
-
-### PIE Teff benchmark cache and timing
-
-The ApJS 257, 58 Teff benchmark supports a lightweight Python cache for repeated one-zone PIE proxy evaluations of the O++ and He++ proxy fractions. The cache is local to one script execution and does not change the estimator equations.
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat --timing
-```
-
-The timing report lists elapsed wall time, scalar cache statistics, grid-cache statistics, the requested and effective backend, C++ fallback counts, and phase-level timers when profiling is enabled. Use `--no-pie-eval-cache` to disable the scalar cache for validation, and use `--pie-cache-digits` to control the log-space rounding used in the cache key.
-
-### PIE Teff solver backend selection
-
-The ApJS 257, 58 Teff benchmark accepts `--solver python`, `--solver cpp`, or `--solver auto` for the flux-proxy PIE Teff/logU evaluations. The default `auto` option tries the optional C++ Teff-grid backend first and falls back to the reference Python/NumPy path if the library is unavailable. Use `--solver python` to force the reference implementation, or `--solver cpp` to require the optional `libctpie.so` backend built from `src/chianti_tools/cpp/ct_pie_backend.cpp`. Use `--pie-cpp-lib /path/to/libctpie.so` to select a specific shared library.
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat --solver auto --timing
-```
-
-The timing report prints `solver requested`, `solver effective`, and the C++ fallback count. Python still owns branch selection, weak-HeII handling, split-line diagnostics, and status labels; the optional backend accelerates the compiled kernels used where available.
-
-### PIE Teff benchmark profiling and local refinement
-
-The PIE Teff benchmark disables local scalar refinement by default for faster benchmark and single-object API runs. The default solver uses a coarse Teff grid with interpolation. Enable local polishing only when needed:
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat \
-    --proxy-local-refine
-```
-
-The benchmark also supports coarse profiling:
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat \
-    --solver auto --timing --profile-timing
-```
-
-Local refinement is skipped automatically when the coarse-grid minimum is on a Teff bound, since these are usually capped or no-physical-solution cases.
-
-### PIE Teff benchmark grid handling and logU profiling
-
-The benchmark builds Teff grids lazily by default. This matches the API/single-object workflow: only the grid needed for the current `(Te, ne, logU)` is constructed, and split-line diagnostics reuse that same grid. Use `--prebuild-pie-grids` only for whole-benchmark profiling.
-
-Use `--profile-by-logu` to print the rounded grid keys and see which `logU` values are responsible for cache misses:
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat \
-    --solver auto --timing --profile-timing --profile-by-logu
-```
-
-### PIE Teff C++ Teff-grid kernel
-
-The flux-proxy Teff benchmark and the public API can use an optional C++ backend for the O/He Teff-grid adjacent-chain kernel when `solver="cpp"` or `solver="auto"` is selected. Python still reads atomic data and evaluates the blackbody photoionization rate arrays, but the full Teff grid of O++ and He++ PIE fractions is normalized in one batched call to `ctpie_eval_ohe_teff_grid_many`. The pure-Python path remains available with `solver="python"` and is the fallback used when the optional `libctpie.so` is unavailable.
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat --solver auto --timing --profile-timing
-```
-
-### Faster interpolated PIE Teff grid
-
-The PIE flux-proxy Teff solver uses a coarse default Teff grid of 40 log-spaced points. Accuracy is maintained by sub-grid interpolation: [O III]-only and He II-only diagnostics find residual sign changes and interpolate the crossing in `log10(Teff)`, while the joint [O III] + He II proxy fit uses a three-point parabolic interpolation around the coarse-grid residual minimum. Local scalar refinement remains available with `--proxy-local-refine`, but is disabled by default.
-
-Use a denser grid only when needed:
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat \
-    --proxy-grid-size 120 --proxy-local-refine
-```
-
-### PIE Teff row timing and strong-HeII early split shortcut
-
-The ApJS PIE Teff benchmark includes `--profile-row-timing`, which prints per-object wall times after the main timing report. This is useful when one difficult object appears to pause row-by-row output.
-
-For strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first computes the split-line diagnostics `Teff_O3` and `Teff_HeII`. If the He II-only diagnostic reaches the configured Teff cap while the [O III]-only diagnostic is much cooler, the joint one-zone proxy fit is skipped because the two lines do not admit a common one-zone Teff below the cap. The controls are:
-
-```bash
---profile-row-timing
---proxy-early-split-shortcut
---no-proxy-early-split-shortcut
---proxy-early-split-dex 0.50
-```
-
-This shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.
-
-### Hybrid PIE Teff from ionic abundances
-
-For objects with measured `O+`, `O++`, `He+`, and `He++`, use either the direct helper `pie.calc_teff_hybrid(...)` or the unified dispatcher `pie.calc_teff(..., method="hybrid")`. The helper can work without observed [O III], He II, or Hbeta fluxes: it predicts [O III] 5007/Hbeta and, when `he_plusplus` is supplied, He II 4686/Hbeta from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails and the full O/He ionic constraints are available, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
-
-The minimal emission-only call requires `o_plusplus`, `te`, and `ne`. In that mode the routine predicts [O III] 5007/Hbeta and calls `calc_teff_emis` in its OIII-only branch. If `he_plusplus` is also supplied, the routine predicts both [O III] 5007/Hbeta and He II 4686/Hbeta. The two-zone ionic fallback is attempted only when `o_plus`, `o_plusplus`, `he_plus`, and `he_plusplus` are all available.
-
-The final hybrid Teff uses the complete ionic two-zone constraint only when both low- and high-ionization constraints are available. In that case, it summarizes the `Teff_O3_low` and `Teff_HeII_high` estimates. If the ionic fallback is incomplete, the final Teff instead uses the initial split-line summary from `Teff_O3` and `Teff_HeII`, and the status is labeled `hybrid_twozone_ionic_logu_incomplete_split_summary`. This avoids promoting a one-sided value such as `Teff_O3_low` when only one zone is constrained.
-
-```python
-from chianti_tools import pie
-
-res = pie.calc_teff(
-    method="hybrid",
-    te=14220.0,
-    ne=1800.0,
-    o_plus=4.92764e-5,
-    o_plusplus=1.45255e-4,
-    he_plus=4.571410e-2,
-    he_plusplus=1.028380e-1,
-    solver="auto",
-)
-print(res.teff, res.logu_low, res.logu_high)
-```
-
-For an emission-only estimate from O++ alone, omit `o_plus`, `he_plus`, and `he_plusplus`:
-
-```python
-res_o3 = pie.calc_teff_hybrid(
-    te=11300.0,
-    ne=1800.0,
-    o_plusplus=1.45255e-4,
-    solver="auto",
-)
-print(res_o3.teff, res_o3.status)
-```
-
-If He++ is also available, the helper predicts both [O III] and He II fluxes but still skips the two-zone fallback unless `o_plus` and `he_plus` are supplied:
-
-```python
-res_o3_he2 = pie.calc_teff_hybrid(
-    te=11300.0,
-    ne=1800.0,
-    o_plusplus=1.45255e-4,
-    he_plusplus=1.028380e-1,
-    solver="auto",
-)
-print(res_o3_he2.teff, res_o3_he2.status)
-```
-
-### Hybrid PIE Teff examples
-
-The single-object example `examples/pie_hybrid_teff_pb6.py` calls `pie.calc_teff_hybrid()` for PB 6 using O+/H+, O++/H+, He+/H+, and He++/H+. The routine predicts [O III] 5007/Hbeta and He II 4686/Hbeta from ionic abundances and emissivities at the adopted Te and Ne, then falls back to ionic two-zone logU constraints when the one-zone flux-proxy estimate fails.
-
-```bash
-python examples/pie_hybrid_teff_pb6.py
-```
-
-For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, `table6.dat`, and `table13.dat`. It uses table4 only to print the empirical DM90 comparison Teff, table6 for CEL physical conditions, and table13 for CEL O+/O++ plus ORL He+/He++ abundances. It selects objects with He++ detections and the required O/He ionic abundances, and prints `DM90_Teff`, `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
-
-```bash
-python examples/benchmark_pie_hybrid_teff_apjs257.py \
-    table4.dat table6.dat table13.dat
-```
-
-The companion all-object example `examples/benchmark_pie_hybrid_teff_all_apjs257.py` runs the same hybrid diagnostic for every object/component with a usable CEL O++ abundance. If He++ is unavailable, it predicts only [O III] 5007/Hbeta from O++/H+, Te, and Ne and uses the OIII-only branch of `pie.calc_teff_hybrid()`. If He++ is available, it also predicts He II 4686/Hbeta; if O+, He+, and He++ are all available, the optional two-zone ionic fallback may be used after a failed one-zone emission estimate.
-
-```bash
-python examples/benchmark_pie_hybrid_teff_all_apjs257.py \
-    table4.dat table6.dat table13.dat
-python examples/benchmark_pie_hybrid_teff_all_apjs257.py \
-    table4.dat table6.dat table13.dat --require-hepp
-```
-
-The companion two-zone-column all-object example `examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py` prints CEL O+/H, CEL O++/H, ORL He+/H, and ORL He++/H explicitly for all objects/components with a usable CEL O++ abundance. Rows with missing He++ follow the OIII-only branch, while rows with the full O+/O++/He+/He++ set can additionally attempt the two-zone ionic logU fallback and report any available `logU_low`, `logU_high`, and `weight_high` diagnostics.
-
-```bash
-python examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py \
-    table4.dat table6.dat table13.dat
-```
-
-## 12. Synthetic Emission from 3D Simulations
+## 8. Synthetic Emission from 3D Simulations
 
 ### BlackHoleWeather multiresolution export (M11.1, v0.5.0)
 
@@ -4397,7 +3715,7 @@ channel maps, PV and full/slit profiles with units and selection provenance.
 The full PPV remains disk-backed NPY by default; `--npz-cube` explicitly also
 embeds the full cube in compressed NPZ. A mass proxy is labeled in grams, not
 line luminosity. FITS remains available for previously qualified unselected
-products; selected-store FITS provenance is not yet qualified. Use distinct
+products; selected-store FITS provenance was not yet qualified at M11.7 (M11.11 subsequently qualifies explicit provenance for selected products). Use distinct
 output paths; existing stores/NPZ are not overwritten.
 
 **CHIANTI database cleaning:** starting with v0.5.7, `download_chianti` and
@@ -4512,7 +3830,7 @@ thread count. `profile_synth_pipeline.py` separately times raw snapshot
 read/validation, existing atomic-cache evaluation, and projection/summary.
 Synthetic and small HDF5 fixture results are not a real-BHW speed claim.
 
-## M11.10 (v0.5.9): emissivity-weighted phase diagrams and kinematics
+### M11.10 (v0.5.9): emissivity-weighted phase diagrams and kinematics
 
 Replay the accepted M11.8 multi-line HDF5 store without recomputing atomic populations. `synth.phase_kinematics` accumulates source and rectangular-aperture phase budgets, temperature–density, temperature–pressure and radius–radial-velocity histograms, and projected shell/phase moments. Volume, mass and each calculated line contribution are separate weights. `synth.write_kinematics_npz` saves full-precision arrays, edges, weight names and provenance without pickle; the standalone plotter needs only this NPZ.
 
@@ -4542,6 +3860,749 @@ python examples/synth_phase_kinematics.py "$STORE" \
   --out bhw_kplot_z.npz
 ```
 
-Weight indices 0/1 denote volume/mass, 2+ denote stored lines. Ratio indices refer to zero-based stored lines, and ratios are ratios of bin-integrated powers, not means of local ratios. K-plots always refer to the aperture; `--scope` controls phase diagrams. Choose a separate fine-field run for micro-scale structure. Memory scales with weights × shells × phases × sky pixels; the configurable output estimate guard is not an RSS limit. No new CIE solver or C++ kernel is introduced; `--backend cpp` accelerates footprints only. Thermal line moments reject positive clipped-temperature contributions. Nonrelativistic single-temperature CIE, Cartesian LOS, and no PSF/LSF beyond an optional constant Gaussian dispersion are the scientific scope. The qualifier runs independent raw HDF5 checks and differently chunked replay; actual BHW acceptance is pending.
+Weight indices 0/1 denote volume/mass, 2+ denote stored lines. Ratio indices refer to zero-based stored lines, and ratios are ratios of bin-integrated powers, not means of local ratios. K-plots always refer to the aperture; `--scope` controls phase diagrams. Choose a separate fine-field run for micro-scale structure. Memory scales with weights × shells × phases × sky pixels; the configurable output estimate guard is not an RSS limit. No new CIE solver or C++ kernel is introduced; `--backend cpp` accelerates footprints only. Thermal line moments reject positive clipped-temperature contributions. Nonrelativistic single-temperature CIE, Cartesian LOS, and no PSF/LSF beyond an optional constant Gaussian dispersion are the scientific scope. The qualifier runs independent raw HDF5 checks and differently chunked replay; actual BHW acceptance passed all 56 gates (605 tests, 8 skips).
 
 M11.9 is accepted: all 61 native and 3 pipeline gates passed on the workstation, with 593 passed/8 skipped regressions. Real thermal PPV (128² × 50) was 65.88 s Python, 127.33 s native one thread, 33.56 s eight threads. Warm full CIE pipeline was 39.29 s Python and 36.16 s native eight threads. Do not extrapolate synthetic speedups. The GNU Make synth target is phony and rebuilds when invoked; explicitly select OPENMP=1 for a thread sweep. Live stage/chunk progress is available in the native qualifier and pipeline profiler. Matplotlib colormap updates use `with_extremes` when available.
+
+
+### M11.11 (v0.5.10): BlackHoleWeather scientific closure
+
+The accepted M11.10 actual workstation qualification has 56/56 gates and 605 passed/8 skipped. The new closure pipeline keeps the accepted atomic, cache, and native deposition algorithms unchanged. The accepted closure does **not** qualify new atomic physics, all possible AMR grids, or all BHW snapshots. It tests the supplied 88.82 Myr snapshot, CHIANTI 11.0.2 and the five accepted transitions under the original Asplund 2021 abundance choice, explicit export composition mismatch and masked temperature support. Fresh replay tests per-cell calculated powers and selection against the original shared store, including source native identities and atomic-file hashes.
+
+For exact nested spatial bins, the fine-pixel luminosities sum to the coarse pixel: $L_P=\sum_{p\subset P}L_p$. The same relation holds for nested spectral channels. The new qualifier uses normalized L1 relative error at most $10^{-10}$, and independently computes fractional rectangular aperture volumes. It compares full 100 kpc and 20 kpc views along x, y and z at matched apertures, plus centered finite-depth 2 kpc and 200 pc volumes. These are observation-grid checks, not convergence of the underlying hydrodynamics.
+
+For a Gaussian with mean $v_i$ and dispersion $s_i$, write $a_i=(v_{\min}-v_i)/s_i$, $b_i=(v_{\max}-v_i)/s_i$, and $P_i=\Phi(b_i)-\Phi(a_i)$. The unnormalized first and second finite-window moments are
+
+$$
+M_{1,i}=v_iP_i+s_i[\phi(a_i)-\phi(b_i)],
+$$
+
+$$
+M_{2,i}=(v_i^2+s_i^2)P_i+2v_i s_i[\phi(a_i)-\phi(b_i)]+s_i^2[a_i\phi(a_i)-b_i\phi(b_i)].
+$$
+
+Weight these by selected line luminosity inside the aperture. The retained fraction is $\sum_i W_iP_i/\sum_i W_i$; divide weighted first/second moments by the retained luminosity to calculate continuous-window centroid and dispersion. For uniform channels, replacing each velocity by its channel center changes both the conditional centroid and standard deviation by at most half the channel width (up to numerical tolerance). Finite-window and infinite-window moments need not match; do not renormalize lost power. For the common-upper-level [O III] pair, $L_{5008}/L_{4960}=(A_{5008}/\lambda_{5008})/(A_{4960}/\lambda_{4960})$ in optically thin emission. Use actual matched CHIANTI radiative records, not an assumed empirical ratio.
+
+The qualifier checks the idealized Gaussian instrument response and rejects unintended repeated LSF. FITS export accepts an optional explicit JSON-compatible dictionary for PPV or `InstrumentObservation`:
+
+```python
+synth.write_fits(cube, "selected.fits", spectral_axis="energy",
+                 provenance={"power_semantics": "selected contribution; unsupported power unknown",
+                             "line": line_provenance})
+metadata = synth.read_fits_provenance("selected.fits")
+```
+
+Here `line_provenance` is the actual per-line metadata from the shared store. The `PROVENANCE` FITS byte-image extension uses UTF-8 JSON and has a SHA-256 hash and standard FITS checksums. The caller is responsible for complete, correct provenance; hashes are integrity checks, not authentication. The closure qualifier includes model/atomic hashes, original source, selection, geometry, deposition, velocity edges, losses and explicit idealized instrument settings; FITS/WCS are checked in velocity, wavelength and energy. The output uses a synthetic sky placement, not a measured source position.
+
+See `qualification/synth/M11_11_STATUS.md` for exact real-data commands and `qualification/synth/M11_SCIENCE_FREEZE.md` for the accepted scientific scope. The final real closure requires the original snapshot, shared store, abundance and atomic data, accepted NPZ references, and Astropy. `PASS_FIXTURE` and `PASS_REPLAY_ONLY` do not establish the full freeze. The closure NPZ can be replotted without simulation I/O:
+
+```bash
+MPLBACKEND=Agg python examples/plot_synth_science_validation.py \
+  bhw_science_products/science_diagnostics.npz --out bhw_science_publication \
+  --formats png pdf eps --dpi 300
+```
+
+The local synthetic closure passes 101 non-FITS gates and the local regression passes 586 tests (36 skipped, no failures). The actual workstation result is 614 passed and 8 skipped (19.11 s); all 121 real-data and FITS gates passed. M12 PIE and M13 NEI are retained as future series; see the private M12/M13 planning record.
+
+## 9. Validation and Benchmarks
+
+Long benchmark interpretation is kept in `docs/validation_report.md`.  The user
+guide only lists how to run each optional example.
+
+### 9.1 ChiantiPy benchmark
+
+Requires ChiantiPy and a full uncleaned CHIANTI tree:
+
+```bash
+export XUVTOP=/path/to/full/CHIANTI_11.0.2_database
+python examples/benchmark_chiantipy.py
+```
+
+### 9.2 PyNeb benchmark
+
+The PyNeb benchmark compares selected ionic quantities and emissivity-style outputs against PyNeb using the configured atomic data. It is useful for checking conventions and for identifying differences caused by using different collision strengths or transition probabilities.
+
+```bash
+export XUVTOP=/path/to/CHIANTI_database
+python examples/benchmark_pyneb.py
+```
+
+### 9.3 pyEQUIB benchmark
+
+The pyEQUIB benchmark is intended for AtomNeb-style validation. Point the example at the pyEQUIB AtomNeb data directory so that the comparison uses the same external files expected by that package.
+
+```bash
+python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
+```
+
+### 9.4 AtomDB/APEC benchmark
+
+The AtomDB/APEC benchmark is optional and requires a local AtomDB/PyAtomDB installation. It compares CHIANTI line-only X-ray coefficients with APEC/CIE line-list or band-integrated products without making AtomDB a core dependency.
+
+```bash
+export ATOMDB=/path/to/atomdb
+python examples/benchmark_atomdb.py
+```
+
+### 9.5 XSTAR wavelength benchmark
+
+The XSTAR benchmark uses bundled CSV line lists to check wavelength and transition identification for selected O VII and O VIII lines. It is not an absolute emissivity benchmark because the XSTAR output used here is model-context dependent rather than a local coefficient table.
+
+```bash
+python examples/benchmark_xstar.py
+```
+
+### 9.6 Cloudy line-ratio benchmark
+
+The Cloudy benchmark compares robust line ratios, such as [O III] ratios and H alpha/H beta, against bundled Cloudy output tables. Differences should be interpreted in the context of Cloudy's model physics and the CHIANTI version embedded in the Cloudy run.
+
+```bash
+python examples/benchmark_cloudy.py
+```
+
+### 9.7 Validation caveats: atomic-data differences
+
+External packages use different atomic databases and physical assumptions.
+Benchmarks validate line-ratio scale, wavelength matching, unit conventions, and
+bookkeeping; exact equality is not always expected.
+
+## 10. Observational Line Tables
+
+The first observation-table workflow supports real CDS/VizieR emission-line lists such as `table4.dat` from Danehkar (2021, ApJS, 257, 58).  The reader keeps the original observational information, but it also adds analysis-friendly fields such as CHIANTI-style ion names, compact line labels, line classifications, and blend flags.  The output is a lightweight `LineTable`, which behaves like a list of dictionaries and therefore does not require pandas.
+
+### 10.1 Reading a CDS/VizieR line table
+
+Use `read_line_table(..., format="cds")` for the pipe-delimited `table4.dat` file.  The parser normalizes columns such as `F(lambda)`, `I(lambda)`, wavelength, ion label, multiplet, lower/upper terms, and statistical weights.
+
+```python
+import chianti_tools as ct
+
+tab = ct.read_line_table("table4.dat", format="cds", readme="ReadMe")
+print(len(tab))
+print(tab.object_names[:5])
+```
+
+Each row contains original columns and derived columns.  For example, `[O III] 5006.84` is converted into `ion="o_iii"`, `line_label="O3_5007A"`, and `line_kind="CEL"`.  Hydrogen rows such as `H 4` are treated as H I lines and become labels such as `H1_4861A`.
+
+### 10.2 Selecting one object
+
+Large CDS tables often contain many nebulae or several apertures for the same nebula.  Use `select_object(...)` to work on one object before computing ratios or abundances.
+
+```python
+pb6 = ct.select_object(tab, name="PB 6")
+# or
+pb6 = ct.select_object(tab, png="PNG278.8+04.9")
+```
+
+The selected table remains a `LineTable`, so it can be passed directly to the line-intensity and line-ratio helpers.
+
+### 10.3 Compact line labels
+
+Compact labels make observational tables easier to connect to existing CHIANTI-style calculations.  The label parser is intentionally simple and covers common optical and infrared line notation.
+
+```python
+ct.parse_line_label("O3_5007A")
+ct.parse_line_label("Ne3_15.5um")
+ct.make_line_label("[N II]", 6583.50)
+ct.make_line_label("H 4", 4861.33)
+```
+
+The parser returns the element, ion stage, CHIANTI-style ion name, wavelength, and unit.  The generated labels are useful when extracting intensities or writing compact ratio expressions.
+
+### 10.4 Line intensities and ratios from tables
+
+The helper `get_line_intensity(...)` extracts one line from a selected object using either a compact label or an ion plus wavelength.  By default it uses the dereddened intensity column and ignores rows marked as blended-only entries.
+
+```python
+I5007 = ct.get_line_intensity(pb6, "O3_5007A")
+I4363 = ct.get_line_intensity(pb6, ion="o_iii", wavelength=4363)
+```
+
+Line ratios can then be computed directly from the table.  Wavelength-only expressions require an `ion=` argument, while compact label expressions already encode the ion.
+
+```python
+ratio_o3 = ct.calc_line_ratio_from_table(
+    pb6,
+    ion="o_iii",
+    wave_ratio="4363/(5007+4959)",
+    value_col="intensity_dered",
+)
+
+ratio_o3_label = ct.calc_line_ratio_from_table(
+    pb6,
+    ratio="O3_4363A/(O3_5007A+O3_4959A)",
+)
+```
+
+The resulting ratios can be passed to the existing diagnostic functions, for example `ct.calc_temperature(...)` or `ct.calc_density(...)`.  This keeps the first observation-table implementation lightweight while connecting it to the mature CEL solver and diagnostic API.
+
+### 10.5 Blend handling
+
+The CDS table marks blended rows with `*`.  The reader records these rows with `is_blend=True` and stores `blend_parent_index` when the blend belongs to the previous measured line.  This prevents blank blended components from being accidentally treated as independent measurements.
+
+```python
+for row in pb6:
+    if row["is_blend"]:
+        print(row["line_label"], "is blended with row", row["blend_parent_index"])
+```
+
+Future abundance-table helpers can use these blend flags to combine or skip blended features consistently.
+
+## 11. Examples
+
+### 11.1 Basic examples
+
+These examples cover data setup, root discovery, direct CHIANTI readers, AtomNeb-compatible collision data, and simple wavelength discovery. They are good first checks after installing the package or changing the local CHIANTI data path.
+
+```bash
+python examples/download_data.py
+python examples/roots_and_available_data.py
+python examples/read_o3.py
+python examples/atomneb_compatible_omij.py
+python examples/cel_wavelengths.py
+```
+
+### 11.2 Diagnostic and abundance examples
+
+These scripts demonstrate the common CEL analysis path: compute line diagnostics, use named diagnostic definitions, and convert observed line intensities into ionic abundances. They are the closest examples to a small PyNeb-style nebular-analysis workflow.
+
+```bash
+python examples/diagnostics_o3.py
+python examples/equib_like_diagnostics.py
+python examples/temperature_density_abundance_examples.py
+python examples/builtin_diagnostics.py
+python examples/diagnostic_monte_carlo.py
+python examples/benchmark_diagnostic_monte_carlo.py
+python examples/benchmark_cross_temden_monte_carlo.py
+```
+
+### 11.3 Recombination-line examples
+
+The recombination examples show the H I, He I, He II, and heavy-element RL APIs, including vectorized calls and generic dispatchers. They are also useful for checking that `rc_data` has been installed and discovered correctly.
+
+```bash
+python examples/simple_recombination.py
+python examples/equib_like_recombination.py
+python examples/vectorized_recombination.py
+python examples/generic_recombination_dispatch.py
+python examples/h_i_recombination.py
+python examples/h_i_series_recombination.py
+python examples/he_i_wavelength_linenum.py
+python examples/he_wavelength_sources.py
+```
+
+### 11.4 Extinction examples
+
+These examples combine reddening corrections with abundance post-processing. Use them as templates for dereddening observed line intensities before computing ionic and elemental abundances.  `extinction_law_values.py` prints numerical `f(lambda)` and `X(lambda)` tables at common nebular wavelengths for quick validation and comparison.
+
+```bash
+python examples/reddening_extinction.py
+python examples/extinction_law_values.py
+python examples/ic4997_mcmc_balmer_extinction.py tablea1.dat table3.dat --nsample 10000 --ci 90
+python examples/ic4997_iterative_balmer_extinction.py tablea1.dat --nsample 10000 --ci 90
+python examples/ic4997_iterative_balmer_extinction.py tablea1.dat \
+    --nsample 10000 --ci 90 \
+    --temp-recombination-correction liu2000 \
+    --recombination-temperature 7400 \
+    --recombination-abundance 9.938e-5
+python examples/pn_icf_abundance_workflow.py
+```
+
+For the IC 4997 iterative Balmer-extinction benchmark, the first command uses
+uncorrected `Te([N II])`, while the second command applies the Liu et al.
+auroral recombination correction to [N II] 5755 using fixed ORL inputs. To
+reproduce the Danehkar & Parthasarathy (2022) low-ionization-zone solution with
+`Ne([O II])` close to `3.0e4 cm^-3`, use CHIANTI 7.1.4-style [O II] atomic data.
+Later CHIANTI versions can give different [O II] diagnostic curves and may not
+reproduce the published [O II] intersection.
+
+
+### 11.5 Plotting examples
+
+The plotting examples require the optional plotting dependency.  They are useful for visually checking common diagnostics and for comparing extinction-law shapes.
+
+```
+
+The final `c(Hbeta)` confidence interval uses the Balmer flux percentage-error
+column. For the IC 4997 reader this is `flux_obs_err_percent`; if the printed
+uncertainty is `-0.00000 +0.00000`, check that `--balmer-err-col` points to a
+nonzero error column.
+bash
+python examples/diagnostic_grid_plot.py
+python examples/ic4997_cross_diagnostic_plot.py tablea1.dat --c-hbeta 0.65
+python examples/extinction_law_plot.py
+```
+
+`diagnostic_grid_plot.py` builds diagnostic grids and produces contour plots for common line ratios. `ic4997_cross_diagnostic_plot.py` defaults to a fast [N II]--[Cl III] grid-contour overlay; the [O II] version is useful for CHIANTI-7 validation but is not used as a bundled documentation image because later CHIANTI versions can move the [O II] curve. `extinction_law_plot.py` plots selected available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `ext.redlaw_x(...)`.
+
+### 11.6 Benchmark examples
+
+Benchmark examples are optional QA scripts for users who have the corresponding external packages or data installed. They are not required for normal `chianti-tools` calculations, but they help validate units, wavelength matching, and expected atomic-data differences.
+
+```bash
+python examples/benchmark_pyneb.py
+python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
+python examples/benchmark_atomdb.py
+python examples/benchmark_xstar.py
+python examples/benchmark_cloudy.py
+```
+
+## 12. API Reference Summary
+
+### 12.1 chianti_tools top-level CEL API
+
+The top-level namespace exposes the user-facing CEL reader, solver, diagnostic, wavelength-matching, and grid helpers. Very low-level parser and container utilities are intentionally kept internal or module-scoped so the public namespace remains focused on analysis workflows.
+
+```text
+read_elj, read_aij, read_omij
+calc_populations, calc_crit_density, calc_emissivity
+calc_temperature, calc_density, calc_abundance, print_ionic
+get_wavelengths, get_energies, match_wavelength, match_wave_ratio
+list_diagnostics, get_diagnostic, list_lines, get_line
+calc_cross_temden, calc_emissivity_grid, calc_ratio_grid
+```
+
+### 12.2 chianti_tools.rc
+
+The `rc` module contains recombination-data readers, emissivity and abundance calculators, and wavelength/energy discovery utilities for supported recombination ions. Most user scripts should call these high-level functions rather than reading the raw rc tables directly.
+
+```text
+H I, He I, He II, and heavy-element recombination emissivities and abundances;
+RL wavelength and energy helpers; generic calc_emiss_rl/calc_abund_rl dispatchers.
+```
+
+Common wavelength/energy helper names include `get_h_i_wavelengths`, `available_h_i_wavelengths`, `get_h_i_energies`, `available_h_i_energies`, `get_he_i_wavelengths`, `available_he_i_wavelengths`, `get_he_i_energies`, `available_he_i_energies`, `get_he_ii_wavelengths`, `available_he_ii_wavelengths`, `get_he_ii_energies`, `available_he_ii_energies`, `get_rl_wavelengths`, `available_rl_wavelengths`, `get_rl_energies`, and `available_rl_energies`. The `available_*` forms are aliases of the corresponding `get_*` forms.
+
+### 12.3 chianti_tools.obs
+
+The `obs` module contains lightweight observational emission-line-table helpers.  They are designed to read real CDS/VizieR line lists, normalize columns, parse line labels, select objects, and compute line ratios before calling the existing diagnostic and abundance functions.
+
+```text
+LineTable, read_line_table, read_cds_line_table, select_object
+parse_line_label, make_line_label, classify_line
+get_line_intensity, calc_line_ratio_from_table
+```
+
+### 12.4 chianti_tools.ext
+
+The `ext` module groups reddening laws, `c(Hbeta)` estimators, and dereddening helpers. The API distinguishes relative H beta-normalized intensities from absolute observed fluxes because the correction formula differs by a factor of `1 + f(lambda)`.
+
+```text
+Extinction laws, c(Hβ) from Balmer decrement, c(Hβ) from radio/Hβ, and
+relative/absolute dereddening helpers.
+```
+
+`ext.c_hbeta_from_radio(...)` is an alias for `ext.c_hbeta_from_radio_hbeta(...)`. `ext.deredden_intensity(...)` is an alias-style convenience wrapper around `ext.apply_extinction_correction(...)`, whose `relative=True` mode is for Hβ-normalized line intensities and whose `relative=False` mode is for absolute observed fluxes. Use `ext.list_ext_laws()` to list the supported public extinction-law names. `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC` are the public laws; duplicate `IRAF_*` aliases are intentionally omitted from the public API. The public `SMC` and `LMC` curves are the smooth chianti-tools SMC/LMC-style curves, not the jagged pyEQUIB/IRAF tabulated SMC/LMC variants.
+
+### 12.5 chianti_tools.icf
+
+The `icf` module performs classical PN ionization-correction post-processing after ionic abundances have been measured. It returns structured result objects so scripts can report both the corrected abundance and the selected ICF branch.
+
+```text
+Classical PN ICF helpers, total elemental abundances, abundance ratios, and ADFs.
+```
+
+### 12.6 chianti_tools.xray
+
+The `xray` module provides lightweight utilities for line-window selection, band integration, CHIANTI line coefficients, optional AtomDB/APEC comparisons, and volume-emissivity scaling. These helpers are designed for post-processing and validation rather than replacing a full X-ray plasma-code backend.
+
+```text
+X-ray wavelength/energy conversion, line-window masks, band parsing, band sums,
+binned-spectrum integration, CHIANTI and AtomDB/APEC volume-emissivity scaling,
+transition matching, and coronal direct-excitation fallback helpers.
+```
+
+## Appendix A. Package Layers and Design Notes
+
+The main guide is organized around workflows, but the package layers are useful when navigating the source tree or deciding where to add new functionality.
+
+| Layer | Role |
+|---|---|
+| `chianti_tools.io` | read CHIANTI `.elvlc`, `.wgfa`, `.scups`, and `.splups` files |
+| `chianti_tools.atom` | level, transition, and collision containers |
+| `chianti_tools.solver` | compact n-level statistical-equilibrium solver |
+| `chianti_tools.emissivity` | CEL emissivity utilities |
+| `chianti_tools.diagnostics` | temperature, density, abundance, `print_ionic`, wavelength matching, built-in diagnostics, grids |
+| `chianti_tools.xray` | X-ray line, band, AtomDB/APEC, and coronal-fallback helper layer |
+| `chianti_tools.convert` | optional converter wrappers such as `chianti2atomneb` |
+| `chianti_tools.rc` | recombination-data readers and RL emissivities/abundances |
+| `chianti_tools.ext` | reddening laws, Balmer/radio extinction estimates, and dereddening helpers |
+| `chianti_tools.icf` | classical PN ICFs, total abundances, ratios, and ADF helpers |
+
+The package intentionally keeps heavy optional comparisons in `examples/` and `docs/validation/`.  ChiantiPy, PyNeb, pyEQUIB, AtomDB/PyAtomDB, XSTAR, and Cloudy are not required by the core package.  Their benchmark examples validate units, line matching, and physical scale against external tools while keeping the installed package lightweight.
+
+## Appendix B. Full versus Minimal Data Philosophy
+
+`chianti-tools` only needs a compact subset of CHIANTI files for the current CEL calculations: level files, radiative transition files, and collision-strength files such as `.elvlc`, `.wgfa`, `.scups`, and `.splups`.  A cleaned/minimal database is therefore enough for most `chianti-tools` CEL examples and diagnostics.
+
+Some external tools need a full uncleaned CHIANTI database.  In particular, `examples/benchmark_chiantipy.py` requires a full ChiantiPy-compatible database through `XUVTOP`, including auxiliary files such as ionization-potential and abundance tables.  Do not point ChiantiPy at a cleaned/minimal `chianti-tools` database unless those extra files are still present.
+
+The saved `datapath` file is used only to remember local CHIANTI and `rc_data` roots for convenience.  Examples should not normally call `ct.set_root(...)` or `rc.set_rc_root(...)` unless the user intentionally wants to override the saved data paths for that Python process.
+
+
+
+### Compiled Monte Carlo diagnostic entry points
+
+The public Python API uses `error_method="mc"`.  When `diag_solver="cpp_fast"` is selected, the optional C++ backend uses `ct_solve_temperature_mc` and `ct_solve_density_mc` internally.  When `diag_solver="f90_fast"` is selected, the optional Fortran90 backend uses `ct_f90_solve_temperature_mc` and `ct_f90_solve_density_mc` internally.
+
+
+In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.
+
+### O II and N II optical recombination-line sources
+
+``chianti-tools`` can use the larger AtomNeb/rc2atomneb recombination-line data families for O II and N II optical recombination-line work.  The O II Storey, Sochi & Bastin (2017) data are optional because the full CDS ``OIIlines_ABC`` file is large; download it explicitly with:
+
+```python
+import chianti_tools as ct
+ct.download_rc_oii()
+```
+
+Then select the source explicitly when computing ORL emissivities or abundances:
+
+```python
+from chianti_tools import rc
+
+abund_o2_orl = rc.calc_abund_o_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=4649.13,
+    line_flux=1.20,
+    o_ii_source="SSB17",
+)
+
+abund_n2_orl = rc.calc_abund_n_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=5679.56,
+    line_flux=0.35,
+    n_ii_source="FSL13",
+)
+```
+
+By default, the SSB17 O II implementation reads the compact ``rc_o_iii_SSB17/OIIlines_ABC_ORL_b`` Case-B optical cache for speed.  This cache is built from the full ``OIIlines_ABC`` table by ``download_rc_oii()`` or ``build_o_ii_ssb17_orl_b_cache()``.  Use ``o_ii_source="SSB17_full"`` to force the full table.  The interpolation follows the AtomNeb/proEQUIB temperature/density-grid workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
+
+
+### ORL abundance Monte Carlo
+
+```bash
+python examples/orl_abundance_monte_carlo.py
+```
+
+This synthetic example is the recombination-line counterpart of `cel_abundance_monte_carlo.py`. It samples Te, ne, Hβ, and recombination-line intensity uncertainties, then propagates them through the generic `rc.calc_abund_rl(...)` dispatcher for He+, He++, C++, C3+, N2+, N3+, and O++.  The example is intended as a compact API demonstration before the larger PB 6 ORL abundance benchmark.  O++ uses O II recombination lines and defaults to SSB17; N2+ uses N II recombination lines and defaults to FSL13. Alternative O II/N II sources can be selected with `--o-ii-source` and `--n-ii-source`.
+
+```bash
+python examples/orl_abundance_monte_carlo.py --sample-distribution uniform --ci 90 --list-sources
+```
+
+
+### PB 6 ORL ionic-abundance benchmark
+
+`examples/pb6_mcmc_orl_ionic_abundances.py` is the real-data ORL counterpart of `pb6_mcmc_cel_ionic_abundances.py`. It reads the PB 6 dereddened line intensities from Danehkar (2021) `table4.dat` and compares line-by-line ORL ionic abundances with `table12.dat`. By default, `--condition-mode table10` uses the paper-style PB 6 ORL assumptions, Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3, for both He and heavy-element recombination lines. Use `--condition-mode table7-table8` to test the table7/table8 ORL diagnostic Te/ne values.
+
+```bash
+python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat table6.dat table8.dat \
+    --nsample 10000 --sample-distribution uniform --ci 90 \
+    --condition-mode table10
+```
+
+The ORL and CEL benchmarks are intentionally kept separate. The combined `pb6_mcmc_abundance_analysis.py` example combines their retained samples to compute ADFs, ICFs, and total elemental abundances.
+
+### General ORL ionic-abundance dispatch and source selection
+
+The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels.  For heavy-element ORLs, the label names the recombining ion abundance: `O++` is measured from O II lines, `N2+` from N II lines, `C++` from C II lines, `C3+` from C III lines, and `N3+` from N III lines.  Helium aliases are also supported: `He+` uses He I lines and `He++` uses He II lines.
+
+```python
+from chianti_tools import rc
+
+he1 = rc.calc_abund_rl("He+", 10000.0, 5000.0, 4471.50, line_flux=2.10)
+he2 = rc.calc_abund_rl("He++", 10000.0, 5000.0, 4686.0, line_flux=0.40)
+c2  = rc.calc_abund_rl("C++", 10000.0, 5000.0, 6151.43, line_flux=0.028)
+c3  = rc.calc_abund_rl("C3+", 10000.0, 5000.0, 4647.42, line_flux=0.030)
+n3  = rc.calc_abund_rl("N3+", 10000.0, 5000.0, 4640.64, line_flux=0.040)
+o2  = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4649.13, line_flux=1.20)
+n2  = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 5679.56, line_flux=0.35)
+```
+
+The default heavy-element ORL sources are chosen for the best current optical workflow: O II uses Storey, Sochi & Bastin (2017; `SSB17`) and N II uses Fang, Storey & Liu (2013; `FSL13`).  Older AtomNeb/pyEQUIB-style collection data remain available explicitly:
+
+```python
+o2_old = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4613.68, line_flux=0.009, source="collection")
+n2_old = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 4442.02, line_flux=0.010, source="collection")
+```
+
+To inspect supported sources, use:
+
+```python
+rc.available_rl_sources("O++")
+rc.available_rl_sources("N2+")
+rc.available_rl_sources()
+```
+
+### AtomNeb-compatible N II/O II ORL readers
+
+For direct comparisons with AtomNeb-py, `chianti-tools` provides AtomNeb-style reader wrappers for the FSL13 N II and SSB17 O II recombination datasets:
+
+```python
+from chianti_tools import rc
+
+oii = rc.read_aeff_o_ii_ssb17(
+    None, "o", "iii", "B", [5320.0, 5330.0], wavelength=True
+)
+nii = rc.read_aeff_n_ii_fsl13(
+    None, "n", "iii", [4400.0, 7100.0], wavelength=True
+)
+```
+
+These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, and `trans`, while the lower-level `read_o_ii_ssb17_data()` and `read_n_ii_fsl13_data()` functions return the full internal `chianti-tools` records.
+
+### AtomNeb/proEQUIB O II/N II ORL abundance benchmark
+
+For abundance-level validation, `examples/benchmark_atomneb_oii_nii_orl_abundances.py` compares the chianti-tools O II SSB17 and N II FSL13 ORL abundance helpers against AtomNeb-py FITS data evaluated with the embedded proEQUIB-compatible Python helper.  The default benchmark uses O II 4649.13 Å with `I(λ)=1.20` and N II 5679.56 Å with `I(λ)=0.35`, both on the usual `Hβ=100` intensity scale, at `T_e=10000 K` and `n_e=5000 cm^-3`.
+
+Run it with the AtomNeb-py directory that contains `atomic-data-rc`, or set one of the supported environment variables:
+
+```bash
+python examples/benchmark_atomneb_oii_nii_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
+# or
+ATOMNEB_BASE_DIR=/path/to/AtomNeb-py/atomneb python examples/benchmark_atomneb_oii_nii_orl_abundances.py
+```
+
+The reference side reads `rc_o_iii_SSB17_orl_case_b.fits` and `rc_n_iii_FSL13.fits` with AtomNeb-py, then evaluates the attached proEQUIB-style `recomb_o_ii_new` and `recomb_n_ii_new` equations.  The chianti-tools side calls:
+
+```python
+from chianti_tools import rc
+
+abund_o2_orl = rc.calc_abund_o_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=4649.13,
+    line_flux=1.20,
+    o_ii_source="SSB17",
+)
+
+abund_n2_orl = rc.calc_abund_n_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=5679.56,
+    line_flux=0.35,
+    n_ii_source="FSL13",
+)
+```
+
+Use `--rtol`, `--atol`, or `--no-check` to control the comparison check.  This benchmark complements `benchmark_atomneb_oii_nii.py`: the older example validates reader wavelength/count compatibility, while the abundance benchmark validates the full emissivity-to-abundance calculation.
+
+### Scalar CEL abundance-solver benchmark
+
+`examples/benchmark_abundance_solvers.py` compares the reference NumPy scalar CEL abundance path with the optional C++ and Fortran scalar abundance backends using `pop_solver="cpp"` and `pop_solver="f90"`. Build the optional libraries first with `make` in `src/chianti_tools/cpp` and `src/chianti_tools/f90`. The Fortran backend now builds with `-ffree-line-length-none` by default.
+
+A second timing example exercises the same abundance calculation in Monte Carlo mode:
+
+```bash
+python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
+```
+
+This example calls `ct.calc_abundance(..., error_method="mc")` with `pop_solver="numpy"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"`.  The abundance API does not use `diag_solver`; `diag_solver` is reserved for diagnostic inversions such as `calc_temperature`, `calc_density`, and `calc_cross_temden`.  For abundance work, `pop_solver="cpp"` and `pop_solver="f90"` select the scalar compiled abundance backends, while `pop_solver="cpp_fast"` and `pop_solver="f90_fast"` select dedicated compiled abundance-Monte-Carlo loop backends.  The C++ fast path also provides `ct_solve_abundance_mc_summary`, a summary-only backend used when `keep_samples=False`.
+
+
+### Abundance Monte Carlo solver benchmark update
+
+`examples/benchmark_abundance_monte_carlo_solvers.py` keeps samples by default so `numpy`, `cpp`, `f90`, `cpp_fast`, and `f90_fast` can be compared by both summary values and sample arrays. Use `--summary-only` to test the optimized production path where samples are not returned. In v0.2.25/v0.2.26, the compiled fast abundance MC loops precompute collision-transition metadata and line-emissivity coefficients outside the sample loop. The `--summary-only` mode tests the no-sample-return path; timings can remain similar to the default keep-samples mode because the per-sample level-population solve dominates.
+
+The ORL Monte Carlo examples preload H I and source-specific ORL recombination data once before the sample loops, and use vectorized NumPy interpolation for supported cached ORL sources. This avoids repeated `rc_data` file reads for every Monte Carlo draw.
+
+The combined PB 6 post-processing example keeps the ionic-abundance benchmarks separate but combines their retained MC samples for ADFs, ICFs, and total abundances:
+
+```bash
+python examples/pb6_mcmc_abundance_analysis.py \
+    table4.dat table6.dat table11.dat table12.dat table13.dat table6.dat table8.dat \
+    --nsample 10000 --sample-distribution uniform --ci 90
+```
+
+The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N2+) comparison, and reports KB94-style adf(O) and adf(N) when `table13.dat` is supplied.
+
+Note for the ApJS 257, 58 PIE benchmark: objects with He II 4686/Hbeta = 0 are included by default, but the default benchmark does not report a single `PIE_Teff`/`logU` for those rows. [O III] 5007/Hbeta alone provides only one detected constraint for the two PIE unknowns Teff and logU, so their default status is `zero_HeII_degenerate`. The `--zero-heii-mode upper-limit` and `--zero-heii-mode fixed-logu` options are available only as conditional diagnostics.
+
+### PIE Teff/logU estimators from [O III]/Hbeta and He II/Hbeta
+
+The benchmark script `examples/benchmark_pie_line_ratio_dm90_apjs257.py` keeps the flux-ratio Teff estimator separate from the abundance-dependent PIE diagnostic. The default benchmark reports a one-zone, flux-proxy PIE estimate using only `[O III] 5007/Hbeta` and `He II 4686/Hbeta` as estimator inputs. Table13 ionic abundances and ionic fractions are not used in the default `PIE_Teff` estimate.
+
+For rows with usable He II, the table reports three temperature constraints:
+
+- `PIE_Teff`: the joint one-zone proxy solution using both [O III] and He II.
+- `Teff_O3`: the one-zone solution using [O III] alone.
+- `Teff_HeII`: the one-zone solution using He II alone.
+
+A single `logU` column is printed because `Teff_O3` and `Teff_HeII` use the same flux-closure ionization parameter as the joint one-zone proxy. Two-zone diagnostic columns, such as `logU_high` and `weight_high`, are no longer printed by default. Use `--show-twozone-details` when explicitly inspecting optional two-zone fallback rows.
+
+A detailed derivation and method description is available in `docs/teff_pie_methods.md` and `docs/latex/teff_pie_methods.tex`.
+
+### PIE Teff benchmark cache and timing
+
+The ApJS 257, 58 Teff benchmark supports a lightweight Python cache for repeated one-zone PIE proxy evaluations of the O++ and He++ proxy fractions. The cache is local to one script execution and does not change the estimator equations.
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat --timing
+```
+
+The timing report lists elapsed wall time, scalar cache statistics, grid-cache statistics, the requested and effective backend, C++ fallback counts, and phase-level timers when profiling is enabled. Use `--no-pie-eval-cache` to disable the scalar cache for validation, and use `--pie-cache-digits` to control the log-space rounding used in the cache key.
+
+### PIE Teff solver backend selection
+
+The ApJS 257, 58 Teff benchmark accepts `--solver python`, `--solver cpp`, or `--solver auto` for the flux-proxy PIE Teff/logU evaluations. The default `auto` option tries the optional C++ Teff-grid backend first and falls back to the reference Python/NumPy path if the library is unavailable. Use `--solver python` to force the reference implementation, or `--solver cpp` to require the optional `libctpie.so` backend built from `src/chianti_tools/cpp/ct_pie_backend.cpp`. Use `--pie-cpp-lib /path/to/libctpie.so` to select a specific shared library.
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat --solver auto --timing
+```
+
+The timing report prints `solver requested`, `solver effective`, and the C++ fallback count. Python still owns branch selection, weak-HeII handling, split-line diagnostics, and status labels; the optional backend accelerates the compiled kernels used where available.
+
+### PIE Teff benchmark profiling and local refinement
+
+The PIE Teff benchmark disables local scalar refinement by default for faster benchmark and single-object API runs. The default solver uses a coarse Teff grid with interpolation. Enable local polishing only when needed:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --proxy-local-refine
+```
+
+The benchmark also supports coarse profiling:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --solver auto --timing --profile-timing
+```
+
+Local refinement is skipped automatically when the coarse-grid minimum is on a Teff bound, since these are usually capped or no-physical-solution cases.
+
+### PIE Teff benchmark grid handling and logU profiling
+
+The benchmark builds Teff grids lazily by default. This matches the API/single-object workflow: only the grid needed for the current `(Te, ne, logU)` is constructed, and split-line diagnostics reuse that same grid. Use `--prebuild-pie-grids` only for whole-benchmark profiling.
+
+Use `--profile-by-logu` to print the rounded grid keys and see which `logU` values are responsible for cache misses:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --solver auto --timing --profile-timing --profile-by-logu
+```
+
+### PIE Teff C++ Teff-grid kernel
+
+The flux-proxy Teff benchmark and the public API can use an optional C++ backend for the O/He Teff-grid adjacent-chain kernel when `solver="cpp"` or `solver="auto"` is selected. Python still reads atomic data and evaluates the blackbody photoionization rate arrays, but the full Teff grid of O++ and He++ PIE fractions is normalized in one batched call to `ctpie_eval_ohe_teff_grid_many`. The pure-Python path remains available with `solver="python"` and is the fallback used when the optional `libctpie.so` is unavailable.
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat --solver auto --timing --profile-timing
+```
+
+### Faster interpolated PIE Teff grid
+
+The PIE flux-proxy Teff solver uses a coarse default Teff grid of 40 log-spaced points. Accuracy is maintained by sub-grid interpolation: [O III]-only and He II-only diagnostics find residual sign changes and interpolate the crossing in `log10(Teff)`, while the joint [O III] + He II proxy fit uses a three-point parabolic interpolation around the coarse-grid residual minimum. Local scalar refinement remains available with `--proxy-local-refine`, but is disabled by default.
+
+Use a denser grid only when needed:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --proxy-grid-size 120 --proxy-local-refine
+```
+
+### PIE Teff row timing and strong-HeII early split shortcut
+
+The ApJS PIE Teff benchmark includes `--profile-row-timing`, which prints per-object wall times after the main timing report. This is useful when one difficult object appears to pause row-by-row output.
+
+For strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first computes the split-line diagnostics `Teff_O3` and `Teff_HeII`. If the He II-only diagnostic reaches the configured Teff cap while the [O III]-only diagnostic is much cooler, the joint one-zone proxy fit is skipped because the two lines do not admit a common one-zone Teff below the cap. The controls are:
+
+```bash
+--profile-row-timing
+--proxy-early-split-shortcut
+--no-proxy-early-split-shortcut
+--proxy-early-split-dex 0.50
+```
+
+This shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.
+
+### Hybrid PIE Teff from ionic abundances
+
+For objects with measured `O+`, `O++`, `He+`, and `He++`, use either the direct helper `pie.calc_teff_hybrid(...)` or the unified dispatcher `pie.calc_teff(..., method="hybrid")`. The helper can work without observed [O III], He II, or Hbeta fluxes: it predicts [O III] 5007/Hbeta and, when `he_plusplus` is supplied, He II 4686/Hbeta from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails and the full O/He ionic constraints are available, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
+
+The minimal emission-only call requires `o_plusplus`, `te`, and `ne`. In that mode the routine predicts [O III] 5007/Hbeta and calls `calc_teff_emis` in its OIII-only branch. If `he_plusplus` is also supplied, the routine predicts both [O III] 5007/Hbeta and He II 4686/Hbeta. The two-zone ionic fallback is attempted only when `o_plus`, `o_plusplus`, `he_plus`, and `he_plusplus` are all available.
+
+The final hybrid Teff uses the complete ionic two-zone constraint only when both low- and high-ionization constraints are available. In that case, it summarizes the `Teff_O3_low` and `Teff_HeII_high` estimates. If the ionic fallback is incomplete, the final Teff instead uses the initial split-line summary from `Teff_O3` and `Teff_HeII`, and the status is labeled `hybrid_twozone_ionic_logu_incomplete_split_summary`. This avoids promoting a one-sided value such as `Teff_O3_low` when only one zone is constrained.
+
+```python
+from chianti_tools import pie
+
+res = pie.calc_teff(
+    method="hybrid",
+    te=14220.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    solver="auto",
+)
+print(res.teff, res.logu_low, res.logu_high)
+```
+
+For an emission-only estimate from O++ alone, omit `o_plus`, `he_plus`, and `he_plusplus`:
+
+```python
+res_o3 = pie.calc_teff_hybrid(
+    te=11300.0,
+    ne=1800.0,
+    o_plusplus=1.45255e-4,
+    solver="auto",
+)
+print(res_o3.teff, res_o3.status)
+```
+
+If He++ is also available, the helper predicts both [O III] and He II fluxes but still skips the two-zone fallback unless `o_plus` and `he_plus` are supplied:
+
+```python
+res_o3_he2 = pie.calc_teff_hybrid(
+    te=11300.0,
+    ne=1800.0,
+    o_plusplus=1.45255e-4,
+    he_plusplus=1.028380e-1,
+    solver="auto",
+)
+print(res_o3_he2.teff, res_o3_he2.status)
+```
+
+### Hybrid PIE Teff examples
+
+The single-object example `examples/pie_hybrid_teff_pb6.py` calls `pie.calc_teff_hybrid()` for PB 6 using O+/H+, O++/H+, He+/H+, and He++/H+. The routine predicts [O III] 5007/Hbeta and He II 4686/Hbeta from ionic abundances and emissivities at the adopted Te and Ne, then falls back to ionic two-zone logU constraints when the one-zone flux-proxy estimate fails.
+
+```bash
+python examples/pie_hybrid_teff_pb6.py
+```
+
+For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, `table6.dat`, and `table13.dat`. It uses table4 only to print the empirical DM90 comparison Teff, table6 for CEL physical conditions, and table13 for CEL O+/O++ plus ORL He+/He++ abundances. It selects objects with He++ detections and the required O/He ionic abundances, and prints `DM90_Teff`, `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
+
+```bash
+python examples/benchmark_pie_hybrid_teff_apjs257.py \
+    table4.dat table6.dat table13.dat
+```
+
+The companion all-object example `examples/benchmark_pie_hybrid_teff_all_apjs257.py` runs the same hybrid diagnostic for every object/component with a usable CEL O++ abundance. If He++ is unavailable, it predicts only [O III] 5007/Hbeta from O++/H+, Te, and Ne and uses the OIII-only branch of `pie.calc_teff_hybrid()`. If He++ is available, it also predicts He II 4686/Hbeta; if O+, He+, and He++ are all available, the optional two-zone ionic fallback may be used after a failed one-zone emission estimate.
+
+```bash
+python examples/benchmark_pie_hybrid_teff_all_apjs257.py \
+    table4.dat table6.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_all_apjs257.py \
+    table4.dat table6.dat table13.dat --require-hepp
+```
+
+The companion two-zone-column all-object example `examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py` prints CEL O+/H, CEL O++/H, ORL He+/H, and ORL He++/H explicitly for all objects/components with a usable CEL O++ abundance. Rows with missing He++ follow the OIII-only branch, while rows with the full O+/O++/He+/He++ set can additionally attempt the two-zone ionic logU fallback and report any available `logU_low`, `logU_high`, and `weight_high` diagnostics.
+
+```bash
+python examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py \
+    table4.dat table6.dat table13.dat
+```
+

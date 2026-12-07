@@ -110,10 +110,13 @@ def project(line, *, axis="z"):
     Requires a complete, nonoverlapping uniform Cartesian grid; the cell
     ordering may be arbitrary. Axes may have different spacings. Unsupported
     AMR, missing cells, duplicates and off-lattice geometry are rejected.
+
     Output units:
-      luminosity_map      erg s^-1 per pixel
-      column_emissivity   erg cm^-2 s^-1 (all-solid-angle power per area)
-      surface_brightness  erg cm^-2 s^-1 sr^-1 (isotropic intensity)
+
+    - ``luminosity_map``: erg s^-1 per pixel.
+    - ``column_emissivity``: erg cm^-2 s^-1 (all-solid-angle power per area).
+    - ``surface_brightness``: erg cm^-2 s^-1 sr^-1 (isotropic intensity).
+
     No rotation, interpolation, PSF, dust or absorption is applied.
     """
     if axis not in ("x","y","z"):

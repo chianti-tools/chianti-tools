@@ -154,6 +154,12 @@ Setup}\label{installation-and-data-setup}
 
 \subsection{Installing \texttt{chianti-tools}}\label{installing-chianti-tools}
 
+Install from PyPI when a matching release is available:
+\begin{lstlisting}[language=bash]
+python -m pip install chianti-tools
+python -m pip install "chianti-tools[synth,plot]"
+\end{lstlisting}
+
 From the source tree:
 
 \begin{lstlisting}[language=bash]
@@ -164,6 +170,14 @@ The default source install builds the C++ CEL, C++ PIE and Fortran CEL
 libraries in an isolated temporary GNU Make stage. A C++17 compiler and
 GNU Fortran are required. See the README for the Linux, macOS and
 MinGW-w64 UCRT64 toolchain instructions.
+
+\subsubsection*{Native runtime diagnostics}
+\begin{lstlisting}[language=bash]
+chianti-tools doctor --json
+make -C src/chianti_tools/cpp synth OPENMP=1
+python -c "from chianti_tools import synth; print(synth.native_synth_status())"
+\end{lstlisting}
+The optional AMR library is manually built on the qualified Linux platform; the standard wheel builds the three CEL/PIE backends, not this optional library.
 
 \subsubsection*{Pure-Python opt-out install}
 
@@ -3033,6 +3047,1055 @@ CHIANTI line-only coefficients and APEC/CIE line or band coefficients
 without making AtomDB a dependency of
 \texttt{chianti-tools}.
 
+\section{Synthetic Emission from 3D
+Simulations}\label{synthetic-emission-from-3d-simulations}
+
+\subsection{BlackHoleWeather multiresolution export (M11.1, v0.5.0)}
+The schema-v2 HDF5 members export is not a native Parthenon restart,
+even if the filename ends in \texttt{.rhdf}. It preserves active-cell
+centers, widths, volumes and hydrodynamic fields in physical units.
+Only velocity is converted from km/s to cm/s; there is no voxel averaging
+or dense-grid construction. The reader requires \texttt{h5py}.
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import synth
+path = "snapshot_high_turb_02080.rhdf"
+meta = synth.blackholeweather_metadata(path)
+for cells in synth.iter_blackholeweather(path, chunk_size=65536):
+    levels = cells.refinement_level
+    nH_export = cells.hydrogen_density_exported
+    gas_mass = (cells.mass_density * cells.cell_volume).sum()
+# Eager access, only with sufficient memory:
+# cells = synth.read_snapshot(path, format="blackholeweather")
+\end{lstlisting}
+
+The raw member table retains original IDs, reference voxels, metallicity,
+radial velocity and optional unresolved dispersion (NaN means missing).
+The declared hydrogen mass fraction is not a complete element mixture;
+the existing plasma state requires an explicit composition. For the
+20.45-million-cell snapshot, the uncompressed table occupies about
+3.84 GB plus 0.49 GB for converted velocity arrays.
+
+\begin{lstlisting}[language=bash]
+export PYTHONPATH="$PWD/src"
+python examples/inspect_bhw.py snapshot_high_turb_02080.rhdf
+python examples/plot_bhw.py snapshot_high_turb_02080.rhdf --axis y \
+    --fov 100 20 2 0.2 --out bhw_xz.png
+python qualification/synth/qualify_blackholeweather.py \
+    snapshot_high_turb_02080.rhdf --reference-snapshot \
+    --out blackholeweather_qualification.json
+\end{lstlisting}
+
+A plane coincident with a shared cell face selects the cell on the
+positive-coordinate side using a roundoff-aware half-open rule.
+
+The reader qualification checks schema, field alignment, mass and local
+geometry, with conservation targets
+\[
+\sum_i \rho_i V_i = M_{\mathrm{source}},\qquad
+\sum_i V_i = V_{\mathrm{domain}}.
+\]
+All 18 real snapshot gates passed (481 regression tests passed, 8 skipped).
+These checks do not prove leaf
+non-overlap; native SMR/AMR ingestion, conservative multiresolution
+projection, and handling of extreme temperatures and velocities remain
+later milestones. The accepted M10 uniform-grid synthesis baseline is
+unchanged.
+
+\subsection{Unified SMR/AMR cells (M11.2, v0.5.1)}
+All readers expose a shared \verb|HydroCells.mesh| (\verb|synth.MeshInfo|).
+Refinement levels, grid IDs and local cell IDs align with the
+hydrodynamic arrays. Domain bounds and root dimensions are recorded
+when available, together with identity provenance. No dense finest-level
+mesh is allocated. For Cartesian dyadic refinement,
+\[
+ V_i=\Delta x_i\Delta y_i\Delta z_i,\qquad M_i=\rho_i V_i,
+ \qquad V_{\ell+1}=V_\ell/8.
+\]
+Native Athena++ ATHDF and AthenaPK PHDF preserve yt-selected active
+cells and native levels; the zero-based local index is
+$i_{\rm local}=i+n_x(j+n_y k)$. AthenaK binary v1.1 preserves native
+meshblocks, with file block ordinal as grid ID. Legacy VTK retains only
+the exported grid identity (level zero), not the original refinement.
+BlackHoleWeather preserves the source export's IDs as views of the raw
+table, not the reference voxel IDs. IDs are snapshot-local.
+
+\begin{lstlisting}[language=Python]
+import numpy as np
+from chianti_tools import synth
+cells = synth.read_snapshot("superwind.out1.00020.athdf")
+levels, counts = np.unique(cells.refinement_level, return_counts=True)
+print(dict(zip(levels, counts)))
+print(cells.mesh.provenance, cells.mesh.root_dimensions)
+print(cells.grid_id[:5], cells.local_cell_id[:5])
+print(np.sum(cells.mass_density * cells.cell_volume))
+\end{lstlisting}
+
+For AthenaK, select native \verb|file_type = bin| for a full active
+snapshot with Newtonian primitive fields. Native-endian format 1.1 is
+supported; slices, coarsened data, rank fragments, ghosts and relativistic
+hydrodynamics are not supported. Only primitive-bearing native Parthenon
+RHDF files with compatible yt headers are supported, not arbitrary restart
+state decoding. BHW iteration remains bounded by the chunk size;
+native Athena reads remain eager.
+
+\begin{lstlisting}[language=bash]
+export PYTHONPATH="$PWD/src"
+python examples/inspect_mesh.py snapshot_high_turb_02080.rhdf
+python examples/inspect_mesh.py superwind.out1.00020.athdf
+\end{lstlisting}
+
+See \verb|qualification/synth/M11_2_STATUS.md| for mixed-level fixtures
+and real uniform-grid raw-field comparisons. Global non-overlap and
+gap-free geometry require M11.3; conservative multiresolution projection
+requires M11.4. M10 uniform-grid projection and CIE algorithms are
+unchanged and not qualified for heterogeneous cell geometry by this
+reader milestone alone.
+
+\subsection{Global AMR leaf geometry and conservation (M11.3, v0.5.2)}
+The function \verb|synth.validate_leaf_geometry| validates full Cartesian
+dyadic meshes, including streamed BlackHoleWeather cells. Native widths
+and centers must align with the common integer lattice. Unknown root
+dimensions are inferred from the native cells and refinement levels,
+not the reference voxels. At maximum level $L$, a cell of level $\ell$
+occupies $8^{L-\ell}$ finest-cell equivalents, so
+\[
+ \sum_i8^{L-\ell_i}=N_xN_yN_z8^L,\qquad
+ V=\sum_iV_i,\qquad M=\sum_i\rho_iV_i.
+\]
+Volume equality alone does not establish a partition: overlaps can
+cancel gaps. Sort sparse 63-bit Morton keys, detect duplicate cells
+and ancestor/descendant pairs using a right shift of
+$3(\ell_f-\ell_c)$ bits, and count the exact integer union. Verify
+global source ID uniqueness independently.
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import synth
+path = "snapshot_high_turb_02080.rhdf"
+meta = synth.blackholeweather_metadata(path)
+r = synth.validate_leaf_geometry(
+    synth.iter_blackholeweather(path),
+    expected_mass_g=meta["source_mass_g"],
+    expected_cell_count=meta["source_cell_count"],
+)
+print(r["status"], r["uncovered_finest_cells"])
+\end{lstlisting}
+No dense array is constructed; sparse key storage is linear in leaf
+count. The limit is 21 bits per finest coordinate. Native physical
+coordinates are tested with numerical tolerances, while canonical
+dyadic coverage is exact. Stretched or non-dyadic grids and invalid
+metadata are rejected. The full-domain proof does not qualify
+projection, which remains M11.4.
+See \verb|qualification/synth/M11_3_STATUS.md|.
+
+\subsection{Simulation readers and physical plasma state
+(M10.1--M10.2)}\label{simulation-readers-and-physical-plasma-state-m10.1m10.2}
+
+The synthesis interface reads Athena++ ATHDF, AthenaK VTK and AthenaPK
+PHDF snapshots. Athena++/AthenaPK require the optional synthesis
+dependencies \passthrough{\lstinline!yt!} and
+\passthrough{\lstinline!h5py!} (install with
+\passthrough{\lstinline!pip install 'chianti-tools[synth]'!}); AthenaK
+uses NumPy. The qualified geometry is a uniform Cartesian lattice. The
+default code units are pc, Myr and solar mass; specify other units with
+\passthrough{\lstinline!synth.readers.CodeUnits!} when required. The
+hydrodynamic temperature is preserved using the specified hydro
+molecular weight (default 0.61).
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import synth
+
+cells = synth.read_snapshot("simulation.athdf")
+composition = synth.Composition({"H": 1.0, "He": 0.1, "O": 4.9e-4})
+# Or use an explicitly selected CHIANTI abundance file:
+# composition = synth.Composition.from_chianti("path/to/mixture.abund")
+plasma = synth.plasma_state(cells, composition, ionization="cie")
+
+Te = plasma.temperature                      # K
+ne = plasma.electron_density                 # cm^-3
+nH = plasma.hydrogen_density                 # cm^-3
+mu = plasma.mean_molecular_weight
+n_OVI = plasma.ion_density("O VI")            # cm^-3
+\end{lstlisting}
+
+The illustrative H/He/O mixture is not a full solar abundance table.
+Abundances are number ratios relative to H=1; omitted elements have zero
+abundance. CIE electron density is obtained from temperature-dependent
+ionic fractions. Use
+\passthrough{\lstinline!ionization="fully\_ionized"!} or
+\passthrough{\lstinline!ionization="fixed"!} with an explicit
+\passthrough{\lstinline!electron\_per\_hydrogen!} for other
+electron-density conventions (only the CIE state supports the current
+emission model). The CIE table is selected with
+\passthrough{\lstinline!root!} or \passthrough{\lstinline!ioneq\_path!};
+out-of-range temperatures raise unless
+\passthrough{\lstinline!bounds="clip"!} is explicitly requested. The
+composition-derived molecular weight need not equal
+\passthrough{\lstinline!plasma.hydro\_mu!}; the original pressure and
+temperature are not overwritten.
+
+\subsection{CIE volumetric line emissivity
+(M10.3)}\label{cie-volumetric-line-emissivity-m10.3}
+
+\begin{lstlisting}[language=Python]
+model = synth.cie_model(plasma)
+line = model.line_emissivity("O III", 5008.24, nlevels=5)
+epsilon = line.emissivity                    # erg cm^-3 s^-1
+\end{lstlisting}
+
+The optically thin collisionally excited line emissivity is
+\(\epsilon_{ul}=n_e n_{Z,q}\Lambda_{ul}(T,n_e)\), integrated over all
+solid angles. The default method interpolates the atomic coefficient on
+a log temperature and log density grid (0.0125 and 0.125 dex); refine as
+necessary and use \passthrough{\lstinline!method="direct"!} for small
+reference samples. The local densities and ionic fractions are not
+interpolated. The supplied level count is a cap, not a convergence
+guarantee. Use atomic-file wavelengths in Angstrom: {[}O III{]} 5007 in
+air is approximately 5008.24 in vacuum. The matched wavelength and
+transition are returned; \passthrough{\lstinline!max\_delta!} controls
+the tolerance. No continuum or recombination cascades are included in
+this synthesis.
+
+\subsection{Emission maps and luminosities
+(M10.4)}\label{emission-maps-and-luminosities-m10.4}
+
+\begin{lstlisting}[language=Python]
+L = synth.luminosity(line)                  # erg s^-1
+m = synth.project(line, axis="z")           # LOS along z
+I = m.surface_brightness                  # erg cm^-2 s^-1 sr^-1
+I_arcsec = m.surface_brightness_arcsec2      # erg cm^-2 s^-1 arcsec^-2
+pixel_L = m.luminosity_map                  # erg s^-1 per pixel
+column = m.column_emissivity                # erg cm^-2 s^-1
+F = m.flux(distance_pc=1000.0)              # erg cm^-2 s^-1
+\end{lstlisting}
+
+The intrinsic line luminosity and isotropic intensity are
+\[L=\sum_i\epsilon_i\Delta V_i,\qquad
+ I=\frac{1}{4\pi}\int\epsilon\,ds.\] The projected luminosity map
+conserves the same total \(L\) along every Cartesian axis. The column
+emissivity has no \(4\pi\) division; surface brightness does. The total
+observed flux in the unobscured Euclidean far-field approximation is
+\(F=L/(4\pi D^2)\) for distance \(D\). The surface brightness per square
+arcsecond is the per-steradian intensity divided by
+\((180\times3600/\pi)^2\).
+
+For LOS x, the horizontal and vertical axes are y and z; for LOS y, x
+and z; for LOS z, x and y. Output arrays have shape (vertical,
+horizontal), with increasing physical axes. Edges in cm and pc are
+available through \passthrough{\lstinline!horizontal\_edges\_cm!},
+\passthrough{\lstinline!vertical\_edges\_cm!},
+\passthrough{\lstinline!horizontal\_edges\_pc!} and
+\passthrough{\lstinline!vertical\_edges\_pc!}. Maps require a complete
+uniform Cartesian lattice, including potentially unequal spacing between
+axes; shuffled cells are supported. Missing or duplicate cells and
+nonuniform AMR are rejected. There is no inclination rotation,
+attenuation, instrumental PSF, FITS WCS or velocity broadening in this
+milestone.
+
+\begin{lstlisting}[language=Python]
+import numpy as np
+import matplotlib.pyplot as plt
+
+sb = m.surface_brightness_arcsec2
+logsb = np.full(sb.shape, np.nan)
+logsb[sb > 0] = np.log10(sb[sb > 0])
+plt.pcolormesh(m.horizontal_edges_pc, m.vertical_edges_pc, logsb,
+               shading="flat", cmap="magma")
+plt.gca().set_aspect("equal")
+plt.xlabel(m.horizontal_axis + " (pc)")
+plt.ylabel(m.vertical_axis + " (pc)")
+plt.colorbar(label="log10 surface brightness (erg cm^-2 s^-1 arcsec^-2)")
+plt.show()
+\end{lstlisting}
+
+The optional Matplotlib example is
+\passthrough{\lstinline!examples/synth\_emission\_map.py!}.
+Qualification scripts and their evidence are in
+\passthrough{\lstinline!qualification/synth/!}. 
+
+
+\subsection{Velocity-resolved synthetic observations (M10.5)}
+\begin{lstlisting}[language=Python]
+velocity_edges = np.linspace(-1000, 1000, 101)
+q = synth.ppv(line, velocity_edges, axis="z", thermal=True,
+              instrumental_fwhm_kms=20)
+profile = q.profile()
+slit = q.pv(along="x", slit_center_pc=0, slit_width_pc=2)
+\end{lstlisting}
+PPV arrays are ordered (velocity, vertical, horizontal); PV arrays are
+(velocity, position). Channel luminosities are integrated over the bin
+(erg s$^{-1}$); divide by bin width for spectral density. The cube provides
+channel-integrated intensity per steradian and intensity per km/s.
+Positive velocity denotes recession for an observer on the negative
+LOS axis; use \verb|los_sign=-1| to reverse the convention.
+The matched wavelength remains in Angstrom.
+
+Without broadening, cell power is deposited into half-open velocity bins
+with the final edge included. Optional thermal Gaussian dispersion is
+$\sigma_T=\sqrt{k_BT/m_{ion}}$; instrumental FWHM is converted to sigma by
+division by $\sqrt{8\ln 2}$ and combined in quadrature. Channel weights
+are Gaussian CDF differences. Broadening requires SciPy (synthesis extra).
+Tails outside the window are not renormalized; inspect
+\verb|q.input_luminosity|, \verb|q.total_luminosity| and
+\verb|q.lost_luminosity|. The output cube memory limit is 512 MiB by
+default; working memory is additional.
+
+Full-width slits sum the perpendicular sky dimension. Finite slits specify
+center and width in pc with fractional boundary-pixel overlap assuming
+uniform pixel intensity. Only axis-aligned uniform Cartesian grids are
+supported; no rotated slits, angular WCS, PSF, opacity, continuum or FITS
+export. The example \verb|examples/synth_velocity.py| writes PPV NPZ and
+profile/PV PNG outputs. Regenerate the M10.4 comparison figure using:
+\begin{lstlisting}[language=bash]
+PYTHONPATH="$PWD/src" python examples/synth_superwind_maps.py \
+  qualification/synth/evidence_m10_4/projection_maps \
+  --out superwind_maps.png
+\end{lstlisting}
+
+
+For a clearer PV display, the examples use the inferno color map and a
+three-decade log range relative to the peak. Only the display is masked;
+the calculated cube is unchanged. Automatic velocity zoom can be
+overridden by \verb|--plot-vmax|, independently of the simulation velocity
+window. Options include \verb|--cmap gray_r --decades 2| and
+\verb|--absolute|. Replot an existing cube without recomputing emission:
+\begin{lstlisting}[language=bash]
+PYTHONPATH="$PWD/src" python examples/plot_synth_velocity.py OIII.npz \
+  --plot-vmax 150 --decades 3 --out OIII-pv.png
+\end{lstlisting}
+
+\subsection{Advanced viewing geometry and IFU diagnostics (M10.6)}
+\begin{lstlisting}[language=Python]
+view = synth.ViewingGeometry(inclination_deg=45, azimuth_deg=30,
+                             roll_deg=0, origin_pc=(0, 0, 0))
+q = synth.view_ppv(line, np.linspace(-1000, 1000, 201), viewing=view,
+                   thermal=True, instrumental_fwhm_kms=20)
+pv = synth.slit_pv(q, np.linspace(-20, 20, 101), pa_deg=37,
+                   center_pc=(0, 0), width_pc=2)
+moments = synth.moment_maps(q, min_luminosity=0)
+blue = synth.channel_map(q, -100, 0)
+\end{lstlisting}
+Inclination is from +z, azimuth from +x toward +y, and roll rotates
+the sky basis around the LOS. Zero angles reproduce x,y on the sky
+and z along the LOS. Positive velocity is recession for an observer
+on the negative LOS side. Sky u,v are physical pc relative to the
+Cartesian origin, not celestial coordinates. The basis rows give the
+u,v,LOS unit vectors.
+
+Oblique projections conservatively deposit each cell luminosity into
+the pixel containing its projected center; this is not exact rotated
+voxel-footprint integration. Choose pixels comparable to cell size
+and test spatial convergence. Default edges enclose the domain;
+custom uniform sky edges permit cropping. Spatial and spectral losses
+are separate and not renormalized. Axis-aligned synthesis is unchanged.
+
+Slit PA is from positive vertical toward positive horizontal; position
+zero is the slit center and position edges specify length and sampling.
+Pixel/slit intersection areas are used with uniform pixel intensity.
+Velocity channels are interval sums with constant spectral density for
+fractional bins. Moment zero is luminosity per pixel; moment one is
+the luminosity-weighted bin-center velocity and moment two its standard
+deviation, both km/s. Empty or below-threshold kinematics are NaN.
+There is no sub-bin or instrumental deconvolution correction.
+The example \verb|examples/synth_view.py| exports the derived products
+and a PNG, with color and grayscale PV options. No AMR, exact ray
+tracing, spatial PSF or FITS/WCS is included.
+
+The full IFU spectrum and the position-integrated finite-slit PV
+spectrum sample different apertures. The plotting example compares
+separately peak-normalized shapes and annotates the slit luminosity
+fraction. Create a multi-panel velocity mosaic directly from a saved PPV:
+\begin{lstlisting}[language=bash]
+PYTHONPATH="$PWD/src" python examples/plot_synth_channels.py OIII_view45.npz \
+  --vmin -120 --vmax 120 --dv 20 --sky-limit 18 \
+  --cmap inferno --decades 3 --out OIII_channels.png \
+  --profile-out OIII_profiles.png --maps-out OIII_channels.npz
+\end{lstlisting}
+Panels share a logarithmic intensity scale; optional contour marks
+10 percent of the integrated-map peak. Grayscale is available via
+\verb|--cmap gray_r --decades 2|. Cropping and contrast are display-only.
+
+\subsection{Instrumental response and detector sampling (M10.7)}
+\begin{lstlisting}[language=Python]
+q = synth.view_ppv(line, np.linspace(-1000, 1000, 201),
+                   viewing=view, thermal=True)
+obs = synth.observe(q, distance_pc=1e6, psf_fwhm_arcsec=0.6,
+                    pixel_scale_arcsec=0.2, resolving_power=15000,
+                    velocity_edges_kms=np.linspace(-150, 150, 31))
+counts = synth.detector_counts(obs, exposure_s=100,
+                              collecting_area_cm2=1000, throughput=0.3,
+                              background_e=1, read_noise_e=2,
+                              sample=True, seed=42)
+\end{lstlisting}
+The separable axis-aligned Gaussian PSF takes a scalar or horizontal
+and vertical FWHM in pc or arcsec; the Gaussian LSF takes km/s or
+$c/R$ (narrow-line approximation). Transfer probabilities are integrated
+over both input and output bins assuming uniform density within each
+input voxel. With no broadening the weights are exact overlaps.
+The exterior is zero-filled, with separate spatial and spectral losses
+and no renormalization. Angular offsets use the small-angle Euclidean
+approximation. The observed cube remains a PPVCube for existing
+diagnostics, and the intrinsic input is unchanged. A second instrumental
+LSF requires explicit \verb|allow_additional_lsf=True|. The nominal
+instrumental FWHM is a quadrature combination, not a fitted linewidth.
+The memory limit covers individual arrays rather than total memory.
+
+Flux is $L/(4\pi D^2)$. Expected detector electrons use rest-wavelength
+photon energy and constant throughput. Background (electrons per voxel),
+Poisson sampling and Gaussian read noise are optional. The noisy
+electrons are separate from luminosity, with negative read-noise
+samples permitted. No saturation, calibrated instrument-dependent
+response, cosmology in M10.7; FITS/WCS export is described below.
+Replot a saved PPV using \verb|examples/synth_instrument.py|:
+\begin{lstlisting}[language=bash]
+PYTHONPATH="$PWD/src" python examples/synth_instrument.py OIII_view45.npz \
+  --distance-pc 1000000 --psf-arcsec 0.6 --pixel-arcsec 0.2 \
+  --vmax 150 --channels 15 --exposure 100 --area-cm2 1000 \
+  --out OIII_instrument
+\end{lstlisting}
+
+\subsection{FITS/WCS synthetic IFU observations (M10.8)}
+\begin{lstlisting}[language=Python]
+synth.write_fits(obs, "OIII_IFU.fits", spectral_axis="wavelength",
+                 quantity="flux_density", sky_center_deg=(180., 30.),
+                 sky_pa_deg=27., detector=counts)
+\end{lstlisting}
+Astropy is required for FITS export. The spectral coordinate can be
+optical velocity, vacuum wavelength or photon energy. With positive
+velocity denoting recession, $\lambda=\lambda_0(1+v/c)$ and
+$E=hc/\lambda$. Energy is ascending and reverses the native velocity
+order. Nonuniform bins use tabular WCS; AXES retains exact edges.
+Optional conservative rebinning assumes uniform density in each
+native velocity bin; detector arrays cannot be rebinned.
+Physical sky coordinates are in pc, or ICRS TAN with a supplied
+distance and pointing. At zero PA, positive $u$ is west and
+positive $v$ north; PA of $v$ increases toward east.
+The FITS axis order is horizontal, vertical, spectral.
+SCI contains the requested quantity; LUMINOSITY retains integrated
+power per voxel. Flux is $L/(4\pi D^2)$ and spectral density divides
+by exact channel width. SPECTRUM and MOMENT0/1/2 provide the
+integrated spectrum and kinematics. Optional detector extensions
+contain expected source, background, variance and sampled electrons.
+All HDUs have checksums. Tabular WCS requires the full HDUList:
+\begin{lstlisting}[language=Python]
+from astropy.io import fits
+from astropy.wcs import WCS
+with fits.open("OIII_IFU.fits", checksum=True) as f:
+    wcs = WCS(f["SCI"].header, fobj=f)
+\end{lstlisting}
+Standalone intrinsic emissivity, emission maps, PV, channel maps and
+profiles are supported. The example \verb|examples/synth_fits.py|
+converts saved PPV or instrument NPZ files. No instrument-specific
+calibration, cosmological redshift or noise covariance is implied.
+External FITS viewers have not yet been qualified.
+\subsection{Spatial region selection (M10.9)}
+Geometric selection retains the complete parent Cartesian lattice and
+physical plasma state. For volume emissivity $\epsilon_i$, volume $\Delta V_i$
+and region $R$, the selected luminosity and volume are
+\[
+w_i=\frac{1}{\Delta V_i}\int_{\mathrm{cell}\ i}
+\mathbf{1}_R(\boldsymbol{x})\,dV,\quad
+L_R=\sum_i\epsilon_i\Delta V_iw_i,\quad V_R=\sum_i\Delta V_iw_i.
+\]
+Center selection instead assigns $w_i=\mathbf{1}_R(\boldsymbol{x}_i)$.
+For box-only expressions, fractional integration uses exact overlap;
+other expressions use uniform midpoint subcells per axis with conservative
+interior/exterior shortcuts. Refine the subdivision count to assess
+convergence, especially for thin structures. Boolean membership is evaluated
+before integration. A separately exact box can differ from a sampled box
+inside a mixed expression.
+
+\begin{lstlisting}[language=Python]
+shell = synth.shell(inner_radius=10, outer_radius=15)
+slab = synth.slab(axis=(1,0,1), thickness=8)
+sel = synth.select_region(cells, shell & slab,
+                         method="fractional", subdivisions=4)
+state = synth.plasma_state(sel, synth.Composition(
+    {"H":1, "He":.1, "O":4.9e-4}))
+line = synth.cie_model(state).line_emissivity(
+    "O III", 5008.24, nlevels=5)
+m = synth.project(line, axis="z")
+q = synth.ppv(line, np.linspace(-150,150,61), thermal=True)
+\end{lstlisting}
+All factory coordinates default to pc; cm is supported. Boxes accept
+three coordinate limits, spheres and shells radial bounds, cylinders
+radius and total height, cones and bicones spherical radial bounds
+and half-opening angle in degrees, and slabs total normal thickness.
+Use intersection, union, difference and complement operators
+\verb|&|, \verb+|+, \verb|-| and \verb|~|. Combine geometry before
+sampling, never multiply separately sampled weights.
+The intrinsic emissivity and full-state CIE interpolation grid are unchanged.
+Use \verb|sel.apply(full_line)| to reuse a previously synthesized line;
+the cell weights enter luminosity once. Empty selections are valid.
+Oblique projection retains parent-cell-center deposition.
+Selected intrinsic emissivity FITS contains unweighted SCI, REGWEIGHT
+and EFFEMIS; other products contain selected luminosity.
+\begin{lstlisting}[language=bash]
+PYTHONPATH="$PWD/src" python examples/synth_regions.py \
+  ../athena/athenapp/superwind.out1.00020.athdf \
+  --region shell --inner-radius 10 --radius 15 \
+  --method fractional --subdivisions 4 --thermal --fits \
+  --out OIII_shell
+\end{lstlisting}
+Physical filtering and exhaustive region-aware scientific validation are
+reserved for M10.10 and M10.11.
+\subsection{Physical plasma filtering (M10.10)}
+Physical predicates are evaluated on original cell-averaged quantities,
+with inclusive bounds and Boolean intersection, union, difference and
+complement. With geometry weight $w_i$ and binary predicate $m_i$,
+\[
+ L_{R,F}=\sum_i\epsilon_i\Delta V_iw_im_i,\qquad
+ V_{R,F}=\sum_i\Delta V_iw_im_i.
+\]
+Complementary predicates partition the same geometry exactly up to
+floating-point summation. No temperature, density or intrinsic atomic
+emissivity is changed; no subcell physical structure is inferred.
+\begin{lstlisting}[language=Python]
+cool = synth.field_range("temperature", 1e4, 1e5)
+dense = synth.field_range("electron_density", 1.)
+oxygen = synth.field_range("ion_fraction", .01, ion="O III")
+g = synth.select_region(cells, synth.shell(
+    inner_radius=10, outer_radius=15), method="fractional")
+sel = synth.filter_plasma(plasma, cool & dense & oxygen,
+                         geometry=g)
+line = sel.apply(full_line)
+q = synth.ppv(line, np.linspace(-150,150,61), thermal=True)
+\end{lstlisting}
+Use \verb|sel.state()| to construct a model from the selected original
+plasma. Hydro-only criteria can be evaluated with \verb|filter_cells|
+before calling \verb|plasma_state|. Combine predicates before selection,
+and do not rebuild a plasma-dependent selection with another composition.
+Temperature is in K, mass density in g cm$^{-3}$, pressure in dyn cm$^{-2}$,
+and hydrogen, electron, nuclei and ion number densities in cm$^{-3}$.
+Fractions and mean molecular weight are dimensionless. Velocity components,
+speed, signed LOS velocity along a supplied axis, and outward radial
+velocity about a specified center are in km/s. The radial velocity is
+defined as zero at the exact origin. Ion fractions and ion densities
+require a CIE state and an explicit ion string.
+All readers accept optional scalar-name mappings. They retain raw native
+scalar values, without assuming conserved density or mass fraction:
+\begin{lstlisting}[language=Python]
+cells = synth.read_snapshot("snapshot.athdf",
+                            scalars={"wind": "tracer"})
+wind = synth.field_range("passive_scalar", .5, scalar="wind")
+selected = synth.filter_cells(cells, wind)
+\end{lstlisting}
+Missing fields raise errors. The combined selection retains the binary
+mask, geometric fractions and weighted volume; selected emissivity FITS
+includes SCI, REGWEIGHT, EFFEMIS, FILTMASK and optional GEOWEIGHT.
+The complete parent state is retained; this is not a performance
+optimization of the intrinsic calculation.
+\begin{lstlisting}[language=bash]
+MPLBACKEND=Agg PYTHONPATH="$PWD/src" python examples/synth_filters.py \
+  ../athena/athenapp/superwind.out1.00020.athdf \
+  --temperature 10000 100000 --ion-fraction-min .01 \
+  --shell 10 15 --thermal --fits --out OIII_filtered
+\end{lstlisting}
+
+\subsection{M10.11: Region-aware scientific validation}
+For geometric cell weight $w_i$, cell-averaged physical mask
+$m_i\in\{0,1\}$, intrinsic emissivity $\epsilon_i$ and cell volume $V_i$,
+\[
+L_{R,m}=\sum_i\epsilon_i V_iw_im_i.
+\]
+The complementary weights obey $w_i+(1-w_i)=1$ and
+$w_im_i+w_i(1-m_i)=w_i$. Their luminosities, maps and PPV cubes must
+therefore partition the parent product, including after linear noise-free
+instrumental response. Account for spatial and spectral losses separately.
+The analytical sphere volume is $4\pi R^3/3$; compare midpoint quadrature
+at 1, 2, 4 and 8 subdivisions per axis. The box reference is the product
+of axis-wise overlap lengths divided by cell volume. Only the partial-cell
+diagnostic ignores endpoint rounding within $10^{-12}$.
+The qualification covers three reader formats and O III, O VI and O VII
+lines, with independent FITS/WCS checks and volume and luminosity gates.
+See \verb|qualification/synth/M10_11_STATUS.md| for commands and evidence.
+
+
+\subsection{M11.4: Conservative multiresolution projection}
+Let cell $i$ have intrinsic volume emissivity $\epsilon_i$, volume $V_i$,
+and widths $\Delta a_i$ for $a=x,y,z$. Intersect the cell with the pixel
+prism (including the optional line-of-sight window) to obtain overlap
+lengths $d_{i,p,a}$. The pixel luminosity and isotropic intensity are
+\[
+L_p=\sum_i\epsilon_i V_i\prod_{a=x,y,z}\frac{d_{i,p,a}}{\Delta a_i},
+\qquad I_p=\frac{L_p}{4\pi A_p}.
+\]
+For a complete field, $\sum_pL_p=\sum_i\epsilon_iV_i$.
+Without emissivity, the overlap sum gives pixel volume and effective path
+length $V_p/A_p$. Nonuniform pixel edges are supported. Native cells
+are assumed piecewise constant, with no dense finest-level cube.
+Positive footprint contributions are batched to bound temporary memory.
+\begin{lstlisting}[language=Python]
+import numpy as np
+from chianti_tools import synth
+from chianti_tools.synth.readers._common import PC
+edges = np.linspace(-10, 10, 513) * 1000 * PC
+m = synth.project_amr(
+    synth.iter_blackholeweather("snapshot_high_turb_02080.rhdf"),
+    lambda c: c.mass_density, axis="y",
+    horizontal_edges_cm=edges, vertical_edges_cm=edges)
+print(m.total_luminosity, m.lost_luminosity)
+\end{lstlisting}
+This example assumes unit specific power (1 erg/s/g) so that its
+column emissivity is numerically the mass column in g/cm$^2$, not CIE.
+For a loaded native mesh, pass its intrinsic LineEmission instead of
+the density callback. Fractional region weights do not specify an exact
+footprint and are rejected; use pixel and depth bounds for exact box
+clipping. The existing uniform projection is unchanged.
+See \verb|qualification/synth/M11_4_STATUS.md|.
+
+
+\subsection{M11.5: Chunk-based and out-of-core processing}
+The snapshot iterator consumes BHW HDF5 rows or native ATHDF, PHDF and
+AthenaK binary meshblocks, with bounded caller-facing chunks. Legacy
+VTK requires an explicit eager-reader opt-in. A single-line emissivity
+evaluator is called once per chunk. The conservation law becomes
+\[
+L=\sum_b\sum_{i\in b}\epsilon_i V_i.
+\]
+An HDF5 emission store retains the aligned geometry, hydro fields, IDs,
+BHW native member fields and intrinsic emissivity, with checksummed
+chunks, completeness and atomic no-overwrite publication.
+\begin{lstlisting}[language=Python]
+from chianti_tools import synth
+chunks = synth.iter_snapshot("snapshot_high_turb_02080.rhdf",
+                             chunk_size=65536)
+synth.write_emission_store(
+    "snapshot_emission.h5", chunks, lambda c: c.mass_density,
+    label="mass proxy (1 erg/s/g)", compression="lzf")
+pairs = synth.iter_emission_store("snapshot_emission.h5", chunk_size=32768)
+# Pass pairs directly to synth.project_amr with physical pixel edges.
+\end{lstlisting}
+The density proxy is not CIE; an intrinsic LineEmission can be passed
+instead. Strict temperature bounds remain in effect; shared atomic
+grids, extreme-temperature treatment and disk-backed PPV outputs are
+later milestones. See \verb|qualification/synth/M11_5_STATUS.md|.
+
+
+\subsection{M11.6: Multiresolution PV, PPV and IFU synthesis}
+For a sky pixel $p$ and velocity channel $k$, intersect each native
+leaf with the pixel prism to obtain $\Delta V_{i,p}$. With LOS velocity
+$u_i$ and Gaussian dispersion $\sigma_i$, the integrated luminosity is
+\[
+L_{k,p}=\sum_i\epsilon_i\Delta V_{i,p}
+\left[\Phi\!\left(\frac{v_{k+1}-u_i}{\sigma_i}\right)
+-\Phi\!\left(\frac{v_k-u_i}{\sigma_i}\right)\right].
+\]
+Here $\Phi$ is the normal CDF; thermal and instrumental dispersions
+are combined in quadrature, in consistent velocity units.
+For zero dispersion bin the cell's bulk velocity, including the final
+right edge. No renormalization of clipped Gaussian tails is performed.
+\[
+L_{\rm input}=\sum_{k,p}L_{k,p}
++L_{\rm spatial\,loss}+L_{\rm spectral\,loss}.
+\]
+Spatial loss includes the depth window; spectral loss counts only
+the retained spatial volume. The existing PV/slit, channel map,
+moment and FITS functions operate on this PPV.
+\begin{lstlisting}[language=Python]
+import numpy as np
+from chianti_tools import synth
+from chianti_tools.synth.readers._common import PC
+edges = np.linspace(-10,10,257)*1000*PC
+q = synth.ppv_amr(
+    synth.iter_emission_store("OIII_emissivity.h5"),
+    np.linspace(-1000,1000,201),
+    ion="O III", wavelength=5008.24, axis="y",
+    horizontal_edges_cm=edges, vertical_edges_cm=edges,
+    thermal=True, output_dir="OIII_ppv")
+pv = q.pv(slit_center_pc=0,slit_width_pc=1000)
+synth.write_fits(q,"OIII_IFU.fits",spectral_axis="wavelength")
+\end{lstlisting}
+A disk-backed cube is a read-only NPY memmap plus JSON metadata; FITS
+conversion and instrument convolution may allocate large arrays.
+Axis-aligned Cartesian projection only; rotated sky slits remain
+available. Arbitrary oblique AMR viewing and relativistic emission
+are not qualified. Mass-weighted BHW qualification is not CIE.
+Extreme-temperature treatment is introduced below; shared atomic grids
+remain a future milestone. See \verb|qualification/synth/M11_6_STATUS.md|.
+
+
+\subsection{M11.7: Multiphase plasma filtering and extreme-temperature handling}
+The native BlackHoleWeather export spans approximately $1$ to
+$2.56\times10^{10}$ K. The opt-in \verb|synth.MultiphaseCIE| evaluator
+preserves the original hydro fields and uses the existing CIE solver only
+on eligible cells. Numerical support is the intersection of the actual
+ionization-equilibrium table, the solver collision-interpolation grid,
+and an optional narrower user interval:
+\[
+[T_{\min},T_{\max}]=[T_{\rm eq,min},T_{\rm eq,max}]\cap
+[T_{\rm col,min},T_{\rm col,max}]\cap[T_{\rm user,min},T_{\rm user,max}].
+\]
+This is numerical support, not a proof of CIE validity or physical
+validity of all scaled collision fits at extreme temperatures.
+The default \verb|bounds="raise"| rejects selected unsupported cells;
+\verb|bounds="mask"| leaves their emissivity unknown (NaN);
+\verb|bounds="clip"| explicitly approximates both ionization and
+excitation at the nearest support boundary, recording the atomic-model
+temperature separately. The legacy plasma-state and emission solver
+interfaces are unchanged.
+
+For disjoint half-open temperature phases $P_j=[b_j,b_{j+1})$,
+with open-ended first and last phases, the count, mass and volume satisfy
+\[
+N=\sum_j N_j,\qquad M=\sum_j\sum_{i\in P_j}\rho_i V_i,\qquad
+V=\sum_j\sum_{i\in P_j}V_i.
+\]
+The same identities hold for the selected subset. Rapid and hot flags
+are overlapping diagnostics and do not automatically exclude material.
+Use explicit velocity/temperature cuts, physical predicates, and Boolean
+region or sink-center selection. Whole-cell center selection is not
+fractional subcell geometry; exact rectangular FOV/depth clipping remains
+available in the multiresolution projectors.
+
+Each leaf retains a disposition code: 0 excluded; 1 supported and
+calculated; 2 below support; 3 above support; 4 clipped below; 5 clipped
+above. Only codes 1, 4 and 5 carry calculated emissivities. The selected
+contribution is
+\[
+L_{\rm calc}=\sum_{i:\,s_i\in\{1,4,5\}}\epsilon_i V_i.
+\]
+Excluded or unsupported cells are not physically zero emission; their
+zero deposition is bookkeeping only. The original geometry and status
+are retained in the selected HDF5 v2 store. Old v1 stores are unchanged;
+legacy readers reject the new schema. Explicit opt-in replay is required.
+The composition is chosen explicitly and checked against the BHW export
+hydrogen mass fraction and declared metallicity scale, when available;
+allowed mismatches and file checksums are recorded. Exported nH is not
+silently used to override the chosen abundances.
+\begin{lstlisting}[language=Python]
+from chianti_tools import synth
+comp = synth.Composition.from_chianti("chosen.abund")
+pred = synth.phase_filter(1) & synth.field_range("speed_kms", upper=3000)
+ev = synth.MultiphaseCIE(comp, "O III", 5008.24,
+    root="chianti", ioneq_path="chianti/ioneq/chianti.ioneq",
+    nlevels=5, bounds="mask", predicate=pred,
+    sink_radius_pc=3.052, pop_solver="numpy")
+snap = "snapshot_high_turb_02080.rhdf"
+audit = synth.audit_phases(synth.iter_snapshot(snap),
+    temperature_bounds=ev.temperature_bounds, predicate=pred,
+    sink_radius_pc=3.052)
+# Explicitly allow a composition mismatch only when scientifically intended.
+synth.write_emission_store("OIII_selected.h5",
+    synth.iter_snapshot(snap), ev, label="selected O III contribution")
+for result in synth.iter_selected_emission_store("OIII_selected.h5"):
+    print(result.summary())
+\end{lstlisting}
+Use \verb|examples/synth_multiphase.py| for audits and optional store/map
+creation, and the selected-store mode of the AMR PPV example for
+provenance-labeled selected-contribution plots. That example rejects
+selected-store FITS output (subsequently qualified in M11.11) and thermal broadening of clipped cells pending at this milestone
+qualification. The legacy numerical PPV and FITS conventions are unchanged.
+The legacy single-line coefficient grids are chunk-local; M11.8 below
+introduces an opt-in fixed shared lattice. Exact direct evaluation and
+phase accounting remain chunk-invariant.
+Neither full BHW CIE science nor relativistic, PIE or NEI physics is
+qualified by this milestone. See \verb|qualification/synth/M11_7_STATUS.md|
+for workstation qualification and limitations.
+
+\subsection{M11.8: Multi-line emissivity caching and optimization (v0.5.7)}
+
+\texttt{MultiLineCIE} is an opt-in streaming evaluator. Each
+\texttt{LineSpec} identifies a vacuum transition and level count. The result
+is an ordered tuple of selected-emission objects sharing the original leaf
+geometry. The accepted single-line algorithms and the M11.7
+raise/mask/clip, composition, selection and unknown-power rules are unchanged.
+Line support and model temperatures are retained individually.
+
+Equilibrium fractions and the charge grid are loaded and normalized once.
+For compatible support intervals, each cell's plasma densities are shared:
+\[
+\eta_e(T)=\sum_Z A_Z\sum_q q f_{Z,q}(T),\qquad
+n_H=\rho/m_{H,\rm mix},\qquad n_e=n_H\eta_e(T).
+\]
+For an ion and level set, reuse its statistical-equilibrium solution for
+all matching transitions:
+\[
+C_{ul}(T,n_e)=\frac{p_u A_{ul}hc}{\lambda_{ul}n_e},\qquad
+\epsilon_{ul}=n_e n_{Z,q} C_{ul}(T,n_e).
+\]
+The fixed temperature lattice spans the numerical support endpoints in
+$\log_{10}T$ with a maximum step of 0.0125 dex by default. The density lattice
+has nodes $\log_{10}(n_e/[\mathrm{cm}^{-3}])=k\Delta_n$, with default
+$\Delta_n=0.125$ dex. Solve only occupied four-corner nodes; interpolate log
+coefficients when all corners are positive, otherwise interpolate linear
+coefficients as in M10. Actual local densities and ion fractions are not
+replaced by interpolated densities. The lattice is independent of chunk
+extrema. The occupied-node limit is 100000 per ion/level/support group by
+default; exceeding it raises. The alternative direct method shares exact
+population vectors without a lattice.
+
+Cache identity is instance-local: atomic root/files, resolved solver,
+composition, support, transition set and lattice settings are fixed at
+construction. Create a new evaluator when any changes. No persistent/global
+cache, strict RSS cap or thread-safe parallel cache is implied. The
+\texttt{cache\_info()} counters include loads, population solves, occupied
+nodes and unique-node hits. Direct samples are needed to qualify a new line,
+level truncation and grid resolution.
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import synth
+import numpy as np
+from chianti_tools.synth.readers._common import PC
+comp = synth.Composition.from_chianti(
+    "chianti/abundance/sun_photospheric_2021_asplund.abund")
+lines = [synth.LineSpec("O III", 5008.24, 5),
+         synth.LineSpec("O III", 4960.29, 5),
+         synth.LineSpec("N II", 6585.27, 5),
+         synth.LineSpec("O VI", 1031.93, 5, 0.5),
+         synth.LineSpec("O VII", 21.602, 10, 0.05)]
+ev = synth.MultiLineCIE(comp, lines, root="chianti",
+    ioneq_path="chianti/ioneq/chianti.ioneq", bounds="mask",
+    sink_radius_pc=3.052, composition_metallicity_solar=1.0,
+    allow_composition_mismatch=True, pop_solver="numpy")
+snap = "../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf"
+# Already leaf-audited snapshot; explicit BHW X_H mismatch.
+synth.write_multiline_store("bhw_lines.h5", synth.iter_snapshot(snap), ev)
+print(ev.cache_info())
+edges = np.linspace(-10, 10, 513)*1000*PC
+product = synth.project_multiline(
+    synth.iter_multiline_store("bhw_lines.h5"), axis="y",
+    horizontal_edges_cm=edges, vertical_edges_cm=edges)
+synth.write_multiline_maps_npz("bhw_lines_xz.npz", product)
+\end{lstlisting}
+
+The shared HDF5 schema v3 stores one native geometry table, raw emissivity,
+status and model temperature in (cell, line) order, plus independent budgets
+and provenance for each line. File checksums, atomic no-overwrite publication
+and unknown NaN values are preserved. Legacy v1/v2 readers reject v3.
+\verb|iter_multiline_contribution| explicitly returns selected calculated
+power for one line to the existing AMR PPV interface.
+
+The conservative multi-line projection shares M11.4 rectangular footprint
+intersections, tracking spatial loss per line without renormalization. It can
+consume the evaluator directly without a store. The NPZ map has order
+(line, vertical, horizontal), pixel edges in cm, luminosity in erg/s,
+surface brightness per steradian and per square arcsecond. The retained and
+input calculated powers are distinct. Whole-source phase counts, masses and
+volumes are preserved, including the (line, phase, status) partitions and
+calculated phase luminosities. Geometry volume is not emitting volume.
+Metadata is a Unicode JSON scalar, not a pickled object.
+
+\begin{lstlisting}[language=bash]
+export PYTHONPATH="$PWD/src"
+SNAP=../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf
+CHI=./chianti
+IONEQ="$CHI/ioneq/chianti.ioneq"
+ABUND="$CHI/abundance/sun_photospheric_2021_asplund.abund"
+python examples/synth_multiline.py "$SNAP" \
+  --root "$CHI" --ioneq "$IONEQ" --abund-file "$ABUND" \
+  --composition-metallicity-solar 1 --allow-composition-mismatch \
+  --bounds mask --sink-radius-pc 3.052 --axis y --fov-kpc 20 --bins 512 \
+  --store bhw_lines.h5 --out bhw_lines_xz.npz
+MPLBACKEND=Agg python examples/plot_synth_multiline.py bhw_lines_xz.npz \
+  --out bhw_lines_xz --cmap inferno --decades 5
+MPLBACKEND=Agg python examples/synth_amr_ppv.py bhw_lines.h5 \
+  --multiline-emission-store --line-index 0 --axis y --fov-kpc 20 \
+  --bins 256 --vmax 1000 --channels 100 --slit-width-kpc 1 \
+  --plot-vmax 500 --out bhw_OIII_kinematics
+\end{lstlisting}
+
+The line list may be overridden with repeated \verb|--line| targets. The
+Asplund et al. (2021, A\&A 653, A141) solar reference intentionally differs
+from the BHW export hydrogen mass fraction; the declared metallicity is not
+an automatic abundance scaling. The phase-audit example defaults to NPZ;
+explicit JSON remains supported. PPV derived numeric products (moments,
+channel maps, PV, full/slit profiles) are saved to NPZ, with an optional
+\verb|--npz-cube|; large PPV defaults to disk-backed NPY. PNG/EPS plots can
+be regenerated from numerical maps. Selected FITS provenance, clipped-cell
+thermal PPV and simultaneous multi-line PPV deposition remain unqualified.
+
+\paragraph{Database cleaning.}
+Starting with v0.5.7, \verb|download_chianti| and
+\verb|clean_chianti_folder| preserve the complete \verb|abundance/| tree
+including archive/version subdirectories and original references. All other
+cleanup rules, including the default \verb|ioneq/chianti.ioneq| and
+\verb|masterlist/|, are unchanged. Previously removed files are not restored
+automatically. A full database is still required for external ChiantiPy
+workflows that need other auxiliary tables.
+
+\paragraph{Qualification.}
+See \verb|qualification/synth/M11_8_STATUS.md| for full real-data commands,
+and \verb|qualify_multiline.py| for sampled direct solver and cached-grid
+comparisons (volume-weighted normalized L1 at most 1\%), chunk independence,
+shared solves, independent raw HDF5 phase partitions, full selected CIE
+store/replay and conservative map comparisons. The synthetic timing tool
+\verb|benchmark_multiline.py| measures cold/warm and separate-line caches
+without claiming full BHW speed. Numerical support is not proof of physical
+CIE validity; new level-count convergence, PIE/NEI, relativistic plasma
+physics, arbitrary tilted AMR footprints and instrument calibration remain
+separate tasks.
+
+
+\subsection{M11.9: Native AMR synthesis acceleration and publication figures (v0.5.8)}
+The accepted CIE plasma, population and multi-line cache algorithms are
+unchanged. An opt-in native C++ library accelerates bounded rectangular
+cell--pixel overlap enumeration and deposition. Python remains the default
+reference. Compile the independent synthesis library from source:
+\begin{lstlisting}[language=bash]
+export PYTHONPATH="$PWD/src"
+make -C src/chianti_tools/cpp synth OPENMP=1
+python -c 'from chianti_tools import synth; print(synth.native_synth_status())'
+\end{lstlisting}
+Use \verb|OPENMP=0| for serial C++; multiple threads require the OpenMP
+build. Explicit C++ requests fail if unavailable. No new wheel/Conda binary
+qualification is implied. The map and PPV equations remain
+\begin{equation}
+ L_p=\sum_i \epsilon_i\Delta V_{ip},\qquad
+ L_{pk}=\sum_i\epsilon_i\Delta V_{ip}G_k,
+\end{equation}
+where the rectangular intersection volume $\Delta V_{ip}$ and Gaussian or
+delta channel fraction $G_k$ retain their accepted definitions. Python
+validates geometry and accounts for spatial and spectral losses; C++ computes
+bounded pair arrays, line/volume map rows and Gaussian channel rows. Parallel
+workers write disjoint ranges or rows; no per-thread full cubes are allocated.
+Delta-channel scatter is serial. Order within each row is independent of
+thread count; C++ \verb|erfc| and SciPy \verb|ndtr| can differ at roundoff.
+Native provenance includes requested threads, compiler, ABI and library hash.
+\begin{lstlisting}[language=Python]
+import numpy as np
+from chianti_tools import synth
+from chianti_tools.synth.readers._common import PC
+edges = np.linspace(-10, 10, 513) * 1000 * PC
+product = synth.project_multiline(
+    synth.iter_multiline_store("bhw_multiline_emission.h5"),
+    axis="y", horizontal_edges_cm=edges,
+    vertical_edges_cm=edges, backend="cpp", threads=4)
+synth.write_multiline_maps_npz("bhw_native_maps.npz", product)
+\end{lstlisting}
+The same optional backend controls apply to \verb|project_amr| and
+\verb|ppv_amr|. The local synthetic and small HDF5 fixture tests are not
+real BlackHoleWeather performance results. Use \verb|qualify_native_synth.py|
+with the accepted M11.8 shared store and NPZ for full native parity, conservation,
+phase budgets, thread scaling and PPV checks. The optional
+\verb|profile_synth_pipeline.py| measures raw snapshot read and validation,
+existing atomic cache evaluation, and remaining projection/summary time.
+See \verb|qualification/synth/M11_9_STATUS.md| for commands and acceptance gates.
+
+\paragraph{Publication graphics.}
+Map and colorbar image layers are rasterized at 300 dpi by default; text and
+axes stay vector. Tight PNG/PDF and compact PostScript Level 3 EPS (via
+optional Poppler \verb|pdftops|) avoid huge pixel-polygon EPS outputs.
+If the converter is absent, direct rasterized EPS is larger and a warning
+is emitted. The original numerical NPZ products are unchanged. Pretty ion
+labels identify common optical forbidden lines with brackets; internal labels
+remain available. For Moment 1 and 2 display only, the threshold is
+\begin{equation}
+ M_{0,\mathrm{cut}}=\max(M_{0,\mathrm{absolute}}, f_{\mathrm{peak}}\max_p M_{0,p}),
+\end{equation}
+with default $f_{\mathrm{peak}}=10^{-3}$ and absolute cut zero. Nonpositive,
+invalid and faint pixels have masked kinematics in the plot only. The raw
+moments, channels, profiles and PPV are unchanged. Zero calculated power
+is distinct from invalid data and does not imply known zero unsupported
+power. New NPZ products preserve the integrated blue channel; historical
+NPZ without this field displays its central stored channel.
+\begin{lstlisting}[language=bash]
+MPLBACKEND=Agg python examples/plot_synth_multiline.py \
+  bhw_multiline_xz.npz --out bhw_publication --dpi 300 \
+  --formats png pdf eps --ion-labels pretty --decades 5
+MPLBACKEND=Agg python examples/plot_synth_ppv.py \
+  bhw_OIII_kinematics.npz --out bhw_OIII_publication \
+  --moment-min-fraction 1e-3 --moment-min-power 0 \
+  --zero-color black --invalid-color lightgray \
+  --formats png pdf eps --dpi 300
+\end{lstlisting}
+Use \verb|--dpi 600| for higher resolution and \verb|--ion-labels internal|
+for original ion identifiers. The computation CLI \verb|synth_amr_ppv.py|
+also provides these controls and \verb|--backend cpp --threads 4|; by default
+it saves PNG, while PDF/EPS are selectable. Real BHW native performance,
+other-platform native builds, relativistic physics, oblique AMR geometry and
+selected-store FITS provenance remain separate qualification tasks.
+
+\subsection{M11.10: Emissivity-weighted phase diagrams and kinematics (v0.5.9)}
+Replay the accepted shared HDF5 emission store without new atomic solves.
+For cell--pixel overlap $V_{ip}$ choose $w_i=V_{ip}$, $\rho_iV_{ip}$,
+or $\epsilon_iV_{ip}$. Source and aperture budgets are independent.
+\begin{equation}
+ W=\sum_i w_i,\qquad \bar v=\frac{\sum_i w_iv_i}{W},\qquad
+ \sigma_b^2=\frac{\sum_i w_i(v_i-\bar v)^2}{W}.
+\end{equation}
+Centered batch moments are merged for numerical stability. The emission-weighted
+line variance (in consistent velocity units) is
+\begin{equation}
+ \sigma_l^2=\sigma_b^2+\frac{\sum_i w_i k_BT_i/m_{\rm ion}}{W}
+ +\frac{\mathrm{FWHM}_{\rm inst}^2}{8\ln 2}.
+\end{equation}
+Mass and volume have no line width. These are infinite-window moments, not
+finite PPV measurements. Positive clipped contributions cannot be thermally
+broadened. Unsupported emissivity is unknown and is separately accounted.
+Temperature phase and radial shell membership is half-open at native cell
+centers; pixel/depth rectangle intersections are exact. Default radial edges
+are 100, 1000, 10000 and 50000 pc plus overflow. The BHW temperature preset
+uses 200, $1.6\times10^4$, $1.16\times10^6$, $5.8\times10^6$ K, following
+Barbani et al. (2026), A\&A 711 A154 and Piana et al. (2026), A\&A 715 A171.
+The standard M11 phase boundaries remain available. Histograms contain
+integrated weights per bin, with out-of-range budgets. Line ratios are ratios
+of integrated powers. K-plots use $|\bar v-v_{\rm sys}|$ and dispersion per
+pixel, phase and shell, weighted by pixel counts or physical weight. Binned
+85/92/97 percent contours are not confidence intervals. Display masks do not
+modify NPZ arrays. The later M11.11 closure completes real BHW qualification.
+\begin{lstlisting}[language=bash]
+export PYTHONPATH="$PWD/src"
+STORE=../chianti-tools-v0.5.8/bhw_multiline_emission.h5
+make -C src/chianti_tools/cpp synth OPENMP=1
+python qualification/synth/qualify_kinematics.py \
+  --store "$STORE" --axis y --fov-kpc 20 --bins 128 \
+  --reference-npz qualification/synth/evidence_m11_8/workstation/bhw_multiline_xz.npz \
+  --replay-backend cpp --threads 8 \
+  --npz-out bhw_phase_kinematics.npz \
+  --out kinematics_qualification.json
+MPLBACKEND=Agg python examples/plot_synth_kinematics.py \
+  bhw_phase_kinematics.npz --out bhw_publication \
+  --weight-indices 1 2 5 6 --scope aperture \
+  --min-pixel-fraction 1e-3 --formats png pdf eps
+\end{lstlisting}
+The native footprint kernel is unchanged. The new moments use NumPy; no
+claim of acceleration of the complete diagnostic pipeline. The local
+mixed-refinement and larger synthetic fixtures each passed all 56 gates;
+578 tests passed, 35 skipped. M11.9 workstation closure: 61 native and 3
+pipeline gates, 593 tests passed and 8 skipped. Eight-thread thermal PPV
+33.56 s versus 65.88 s Python; warm full pipeline 36.16 s versus 39.29 s.
+
+
+\subsection{M11.11: BlackHoleWeather scientific closure (v0.5.10)}
+The accepted M11.10 workstation qualification passed all 56 gates and 605 tests (8 skipped). The accepted v0.5.10 release retains the atomic, plasma, coefficient-cache, and C++/OpenMP algorithms. It independently recalculates the five selected CIE lines from the original BHW snapshot, comparing native cell identities, support masks, model temperatures, per-cell power, maps, and atomic data hashes with the accepted shared store. The selected optically thin CIE calculation is not a prediction of unknown unsupported power or a validation against observed spectra.
+
+The nested spatial and spectral checks conserve integrated bin power: $L_P=\sum_{p\subset P}L_p$. The qualifier compares direct 128, 256, and 512 pixel grids per sky axis, 50/100/200 velocity channels, and nested windows of $\pm500$, $\pm1000$, and $\pm2000$ km/s. It tests all Cartesian LOS directions at identical 20 and 100 kpc fields, plus centered 2 kpc and 200 pc finite-depth apertures. These are numerical observation-grid checks, not hydrodynamic convergence.
+
+For Gaussian mean $v_i$ and dispersion $s_i$, define $a_i=(v_{\min}-v_i)/s_i$, $b_i=(v_{\max}-v_i)/s_i$, $P_i=\Phi(b_i)-\Phi(a_i)$. The continuous unnormalized moments inside the finite velocity window are
+\begin{align}
+M_{1,i}&=v_iP_i+s_i[\phi(a_i)-\phi(b_i)],\\
+M_{2,i}&=(v_i^2+s_i^2)P_i+2v_i s_i[\phi(a_i)-\phi(b_i)]
++s_i^2[a_i\phi(a_i)-b_i\phi(b_i)].
+\end{align}
+Weight these by selected aperture luminosities $W_i$. The retained power is $\sum_i W_iP_i$. Conditional moments are divided by this retained power. For uniform spectral bins, the difference in mean and standard deviation caused by the bin-center approximation is bounded by half the bin width. No renormalization of lost luminosity is performed. The common-upper-level [O III] energy-luminosity branching ratio is
+\begin{equation}
+\frac{L_{5008}}{L_{4960}}=\frac{A_{5008}/\lambda_{5008}}{A_{4960}/\lambda_{4960}}.
+\end{equation}
+The reference uses the actual matched CHIANTI radiative records.
+
+An optional explicit \texttt{provenance} dictionary to \texttt{synth.write\_fits} for PPV and instrument observations is stored as checksummed UTF-8 JSON in the \texttt{PROVENANCE} byte-image extension, with its SHA-256 hash. \texttt{synth.read\_fits\_provenance} verifies integrity and recovers the dictionary. The caller supplies the model/selection provenance; the qualifier records atomic hashes, support policies, source, aperture, losses and response. It tests intrinsic and idealized Gaussian response in velocity, wavelength and energy WCS; illustrative sky placement does not imply real telescope calibration.
+
+\begin{lstlisting}[language=bash]
+export PYTHONPATH="$PWD/src"
+make -C src/chianti_tools/cpp synth OPENMP=1
+STORE=../chianti-tools-v0.5.8/bhw_multiline_emission.h5
+SNAP=../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf
+CHI=./chianti
+IONEQ="$CHI/ioneq/chianti.ioneq"
+ABUND="$CHI/abundance/sun_photospheric_2021_asplund.abund"
+python qualification/synth/qualify_blackholeweather_science.py \
+  --store "$STORE" --snapshot "$SNAP" --root "$CHI" \
+  --ioneq "$IONEQ" --abund-file "$ABUND" \
+  --allow-composition-mismatch \
+  --reference-npz qualification/synth/evidence_m11_8/workstation/bhw_multiline_xz.npz \
+  --reference-kinematics qualification/synth/evidence_m11_10/workstation/bhw_phase_kinematics.npz \
+  --backend cpp --threads 8 --products bhw_science_products \
+  --out blackholeweather_science_qualification.json
+\end{lstlisting}
+Local synthetic closure: 101 non-FITS gates, 586 passed and 36 skipped tests, zero failures. Actual workstation: 614 passed and 8 skipped (19.11 s); all 121 real BHW and FITS gates passed. Fixture or replay-only status does not establish scientific acceptance. See \texttt{qualification/synth/M11\_11\_STATUS.md} and \texttt{M11\_SCIENCE\_FREEZE.md}. The future roadmap retains M12 PIE and M13 NEI.
+
+
 \section{Validation and
 Benchmarks}\label{validation-and-benchmarks}
 
@@ -3920,1014 +4983,5 @@ The companion two-zone-column all-object example \texttt{examples/benchmark\_pie
 python examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py \\
     table4.dat table6.dat table13.dat
 \end{lstlisting}
-
-\section{Synthetic Emission from 3D
-Simulations}\label{synthetic-emission-from-3d-simulations}
-
-\subsection{BlackHoleWeather multiresolution export (M11.1, v0.5.0)}
-The schema-v2 HDF5 members export is not a native Parthenon restart,
-even if the filename ends in \texttt{.rhdf}. It preserves active-cell
-centers, widths, volumes and hydrodynamic fields in physical units.
-Only velocity is converted from km/s to cm/s; there is no voxel averaging
-or dense-grid construction. The reader requires \texttt{h5py}.
-
-\begin{lstlisting}[language=Python]
-from chianti_tools import synth
-path = "snapshot_high_turb_02080.rhdf"
-meta = synth.blackholeweather_metadata(path)
-for cells in synth.iter_blackholeweather(path, chunk_size=65536):
-    levels = cells.refinement_level
-    nH_export = cells.hydrogen_density_exported
-    gas_mass = (cells.mass_density * cells.cell_volume).sum()
-# Eager access, only with sufficient memory:
-# cells = synth.read_snapshot(path, format="blackholeweather")
-\end{lstlisting}
-
-The raw member table retains original IDs, reference voxels, metallicity,
-radial velocity and optional unresolved dispersion (NaN means missing).
-The declared hydrogen mass fraction is not a complete element mixture;
-the existing plasma state requires an explicit composition. For the
-20.45-million-cell snapshot, the uncompressed table occupies about
-3.84 GB plus 0.49 GB for converted velocity arrays.
-
-\begin{lstlisting}[language=bash]
-export PYTHONPATH="$PWD/src"
-python examples/inspect_bhw.py snapshot_high_turb_02080.rhdf
-python examples/plot_bhw.py snapshot_high_turb_02080.rhdf --axis y \
-    --fov 100 20 2 0.2 --out bhw_xz.png
-python qualification/synth/qualify_blackholeweather.py \
-    snapshot_high_turb_02080.rhdf --reference-snapshot \
-    --out blackholeweather_qualification.json
-\end{lstlisting}
-
-A plane coincident with a shared cell face selects the cell on the
-positive-coordinate side using a roundoff-aware half-open rule.
-
-The reader qualification checks schema, field alignment, mass and local
-geometry, with conservation targets
-\[
-\sum_i \rho_i V_i = M_{\mathrm{source}},\qquad
-\sum_i V_i = V_{\mathrm{domain}}.
-\]
-All 18 real snapshot gates passed (481 regression tests passed, 8 skipped).
-These checks do not prove leaf
-non-overlap; native SMR/AMR ingestion, conservative multiresolution
-projection, and handling of extreme temperatures and velocities remain
-later milestones. The accepted M10 uniform-grid synthesis baseline is
-unchanged.
-
-\subsection{Unified SMR/AMR cells (M11.2, v0.5.1)}
-All readers expose a shared \verb|HydroCells.mesh| (\verb|synth.MeshInfo|).
-Refinement levels, grid IDs and local cell IDs align with the
-hydrodynamic arrays. Domain bounds and root dimensions are recorded
-when available, together with identity provenance. No dense finest-level
-mesh is allocated. For Cartesian dyadic refinement,
-\[
- V_i=\Delta x_i\Delta y_i\Delta z_i,\qquad M_i=\rho_i V_i,
- \qquad V_{\ell+1}=V_\ell/8.
-\]
-Native Athena++ ATHDF and AthenaPK PHDF preserve yt-selected active
-cells and native levels; the zero-based local index is
-$i_{\rm local}=i+n_x(j+n_y k)$. AthenaK binary v1.1 preserves native
-meshblocks, with file block ordinal as grid ID. Legacy VTK retains only
-the exported grid identity (level zero), not the original refinement.
-BlackHoleWeather preserves the source export's IDs as views of the raw
-table, not the reference voxel IDs. IDs are snapshot-local.
-
-\begin{lstlisting}[language=Python]
-import numpy as np
-from chianti_tools import synth
-cells = synth.read_snapshot("superwind.out1.00020.athdf")
-levels, counts = np.unique(cells.refinement_level, return_counts=True)
-print(dict(zip(levels, counts)))
-print(cells.mesh.provenance, cells.mesh.root_dimensions)
-print(cells.grid_id[:5], cells.local_cell_id[:5])
-print(np.sum(cells.mass_density * cells.cell_volume))
-\end{lstlisting}
-
-For AthenaK, select native \verb|file_type = bin| for a full active
-snapshot with Newtonian primitive fields. Native-endian format 1.1 is
-supported; slices, coarsened data, rank fragments, ghosts and relativistic
-hydrodynamics are not supported. Only primitive-bearing native Parthenon
-RHDF files with compatible yt headers are supported, not arbitrary restart
-state decoding. BHW iteration remains bounded by the chunk size;
-native Athena reads remain eager.
-
-\begin{lstlisting}[language=bash]
-export PYTHONPATH="$PWD/src"
-python examples/inspect_mesh.py snapshot_high_turb_02080.rhdf
-python examples/inspect_mesh.py superwind.out1.00020.athdf
-\end{lstlisting}
-
-See \verb|qualification/synth/M11_2_STATUS.md| for mixed-level fixtures
-and real uniform-grid raw-field comparisons. Global non-overlap and
-gap-free geometry require M11.3; conservative multiresolution projection
-requires M11.4. M10 uniform-grid projection and CIE algorithms are
-unchanged and not qualified for heterogeneous cell geometry by this
-reader milestone alone.
-
-\subsection{Global AMR leaf geometry and conservation (M11.3, v0.5.2)}
-The function \verb|synth.validate_leaf_geometry| validates full Cartesian
-dyadic meshes, including streamed BlackHoleWeather cells. Native widths
-and centers must align with the common integer lattice. Unknown root
-dimensions are inferred from the native cells and refinement levels,
-not the reference voxels. At maximum level $L$, a cell of level $\ell$
-occupies $8^{L-\ell}$ finest-cell equivalents, so
-\[
- \sum_i8^{L-\ell_i}=N_xN_yN_z8^L,\qquad
- V=\sum_iV_i,\qquad M=\sum_i\rho_iV_i.
-\]
-Volume equality alone does not establish a partition: overlaps can
-cancel gaps. Sort sparse 63-bit Morton keys, detect duplicate cells
-and ancestor/descendant pairs using a right shift of
-$3(\ell_f-\ell_c)$ bits, and count the exact integer union. Verify
-global source ID uniqueness independently.
-
-\begin{lstlisting}[language=Python]
-from chianti_tools import synth
-path = "snapshot_high_turb_02080.rhdf"
-meta = synth.blackholeweather_metadata(path)
-r = synth.validate_leaf_geometry(
-    synth.iter_blackholeweather(path),
-    expected_mass_g=meta["source_mass_g"],
-    expected_cell_count=meta["source_cell_count"],
-)
-print(r["status"], r["uncovered_finest_cells"])
-\end{lstlisting}
-No dense array is constructed; sparse key storage is linear in leaf
-count. The limit is 21 bits per finest coordinate. Native physical
-coordinates are tested with numerical tolerances, while canonical
-dyadic coverage is exact. Stretched or non-dyadic grids and invalid
-metadata are rejected. The full-domain proof does not qualify
-projection, which remains M11.4.
-See \verb|qualification/synth/M11_3_STATUS.md|.
-
-\subsection{Simulation readers and physical plasma state
-(M10.1--M10.2)}\label{simulation-readers-and-physical-plasma-state-m10.1m10.2}
-
-The synthesis interface reads Athena++ ATHDF, AthenaK VTK and AthenaPK
-PHDF snapshots. Athena++/AthenaPK require the optional synthesis
-dependencies \passthrough{\lstinline!yt!} and
-\passthrough{\lstinline!h5py!} (install with
-\passthrough{\lstinline!pip install 'chianti-tools[synth]'!}); AthenaK
-uses NumPy. The qualified geometry is a uniform Cartesian lattice. The
-default code units are pc, Myr and solar mass; specify other units with
-\passthrough{\lstinline!synth.readers.CodeUnits!} when required. The
-hydrodynamic temperature is preserved using the specified hydro
-molecular weight (default 0.61).
-
-\begin{lstlisting}[language=Python]
-from chianti_tools import synth
-
-cells = synth.read_snapshot("simulation.athdf")
-composition = synth.Composition({"H": 1.0, "He": 0.1, "O": 4.9e-4})
-# Or use an explicitly selected CHIANTI abundance file:
-# composition = synth.Composition.from_chianti("path/to/mixture.abund")
-plasma = synth.plasma_state(cells, composition, ionization="cie")
-
-Te = plasma.temperature                      # K
-ne = plasma.electron_density                 # cm^-3
-nH = plasma.hydrogen_density                 # cm^-3
-mu = plasma.mean_molecular_weight
-n_OVI = plasma.ion_density("O VI")            # cm^-3
-\end{lstlisting}
-
-The illustrative H/He/O mixture is not a full solar abundance table.
-Abundances are number ratios relative to H=1; omitted elements have zero
-abundance. CIE electron density is obtained from temperature-dependent
-ionic fractions. Use
-\passthrough{\lstinline!ionization="fully\_ionized"!} or
-\passthrough{\lstinline!ionization="fixed"!} with an explicit
-\passthrough{\lstinline!electron\_per\_hydrogen!} for other
-electron-density conventions (only the CIE state supports the current
-emission model). The CIE table is selected with
-\passthrough{\lstinline!root!} or \passthrough{\lstinline!ioneq\_path!};
-out-of-range temperatures raise unless
-\passthrough{\lstinline!bounds="clip"!} is explicitly requested. The
-composition-derived molecular weight need not equal
-\passthrough{\lstinline!plasma.hydro\_mu!}; the original pressure and
-temperature are not overwritten.
-
-\subsection{CIE volumetric line emissivity
-(M10.3)}\label{cie-volumetric-line-emissivity-m10.3}
-
-\begin{lstlisting}[language=Python]
-model = synth.cie_model(plasma)
-line = model.line_emissivity("O III", 5008.24, nlevels=5)
-epsilon = line.emissivity                    # erg cm^-3 s^-1
-\end{lstlisting}
-
-The optically thin collisionally excited line emissivity is
-\(\epsilon_{ul}=n_e n_{Z,q}\Lambda_{ul}(T,n_e)\), integrated over all
-solid angles. The default method interpolates the atomic coefficient on
-a log temperature and log density grid (0.0125 and 0.125 dex); refine as
-necessary and use \passthrough{\lstinline!method="direct"!} for small
-reference samples. The local densities and ionic fractions are not
-interpolated. The supplied level count is a cap, not a convergence
-guarantee. Use atomic-file wavelengths in Angstrom: {[}O III{]} 5007 in
-air is approximately 5008.24 in vacuum. The matched wavelength and
-transition are returned; \passthrough{\lstinline!max\_delta!} controls
-the tolerance. No continuum or recombination cascades are included in
-this synthesis.
-
-\subsection{Emission maps and luminosities
-(M10.4)}\label{emission-maps-and-luminosities-m10.4}
-
-\begin{lstlisting}[language=Python]
-L = synth.luminosity(line)                  # erg s^-1
-m = synth.project(line, axis="z")           # LOS along z
-I = m.surface_brightness                  # erg cm^-2 s^-1 sr^-1
-I_arcsec = m.surface_brightness_arcsec2      # erg cm^-2 s^-1 arcsec^-2
-pixel_L = m.luminosity_map                  # erg s^-1 per pixel
-column = m.column_emissivity                # erg cm^-2 s^-1
-F = m.flux(distance_pc=1000.0)              # erg cm^-2 s^-1
-\end{lstlisting}
-
-The intrinsic line luminosity and isotropic intensity are
-\[L=\sum_i\epsilon_i\Delta V_i,\qquad
- I=\frac{1}{4\pi}\int\epsilon\,ds.\] The projected luminosity map
-conserves the same total \(L\) along every Cartesian axis. The column
-emissivity has no \(4\pi\) division; surface brightness does. The total
-observed flux in the unobscured Euclidean far-field approximation is
-\(F=L/(4\pi D^2)\) for distance \(D\). The surface brightness per square
-arcsecond is the per-steradian intensity divided by
-\((180\times3600/\pi)^2\).
-
-For LOS x, the horizontal and vertical axes are y and z; for LOS y, x
-and z; for LOS z, x and y. Output arrays have shape (vertical,
-horizontal), with increasing physical axes. Edges in cm and pc are
-available through \passthrough{\lstinline!horizontal\_edges\_cm!},
-\passthrough{\lstinline!vertical\_edges\_cm!},
-\passthrough{\lstinline!horizontal\_edges\_pc!} and
-\passthrough{\lstinline!vertical\_edges\_pc!}. Maps require a complete
-uniform Cartesian lattice, including potentially unequal spacing between
-axes; shuffled cells are supported. Missing or duplicate cells and
-nonuniform AMR are rejected. There is no inclination rotation,
-attenuation, instrumental PSF, FITS WCS or velocity broadening in this
-milestone.
-
-\begin{lstlisting}[language=Python]
-import numpy as np
-import matplotlib.pyplot as plt
-
-sb = m.surface_brightness_arcsec2
-logsb = np.full(sb.shape, np.nan)
-logsb[sb > 0] = np.log10(sb[sb > 0])
-plt.pcolormesh(m.horizontal_edges_pc, m.vertical_edges_pc, logsb,
-               shading="flat", cmap="magma")
-plt.gca().set_aspect("equal")
-plt.xlabel(m.horizontal_axis + " (pc)")
-plt.ylabel(m.vertical_axis + " (pc)")
-plt.colorbar(label="log10 surface brightness (erg cm^-2 s^-1 arcsec^-2)")
-plt.show()
-\end{lstlisting}
-
-The optional Matplotlib example is
-\passthrough{\lstinline!examples/synth\_emission\_map.py!}.
-Qualification scripts and their evidence are in
-\passthrough{\lstinline!qualification/synth/!}. 
-
-
-\subsection{Velocity-resolved synthetic observations (M10.5)}
-\begin{lstlisting}[language=Python]
-velocity_edges = np.linspace(-1000, 1000, 101)
-q = synth.ppv(line, velocity_edges, axis="z", thermal=True,
-              instrumental_fwhm_kms=20)
-profile = q.profile()
-slit = q.pv(along="x", slit_center_pc=0, slit_width_pc=2)
-\end{lstlisting}
-PPV arrays are ordered (velocity, vertical, horizontal); PV arrays are
-(velocity, position). Channel luminosities are integrated over the bin
-(erg s$^{-1}$); divide by bin width for spectral density. The cube provides
-channel-integrated intensity per steradian and intensity per km/s.
-Positive velocity denotes recession for an observer on the negative
-LOS axis; use \verb|los_sign=-1| to reverse the convention.
-The matched wavelength remains in Angstrom.
-
-Without broadening, cell power is deposited into half-open velocity bins
-with the final edge included. Optional thermal Gaussian dispersion is
-$\sigma_T=\sqrt{k_BT/m_{ion}}$; instrumental FWHM is converted to sigma by
-division by $\sqrt{8\ln 2}$ and combined in quadrature. Channel weights
-are Gaussian CDF differences. Broadening requires SciPy (synthesis extra).
-Tails outside the window are not renormalized; inspect
-\verb|q.input_luminosity|, \verb|q.total_luminosity| and
-\verb|q.lost_luminosity|. The output cube memory limit is 512 MiB by
-default; working memory is additional.
-
-Full-width slits sum the perpendicular sky dimension. Finite slits specify
-center and width in pc with fractional boundary-pixel overlap assuming
-uniform pixel intensity. Only axis-aligned uniform Cartesian grids are
-supported; no rotated slits, angular WCS, PSF, opacity, continuum or FITS
-export. The example \verb|examples/synth_velocity.py| writes PPV NPZ and
-profile/PV PNG outputs. Regenerate the M10.4 comparison figure using:
-\begin{lstlisting}[language=bash]
-PYTHONPATH="$PWD/src" python examples/synth_superwind_maps.py \
-  qualification/synth/evidence_m10_4/projection_maps \
-  --out superwind_maps.png
-\end{lstlisting}
-
-
-For a clearer PV display, the examples use the inferno color map and a
-three-decade log range relative to the peak. Only the display is masked;
-the calculated cube is unchanged. Automatic velocity zoom can be
-overridden by \verb|--plot-vmax|, independently of the simulation velocity
-window. Options include \verb|--cmap gray_r --decades 2| and
-\verb|--absolute|. Replot an existing cube without recomputing emission:
-\begin{lstlisting}[language=bash]
-PYTHONPATH="$PWD/src" python examples/plot_synth_velocity.py OIII.npz \
-  --plot-vmax 150 --decades 3 --out OIII-pv.png
-\end{lstlisting}
-
-\subsection{Advanced viewing geometry and IFU diagnostics (M10.6)}
-\begin{lstlisting}[language=Python]
-view = synth.ViewingGeometry(inclination_deg=45, azimuth_deg=30,
-                             roll_deg=0, origin_pc=(0, 0, 0))
-q = synth.view_ppv(line, np.linspace(-1000, 1000, 201), viewing=view,
-                   thermal=True, instrumental_fwhm_kms=20)
-pv = synth.slit_pv(q, np.linspace(-20, 20, 101), pa_deg=37,
-                   center_pc=(0, 0), width_pc=2)
-moments = synth.moment_maps(q, min_luminosity=0)
-blue = synth.channel_map(q, -100, 0)
-\end{lstlisting}
-Inclination is from +z, azimuth from +x toward +y, and roll rotates
-the sky basis around the LOS. Zero angles reproduce x,y on the sky
-and z along the LOS. Positive velocity is recession for an observer
-on the negative LOS side. Sky u,v are physical pc relative to the
-Cartesian origin, not celestial coordinates. The basis rows give the
-u,v,LOS unit vectors.
-
-Oblique projections conservatively deposit each cell luminosity into
-the pixel containing its projected center; this is not exact rotated
-voxel-footprint integration. Choose pixels comparable to cell size
-and test spatial convergence. Default edges enclose the domain;
-custom uniform sky edges permit cropping. Spatial and spectral losses
-are separate and not renormalized. Axis-aligned synthesis is unchanged.
-
-Slit PA is from positive vertical toward positive horizontal; position
-zero is the slit center and position edges specify length and sampling.
-Pixel/slit intersection areas are used with uniform pixel intensity.
-Velocity channels are interval sums with constant spectral density for
-fractional bins. Moment zero is luminosity per pixel; moment one is
-the luminosity-weighted bin-center velocity and moment two its standard
-deviation, both km/s. Empty or below-threshold kinematics are NaN.
-There is no sub-bin or instrumental deconvolution correction.
-The example \verb|examples/synth_view.py| exports the derived products
-and a PNG, with color and grayscale PV options. No AMR, exact ray
-tracing, spatial PSF or FITS/WCS is included.
-
-The full IFU spectrum and the position-integrated finite-slit PV
-spectrum sample different apertures. The plotting example compares
-separately peak-normalized shapes and annotates the slit luminosity
-fraction. Create a multi-panel velocity mosaic directly from a saved PPV:
-\begin{lstlisting}[language=bash]
-PYTHONPATH="$PWD/src" python examples/plot_synth_channels.py OIII_view45.npz \
-  --vmin -120 --vmax 120 --dv 20 --sky-limit 18 \
-  --cmap inferno --decades 3 --out OIII_channels.png \
-  --profile-out OIII_profiles.png --maps-out OIII_channels.npz
-\end{lstlisting}
-Panels share a logarithmic intensity scale; optional contour marks
-10 percent of the integrated-map peak. Grayscale is available via
-\verb|--cmap gray_r --decades 2|. Cropping and contrast are display-only.
-
-\subsection{Instrumental response and detector sampling (M10.7)}
-\begin{lstlisting}[language=Python]
-q = synth.view_ppv(line, np.linspace(-1000, 1000, 201),
-                   viewing=view, thermal=True)
-obs = synth.observe(q, distance_pc=1e6, psf_fwhm_arcsec=0.6,
-                    pixel_scale_arcsec=0.2, resolving_power=15000,
-                    velocity_edges_kms=np.linspace(-150, 150, 31))
-counts = synth.detector_counts(obs, exposure_s=100,
-                              collecting_area_cm2=1000, throughput=0.3,
-                              background_e=1, read_noise_e=2,
-                              sample=True, seed=42)
-\end{lstlisting}
-The separable axis-aligned Gaussian PSF takes a scalar or horizontal
-and vertical FWHM in pc or arcsec; the Gaussian LSF takes km/s or
-$c/R$ (narrow-line approximation). Transfer probabilities are integrated
-over both input and output bins assuming uniform density within each
-input voxel. With no broadening the weights are exact overlaps.
-The exterior is zero-filled, with separate spatial and spectral losses
-and no renormalization. Angular offsets use the small-angle Euclidean
-approximation. The observed cube remains a PPVCube for existing
-diagnostics, and the intrinsic input is unchanged. A second instrumental
-LSF requires explicit \verb|allow_additional_lsf=True|. The nominal
-instrumental FWHM is a quadrature combination, not a fitted linewidth.
-The memory limit covers individual arrays rather than total memory.
-
-Flux is $L/(4\pi D^2)$. Expected detector electrons use rest-wavelength
-photon energy and constant throughput. Background (electrons per voxel),
-Poisson sampling and Gaussian read noise are optional. The noisy
-electrons are separate from luminosity, with negative read-noise
-samples permitted. No saturation, calibrated instrument-dependent
-response, cosmology in M10.7; FITS/WCS export is described below.
-Replot a saved PPV using \verb|examples/synth_instrument.py|:
-\begin{lstlisting}[language=bash]
-PYTHONPATH="$PWD/src" python examples/synth_instrument.py OIII_view45.npz \
-  --distance-pc 1000000 --psf-arcsec 0.6 --pixel-arcsec 0.2 \
-  --vmax 150 --channels 15 --exposure 100 --area-cm2 1000 \
-  --out OIII_instrument
-\end{lstlisting}
-
-\subsection{FITS/WCS synthetic IFU observations (M10.8)}
-\begin{lstlisting}[language=Python]
-synth.write_fits(obs, "OIII_IFU.fits", spectral_axis="wavelength",
-                 quantity="flux_density", sky_center_deg=(180., 30.),
-                 sky_pa_deg=27., detector=counts)
-\end{lstlisting}
-Astropy is required for FITS export. The spectral coordinate can be
-optical velocity, vacuum wavelength or photon energy. With positive
-velocity denoting recession, $\lambda=\lambda_0(1+v/c)$ and
-$E=hc/\lambda$. Energy is ascending and reverses the native velocity
-order. Nonuniform bins use tabular WCS; AXES retains exact edges.
-Optional conservative rebinning assumes uniform density in each
-native velocity bin; detector arrays cannot be rebinned.
-Physical sky coordinates are in pc, or ICRS TAN with a supplied
-distance and pointing. At zero PA, positive $u$ is west and
-positive $v$ north; PA of $v$ increases toward east.
-The FITS axis order is horizontal, vertical, spectral.
-SCI contains the requested quantity; LUMINOSITY retains integrated
-power per voxel. Flux is $L/(4\pi D^2)$ and spectral density divides
-by exact channel width. SPECTRUM and MOMENT0/1/2 provide the
-integrated spectrum and kinematics. Optional detector extensions
-contain expected source, background, variance and sampled electrons.
-All HDUs have checksums. Tabular WCS requires the full HDUList:
-\begin{lstlisting}[language=Python]
-from astropy.io import fits
-from astropy.wcs import WCS
-with fits.open("OIII_IFU.fits", checksum=True) as f:
-    wcs = WCS(f["SCI"].header, fobj=f)
-\end{lstlisting}
-Standalone intrinsic emissivity, emission maps, PV, channel maps and
-profiles are supported. The example \verb|examples/synth_fits.py|
-converts saved PPV or instrument NPZ files. No instrument-specific
-calibration, cosmological redshift or noise covariance is implied.
-External FITS viewers have not yet been qualified.
-\subsection{Spatial region selection (M10.9)}
-Geometric selection retains the complete parent Cartesian lattice and
-physical plasma state. For volume emissivity $\epsilon_i$, volume $\Delta V_i$
-and region $R$, the selected luminosity and volume are
-\[
-w_i=\frac{1}{\Delta V_i}\int_{\mathrm{cell}\ i}
-\mathbf{1}_R(\boldsymbol{x})\,dV,\quad
-L_R=\sum_i\epsilon_i\Delta V_iw_i,\quad V_R=\sum_i\Delta V_iw_i.
-\]
-Center selection instead assigns $w_i=\mathbf{1}_R(\boldsymbol{x}_i)$.
-For box-only expressions, fractional integration uses exact overlap;
-other expressions use uniform midpoint subcells per axis with conservative
-interior/exterior shortcuts. Refine the subdivision count to assess
-convergence, especially for thin structures. Boolean membership is evaluated
-before integration. A separately exact box can differ from a sampled box
-inside a mixed expression.
-
-\begin{lstlisting}[language=Python]
-shell = synth.shell(inner_radius=10, outer_radius=15)
-slab = synth.slab(axis=(1,0,1), thickness=8)
-sel = synth.select_region(cells, shell & slab,
-                         method="fractional", subdivisions=4)
-state = synth.plasma_state(sel, synth.Composition(
-    {"H":1, "He":.1, "O":4.9e-4}))
-line = synth.cie_model(state).line_emissivity(
-    "O III", 5008.24, nlevels=5)
-m = synth.project(line, axis="z")
-q = synth.ppv(line, np.linspace(-150,150,61), thermal=True)
-\end{lstlisting}
-All factory coordinates default to pc; cm is supported. Boxes accept
-three coordinate limits, spheres and shells radial bounds, cylinders
-radius and total height, cones and bicones spherical radial bounds
-and half-opening angle in degrees, and slabs total normal thickness.
-Use intersection, union, difference and complement operators
-\verb|&|, \verb+|+, \verb|-| and \verb|~|. Combine geometry before
-sampling, never multiply separately sampled weights.
-The intrinsic emissivity and full-state CIE interpolation grid are unchanged.
-Use \verb|sel.apply(full_line)| to reuse a previously synthesized line;
-the cell weights enter luminosity once. Empty selections are valid.
-Oblique projection retains parent-cell-center deposition.
-Selected intrinsic emissivity FITS contains unweighted SCI, REGWEIGHT
-and EFFEMIS; other products contain selected luminosity.
-\begin{lstlisting}[language=bash]
-PYTHONPATH="$PWD/src" python examples/synth_regions.py \
-  ../athena/athenapp/superwind.out1.00020.athdf \
-  --region shell --inner-radius 10 --radius 15 \
-  --method fractional --subdivisions 4 --thermal --fits \
-  --out OIII_shell
-\end{lstlisting}
-Physical filtering and exhaustive region-aware scientific validation are
-reserved for M10.10 and M10.11.
-\subsection{Physical plasma filtering (M10.10)}
-Physical predicates are evaluated on original cell-averaged quantities,
-with inclusive bounds and Boolean intersection, union, difference and
-complement. With geometry weight $w_i$ and binary predicate $m_i$,
-\[
- L_{R,F}=\sum_i\epsilon_i\Delta V_iw_im_i,\qquad
- V_{R,F}=\sum_i\Delta V_iw_im_i.
-\]
-Complementary predicates partition the same geometry exactly up to
-floating-point summation. No temperature, density or intrinsic atomic
-emissivity is changed; no subcell physical structure is inferred.
-\begin{lstlisting}[language=Python]
-cool = synth.field_range("temperature", 1e4, 1e5)
-dense = synth.field_range("electron_density", 1.)
-oxygen = synth.field_range("ion_fraction", .01, ion="O III")
-g = synth.select_region(cells, synth.shell(
-    inner_radius=10, outer_radius=15), method="fractional")
-sel = synth.filter_plasma(plasma, cool & dense & oxygen,
-                         geometry=g)
-line = sel.apply(full_line)
-q = synth.ppv(line, np.linspace(-150,150,61), thermal=True)
-\end{lstlisting}
-Use \verb|sel.state()| to construct a model from the selected original
-plasma. Hydro-only criteria can be evaluated with \verb|filter_cells|
-before calling \verb|plasma_state|. Combine predicates before selection,
-and do not rebuild a plasma-dependent selection with another composition.
-Temperature is in K, mass density in g cm$^{-3}$, pressure in dyn cm$^{-2}$,
-and hydrogen, electron, nuclei and ion number densities in cm$^{-3}$.
-Fractions and mean molecular weight are dimensionless. Velocity components,
-speed, signed LOS velocity along a supplied axis, and outward radial
-velocity about a specified center are in km/s. The radial velocity is
-defined as zero at the exact origin. Ion fractions and ion densities
-require a CIE state and an explicit ion string.
-All readers accept optional scalar-name mappings. They retain raw native
-scalar values, without assuming conserved density or mass fraction:
-\begin{lstlisting}[language=Python]
-cells = synth.read_snapshot("snapshot.athdf",
-                            scalars={"wind": "tracer"})
-wind = synth.field_range("passive_scalar", .5, scalar="wind")
-selected = synth.filter_cells(cells, wind)
-\end{lstlisting}
-Missing fields raise errors. The combined selection retains the binary
-mask, geometric fractions and weighted volume; selected emissivity FITS
-includes SCI, REGWEIGHT, EFFEMIS, FILTMASK and optional GEOWEIGHT.
-The complete parent state is retained; this is not a performance
-optimization of the intrinsic calculation.
-\begin{lstlisting}[language=bash]
-MPLBACKEND=Agg PYTHONPATH="$PWD/src" python examples/synth_filters.py \
-  ../athena/athenapp/superwind.out1.00020.athdf \
-  --temperature 10000 100000 --ion-fraction-min .01 \
-  --shell 10 15 --thermal --fits --out OIII_filtered
-\end{lstlisting}
-
-\section{M10.11: Region-aware scientific validation}
-For geometric cell weight $w_i$, cell-averaged physical mask
-$m_i\in\{0,1\}$, intrinsic emissivity $\epsilon_i$ and cell volume $V_i$,
-\[
-L_{R,m}=\sum_i\epsilon_i V_iw_im_i.
-\]
-The complementary weights obey $w_i+(1-w_i)=1$ and
-$w_im_i+w_i(1-m_i)=w_i$. Their luminosities, maps and PPV cubes must
-therefore partition the parent product, including after linear noise-free
-instrumental response. Account for spatial and spectral losses separately.
-The analytical sphere volume is $4\pi R^3/3$; compare midpoint quadrature
-at 1, 2, 4 and 8 subdivisions per axis. The box reference is the product
-of axis-wise overlap lengths divided by cell volume. Only the partial-cell
-diagnostic ignores endpoint rounding within $10^{-12}$.
-The qualification covers three reader formats and O III, O VI and O VII
-lines, with independent FITS/WCS checks and volume and luminosity gates.
-See \verb|qualification/synth/M10_11_STATUS.md| for commands and evidence.
-
-
-\section{M11.4: Conservative multiresolution projection}
-Let cell $i$ have intrinsic volume emissivity $\epsilon_i$, volume $V_i$,
-and widths $\Delta a_i$ for $a=x,y,z$. Intersect the cell with the pixel
-prism (including the optional line-of-sight window) to obtain overlap
-lengths $d_{i,p,a}$. The pixel luminosity and isotropic intensity are
-\[
-L_p=\sum_i\epsilon_i V_i\prod_{a=x,y,z}\frac{d_{i,p,a}}{\Delta a_i},
-\qquad I_p=\frac{L_p}{4\pi A_p}.
-\]
-For a complete field, $\sum_pL_p=\sum_i\epsilon_iV_i$.
-Without emissivity, the overlap sum gives pixel volume and effective path
-length $V_p/A_p$. Nonuniform pixel edges are supported. Native cells
-are assumed piecewise constant, with no dense finest-level cube.
-Positive footprint contributions are batched to bound temporary memory.
-\begin{lstlisting}[language=Python]
-import numpy as np
-from chianti_tools import synth
-from chianti_tools.synth.readers._common import PC
-edges = np.linspace(-10, 10, 513) * 1000 * PC
-m = synth.project_amr(
-    synth.iter_blackholeweather("snapshot_high_turb_02080.rhdf"),
-    lambda c: c.mass_density, axis="y",
-    horizontal_edges_cm=edges, vertical_edges_cm=edges)
-print(m.total_luminosity, m.lost_luminosity)
-\end{lstlisting}
-This example assumes unit specific power (1 erg/s/g) so that its
-column emissivity is numerically the mass column in g/cm$^2$, not CIE.
-For a loaded native mesh, pass its intrinsic LineEmission instead of
-the density callback. Fractional region weights do not specify an exact
-footprint and are rejected; use pixel and depth bounds for exact box
-clipping. The existing uniform projection is unchanged.
-See \verb|qualification/synth/M11_4_STATUS.md|.
-
-
-\section{M11.5: Chunk-based and out-of-core processing}
-The snapshot iterator consumes BHW HDF5 rows or native ATHDF, PHDF and
-AthenaK binary meshblocks, with bounded caller-facing chunks. Legacy
-VTK requires an explicit eager-reader opt-in. A single-line emissivity
-evaluator is called once per chunk. The conservation law becomes
-\[
-L=\sum_b\sum_{i\in b}\epsilon_i V_i.
-\]
-An HDF5 emission store retains the aligned geometry, hydro fields, IDs,
-BHW native member fields and intrinsic emissivity, with checksummed
-chunks, completeness and atomic no-overwrite publication.
-\begin{lstlisting}[language=Python]
-from chianti_tools import synth
-chunks = synth.iter_snapshot("snapshot_high_turb_02080.rhdf",
-                             chunk_size=65536)
-synth.write_emission_store(
-    "snapshot_emission.h5", chunks, lambda c: c.mass_density,
-    label="mass proxy (1 erg/s/g)", compression="lzf")
-pairs = synth.iter_emission_store("snapshot_emission.h5", chunk_size=32768)
-# Pass pairs directly to synth.project_amr with physical pixel edges.
-\end{lstlisting}
-The density proxy is not CIE; an intrinsic LineEmission can be passed
-instead. Strict temperature bounds remain in effect; shared atomic
-grids, extreme-temperature treatment and disk-backed PPV outputs are
-later milestones. See \verb|qualification/synth/M11_5_STATUS.md|.
-
-
-\section{M11.6: Multiresolution PV, PPV and IFU synthesis}
-For a sky pixel $p$ and velocity channel $k$, intersect each native
-leaf with the pixel prism to obtain $\Delta V_{i,p}$. With LOS velocity
-$u_i$ and Gaussian dispersion $\sigma_i$, the integrated luminosity is
-\[
-L_{k,p}=\sum_i\epsilon_i\Delta V_{i,p}
-\left[\Phi\!\left(\frac{v_{k+1}-u_i}{\sigma_i}\right)
--\Phi\!\left(\frac{v_k-u_i}{\sigma_i}\right)\right].
-\]
-Here $\Phi$ is the normal CDF; thermal and instrumental dispersions
-are combined in quadrature, in consistent velocity units.
-For zero dispersion bin the cell's bulk velocity, including the final
-right edge. No renormalization of clipped Gaussian tails is performed.
-\[
-L_{\rm input}=\sum_{k,p}L_{k,p}
-+L_{\rm spatial\,loss}+L_{\rm spectral\,loss}.
-\]
-Spatial loss includes the depth window; spectral loss counts only
-the retained spatial volume. The existing PV/slit, channel map,
-moment and FITS functions operate on this PPV.
-\begin{lstlisting}[language=Python]
-import numpy as np
-from chianti_tools import synth
-from chianti_tools.synth.readers._common import PC
-edges = np.linspace(-10,10,257)*1000*PC
-q = synth.ppv_amr(
-    synth.iter_emission_store("OIII_emissivity.h5"),
-    np.linspace(-1000,1000,201),
-    ion="O III", wavelength=5008.24, axis="y",
-    horizontal_edges_cm=edges, vertical_edges_cm=edges,
-    thermal=True, output_dir="OIII_ppv")
-pv = q.pv(slit_center_pc=0,slit_width_pc=1000)
-synth.write_fits(q,"OIII_IFU.fits",spectral_axis="wavelength")
-\end{lstlisting}
-A disk-backed cube is a read-only NPY memmap plus JSON metadata; FITS
-conversion and instrument convolution may allocate large arrays.
-Axis-aligned Cartesian projection only; rotated sky slits remain
-available. Arbitrary oblique AMR viewing and relativistic emission
-are not qualified. Mass-weighted BHW qualification is not CIE.
-Extreme-temperature treatment is introduced below; shared atomic grids
-remain a future milestone. See \verb|qualification/synth/M11_6_STATUS.md|.
-
-
-\section{M11.7: Multiphase plasma filtering and extreme-temperature handling}
-The native BlackHoleWeather export spans approximately $1$ to
-$2.56\times10^{10}$ K. The opt-in \verb|synth.MultiphaseCIE| evaluator
-preserves the original hydro fields and uses the existing CIE solver only
-on eligible cells. Numerical support is the intersection of the actual
-ionization-equilibrium table, the solver collision-interpolation grid,
-and an optional narrower user interval:
-\[
-[T_{\min},T_{\max}]=[T_{\rm eq,min},T_{\rm eq,max}]\cap
-[T_{\rm col,min},T_{\rm col,max}]\cap[T_{\rm user,min},T_{\rm user,max}].
-\]
-This is numerical support, not a proof of CIE validity or physical
-validity of all scaled collision fits at extreme temperatures.
-The default \verb|bounds="raise"| rejects selected unsupported cells;
-\verb|bounds="mask"| leaves their emissivity unknown (NaN);
-\verb|bounds="clip"| explicitly approximates both ionization and
-excitation at the nearest support boundary, recording the atomic-model
-temperature separately. The legacy plasma-state and emission solver
-interfaces are unchanged.
-
-For disjoint half-open temperature phases $P_j=[b_j,b_{j+1})$,
-with open-ended first and last phases, the count, mass and volume satisfy
-\[
-N=\sum_j N_j,\qquad M=\sum_j\sum_{i\in P_j}\rho_i V_i,\qquad
-V=\sum_j\sum_{i\in P_j}V_i.
-\]
-The same identities hold for the selected subset. Rapid and hot flags
-are overlapping diagnostics and do not automatically exclude material.
-Use explicit velocity/temperature cuts, physical predicates, and Boolean
-region or sink-center selection. Whole-cell center selection is not
-fractional subcell geometry; exact rectangular FOV/depth clipping remains
-available in the multiresolution projectors.
-
-Each leaf retains a disposition code: 0 excluded; 1 supported and
-calculated; 2 below support; 3 above support; 4 clipped below; 5 clipped
-above. Only codes 1, 4 and 5 carry calculated emissivities. The selected
-contribution is
-\[
-L_{\rm calc}=\sum_{i:\,s_i\in\{1,4,5\}}\epsilon_i V_i.
-\]
-Excluded or unsupported cells are not physically zero emission; their
-zero deposition is bookkeeping only. The original geometry and status
-are retained in the selected HDF5 v2 store. Old v1 stores are unchanged;
-legacy readers reject the new schema. Explicit opt-in replay is required.
-The composition is chosen explicitly and checked against the BHW export
-hydrogen mass fraction and declared metallicity scale, when available;
-allowed mismatches and file checksums are recorded. Exported nH is not
-silently used to override the chosen abundances.
-\begin{lstlisting}[language=Python]
-from chianti_tools import synth
-comp = synth.Composition.from_chianti("chosen.abund")
-pred = synth.phase_filter(1) & synth.field_range("speed_kms", upper=3000)
-ev = synth.MultiphaseCIE(comp, "O III", 5008.24,
-    root="chianti", ioneq_path="chianti/ioneq/chianti.ioneq",
-    nlevels=5, bounds="mask", predicate=pred,
-    sink_radius_pc=3.052, pop_solver="numpy")
-snap = "snapshot_high_turb_02080.rhdf"
-audit = synth.audit_phases(synth.iter_snapshot(snap),
-    temperature_bounds=ev.temperature_bounds, predicate=pred,
-    sink_radius_pc=3.052)
-# Explicitly allow a composition mismatch only when scientifically intended.
-synth.write_emission_store("OIII_selected.h5",
-    synth.iter_snapshot(snap), ev, label="selected O III contribution")
-for result in synth.iter_selected_emission_store("OIII_selected.h5"):
-    print(result.summary())
-\end{lstlisting}
-Use \verb|examples/synth_multiphase.py| for audits and optional store/map
-creation, and the selected-store mode of the AMR PPV example for
-provenance-labeled selected-contribution plots. That example rejects
-selected-store FITS output and thermal broadening of clipped cells pending
-qualification. The legacy numerical PPV and FITS conventions are unchanged.
-The legacy single-line coefficient grids are chunk-local; M11.8 below
-introduces an opt-in fixed shared lattice. Exact direct evaluation and
-phase accounting remain chunk-invariant.
-Neither full BHW CIE science nor relativistic, PIE or NEI physics is
-qualified by this milestone. See \verb|qualification/synth/M11_7_STATUS.md|
-for workstation qualification and limitations.
-
-\section{M11.8: Multi-line emissivity caching and optimization (v0.5.7)}
-
-\texttt{MultiLineCIE} is an opt-in streaming evaluator. Each
-\texttt{LineSpec} identifies a vacuum transition and level count. The result
-is an ordered tuple of selected-emission objects sharing the original leaf
-geometry. The accepted single-line algorithms and the M11.7
-raise/mask/clip, composition, selection and unknown-power rules are unchanged.
-Line support and model temperatures are retained individually.
-
-Equilibrium fractions and the charge grid are loaded and normalized once.
-For compatible support intervals, each cell's plasma densities are shared:
-\[
-\eta_e(T)=\sum_Z A_Z\sum_q q f_{Z,q}(T),\qquad
-n_H=\rho/m_{H,\rm mix},\qquad n_e=n_H\eta_e(T).
-\]
-For an ion and level set, reuse its statistical-equilibrium solution for
-all matching transitions:
-\[
-C_{ul}(T,n_e)=\frac{p_u A_{ul}hc}{\lambda_{ul}n_e},\qquad
-\epsilon_{ul}=n_e n_{Z,q} C_{ul}(T,n_e).
-\]
-The fixed temperature lattice spans the numerical support endpoints in
-$\log_{10}T$ with a maximum step of 0.0125 dex by default. The density lattice
-has nodes $\log_{10}(n_e/[\mathrm{cm}^{-3}])=k\Delta_n$, with default
-$\Delta_n=0.125$ dex. Solve only occupied four-corner nodes; interpolate log
-coefficients when all corners are positive, otherwise interpolate linear
-coefficients as in M10. Actual local densities and ion fractions are not
-replaced by interpolated densities. The lattice is independent of chunk
-extrema. The occupied-node limit is 100000 per ion/level/support group by
-default; exceeding it raises. The alternative direct method shares exact
-population vectors without a lattice.
-
-Cache identity is instance-local: atomic root/files, resolved solver,
-composition, support, transition set and lattice settings are fixed at
-construction. Create a new evaluator when any changes. No persistent/global
-cache, strict RSS cap or thread-safe parallel cache is implied. The
-\texttt{cache\_info()} counters include loads, population solves, occupied
-nodes and unique-node hits. Direct samples are needed to qualify a new line,
-level truncation and grid resolution.
-
-\begin{lstlisting}[language=Python]
-from chianti_tools import synth
-import numpy as np
-from chianti_tools.synth.readers._common import PC
-comp = synth.Composition.from_chianti(
-    "chianti/abundance/sun_photospheric_2021_asplund.abund")
-lines = [synth.LineSpec("O III", 5008.24, 5),
-         synth.LineSpec("O III", 4960.29, 5),
-         synth.LineSpec("N II", 6585.27, 5),
-         synth.LineSpec("O VI", 1031.93, 5, 0.5),
-         synth.LineSpec("O VII", 21.602, 10, 0.05)]
-ev = synth.MultiLineCIE(comp, lines, root="chianti",
-    ioneq_path="chianti/ioneq/chianti.ioneq", bounds="mask",
-    sink_radius_pc=3.052, composition_metallicity_solar=1.0,
-    allow_composition_mismatch=True, pop_solver="numpy")
-snap = "../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf"
-# Already leaf-audited snapshot; explicit BHW X_H mismatch.
-synth.write_multiline_store("bhw_lines.h5", synth.iter_snapshot(snap), ev)
-print(ev.cache_info())
-edges = np.linspace(-10, 10, 513)*1000*PC
-product = synth.project_multiline(
-    synth.iter_multiline_store("bhw_lines.h5"), axis="y",
-    horizontal_edges_cm=edges, vertical_edges_cm=edges)
-synth.write_multiline_maps_npz("bhw_lines_xz.npz", product)
-\end{lstlisting}
-
-The shared HDF5 schema v3 stores one native geometry table, raw emissivity,
-status and model temperature in (cell, line) order, plus independent budgets
-and provenance for each line. File checksums, atomic no-overwrite publication
-and unknown NaN values are preserved. Legacy v1/v2 readers reject v3.
-\verb|iter_multiline_contribution| explicitly returns selected calculated
-power for one line to the existing AMR PPV interface.
-
-The conservative multi-line projection shares M11.4 rectangular footprint
-intersections, tracking spatial loss per line without renormalization. It can
-consume the evaluator directly without a store. The NPZ map has order
-(line, vertical, horizontal), pixel edges in cm, luminosity in erg/s,
-surface brightness per steradian and per square arcsecond. The retained and
-input calculated powers are distinct. Whole-source phase counts, masses and
-volumes are preserved, including the (line, phase, status) partitions and
-calculated phase luminosities. Geometry volume is not emitting volume.
-Metadata is a Unicode JSON scalar, not a pickled object.
-
-\begin{lstlisting}[language=bash]
-export PYTHONPATH="$PWD/src"
-SNAP=../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf
-CHI=./chianti
-IONEQ="$CHI/ioneq/chianti.ioneq"
-ABUND="$CHI/abundance/sun_photospheric_2021_asplund.abund"
-python examples/synth_multiline.py "$SNAP" \
-  --root "$CHI" --ioneq "$IONEQ" --abund-file "$ABUND" \
-  --composition-metallicity-solar 1 --allow-composition-mismatch \
-  --bounds mask --sink-radius-pc 3.052 --axis y --fov-kpc 20 --bins 512 \
-  --store bhw_lines.h5 --out bhw_lines_xz.npz
-MPLBACKEND=Agg python examples/plot_synth_multiline.py bhw_lines_xz.npz \
-  --out bhw_lines_xz --cmap inferno --decades 5
-MPLBACKEND=Agg python examples/synth_amr_ppv.py bhw_lines.h5 \
-  --multiline-emission-store --line-index 0 --axis y --fov-kpc 20 \
-  --bins 256 --vmax 1000 --channels 100 --slit-width-kpc 1 \
-  --plot-vmax 500 --out bhw_OIII_kinematics
-\end{lstlisting}
-
-The line list may be overridden with repeated \verb|--line| targets. The
-Asplund et al. (2021, A\&A 653, A141) solar reference intentionally differs
-from the BHW export hydrogen mass fraction; the declared metallicity is not
-an automatic abundance scaling. The phase-audit example defaults to NPZ;
-explicit JSON remains supported. PPV derived numeric products (moments,
-channel maps, PV, full/slit profiles) are saved to NPZ, with an optional
-\verb|--npz-cube|; large PPV defaults to disk-backed NPY. PNG/EPS plots can
-be regenerated from numerical maps. Selected FITS provenance, clipped-cell
-thermal PPV and simultaneous multi-line PPV deposition remain unqualified.
-
-\paragraph{Database cleaning.}
-Starting with v0.5.7, \verb|download_chianti| and
-\verb|clean_chianti_folder| preserve the complete \verb|abundance/| tree
-including archive/version subdirectories and original references. All other
-cleanup rules, including the default \verb|ioneq/chianti.ioneq| and
-\verb|masterlist/|, are unchanged. Previously removed files are not restored
-automatically. A full database is still required for external ChiantiPy
-workflows that need other auxiliary tables.
-
-\paragraph{Qualification.}
-See \verb|qualification/synth/M11_8_STATUS.md| for full real-data commands,
-and \verb|qualify_multiline.py| for sampled direct solver and cached-grid
-comparisons (volume-weighted normalized L1 at most 1\%), chunk independence,
-shared solves, independent raw HDF5 phase partitions, full selected CIE
-store/replay and conservative map comparisons. The synthetic timing tool
-\verb|benchmark_multiline.py| measures cold/warm and separate-line caches
-without claiming full BHW speed. Numerical support is not proof of physical
-CIE validity; new level-count convergence, PIE/NEI, relativistic plasma
-physics, arbitrary tilted AMR footprints and instrument calibration remain
-separate tasks.
-
-
-\section{M11.9: Native AMR synthesis acceleration and publication figures (v0.5.8)}
-The accepted CIE plasma, population and multi-line cache algorithms are
-unchanged. An opt-in native C++ library accelerates bounded rectangular
-cell--pixel overlap enumeration and deposition. Python remains the default
-reference. Compile the independent synthesis library from source:
-\begin{lstlisting}[language=bash]
-export PYTHONPATH="$PWD/src"
-make -C src/chianti_tools/cpp synth OPENMP=1
-python -c 'from chianti_tools import synth; print(synth.native_synth_status())'
-\end{lstlisting}
-Use \verb|OPENMP=0| for serial C++; multiple threads require the OpenMP
-build. Explicit C++ requests fail if unavailable. No new wheel/Conda binary
-qualification is implied. The map and PPV equations remain
-\begin{equation}
- L_p=\sum_i \epsilon_i\Delta V_{ip},\qquad
- L_{pk}=\sum_i\epsilon_i\Delta V_{ip}G_k,
-\end{equation}
-where the rectangular intersection volume $\Delta V_{ip}$ and Gaussian or
-delta channel fraction $G_k$ retain their accepted definitions. Python
-validates geometry and accounts for spatial and spectral losses; C++ computes
-bounded pair arrays, line/volume map rows and Gaussian channel rows. Parallel
-workers write disjoint ranges or rows; no per-thread full cubes are allocated.
-Delta-channel scatter is serial. Order within each row is independent of
-thread count; C++ \verb|erfc| and SciPy \verb|ndtr| can differ at roundoff.
-Native provenance includes requested threads, compiler, ABI and library hash.
-\begin{lstlisting}[language=Python]
-import numpy as np
-from chianti_tools import synth
-from chianti_tools.synth.readers._common import PC
-edges = np.linspace(-10, 10, 513) * 1000 * PC
-product = synth.project_multiline(
-    synth.iter_multiline_store("bhw_multiline_emission.h5"),
-    axis="y", horizontal_edges_cm=edges,
-    vertical_edges_cm=edges, backend="cpp", threads=4)
-synth.write_multiline_maps_npz("bhw_native_maps.npz", product)
-\end{lstlisting}
-The same optional backend controls apply to \verb|project_amr| and
-\verb|ppv_amr|. The local synthetic and small HDF5 fixture tests are not
-real BlackHoleWeather performance results. Use \verb|qualify_native_synth.py|
-with the accepted M11.8 shared store and NPZ for full native parity, conservation,
-phase budgets, thread scaling and PPV checks. The optional
-\verb|profile_synth_pipeline.py| measures raw snapshot read and validation,
-existing atomic cache evaluation, and remaining projection/summary time.
-See \verb|qualification/synth/M11_9_STATUS.md| for commands and acceptance gates.
-
-\paragraph{Publication graphics.}
-Map and colorbar image layers are rasterized at 300 dpi by default; text and
-axes stay vector. Tight PNG/PDF and compact PostScript Level 3 EPS (via
-optional Poppler \verb|pdftops|) avoid huge pixel-polygon EPS outputs.
-If the converter is absent, direct rasterized EPS is larger and a warning
-is emitted. The original numerical NPZ products are unchanged. Pretty ion
-labels identify common optical forbidden lines with brackets; internal labels
-remain available. For Moment 1 and 2 display only, the threshold is
-\begin{equation}
- M_{0,\mathrm{cut}}=\max(M_{0,\mathrm{absolute}}, f_{\mathrm{peak}}\max_p M_{0,p}),
-\end{equation}
-with default $f_{\mathrm{peak}}=10^{-3}$ and absolute cut zero. Nonpositive,
-invalid and faint pixels have masked kinematics in the plot only. The raw
-moments, channels, profiles and PPV are unchanged. Zero calculated power
-is distinct from invalid data and does not imply known zero unsupported
-power. New NPZ products preserve the integrated blue channel; historical
-NPZ without this field displays its central stored channel.
-\begin{lstlisting}[language=bash]
-MPLBACKEND=Agg python examples/plot_synth_multiline.py \
-  bhw_multiline_xz.npz --out bhw_publication --dpi 300 \
-  --formats png pdf eps --ion-labels pretty --decades 5
-MPLBACKEND=Agg python examples/plot_synth_ppv.py \
-  bhw_OIII_kinematics.npz --out bhw_OIII_publication \
-  --moment-min-fraction 1e-3 --moment-min-power 0 \
-  --zero-color black --invalid-color lightgray \
-  --formats png pdf eps --dpi 300
-\end{lstlisting}
-Use \verb|--dpi 600| for higher resolution and \verb|--ion-labels internal|
-for original ion identifiers. The computation CLI \verb|synth_amr_ppv.py|
-also provides these controls and \verb|--backend cpp --threads 4|; by default
-it saves PNG, while PDF/EPS are selectable. Real BHW native performance,
-other-platform native builds, relativistic physics, oblique AMR geometry and
-selected-store FITS provenance remain separate qualification tasks.
-
-\section{M11.10: Emissivity-weighted phase diagrams and kinematics (v0.5.9)}
-Replay the accepted shared HDF5 emission store without new atomic solves.
-For cell--pixel overlap $V_{ip}$ choose $w_i=V_{ip}$, $\rho_iV_{ip}$,
-or $\epsilon_iV_{ip}$. Source and aperture budgets are independent.
-\begin{equation}
- W=\sum_i w_i,\qquad \bar v=\frac{\sum_i w_iv_i}{W},\qquad
- \sigma_b^2=\frac{\sum_i w_i(v_i-\bar v)^2}{W}.
-\end{equation}
-Centered batch moments are merged for numerical stability. The emission-weighted
-line variance (in consistent velocity units) is
-\begin{equation}
- \sigma_l^2=\sigma_b^2+\frac{\sum_i w_i k_BT_i/m_{\rm ion}}{W}
- +\frac{\mathrm{FWHM}_{\rm inst}^2}{8\ln 2}.
-\end{equation}
-Mass and volume have no line width. These are infinite-window moments, not
-finite PPV measurements. Positive clipped contributions cannot be thermally
-broadened. Unsupported emissivity is unknown and is separately accounted.
-Temperature phase and radial shell membership is half-open at native cell
-centers; pixel/depth rectangle intersections are exact. Default radial edges
-are 100, 1000, 10000 and 50000 pc plus overflow. The BHW temperature preset
-uses 200, $1.6\times10^4$, $1.16\times10^6$, $5.8\times10^6$ K, following
-Barbani et al. (2026), A\&A 711 A154 and Piana et al. (2026), A\&A 715 A171.
-The standard M11 phase boundaries remain available. Histograms contain
-integrated weights per bin, with out-of-range budgets. Line ratios are ratios
-of integrated powers. K-plots use $|\bar v-v_{\rm sys}|$ and dispersion per
-pixel, phase and shell, weighted by pixel counts or physical weight. Binned
-85/92/97 percent contours are not confidence intervals. Display masks do not
-modify NPZ arrays. Full BHW qualification remains pending.
-\begin{lstlisting}[language=bash]
-export PYTHONPATH="$PWD/src"
-STORE=../chianti-tools-v0.5.8/bhw_multiline_emission.h5
-make -C src/chianti_tools/cpp synth OPENMP=1
-python qualification/synth/qualify_kinematics.py \
-  --store "$STORE" --axis y --fov-kpc 20 --bins 128 \
-  --reference-npz qualification/synth/evidence_m11_8/workstation/bhw_multiline_xz.npz \
-  --replay-backend cpp --threads 8 \
-  --npz-out bhw_phase_kinematics.npz \
-  --out kinematics_qualification.json
-MPLBACKEND=Agg python examples/plot_synth_kinematics.py \
-  bhw_phase_kinematics.npz --out bhw_publication \
-  --weight-indices 1 2 5 6 --scope aperture \
-  --min-pixel-fraction 1e-3 --formats png pdf eps
-\end{lstlisting}
-The native footprint kernel is unchanged. The new moments use NumPy; no
-claim of acceleration of the complete diagnostic pipeline. The local
-mixed-refinement and larger synthetic fixtures each passed all 56 gates;
-578 tests passed, 35 skipped. M11.9 workstation closure: 61 native and 3
-pipeline gates, 593 tests passed and 8 skipped. Eight-thread thermal PPV
-33.56 s versus 65.88 s Python; warm full pipeline 36.16 s versus 39.29 s.
 
 \end{document}

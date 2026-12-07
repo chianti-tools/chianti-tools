@@ -7,7 +7,238 @@
 
 `chianti-tools` is a lightweight Python toolkit for reading raw CHIANTI atomic data and computing nebular/plasma line diagnostics.  It focuses on direct, transparent calculations with optional validation examples against established tools such as ChiantiPy, PyNeb, pyEQUIB, AtomDB/APEC, XSTAR, and Cloudy.
 
-The full workflow guide is in [`docs/user_guide.md`](docs/user_guide.md).  The README is intentionally shorter: it gives the package purpose, installation commands, data setup, and a few representative examples.
+The full workflow guide is in [`docs/user_guide.md`](docs/user_guide.md).  This README covers installation, data setup, plasma diagnostics and synthetic observations.
+
+## Installation
+
+### Install from PyPI
+
+Published portable wheels are available via [PyPI](https://pypi.org/project/chianti-tools/):
+
+```bash
+python -m pip install chianti-tools
+chianti-tools doctor --json
+```
+
+### Conda-forge (in preparation)
+
+The proposed [Conda recipe](conda/recipe/recipe.yaml) builds the released PyPI
+source distribution using conda-forge C++ and Fortran compilers and GNU Make.
+
+| Target | Conda status |
+| --- | --- |
+| linux-64 | Recipe prepared; qualification pending |
+| linux-aarch64 | Recipe prepared; qualification pending |
+| osx-64 | Recipe prepared; qualification pending |
+| osx-arm64 | Recipe prepared; qualification pending |
+| win-64 | Not supported; use PyPI |
+
+See [Conda packaging](docs/developer/conda_packaging.md). Public conda-forge
+installation will be documented after feedstock approval and availability.
+
+### Install from source
+
+From a source checkout:
+
+```bash
+pip install .
+```
+
+Source builds require GNU Make, a C++17 compiler, and GNU Fortran. On Linux
+install GCC/GFortran (e.g. `sudo apt install build-essential gfortran`);
+on macOS use Clang and GNU Fortran (e.g. Homebrew GCC); on Windows use
+MinGW-w64 UCRT64 Make/GCC/GFortran and native CPython. Set
+`CHIANTI_TOOLS_DLL_DIRS` to the UCRT64 bin directory if needed for local
+DLL dependencies.
+
+The default `CHIANTI_TOOLS_NATIVE=required` builds all three ctypes libraries
+in a temporary source-only staging tree and fails if compilation fails.
+`CHIANTI_TOOLS_NATIVE=off` explicitly builds Python-only. Both legacy truthy
+skip variables remain supported; conflicting settings are rejected.
+`CHIANTI_TOOLS_NATIVE_JOBS` (default 2), `CHIANTI_TOOLS_MAKE`, and the existing
+compiler/flag environment variables are supported.
+
+Local wheels use `py3-none-<host platform>` (no CPython ABI dependency);
+Python-only wheels use `py3-none-any`. These locally built native wheels are not repaired portable release wheels; the published PyPI wheels are repaired by the release workflow. External CHIANTI/RC
+databases are not bundled; only the existing compact atomic/ rate-fit
+tables are installed with the package.
+
+Check compiled backend status with:
+
+```python
+import chianti_tools as ct
+print(ct.compiled_backend_status())
+```
+
+A compiled backend is considered usable only if its shared library exists, loads on the current machine, and exposes all required symbols. This catches stale `.so` files copied from another computer or built for an incompatible compiler/runtime.
+
+### Native runtime diagnostics
+
+```bash
+chianti-tools doctor
+chianti-tools doctor --json
+# From an uninstalled source checkout:
+PYTHONPATH=src python -m chianti_tools.cli doctor
+```
+
+Doctor checks all three backends without accessing or downloading atomic data.
+It exits 0 when all three are usable, 1 otherwise. The
+`compiled_backend_status()` dictionary retains the `cpp` and `f90` keys
+and adds `pie`. Status distinguishes file discovery, OS loading, and missing
+required symbols; `usable` requires all three. Older PIE libraries may still
+work for individual features that only require a subset of modern exports.
+
+| Backend | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| C++ CEL | libctcel.so | libctcel.dylib | ctcel.dll |
+| C++ PIE | libctpie.so | libctpie.dylib | ctpie.dll |
+| Fortran CEL | libctcel_f90.so | libctcel_f90.dylib | ctcel_f90.dll |
+
+The installed package root and source backend directories are searched using
+host-native names. Existing CEL `ctpop` names and PIE `pieicf_hheo` names
+remain supported; PIE also retains its working-directory fallback.
+Environment overrides are `CHIANTI_TOOLS_CEL_CPP_LIB`,
+`CHIANTI_TOOLS_CEL_F90_LIB`, and `CHIANTI_TOOLS_PIE_CPP_LIB` (legacy aliases
+`CHIANTI_TOOLS_CPP_LIB`, `CHIANTI_TOOLS_F90_LIB`, and
+`CHIANTI_TOOLS_PIE_LIB`). A primary variable takes precedence over its alias;
+a nonexistent environment path falls back to normal discovery. An explicitly
+passed PIE library path remains strict. Set overrides before the first
+native call; CEL wrappers retain their previously loaded handles.
+
+On Windows, dependency directories are registered through
+`os.add_dll_directory`: the selected library directory, package/backend and
+vendored library directories, Python/Conda runtime directories, and
+`MINGW_PREFIX/bin` if configured. Additional directories may be supplied in
+`CHIANTI_TOOLS_DLL_DIRS` (semicolon-separated on Windows). Use only trusted
+directories. Runtime loading does not modify PATH.
+
+Native Linux x86-64 (M3.1) and both macOS architectures (M3.2) are qualified.
+Windows x86-64 (M3.3) is qualified with MinGW-w64 UCRT64 and native CPython.
+Linux ARM64 (M3.4) is accepted for packaging with one explicitly authorized
+exception for seven reproducible NumPy coupled MC values; strict science
+comparison remains failed for those values. See `qualification/native/M3_4_ACCEPT_WITH_EXCEPTION.md`.
+Default macOS, Windows and Linux ARM64 builds disable FP contraction to preserve frozen
+scientific rounding semantics. Wheel/source-install build hooks and
+distribution packaging are separate milestones.
+
+The v0.3.130 five-platform native closure workflow consolidates all native
+qualification runs and checks their common commit and workflow provenance.
+See `qualification/native/M3_5_ACCEPT.md`; all five platform runs were accepted
+with the previously authorized ARM64 NumPy exception.
+
+### Pure-Python opt-out install
+
+The default source installation builds all three compiled backends. Users who intentionally want a pure-Python install can opt out explicitly:
+
+```bash
+CHIANTI_TOOLS_NATIVE=off pip install .
+```
+
+For a public PyPI source install, force source mode so the environment variable is honored:
+
+```bash
+CHIANTI_TOOLS_NATIVE=off pip install --no-binary chianti-tools chianti-tools
+```
+
+Windows shell examples:
+
+```powershell
+# PowerShell
+$env:CHIANTI_TOOLS_NATIVE = "off"
+pip install --no-binary chianti-tools chianti-tools
+```
+
+```cmd
+REM Command Prompt
+set CHIANTI_TOOLS_NATIVE=off
+pip install --no-binary chianti-tools chianti-tools
+```
+
+A skipped-backend install still supports pure-Python functionality such as recombination-line emissivities and abundances, vectorized RL MC, ICF/ADF sample propagation, table utilities, extinction helpers, and He I temperature diagnostics. It does not provide `diag_solver="cpp_fast"`, `diag_solver="f90_fast"`, `pop_solver="cpp_fast"`, or `pop_solver="f90_fast"`; explicit requests for those compiled solvers raise a clear error.
+
+Prebuilt wheels, when available, are installed as-is by pip. The skip variable affects source builds; it does not remove compiled libraries from a wheel that already contains them.
+
+
+
+
+For development (PEP 660 strict editable link tree, including generated
+native libraries; existing source Python edits are live):
+
+```bash
+pip install -e ".[dev]"
+```
+
+Reinstall after changing C++/Fortran sources or adding Python modules.
+Do not delete the editable link tree under `build/` while using this install.
+For source-tree native regression tests, run the qualification scripts
+rather than relying on editable installation (the test suite intentionally
+imports the source tree). For installed-package qualification run
+`python qualification/packaging/qualify_packaging.py <new-output-directory>`.
+Set `SOURCE_DATE_EPOCH` to a fixed Unix timestamp for reproducible archives;
+the qualification script does so automatically.
+
+Optional plotting examples use Matplotlib:
+
+```bash
+pip install chianti-tools[plot]
+```
+
+## Data setup
+
+`chianti-tools` works with raw CHIANTI directory trees.  Core CEL calculations only require the level, transition, and collision-strength files used by the n-level solver:
+
+| CHIANTI layout | Level file | A-value file | Collision file |
+|---|---|---|---|
+| CHIANTI 6/7 | `.elvlc` | `.wgfa` | `.splups` |
+| CHIANTI 8/9/10/11 | `.elvlc` | `.wgfa` | `.scups` |
+| Cloudy-converted CHIANTI 9-style | `.elvlc` | `.wgfa` | `.splups` |
+
+Download or update CHIANTI data from Python:
+
+```python
+import chianti_tools as ct
+
+ct.download_chianti("latest")
+ct.download_chianti("10", overwrite=True)
+ct.update_chianti()  # same as latest with overwrite=True
+```
+
+Recombination-line calculations use AtomNeb/rc2atomneb-style `rc_data` tables:
+
+```python
+from chianti_tools import rc
+
+ct.download_rc()
+# or
+rc.download_rc()
+```
+
+The full Storey et al. (2017) O II recombination-line file `OIIlines_ABC` is large and optional. It is not downloaded by `download_rc()`. Download it explicitly when you need the SSB17 O II ORL workflow:
+
+```python
+ct.download_rc_oii()
+# or
+rc.download_rc_oii()
+```
+
+This downloads the file from the CDS/VizieR VI/150 catalogue into `rc_data/rc_o_iii_SSB17/OIIlines_ABC`. The source file is available at `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC`. The downloader also builds a compact `OIIlines_ABC_ORL_b` cache containing Case-B optical lines.  The default `SSB17` source uses this fast cache when available; use `o_ii_source="SSB17_full"` to force the full `OIIlines_ABC` table.  The short `OIIlines_ABC.txt` file is only a parser-test fixture.
+
+Downloaded roots are saved in the package `datapath` file.  For scripts, CI, and batch jobs, disable interactive download prompts with:
+
+```bash
+export CHIANTI_TOOLS_NO_PROMPT=1
+```
+
+You can also override roots explicitly:
+
+```python
+ct.set_root("/path/to/chianti")
+rc.set_rc_root("/path/to/rc_data")
+```
+
+A cleaned/minimal CHIANTI tree is enough for `chianti-tools` CEL calculations.  ChiantiPy benchmarks require a full, uncleaned CHIANTI tree through `XUVTOP`.
+
+Cleaned CHIANTI downloads retain `chianti/abundance/` and all nested abundance tables and references (v0.5.7 onward). Previously removed files must be restored from the original database. Use an explicit mixture for synthetic observations.
 
 ## Main capabilities
 
@@ -23,7 +254,255 @@ The full workflow guide is in [`docs/user_guide.md`](docs/user_guide.md).  The R
 - Use compact X-ray helper functions for line/band emissivity checks and CHIANTI/AtomDB-style comparisons.
 - Run optional validation examples without making external packages required dependencies.
 
-## Synthetic emission (0.4.x–0.5.x development)
+## Plasma diagnostics
+
+### CEL emissivity
+
+This computes the [O III] 5007 Angstrom emissivity coefficient at one electron temperature and density.  The wavelength shortcut avoids manual upper/lower-level strings for common lines.
+
+```python
+import chianti_tools as ct
+
+j5007 = ct.calc_emissivity(
+    "o_iii",
+    temperature=10000.0,
+    density=5000.0,
+    wave="5007",
+    level_num=5,
+    pop_solver="cpp_fast",  # compiled abundance MC loop; summary-only when keep_samples=False
+)
+```
+
+### Temperature and density diagnostics
+
+Named diagnostics use the built-in registry and are usually the most compact interface for common nebular ratios.
+
+```python
+Te = ct.calc_temperature(
+    diagnostic="[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+)
+
+ne = ct.calc_density(
+    diagnostic="[S II] 6731/6716",
+    line_flux_ratio=1.506,
+    temperature=10000.0,
+)
+```
+
+For faster exploratory work, temperature and density diagnostics accept a
+pyEQUIB-style coarse-to-fine root search through `diag_solver="equib"`.  The
+older robust logarithmic-grid search remains available as `diag_solver="grid"`.
+The `solver="equib"` keyword is also accepted as an alias for `diag_solver`.  The
+CEL backend is controlled separately with `pop_solver`. Supported values
+are `"numpy"`, `"auto"`, and `"cpp"`. The optional C++ shared-library backend
+is used by `pop_solver="cpp"` when `libctcel.so` has been built, while
+`pop_solver="auto"` uses the validated C++ fast backend for MC abundance work; explicit compiled solver requests raise an error if the backend is missing or incompatible.
+
+Recommended solver choices: for deterministic single diagnostics,
+`diag_solver="equib"` is usually sufficient; for Monte Carlo uncertainty
+propagation, `diag_solver="cpp_fast"` is recommended and is the default MC
+solver when no diagnostic solver is specified; and the Fortran90 backend is
+retained as an independent compiled validation backend.
+
+```python
+Te_fast = ct.calc_temperature(
+    diagnostic="[O III] 4363/(5007+4959)",
+    line_flux_ratio=0.01,
+    density=1000.0,
+    diag_solver="equib",
+    pop_solver="numpy",
+)
+```
+
+### Recombination-line emissivity
+
+Recombination-line helpers live in `chianti_tools.rc` and interpolate the installed `rc_data` tables.
+
+```python
+from chianti_tools import rc
+
+hbeta = rc.calc_emiss_h_i_rl(10000.0, 1000.0, wavelength=4861.33)
+heii4686 = rc.calc_emiss_he_ii_rl(10000.0, 1000.0, wavelength=4686.0)
+```
+
+### Reddening and ICF helpers
+
+`chianti_tools.icf` also supports Monte Carlo propagation for derived quantities after ionic abundances have already been measured.  Use `calc_adf_mc`, `calc_element_abundance_mc`, and `calc_total_abundances_mc` with `DiagnosticResult` objects from CEL/RL abundance MC runs; the derived ADFs, ICFs, and total abundances are propagated with NumPy sample arrays and do not require C++/Fortran backends.
+
+```python
+from chianti_tools import icf
+adf_o2 = icf.calc_adf_mc(o2_orl_result, o2_cel_result, ci=90, keep_samples=True)
+totals = icf.calc_total_abundances_mc({
+    "He+": he1_result,
+    "He++": he2_result,
+    "O+": o1_cel_result,
+    "O++": o2_cel_result,
+    "N+": n1_cel_result,
+}, elements=("He", "O", "N", "N/O"), ci=90, keep_samples=True)
+```
+
+
+The `ext` and `icf` modules provide common post-processing steps used in nebular abundance work.
+
+```python
+from chianti_tools import ext, icf
+
+c_hb = ext.c_hbeta_from_balmer(observed_ratio=4.0, intrinsic_ratio=2.86)
+
+totals = icf.calc_total_abundances({
+    "He+": 0.105,
+    "He++": 0.004,
+    "O+": 1.2e-5,
+    "O++": 3.5e-4,
+    "N+": 2.4e-6,
+    "Ne++": 7.0e-5,
+})
+```
+
+### Observational line table
+
+The observation-table helpers can read CDS/VizieR `table4.dat`-style emission-line lists, normalize line metadata, and compute ratios from dereddened intensities.
+
+```python
+tab = ct.read_line_table("table4.dat", format="cds")
+pb6 = ct.select_object(tab, name="PB 6")
+ratio = ct.calc_line_ratio_from_table(
+    pb6, ion="o_iii", wave_ratio="4363/(5007+4959)"
+)
+```
+
+### X-ray helper functions
+
+The X-ray helpers are intended for compact CHIANTI/AtomDB-style line and band checks rather than full plasma modeling.
+
+```python
+from chianti_tools import xray
+
+coeff = xray.chianti_coeff_for_pairs_with_coronal_fallback(
+    "o_viii",
+    temperature=3.0e6,
+    density=1.0,
+    pairs=[(1, 2), (1, 3)],
+)
+```
+
+See the X-ray section of [`docs/user_guide.md`](docs/user_guide.md) for line-window, band-coefficient, and comparison helper details.
+
+### PB 6 MCMC benchmark
+
+`examples/pb6_mcmc_physical_conditions.py` benchmarks real observational Monte Carlo diagnostics against Danehkar (2021, ApJS, 257, 58) `table6.dat`. It samples individual `table4.dat` line intensities before forming diagnostic ratios, uses `diag_solver="cpp_fast"` by default, and compares [N II], [O III], [S II], [Ar IV], and [Cl III] Te/ne results with the published asymmetric intervals. The package-wide MC defaults are `sample_distribution="normal"` and `ci=68`; use `--sample-distribution uniform --ci 90` to mimic the paper convention. Use `--nsample 1000` for quick tests and `--nsample 10000` for final validation. The required `table4.dat` and `table6.dat` files are not included in the package; they can be downloaded from the CDS/VizieR data record at `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
+
+### O II and N II optical recombination-line sources
+
+``chianti-tools`` can use the larger AtomNeb/rc2atomneb recombination-line data families for O II and N II optical recombination-line work.  The O II Storey, Sochi & Bastin (2017) data are optional because the full CDS ``OIIlines_ABC`` file is large; download it explicitly with:
+
+```python
+import chianti_tools as ct
+ct.download_rc_oii()
+```
+
+Then select the source explicitly when computing ORL emissivities or abundances:
+
+```python
+from chianti_tools import rc
+
+abund_o2_orl = rc.calc_abund_o_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=4649.13,
+    line_flux=1.20,
+    o_ii_source="SSB17",
+)
+
+abund_n2_orl = rc.calc_abund_n_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=5679.56,
+    line_flux=0.35,
+    n_ii_source="FSL13",
+)
+```
+
+By default, the SSB17 O II implementation reads the compact ``rc_o_iii_SSB17/OIIlines_ABC_ORL_b`` Case-B optical cache for speed.  This cache is built from the full ``OIIlines_ABC`` table by ``download_rc_oii()`` or ``build_o_ii_ssb17_orl_b_cache()``.  Use ``o_ii_source="SSB17_full"`` to force the full table.  The interpolation follows the AtomNeb/proEQUIB temperature/density-grid workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
+
+
+### CEL abundance Monte Carlo
+
+`ct.calc_abundance(...)` supports `error_method="mc"` with `line_flux=(value, err)`, `hbeta_flux=(value, err)`, `sample_distribution="normal"` or `"uniform"`, and `ci=68` or `90`.  Temperature and density inputs may be `DiagnosticResult` objects so their samples are propagated into the abundance calculation.  Observed line tables can use `chianti_tools.obs.calc_cel_ionic_abundance_from_table(...)` to select a CEL line and propagate table intensity errors.  For multi-line workflows, `chianti_tools.obs.calc_cel_ionic_abundances_from_table(...)` reuses H beta and per-ion CHIANTI atomic data across repeated lines such as [O III] 4959/5007 and [S II] 6716/6731.
+
+
+### General ORL ionic-abundance dispatch and source selection
+
+The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels.  For heavy-element ORLs, the label names the recombining ion abundance: `O++` is measured from O II lines, `N2+` from N II lines, `C++` from C II lines, `C3+` from C III lines, and `N3+` from N III lines.  Helium aliases are also supported: `He+` uses He I lines and `He++` uses He II lines.
+
+```python
+from chianti_tools import rc
+
+he1 = rc.calc_abund_rl("He+", 10000.0, 5000.0, 4471.50, line_flux=2.10)
+he2 = rc.calc_abund_rl("He++", 10000.0, 5000.0, 4686.0, line_flux=0.40)
+c2  = rc.calc_abund_rl("C++", 10000.0, 5000.0, 6151.43, line_flux=0.028)
+c3  = rc.calc_abund_rl("C3+", 10000.0, 5000.0, 4647.42, line_flux=0.030)
+n3  = rc.calc_abund_rl("N3+", 10000.0, 5000.0, 4640.64, line_flux=0.040)
+o2  = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4649.13, line_flux=1.20)
+n2  = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 5679.56, line_flux=0.35)
+```
+
+The default heavy-element ORL sources are chosen for the best current optical workflow: O II uses Storey, Sochi & Bastin (2017; `SSB17`) and N II uses Fang, Storey & Liu (2013; `FSL13`).  Older AtomNeb/pyEQUIB-style collection data remain available explicitly:
+
+```python
+o2_old = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4613.68, line_flux=0.009, source="collection")
+n2_old = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 4442.02, line_flux=0.010, source="collection")
+```
+
+To inspect supported sources, use:
+
+```python
+rc.available_rl_sources("O++")
+rc.available_rl_sources("N2+")
+rc.available_rl_sources()
+```
+
+### AtomNeb-compatible N II/O II ORL readers
+
+For direct comparisons with AtomNeb-py, `chianti-tools` provides AtomNeb-style reader wrappers for the FSL13 N II and SSB17 O II recombination datasets:
+
+```python
+from chianti_tools import rc
+
+oii = rc.read_aeff_o_ii_ssb17(
+    None, "o", "iii", "B", [5320.0, 5330.0], wavelength=True
+)
+nii = rc.read_aeff_n_ii_fsl13(
+    None, "n", "iii", [4400.0, 7100.0], wavelength=True
+)
+```
+
+These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, and `trans`, while the lower-level `read_o_ii_ssb17_data()` and `read_n_ii_fsl13_data()` functions return the full internal `chianti-tools` records.
+
+
+The examples include `examples/orl_abundance_monte_carlo.py`, a synthetic ORL abundance Monte Carlo workflow using `rc.calc_abund_rl(...)`.
+For real-data ORL validation, `examples/pb6_mcmc_orl_ionic_abundances.py` reads the PB 6 line intensities from Danehkar (2021) `table4.dat` and compares line-by-line ORL ionic abundances with `table12.dat`. By default it uses the paper-style Table 10 ORL assumptions for PB 6: Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3 for both He and heavy-element recombination lines. Use `--condition-mode table7-table8` for the older table7/table8 ORL diagnostic sensitivity mode. This example is intentionally separate from the CEL benchmark; `examples/pb6_mcmc_abundance_analysis.py` combines the retained CEL and RL samples for ADFs, ICFs, and total elemental abundances. It also accepts simple symmetric Te/ne overrides such as `--heavy-temperature 10000 --heavy-temperature-err 500 --heavy-density 5000 --heavy-density-err 1000`, and analogous `--he-*` options.
+
+
+The ORL Monte Carlo example preloads H I and source-specific ORL recombination data once before the sample loops, so it avoids repeated `rc_data` file reads for every Monte Carlo draw.
+
+
+
+ The ORL Monte Carlo example preloads recombination data and uses vectorized NumPy interpolation for supported cached ORL sources.
+
+
+### He I recombination temperature diagnostics
+
+He I optical recombination ratios can be converted to electron temperatures with `rc.calc_he_i_temperature(...)`.  Supported ratios include `5876/4471`, `6678/4471`, `6678/5876`, `7281/4471`, `7281/5876`, and `7281/6678`, with deterministic or Monte Carlo uncertainty propagation.  The Monte Carlo path uses a vectorized NumPy inversion of the proEQUIB-style fitted ratio grid, so it does not require the compiled CEL C++/Fortran backends.
+
+For real-data validation, `examples/pb6_mcmc_he_i_temperature.py` reads He I 4471, 5876, and 6678 intensities from Danehkar (2021) `table4.dat`, propagates line-flux and density uncertainties, and compares the 5876/4471, 6678/4471, and mean He I temperatures with `table7.dat`. The required tables can be downloaded from `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
+
+
+Extinction workflow update: `examples/ic4997_mcmc_balmer_extinction.py` supports `--balmer-set short`, `--balmer-set full`, and `--balmer-set selected --balmer-wavelengths ...` for multi-Balmer c(Hbeta) calculations.
+
+## Synthetic emission (CIE; v0.4.x–v0.5.x)
 
 The first 0.4.x milestone integrates Cartesian three-dimensional Athena++ (`.athdf`), AthenaK (`.vtk`) and AthenaPK (`.phdf`) readers. Athena++ and AthenaPK require the optional `synth` extra; AthenaK uses NumPy only.
 
@@ -34,6 +513,167 @@ cells = synth.read_snapshot("simulation.athdf")
 ```
 
 The reader returns aligned physical cell positions, widths, volume, temperature, pressure, mass density and velocity components. The default unit system matches the supplied superwind simulations (pc, Myr, solar mass); use `CodeUnits` to specify other conventions. CIE emission-line synthesis and axis-aligned emission maps/luminosities are available; PV/PPV products are available. See [reader qualification](qualification/synth/M10_1_STATUS.md) for the accepted M10.1 validation status.
+
+### Plasma state (M10.2)
+
+Choose a composition explicitly. Number ratios are relative to hydrogen (H=1);
+unlisted elements have zero abundance. The following is an illustrative H/He/O
+mixture, not a complete solar abundance set.
+
+```python
+composition = synth.Composition({"H": 1.0, "He": 0.1, "O": 4.9e-4})
+# Or load a CHIANTI abundance file:
+# composition = synth.Composition.from_chianti("chianti/abundance/example.abund")
+plasma = synth.plasma_state(cells, composition, ionization="cie")
+ne = plasma.electron_density           # cm^-3
+nH = plasma.hydrogen_density           # cm^-3
+n_OVI = plasma.ion_density("O VI")         # cm^-3
+mu = plasma.mean_molecular_weight      # particle-count molecular weight
+```
+
+Use `ionization="fully_ionized"` or `ionization="fixed",
+electron_per_hydrogen=...` for explicitly chosen electron densities.
+CIE uses the existing CHIANTI ion-equilibrium table; set `root` or
+`ioneq_path` to select it. Out-of-range temperatures raise by default;
+`bounds="clip"` is explicit and records the number of clipped cells.
+The hydrodynamic temperature and pressure are preserved; `hydro_mu` and
+`mean_molecular_weight` are intentionally distinct. See
+[the M10.2 model notes](qualification/synth/M10_2_STATUS.md).
+
+### CIE emission-line synthesis (M10.3)
+
+```python
+model = synth.cie_model(plasma)
+line = model.line_emissivity("O VI", 1031.93, nlevels=5)
+epsilon = line.emissivity             # erg cm^-3 s^-1, original cell order
+print(line.matched_wavelength, line.lower_level, line.upper_level)
+```
+
+The volume emissivity is integrated over solid angle:
+epsilon = ne * n_ion * coefficient(T, ne), with no division by 4*pi.
+The default log-temperature/log-density grid interpolates only the underlying
+atomic coefficient. Exact local ion fractions and densities are multiplied
+after interpolation. The default steps are 0.0125 and 0.125 dex; they can be
+refined for a specific line, and `method="direct"` is available for small
+reference samples. Wavelengths are in Angstrom, using the atomic-file convention
+(e.g. [O III] 5007 air corresponds to 5008.24 A vacuum); `max_delta` controls the
+nearest-transition tolerance (use a suitably small value for X-rays).
+An optional `nlevels` sets the level-count cap, not a convergence guarantee.
+This release supports individual collisionally excited, optically thin lines;
+recombination emissivity, continuum and PV/PPV are not included.
+See [M10.3 qualification](qualification/synth/M10_3_STATUS.md).
+
+### Emission maps and luminosities (M10.4)
+
+```python
+L = synth.luminosity(line)          # erg s^-1
+m = synth.project(line, axis="z")
+I = m.surface_brightness           # erg cm^-2 s^-1 sr^-1
+I_arcsec = m.surface_brightness_arcsec2
+F = m.flux(distance_pc=1000.0)     # erg cm^-2 s^-1
+```
+
+Maps conserve intrinsic line luminosity; use the physical grid edges and
+surface brightness arrays to plot the projection. Axes x, y and z are
+supported for complete uniform Cartesian grids. Other orientations,
+AMR, attenuation, velocity-resolved products and FITS outputs are deferred.
+See the [user guide](docs/user_guide.md) and [M10.4 qualification](qualification/synth/M10_4_STATUS.md).
+
+### Velocity-resolved observations (M10.5)
+
+```python
+import numpy as np
+q = synth.ppv(line, np.linspace(-1000, 1000, 101), axis="z",
+              thermal=True, instrumental_fwhm_kms=20)
+profile = q.profile()
+slit = q.pv(along="x", slit_center_pc=0, slit_width_pc=2)
+```
+
+PPV order is (velocity, vertical, horizontal); PV order is (velocity, position).
+Channel luminosities are integrated, not spectral densities. Check
+`q.lost_luminosity` for window losses. See [M10.5 qualification](qualification/synth/M10_5_STATUS.md).
+Examples: `examples/synth_velocity.py`, `examples/plot_synth_velocity.py` (replot a saved NPZ with adjustable color scale and velocity range), and `examples/synth_superwind_maps.py`.
+
+### Advanced viewing geometry (M10.6)
+
+```python
+view = synth.ViewingGeometry(45, 30, 0)
+q = synth.view_ppv(line, np.linspace(-1000, 1000, 101), viewing=view)
+pv = synth.slit_pv(q, np.linspace(-20, 20, 101), pa_deg=37, width_pc=2)
+moments = synth.moment_maps(q)
+channel = synth.channel_map(q, -100, 0)
+```
+
+Oblique sky binning conserves luminosity by projected cell centers, not
+exact voxel ray tracing. See examples/synth_view.py, examples/plot_synth_channels.py (PPV channel mosaics), and the
+[M10.6 qualification](qualification/synth/M10_6_STATUS.md).
+
+### Instrumental response (M10.7)
+
+```python
+obs = synth.observe(q, distance_pc=1e6, psf_fwhm_arcsec=0.6,
+                    pixel_scale_arcsec=0.2)
+observed_cube = obs.cube
+```
+
+The response supports finite-bin Gaussian PSF/LSF and conservative
+rebinning, angular sampling and optional ideal detector noise.
+Avoid applying an instrumental LSF twice. See examples/synth_instrument.py
+and [M10.7 qualification](qualification/synth/M10_7_STATUS.md).
+
+### FITS/WCS synthetic IFU observations (M10.8)
+
+Export the same PPV as velocity, vacuum wavelength or photon energy, with
+physical or ICRS TAN sky WCS, flux-density units, exact channel bounds,
+moments, spectra and optional detector extensions. Requires Astropy
+(included in the synthesis extra).
+
+```python
+synth.write_fits(obs, "OIII_IFU.fits", spectral_axis="wavelength",
+                 quantity="flux_density", sky_center_deg=(180., 30.),
+                 detector=counts)
+```
+
+See `examples/synth_fits.py` and [M10.8 qualification](qualification/synth/M10_8_STATUS.md).
+
+### Spatial region selection (M10.9)
+
+```python
+region = synth.shell(inner_radius=10, outer_radius=15)
+selected = synth.select_region(cells, region, method="fractional",
+                              subdivisions=4)
+region_line = selected.apply(line)
+image = synth.project(region_line, axis="z")
+```
+
+Supports boxes, spheres, shells, cylinders, cones/bicones, slabs and
+Boolean combinations; exact overlap for box-only expressions and
+midpoint subcell weights for curved/mixed regions. Parent cell geometry
+and intrinsic emissivity remain intact. See `examples/synth_regions.py`
+and [M10.9 qualification](qualification/synth/M10_9_STATUS.md).
+
+### Physical plasma filtering (M10.10)
+
+```python
+cool = synth.field_range("temperature", 1e4, 1e5)
+ion = synth.field_range("ion_fraction", .01, ion="O III")
+selected = synth.filter_plasma(plasma, cool & ion)
+line_filtered = selected.apply(line)
+```
+
+Combine cell-averaged physical predicates with optional spatial volume
+fractions. Temperature, density, pressure, velocities, ion fractions,
+ion densities and explicitly requested passive scalars are supported.
+See `examples/synth_filters.py` and
+[M10.10 qualification](qualification/synth/M10_10_STATUS.md).
+
+### Region-aware scientific validation (M10.11)
+
+Validate exact box overlap, fractional spheres, region and plasma-mask
+partitions, luminosity, maps, PPV, instrument response and FITS/WCS for
+all three Athena formats and optical, UV and X-ray CIE lines.
+See [M10.11 qualification](qualification/synth/M10_11_STATUS.md)
+for the from-source command and numerical acceptance gates.
 
 ### BlackHoleWeather multiresolution export (M11.1, v0.5.0)
 
@@ -200,825 +840,6 @@ conservative multiresolution projection.
 
 See `qualification/synth/M11_3_STATUS.md` for the workstation command
 and the full-size synthetic 11-level benchmark.
-
-### Plasma state (M10.2)
-
-Choose a composition explicitly. Number ratios are relative to hydrogen (H=1);
-unlisted elements have zero abundance. The following is an illustrative H/He/O
-mixture, not a complete solar abundance set.
-
-```python
-composition = synth.Composition({"H": 1.0, "He": 0.1, "O": 4.9e-4})
-# Or load a CHIANTI abundance file:
-# composition = synth.Composition.from_chianti("chianti/abundance/example.abund")
-plasma = synth.plasma_state(cells, composition, ionization="cie")
-ne = plasma.electron_density           # cm^-3
-nH = plasma.hydrogen_density           # cm^-3
-n_OVI = plasma.ion_density("O VI")         # cm^-3
-mu = plasma.mean_molecular_weight      # particle-count molecular weight
-```
-
-Use `ionization="fully_ionized"` or `ionization="fixed",
-electron_per_hydrogen=...` for explicitly chosen electron densities.
-CIE uses the existing CHIANTI ion-equilibrium table; set `root` or
-`ioneq_path` to select it. Out-of-range temperatures raise by default;
-`bounds="clip"` is explicit and records the number of clipped cells.
-The hydrodynamic temperature and pressure are preserved; `hydro_mu` and
-`mean_molecular_weight` are intentionally distinct. See
-[the M10.2 model notes](qualification/synth/M10_2_STATUS.md).
-
-### CIE emission-line synthesis (M10.3)
-
-```python
-model = synth.cie_model(plasma)
-line = model.line_emissivity("O VI", 1031.93, nlevels=5)
-epsilon = line.emissivity             # erg cm^-3 s^-1, original cell order
-print(line.matched_wavelength, line.lower_level, line.upper_level)
-```
-
-The volume emissivity is integrated over solid angle:
-epsilon = ne * n_ion * coefficient(T, ne), with no division by 4*pi.
-The default log-temperature/log-density grid interpolates only the underlying
-atomic coefficient. Exact local ion fractions and densities are multiplied
-after interpolation. The default steps are 0.0125 and 0.125 dex; they can be
-refined for a specific line, and `method="direct"` is available for small
-reference samples. Wavelengths are in Angstrom, using the atomic-file convention
-(e.g. [O III] 5007 air corresponds to 5008.24 A vacuum); `max_delta` controls the
-nearest-transition tolerance (use a suitably small value for X-rays).
-An optional `nlevels` sets the level-count cap, not a convergence guarantee.
-This release supports individual collisionally excited, optically thin lines;
-recombination emissivity, continuum and PV/PPV are not included.
-See [M10.3 qualification](qualification/synth/M10_3_STATUS.md).
-
-### Emission maps and luminosities (M10.4)
-
-```python
-L = synth.luminosity(line)          # erg s^-1
-m = synth.project(line, axis="z")
-I = m.surface_brightness           # erg cm^-2 s^-1 sr^-1
-I_arcsec = m.surface_brightness_arcsec2
-F = m.flux(distance_pc=1000.0)     # erg cm^-2 s^-1
-```
-
-Maps conserve intrinsic line luminosity; use the physical grid edges and
-surface brightness arrays to plot the projection. Axes x, y and z are
-supported for complete uniform Cartesian grids. Other orientations,
-AMR, attenuation, velocity-resolved products and FITS outputs are deferred.
-See the [user guide](docs/user_guide.md) and [M10.4 qualification](qualification/synth/M10_4_STATUS.md).
-
-### Velocity-resolved observations (M10.5)
-
-```python
-import numpy as np
-q = synth.ppv(line, np.linspace(-1000, 1000, 101), axis="z",
-              thermal=True, instrumental_fwhm_kms=20)
-profile = q.profile()
-slit = q.pv(along="x", slit_center_pc=0, slit_width_pc=2)
-```
-
-PPV order is (velocity, vertical, horizontal); PV order is (velocity, position).
-Channel luminosities are integrated, not spectral densities. Check
-`q.lost_luminosity` for window losses. See [M10.5 qualification](qualification/synth/M10_5_STATUS.md).
-Examples: `examples/synth_velocity.py`, `examples/plot_synth_velocity.py` (replot a saved NPZ with adjustable color scale and velocity range), and `examples/synth_superwind_maps.py`.
-
-### Advanced viewing geometry (M10.6)
-
-```python
-view = synth.ViewingGeometry(45, 30, 0)
-q = synth.view_ppv(line, np.linspace(-1000, 1000, 101), viewing=view)
-pv = synth.slit_pv(q, np.linspace(-20, 20, 101), pa_deg=37, width_pc=2)
-moments = synth.moment_maps(q)
-channel = synth.channel_map(q, -100, 0)
-```
-
-Oblique sky binning conserves luminosity by projected cell centers, not
-exact voxel ray tracing. See examples/synth_view.py, examples/plot_synth_channels.py (PPV channel mosaics), and the
-[M10.6 qualification](qualification/synth/M10_6_STATUS.md).
-
-### Spatial region selection (M10.9)
-
-```python
-region = synth.shell(inner_radius=10, outer_radius=15)
-selected = synth.select_region(cells, region, method="fractional",
-                              subdivisions=4)
-region_line = selected.apply(line)
-image = synth.project(region_line, axis="z")
-```
-
-Supports boxes, spheres, shells, cylinders, cones/bicones, slabs and
-Boolean combinations; exact overlap for box-only expressions and
-midpoint subcell weights for curved/mixed regions. Parent cell geometry
-and intrinsic emissivity remain intact. See `examples/synth_regions.py`
-and [M10.9 qualification](qualification/synth/M10_9_STATUS.md).
-
-### Physical plasma filtering (M10.10)
-
-```python
-cool = synth.field_range("temperature", 1e4, 1e5)
-ion = synth.field_range("ion_fraction", .01, ion="O III")
-selected = synth.filter_plasma(plasma, cool & ion)
-line_filtered = selected.apply(line)
-```
-
-Combine cell-averaged physical predicates with optional spatial volume
-fractions. Temperature, density, pressure, velocities, ion fractions,
-ion densities and explicitly requested passive scalars are supported.
-See `examples/synth_filters.py` and
-[M10.10 qualification](qualification/synth/M10_10_STATUS.md).
-
-### Region-aware scientific validation (M10.11)
-
-Validate exact box overlap, fractional spheres, region and plasma-mask
-partitions, luminosity, maps, PPV, instrument response and FITS/WCS for
-all three Athena formats and optical, UV and X-ray CIE lines.
-See [M10.11 qualification](qualification/synth/M10_11_STATUS.md)
-for the from-source command and numerical acceptance gates.
-
-### FITS/WCS synthetic IFU observations (M10.8)
-
-Export the same PPV as velocity, vacuum wavelength or photon energy, with
-physical or ICRS TAN sky WCS, flux-density units, exact channel bounds,
-moments, spectra and optional detector extensions. Requires Astropy
-(included in the synthesis extra).
-
-```python
-synth.write_fits(obs, "OIII_IFU.fits", spectral_axis="wavelength",
-                 quantity="flux_density", sky_center_deg=(180., 30.),
-                 detector=counts)
-```
-
-See `examples/synth_fits.py` and [M10.8 qualification](qualification/synth/M10_8_STATUS.md).
-
-### Instrumental response (M10.7)
-
-```python
-obs = synth.observe(q, distance_pc=1e6, psf_fwhm_arcsec=0.6,
-                    pixel_scale_arcsec=0.2)
-observed_cube = obs.cube
-```
-
-The response supports finite-bin Gaussian PSF/LSF and conservative
-rebinning, angular sampling and optional ideal detector noise.
-Avoid applying an instrumental LSF twice. See examples/synth_instrument.py
-and [M10.7 qualification](qualification/synth/M10_7_STATUS.md).
-
-
-
-
-## Installation
-
-### Install from PyPI
-
-Published portable wheels are available via [PyPI](https://pypi.org/project/chianti-tools/):
-
-```bash
-python -m pip install chianti-tools
-chianti-tools doctor --json
-```
-
-### Conda-forge (in preparation)
-
-The proposed [Conda recipe](conda/recipe/recipe.yaml) builds the released PyPI
-source distribution using conda-forge C++ and Fortran compilers and GNU Make.
-
-| Target | Conda status |
-| --- | --- |
-| linux-64 | Recipe prepared; qualification pending |
-| linux-aarch64 | Recipe prepared; qualification pending |
-| osx-64 | Recipe prepared; qualification pending |
-| osx-arm64 | Recipe prepared; qualification pending |
-| win-64 | Not supported; use PyPI |
-
-See [Conda packaging](docs/developer/conda_packaging.md). Public conda-forge
-installation will be documented after feedstock approval and availability.
-
-### Install from source
-
-From a source checkout:
-
-```bash
-pip install .
-```
-
-Source builds require GNU Make, a C++17 compiler, and GNU Fortran. On Linux
-install GCC/GFortran (e.g. `sudo apt install build-essential gfortran`);
-on macOS use Clang and GNU Fortran (e.g. Homebrew GCC); on Windows use
-MinGW-w64 UCRT64 Make/GCC/GFortran and native CPython. Set
-`CHIANTI_TOOLS_DLL_DIRS` to the UCRT64 bin directory if needed for local
-DLL dependencies.
-
-The default `CHIANTI_TOOLS_NATIVE=required` builds all three ctypes libraries
-in a temporary source-only staging tree and fails if compilation fails.
-`CHIANTI_TOOLS_NATIVE=off` explicitly builds Python-only. Both legacy truthy
-skip variables remain supported; conflicting settings are rejected.
-`CHIANTI_TOOLS_NATIVE_JOBS` (default 2), `CHIANTI_TOOLS_MAKE`, and the existing
-compiler/flag environment variables are supported.
-
-Local wheels use `py3-none-<host platform>` (no CPython ABI dependency);
-Python-only wheels use `py3-none-any`. These locally built native wheels are not repaired portable release wheels; the published PyPI wheels are repaired by the release workflow. External CHIANTI/RC
-databases are not bundled; only the existing compact atomic/ rate-fit
-tables are installed with the package.
-
-Check compiled backend status with:
-
-```python
-import chianti_tools as ct
-print(ct.compiled_backend_status())
-```
-
-A compiled backend is considered usable only if its shared library exists, loads on the current machine, and exposes all required symbols. This catches stale `.so` files copied from another computer or built for an incompatible compiler/runtime.
-
-#### Native runtime diagnostics (v0.3.125)
-
-```bash
-chianti-tools doctor
-chianti-tools doctor --json
-# From an uninstalled source checkout:
-PYTHONPATH=src python -m chianti_tools.cli doctor
-```
-
-Doctor checks all three backends without accessing or downloading atomic data.
-It exits 0 when all three are usable, 1 otherwise. The
-`compiled_backend_status()` dictionary retains the `cpp` and `f90` keys
-and adds `pie`. Status distinguishes file discovery, OS loading, and missing
-required symbols; `usable` requires all three. Older PIE libraries may still
-work for individual features that only require a subset of modern exports.
-
-| Backend | Linux | macOS | Windows |
-| --- | --- | --- | --- |
-| C++ CEL | libctcel.so | libctcel.dylib | ctcel.dll |
-| C++ PIE | libctpie.so | libctpie.dylib | ctpie.dll |
-| Fortran CEL | libctcel_f90.so | libctcel_f90.dylib | ctcel_f90.dll |
-
-The installed package root and source backend directories are searched using
-host-native names. Existing CEL `ctpop` names and PIE `pieicf_hheo` names
-remain supported; PIE also retains its working-directory fallback.
-Environment overrides are `CHIANTI_TOOLS_CEL_CPP_LIB`,
-`CHIANTI_TOOLS_CEL_F90_LIB`, and `CHIANTI_TOOLS_PIE_CPP_LIB` (legacy aliases
-`CHIANTI_TOOLS_CPP_LIB`, `CHIANTI_TOOLS_F90_LIB`, and
-`CHIANTI_TOOLS_PIE_LIB`). A primary variable takes precedence over its alias;
-a nonexistent environment path falls back to normal discovery. An explicitly
-passed PIE library path remains strict. Set overrides before the first
-native call; CEL wrappers retain their previously loaded handles.
-
-On Windows, dependency directories are registered through
-`os.add_dll_directory`: the selected library directory, package/backend and
-vendored library directories, Python/Conda runtime directories, and
-`MINGW_PREFIX/bin` if configured. Additional directories may be supplied in
-`CHIANTI_TOOLS_DLL_DIRS` (semicolon-separated on Windows). Use only trusted
-directories. Runtime loading does not modify PATH.
-
-Native Linux x86-64 (M3.1) and both macOS architectures (M3.2) are qualified.
-Windows x86-64 (M3.3) is qualified with MinGW-w64 UCRT64 and native CPython.
-Linux ARM64 (M3.4) is accepted for packaging with one explicitly authorized
-exception for seven reproducible NumPy coupled MC values; strict science
-comparison remains failed for those values. See `qualification/native/M3_4_ACCEPT_WITH_EXCEPTION.md`.
-Default macOS, Windows and Linux ARM64 builds disable FP contraction to preserve frozen
-scientific rounding semantics. Wheel/source-install build hooks and
-distribution packaging are separate milestones.
-
-The v0.3.130 five-platform native closure workflow consolidates all native
-qualification runs and checks their common commit and workflow provenance.
-See `qualification/native/M3_5_ACCEPT.md`; all five platform runs were accepted
-with the previously authorized ARM64 NumPy exception.
-
-#### Pure-Python opt-out install
-
-The default source installation builds all three compiled backends. Users who intentionally want a pure-Python install can opt out explicitly:
-
-```bash
-CHIANTI_TOOLS_NATIVE=off pip install .
-```
-
-For a public PyPI source install, force source mode so the environment variable is honored:
-
-```bash
-CHIANTI_TOOLS_NATIVE=off pip install --no-binary chianti-tools chianti-tools
-```
-
-Windows shell examples:
-
-```powershell
-# PowerShell
-$env:CHIANTI_TOOLS_NATIVE = "off"
-pip install --no-binary chianti-tools chianti-tools
-```
-
-```cmd
-REM Command Prompt
-set CHIANTI_TOOLS_NATIVE=off
-pip install --no-binary chianti-tools chianti-tools
-```
-
-A skipped-backend install still supports pure-Python functionality such as recombination-line emissivities and abundances, vectorized RL MC, ICF/ADF sample propagation, table utilities, extinction helpers, and He I temperature diagnostics. It does not provide `diag_solver="cpp_fast"`, `diag_solver="f90_fast"`, `pop_solver="cpp_fast"`, or `pop_solver="f90_fast"`; explicit requests for those compiled solvers raise a clear error.
-
-Prebuilt wheels, when available, are installed as-is by pip. The skip variable affects source builds; it does not remove compiled libraries from a wheel that already contains them.
-
-
-
-
-For development (PEP 660 strict editable link tree, including generated
-native libraries; existing source Python edits are live):
-
-```bash
-pip install -e ".[dev]"
-```
-
-Reinstall after changing C++/Fortran sources or adding Python modules.
-Do not delete the editable link tree under `build/` while using this install.
-For source-tree native regression tests, run the qualification scripts
-rather than relying on editable installation (the test suite intentionally
-imports the source tree). For installed-package qualification run
-`python qualification/packaging/qualify_packaging.py <new-output-directory>`.
-Set `SOURCE_DATE_EPOCH` to a fixed Unix timestamp for reproducible archives;
-the qualification script does so automatically.
-
-Optional plotting examples use Matplotlib:
-
-```bash
-pip install chianti-tools[plot]
-```
-
-## Data setup
-
-`chianti-tools` works with raw CHIANTI directory trees.  Core CEL calculations only require the level, transition, and collision-strength files used by the n-level solver:
-
-| CHIANTI layout | Level file | A-value file | Collision file |
-|---|---|---|---|
-| CHIANTI 6/7 | `.elvlc` | `.wgfa` | `.splups` |
-| CHIANTI 8/9/10/11 | `.elvlc` | `.wgfa` | `.scups` |
-| Cloudy-converted CHIANTI 9-style | `.elvlc` | `.wgfa` | `.splups` |
-
-Download or update CHIANTI data from Python:
-
-```python
-import chianti_tools as ct
-
-ct.download_chianti("latest")
-ct.download_chianti("10", overwrite=True)
-ct.update_chianti()  # same as latest with overwrite=True
-```
-
-Recombination-line calculations use AtomNeb/rc2atomneb-style `rc_data` tables:
-
-```python
-from chianti_tools import rc
-
-ct.download_rc()
-# or
-rc.download_rc()
-```
-
-The full Storey et al. (2017) O II recombination-line file `OIIlines_ABC` is large and optional. It is not downloaded by `download_rc()`. Download it explicitly when you need the SSB17 O II ORL workflow:
-
-```python
-ct.download_rc_oii()
-# or
-rc.download_rc_oii()
-```
-
-This downloads the file from the CDS/VizieR VI/150 catalogue into `rc_data/rc_o_iii_SSB17/OIIlines_ABC`. The source file is available at `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC`. The downloader also builds a compact `OIIlines_ABC_ORL_b` cache containing Case-B optical lines.  The default `SSB17` source uses this fast cache when available; use `o_ii_source="SSB17_full"` to force the full `OIIlines_ABC` table.  The short `OIIlines_ABC.txt` file is only a parser-test fixture.
-
-Downloaded roots are saved in the package `datapath` file.  For scripts, CI, and batch jobs, disable interactive download prompts with:
-
-```bash
-export CHIANTI_TOOLS_NO_PROMPT=1
-```
-
-You can also override roots explicitly:
-
-```python
-ct.set_root("/path/to/chianti")
-rc.set_rc_root("/path/to/rc_data")
-```
-
-A cleaned/minimal CHIANTI tree is enough for `chianti-tools` CEL calculations.  ChiantiPy benchmarks require a full, uncleaned CHIANTI tree through `XUVTOP`.
-
-## Quick examples
-
-### CEL emissivity
-
-This computes the [O III] 5007 Angstrom emissivity coefficient at one electron temperature and density.  The wavelength shortcut avoids manual upper/lower-level strings for common lines.
-
-```python
-import chianti_tools as ct
-
-j5007 = ct.calc_emissivity(
-    "o_iii",
-    temperature=10000.0,
-    density=5000.0,
-    wave="5007",
-    level_num=5,
-    pop_solver="cpp_fast",  # compiled abundance MC loop; summary-only when keep_samples=False
-)
-```
-
-### Temperature and density diagnostics
-
-Named diagnostics use the built-in registry and are usually the most compact interface for common nebular ratios.
-
-```python
-Te = ct.calc_temperature(
-    diagnostic="[O III] 4363/(5007+4959)",
-    line_flux_ratio=0.01,
-    density=1000.0,
-)
-
-ne = ct.calc_density(
-    diagnostic="[S II] 6731/6716",
-    line_flux_ratio=1.506,
-    temperature=10000.0,
-)
-```
-
-For faster exploratory work, temperature and density diagnostics accept a
-pyEQUIB-style coarse-to-fine root search through `diag_solver="equib"`.  The
-older robust logarithmic-grid search remains available as `diag_solver="grid"`.
-The `solver="equib"` keyword is also accepted as an alias for `diag_solver`.  The
-CEL backend is controlled separately with `pop_solver`. Supported values
-are `"numpy"`, `"auto"`, and `"cpp"`. The optional C++ shared-library backend
-is used by `pop_solver="cpp"` when `libctcel.so` has been built, while
-`pop_solver="auto"` uses the validated C++ fast backend for MC abundance work; explicit compiled solver requests raise an error if the backend is missing or incompatible.
-
-Recommended solver choices: for deterministic single diagnostics,
-`diag_solver="equib"` is usually sufficient; for Monte Carlo uncertainty
-propagation, `diag_solver="cpp_fast"` is recommended and is the default MC
-solver when no diagnostic solver is specified; and the Fortran90 backend is
-retained as an independent compiled validation backend.
-
-```python
-Te_fast = ct.calc_temperature(
-    diagnostic="[O III] 4363/(5007+4959)",
-    line_flux_ratio=0.01,
-    density=1000.0,
-    diag_solver="equib",
-    pop_solver="numpy",
-)
-```
-
-### Recombination-line emissivity
-
-Recombination-line helpers live in `chianti_tools.rc` and interpolate the installed `rc_data` tables.
-
-```python
-from chianti_tools import rc
-
-hbeta = rc.calc_emiss_h_i_rl(10000.0, 1000.0, wavelength=4861.33)
-heii4686 = rc.calc_emiss_he_ii_rl(10000.0, 1000.0, wavelength=4686.0)
-```
-
-### Reddening and ICF helpers
-
-`chianti_tools.icf` also supports Monte Carlo propagation for derived quantities after ionic abundances have already been measured.  Use `calc_adf_mc`, `calc_element_abundance_mc`, and `calc_total_abundances_mc` with `DiagnosticResult` objects from CEL/RL abundance MC runs; the derived ADFs, ICFs, and total abundances are propagated with NumPy sample arrays and do not require C++/Fortran backends.
-
-```python
-from chianti_tools import icf
-adf_o2 = icf.calc_adf_mc(o2_orl_result, o2_cel_result, ci=90, keep_samples=True)
-totals = icf.calc_total_abundances_mc({
-    "He+": he1_result,
-    "He++": he2_result,
-    "O+": o1_cel_result,
-    "O++": o2_cel_result,
-    "N+": n1_cel_result,
-}, elements=("He", "O", "N", "N/O"), ci=90, keep_samples=True)
-```
-
-
-The `ext` and `icf` modules provide common post-processing steps used in nebular abundance work.
-
-```python
-from chianti_tools import ext, icf
-
-c_hb = ext.c_hbeta_from_balmer(observed_ratio=4.0, intrinsic_ratio=2.86)
-
-totals = icf.calc_total_abundances({
-    "He+": 0.105,
-    "He++": 0.004,
-    "O+": 1.2e-5,
-    "O++": 3.5e-4,
-    "N+": 2.4e-6,
-    "Ne++": 7.0e-5,
-})
-```
-
-### Observational line table
-
-The observation-table helpers can read CDS/VizieR `table4.dat`-style emission-line lists, normalize line metadata, and compute ratios from dereddened intensities.
-
-```python
-tab = ct.read_line_table("table4.dat", format="cds")
-pb6 = ct.select_object(tab, name="PB 6")
-ratio = ct.calc_line_ratio_from_table(
-    pb6, ion="o_iii", wave_ratio="4363/(5007+4959)"
-)
-```
-
-### X-ray helper functions
-
-The X-ray helpers are intended for compact CHIANTI/AtomDB-style line and band checks rather than full plasma modeling.
-
-```python
-from chianti_tools import xray
-
-coeff = xray.chianti_coeff_for_pairs_with_coronal_fallback(
-    "o_viii",
-    temperature=3.0e6,
-    density=1.0,
-    pairs=[(1, 2), (1, 3)],
-)
-```
-
-See the X-ray section of [`docs/user_guide.md`](docs/user_guide.md) for line-window, band-coefficient, and comparison helper details.
-
-## Examples
-
-Representative examples are in [`examples/`](examples/):
-
-```bash
-python examples/temperature_density_abundance_examples.py
-python examples/builtin_diagnostics.py
-python examples/diagnostic_grid_plot.py
-python examples/reddening_extinction.py
-python examples/pn_icf_abundance_workflow.py
-python examples/observational_line_table.py /path/to/table4.dat --name "PB 6"
-python examples/pb6_mcmc_physical_conditions.py /path/to/table4.dat /path/to/table6.dat --nsample 1000
-python examples/xray_helpers.py
-```
-
-Optional benchmark examples require their corresponding external packages or data:
-
-```bash
-python examples/benchmark_pyneb.py
-python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
-python examples/benchmark_atomdb.py
-python examples/benchmark_xstar.py
-python examples/benchmark_cloudy.py
-```
-
-For ChiantiPy validation, point `XUVTOP` to a full uncleaned CHIANTI database:
-
-```bash
-export XUVTOP=/path/to/full/uncleaned/CHIANTI_database
-python examples/benchmark_chiantipy.py
-```
-
-## Documentation
-
-- Full user guide: [`docs/user_guide.md`](docs/user_guide.md)
-- LaTeX guide: [`docs/latex/user_guide.tex`](docs/latex/user_guide.tex)
-- Validation notes: [`docs/validation_report.md`](docs/validation_report.md)
-- Examples overview: [`examples/README.md`](examples/README.md)
-
-## Development checks
-
-```bash
-python -m compileall -q src
-CHIANTI_TOOLS_NO_PROMPT=1 PYTHONPATH=src pytest -q
-```
-
-The package keeps external validation tools optional.  Differences against PyNeb, pyEQUIB, Cloudy, ChiantiPy, AtomDB/APEC, or XSTAR should be interpreted in the context of atomic-data versions, modeling assumptions, and output definitions.
-
-
-In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.
-
-
-### PB 6 MCMC benchmark
-
-`examples/pb6_mcmc_physical_conditions.py` benchmarks real observational Monte Carlo diagnostics against Danehkar (2021, ApJS, 257, 58) `table6.dat`. It samples individual `table4.dat` line intensities before forming diagnostic ratios, uses `diag_solver="cpp_fast"` by default, and compares [N II], [O III], [S II], [Ar IV], and [Cl III] Te/ne results with the published asymmetric intervals. The package-wide MC defaults are `sample_distribution="normal"` and `ci=68`; use `--sample-distribution uniform --ci 90` to mimic the paper convention. Use `--nsample 1000` for quick tests and `--nsample 10000` for final validation. The required `table4.dat` and `table6.dat` files are not included in the package; they can be downloaded from the CDS/VizieR data record at `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
-
-### O II and N II optical recombination-line sources
-
-``chianti-tools`` can use the larger AtomNeb/rc2atomneb recombination-line data families for O II and N II optical recombination-line work.  The O II Storey, Sochi & Bastin (2017) data are optional because the full CDS ``OIIlines_ABC`` file is large; download it explicitly with:
-
-```python
-import chianti_tools as ct
-ct.download_rc_oii()
-```
-
-Then select the source explicitly when computing ORL emissivities or abundances:
-
-```python
-from chianti_tools import rc
-
-abund_o2_orl = rc.calc_abund_o_ii_rl(
-    temperature=10000.0,
-    density=5000.0,
-    wavelength=4649.13,
-    line_flux=1.20,
-    o_ii_source="SSB17",
-)
-
-abund_n2_orl = rc.calc_abund_n_ii_rl(
-    temperature=10000.0,
-    density=5000.0,
-    wavelength=5679.56,
-    line_flux=0.35,
-    n_ii_source="FSL13",
-)
-```
-
-By default, the SSB17 O II implementation reads the compact ``rc_o_iii_SSB17/OIIlines_ABC_ORL_b`` Case-B optical cache for speed.  This cache is built from the full ``OIIlines_ABC`` table by ``download_rc_oii()`` or ``build_o_ii_ssb17_orl_b_cache()``.  Use ``o_ii_source="SSB17_full"`` to force the full table.  The interpolation follows the AtomNeb/proEQUIB temperature/density-grid workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
-
-
-### CEL abundance Monte Carlo
-
-`ct.calc_abundance(...)` supports `error_method="mc"` with `line_flux=(value, err)`, `hbeta_flux=(value, err)`, `sample_distribution="normal"` or `"uniform"`, and `ci=68` or `90`.  Temperature and density inputs may be `DiagnosticResult` objects so their samples are propagated into the abundance calculation.  Observed line tables can use `chianti_tools.obs.calc_cel_ionic_abundance_from_table(...)` to select a CEL line and propagate table intensity errors.  For multi-line workflows, `chianti_tools.obs.calc_cel_ionic_abundances_from_table(...)` reuses H beta and per-ion CHIANTI atomic data across repeated lines such as [O III] 4959/5007 and [S II] 6716/6731.
-
-
-### General ORL ionic-abundance dispatch and source selection
-
-The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels.  For heavy-element ORLs, the label names the recombining ion abundance: `O++` is measured from O II lines, `N2+` from N II lines, `C++` from C II lines, `C3+` from C III lines, and `N3+` from N III lines.  Helium aliases are also supported: `He+` uses He I lines and `He++` uses He II lines.
-
-```python
-from chianti_tools import rc
-
-he1 = rc.calc_abund_rl("He+", 10000.0, 5000.0, 4471.50, line_flux=2.10)
-he2 = rc.calc_abund_rl("He++", 10000.0, 5000.0, 4686.0, line_flux=0.40)
-c2  = rc.calc_abund_rl("C++", 10000.0, 5000.0, 6151.43, line_flux=0.028)
-c3  = rc.calc_abund_rl("C3+", 10000.0, 5000.0, 4647.42, line_flux=0.030)
-n3  = rc.calc_abund_rl("N3+", 10000.0, 5000.0, 4640.64, line_flux=0.040)
-o2  = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4649.13, line_flux=1.20)
-n2  = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 5679.56, line_flux=0.35)
-```
-
-The default heavy-element ORL sources are chosen for the best current optical workflow: O II uses Storey, Sochi & Bastin (2017; `SSB17`) and N II uses Fang, Storey & Liu (2013; `FSL13`).  Older AtomNeb/pyEQUIB-style collection data remain available explicitly:
-
-```python
-o2_old = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4613.68, line_flux=0.009, source="collection")
-n2_old = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 4442.02, line_flux=0.010, source="collection")
-```
-
-To inspect supported sources, use:
-
-```python
-rc.available_rl_sources("O++")
-rc.available_rl_sources("N2+")
-rc.available_rl_sources()
-```
-
-### AtomNeb-compatible N II/O II ORL readers
-
-For direct comparisons with AtomNeb-py, `chianti-tools` provides AtomNeb-style reader wrappers for the FSL13 N II and SSB17 O II recombination datasets:
-
-```python
-from chianti_tools import rc
-
-oii = rc.read_aeff_o_ii_ssb17(
-    None, "o", "iii", "B", [5320.0, 5330.0], wavelength=True
-)
-nii = rc.read_aeff_n_ii_fsl13(
-    None, "n", "iii", [4400.0, 7100.0], wavelength=True
-)
-```
-
-These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, and `trans`, while the lower-level `read_o_ii_ssb17_data()` and `read_n_ii_fsl13_data()` functions return the full internal `chianti-tools` records.
-
-
-The examples include `examples/orl_abundance_monte_carlo.py`, a synthetic ORL abundance Monte Carlo workflow using `rc.calc_abund_rl(...)`.
-For real-data ORL validation, `examples/pb6_mcmc_orl_ionic_abundances.py` reads the PB 6 line intensities from Danehkar (2021) `table4.dat` and compares line-by-line ORL ionic abundances with `table12.dat`. By default it uses the paper-style Table 10 ORL assumptions for PB 6: Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3 for both He and heavy-element recombination lines. Use `--condition-mode table7-table8` for the older table7/table8 ORL diagnostic sensitivity mode. This example is intentionally separate from the CEL benchmark; `examples/pb6_mcmc_abundance_analysis.py` combines the retained CEL and RL samples for ADFs, ICFs, and total elemental abundances. It also accepts simple symmetric Te/ne overrides such as `--heavy-temperature 10000 --heavy-temperature-err 500 --heavy-density 5000 --heavy-density-err 1000`, and analogous `--he-*` options.
-
-
-The ORL Monte Carlo example preloads H I and source-specific ORL recombination data once before the sample loops, so it avoids repeated `rc_data` file reads for every Monte Carlo draw.
-
-
-
- The ORL Monte Carlo example preloads recombination data and uses vectorized NumPy interpolation for supported cached ORL sources.
-
-
-### He I recombination temperature diagnostics
-
-He I optical recombination ratios can be converted to electron temperatures with `rc.calc_he_i_temperature(...)`.  Supported ratios include `5876/4471`, `6678/4471`, `6678/5876`, `7281/4471`, `7281/5876`, and `7281/6678`, with deterministic or Monte Carlo uncertainty propagation.  The Monte Carlo path uses a vectorized NumPy inversion of the proEQUIB-style fitted ratio grid, so it does not require the compiled CEL C++/Fortran backends.
-
-For real-data validation, `examples/pb6_mcmc_he_i_temperature.py` reads He I 4471, 5876, and 6678 intensities from Danehkar (2021) `table4.dat`, propagates line-flux and density uncertainties, and compares the 5876/4471, 6678/4471, and mean He I temperatures with `table7.dat`. The required tables can be downloaded from `https://doi.org/10.26093/cds/vizier.22570058` or `https://cdsarc.cds.unistra.fr/viz-bin/cat/J/ApJS/257/58`.
-
-
-Extinction workflow update: `examples/ic4997_mcmc_balmer_extinction.py` supports `--balmer-set short`, `--balmer-set full`, and `--balmer-set selected --balmer-wavelengths ...` for multi-Balmer c(Hbeta) calculations.
-
-## License
-
-CHIANTI-tools is licensed under the GNU General Public License, version 3 only (SPDX: `GPL-3.0-only`). See [LICENSE](LICENSE). Third-party atomic data retain their original notices and terms.
-
-### Portable native wheels (M5 qualification)
-
-Portable wheel candidates are built by the manually dispatched
-**PyPI cross-platform release** GitHub Actions workflow
-(`.github/workflows/pypi-release.yml`), which integrates the M5 portable
-wheel qualification jobs directly. It produces one ctypes
-`py3-none` platform wheel per architecture, targeting manylinux 2.28 on
-Linux x86-64 and aarch64, macOS 15.0 on Intel and Apple Silicon, and Windows
-AMD64/UCRT64. The wheel repair step vendors non-system compiler runtime
-libraries with auditwheel, delocate or delvewheel. The resulting wheel is
-tested away from the build environment; Linux uses a compiler-free container,
-while macOS and Windows use separate runner jobs and restricted consumer
-library search paths. No CHIANTI/RC database download is needed for the
-frozen fixture qualification.
-
-These are qualification candidates, not a PyPI release. Install an appropriate
-repaired wheel with `python -m pip install --only-binary=:all: /path/to/wheel.whl`
-and verify with `chianti-tools doctor --json`. For an explicit Python-only
-source installation, retain `CHIANTI_TOOLS_NATIVE=off`. The public release
-must also close the runtime corresponding-source and notice review described
-in `qualification/portable/README.md`.
-
-### PyPI cross-platform release
-
-The complete cross-platform release is built by
-`.github/workflows/pypi-release.yml` (**PyPI cross-platform release**).
-This is the only release workflow and does not call any other workflow YAML.
-Manual workflow_dispatch runs build and qualify all five portable wheels,
-CPython 3.9–3.13 on each platform, and both native and Python-only source
-installations. The workflow never publishes to PyPI or TestPyPI.
-
-Download and extract `chianti-tools-<version>-pypi-release.zip`. Its
-`dist/` contains exactly five native platform wheels and one source
-distribution; `SHA256SUMS` binds their bytes. No Python-only control wheel
-is included. A previously qualified v0.3.135 bundle may be used with these
-instructions; do not relabel it as v0.3.136 or rebuild merely to rename a
-workflow.
-
-Historical raw qualification logs are kept outside the source tree. See
-[historical evidence](qualification/HISTORICAL_EVIDENCE.md) for archive
-verification and offline replay. Fresh release qualification is unchanged.
-
-### Manual TestPyPI and PyPI publication (maintainers)
-
-**Before uploading to either index**, review the exact runtime corresponding
-sources, distribution patches/build scripts and notices, make the required
-sources accessible, and complete the version-specific runtime approval
-receipt. See [TESTPYPI.md](qualification/release/TESTPYPI.md) and
-[RUNTIME_REVIEW.md](qualification/release/RUNTIME_REVIEW.md).
-The `NOT_FOR_UPLOAD.txt` marker denotes an unapproved candidate; only
-completed redistribution review and explicit maintainer approval permit
-manual publication.
-
-In the repository checkout, verify the extracted candidate and receipt:
-
-```bash
-REPO="$(pwd)"   # repository checkout
-BUNDLE=/absolute/path/to/extracted-release
-VERSION=0.3.135   # change only to the version actually built
-RUN_ID=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["run_id"])' "$BUNDLE/qualification.json")
-COMMIT=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$BUNDLE/qualification.json")
-
-python qualification/release/runtime_approval.py verify "$BUNDLE" "$BUNDLE/approval.json" \
-    --receipt "qualification/release/runtime-source-approval-${VERSION}.json" \
-    --run-id "$RUN_ID" --version "$VERSION" --commit "$COMMIT"
-(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
-```
-
-Continue only if the review and all checks pass. Use separate TestPyPI and
-PyPI accounts/API tokens (enter securely when Twine prompts; never embed
-tokens in scripts or Git). No GitHub Trusted Publishing linkage is needed.
-
-```bash
-cd "$BUNDLE"
-python -m pip install --upgrade twine
-python -m twine check --strict dist/*
-python -m twine upload --repository testpypi dist/*
-```
-
-In a separate clean environment, install dependencies from ordinary PyPI
-and select the actual platform wheel from TestPyPI:
-
-```bash
-python -m venv /tmp/chianti-testpypi
-source /tmp/chianti-testpypi/bin/activate
-python -m pip install numpy
-python -m pip install --index-url https://test.pypi.org/simple/ \
-    --no-deps --only-binary=:all: "chianti-tools==${VERSION}"
-chianti-tools doctor --json
-deactivate
-```
-
-On Windows activate the venv using its Scripts directory. Confirm all three
-native backends (C++ CEL, C++ PIE and Fortran CEL) are usable. The build
-workflow already tests all five architectures and Python versions; local
-TestPyPI smoke testing is an additional publication check, not proof of
-index installation on every platform. Optional manual hash/index and
-scientific checks are described in TESTPYPI.md.
-
-Verify the published TestPyPI inventory against the approved hashes:
-
-```bash
-python "$REPO/qualification/release/index_download.py" inventory "$VERSION" "$BUNDLE/approval.json"
-```
-
-After TestPyPI verification, confirm the reviewed source availability and
-production publication approval. Upload the exact same tested files:
-
-```bash
-(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
-python -m twine upload --repository pypi "$BUNDLE"/dist/*
-```
-
-Do not upload the Python-only control wheel or metadata files outside
-`dist/`. Do not upload an unreviewed candidate. Do not rebuild or change
-the distributions between TestPyPI and PyPI.
-
-### Bundled runtime source information
-
-For third-party runtime notices and corresponding-source availability, see
-the [runtime redistribution record](https://github.com/chianti-tools/chianti-tools/blob/main/qualification/release/RUNTIME_REVIEW.md).
 
 ### Conservative multiresolution projection (M11.4, v0.5.3)
 
@@ -1432,7 +1253,7 @@ channel maps, PV and full/slit profiles with units and selection provenance.
 The full PPV remains disk-backed NPY by default; `--npz-cube` explicitly also
 embeds the full cube in compressed NPZ. A mass proxy is labeled in grams, not
 line luminosity. FITS remains available for previously qualified unselected
-products; selected-store FITS provenance is not yet qualified. Use distinct
+products; selected-store FITS provenance was not yet qualified at M11.7 (M11.11 subsequently qualifies explicit provenance for selected products). Use distinct
 output paths; existing stores/NPZ are not overwritten.
 
 **CHIANTI database cleaning:** starting with v0.5.7, `download_chianti` and
@@ -1549,4 +1370,195 @@ Synthetic and small HDF5 fixture results are not a real-BHW speed claim.
 
 ### M11.10 phase diagrams and k-plots (v0.5.9)
 
-Replay a shared multi-line emission store using `examples/synth_phase_kinematics.py`, then replot the numerical NPZ using `examples/plot_synth_kinematics.py`. Separate mass, volume and calculated line luminosity weights; source and aperture phase budgets; half-open radial shells; stable LOS centroid and bulk/thermal line dispersions. See the user guide and `qualification/synth/M11_10_STATUS.md` for reproducible qualification. M11.9 accepted; M11.10 candidate pending real BHW qualification.
+Replay a shared multi-line emission store using `examples/synth_phase_kinematics.py`, then replot the numerical NPZ using `examples/plot_synth_kinematics.py`. Separate mass, volume and calculated line luminosity weights; source and aperture phase budgets; half-open radial shells; stable LOS centroid and bulk/thermal line dispersions. See the user guide and `qualification/synth/M11_10_STATUS.md` for reproducible qualification. M11.9 and M11.10 accepted; actual M11.10 passed all 56 gates and 605 tests (8 skipped).
+
+### M11.11 BlackHoleWeather scientific closure (v0.5.10)
+
+Use `qualification/synth/qualify_blackholeweather_science.py` with the original BHW snapshot, accepted shared emission store and archived M11.8/M11.10 NPZ references. It checks fresh CIE replay, geometry, nested spatial/spectral products, independent finite-window moments, branching ratio, idealized instrumental response, and provenance-preserving FITS/WCS. `examples/plot_synth_science_validation.py` replots the numerical closure NPZ; no new atomic or native synthesis kernels. See `qualification/synth/M11_11_STATUS.md` for the exact workstation commands and [M11_SCIENCE_FREEZE.md](qualification/synth/M11_SCIENCE_FREEZE.md) for acceptance scope. The v0.5.10 scientific freeze is accepted (121/121 real-data gates; 614 passed, 8 skipped). PIE and NEI synthesis are future work.
+
+For example, replot the qualified closure product without repeating synthesis:
+
+```bash
+MPLBACKEND=Agg python examples/plot_synth_science_validation.py \
+  bhw_science_products/science_diagnostics.npz \
+  --out bhw_science_publication --formats png pdf eps --dpi 300
+```
+
+The real-data evidence is intentionally retained outside the public Git index and source distributions. See [private evidence policy](qualification/PRIVATE_EVIDENCE.md) for restoring archived reference products to their original paths.
+
+## Examples
+
+Representative examples are in [`examples/`](examples/):
+
+```bash
+python examples/temperature_density_abundance_examples.py
+python examples/builtin_diagnostics.py
+python examples/diagnostic_grid_plot.py
+python examples/reddening_extinction.py
+python examples/pn_icf_abundance_workflow.py
+python examples/observational_line_table.py /path/to/table4.dat --name "PB 6"
+python examples/pb6_mcmc_physical_conditions.py /path/to/table4.dat /path/to/table6.dat --nsample 1000
+python examples/xray_helpers.py
+```
+
+Optional benchmark examples require their corresponding external packages or data:
+
+```bash
+python examples/benchmark_pyneb.py
+python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
+python examples/benchmark_atomdb.py
+python examples/benchmark_xstar.py
+python examples/benchmark_cloudy.py
+```
+
+For ChiantiPy validation, point `XUVTOP` to a full uncleaned CHIANTI database:
+
+```bash
+export XUVTOP=/path/to/full/uncleaned/CHIANTI_database
+python examples/benchmark_chiantipy.py
+```
+
+## Documentation
+
+- Full user guide: [`docs/user_guide.md`](docs/user_guide.md)
+- LaTeX guide: [`docs/latex/user_guide.tex`](docs/latex/user_guide.tex)
+- Validation notes: [`docs/validation_report.md`](docs/validation_report.md)
+- Examples overview: [`examples/README.md`](examples/README.md)
+
+## Development checks
+
+```bash
+python -m compileall -q src
+CHIANTI_TOOLS_NO_PROMPT=1 PYTHONPATH=src pytest -q
+```
+
+The package keeps external validation tools optional.  Differences against PyNeb, pyEQUIB, Cloudy, ChiantiPy, AtomDB/APEC, or XSTAR should be interpreted in the context of atomic-data versions, modeling assumptions, and output definitions.
+
+
+In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.
+
+## Maintainer release workflow
+
+### Portable native wheels (M5 qualification)
+
+Portable wheel candidates are built by the manually dispatched
+**PyPI cross-platform release** GitHub Actions workflow
+(`.github/workflows/pypi-release.yml`), which integrates the M5 portable
+wheel qualification jobs directly. It produces one ctypes
+`py3-none` platform wheel per architecture, targeting manylinux 2.28 on
+Linux x86-64 and aarch64, macOS 15.0 on Intel and Apple Silicon, and Windows
+AMD64/UCRT64. The wheel repair step vendors non-system compiler runtime
+libraries with auditwheel, delocate or delvewheel. The resulting wheel is
+tested away from the build environment; Linux uses a compiler-free container,
+while macOS and Windows use separate runner jobs and restricted consumer
+library search paths. No CHIANTI/RC database download is needed for the
+frozen fixture qualification.
+
+These are qualification candidates, not a PyPI release. Install an appropriate
+repaired wheel with `python -m pip install --only-binary=:all: /path/to/wheel.whl`
+and verify with `chianti-tools doctor --json`. For an explicit Python-only
+source installation, retain `CHIANTI_TOOLS_NATIVE=off`. The public release
+must also close the runtime corresponding-source and notice review described
+in `qualification/portable/README.md`.
+
+### PyPI cross-platform release
+
+The complete cross-platform release is built by
+`.github/workflows/pypi-release.yml` (**PyPI cross-platform release**).
+This is the only release workflow and does not call any other workflow YAML.
+Manual workflow_dispatch runs build and qualify all five portable wheels,
+CPython 3.9–3.13 on each platform, and both native and Python-only source
+installations. The workflow never publishes to PyPI or TestPyPI.
+
+Download and extract `chianti-tools-<version>-pypi-release.zip`. Its
+`dist/` contains exactly five native platform wheels and one source
+distribution; `SHA256SUMS` binds their bytes. No Python-only control wheel
+is included. The workflow reads the version from `pyproject.toml` and verifies `__version__` before building. It never relabels an old wheel.
+
+Historical raw qualification logs are kept locally, outside the public Git index and distributions. See
+[historical evidence](qualification/HISTORICAL_EVIDENCE.md) for archive
+verification and offline replay. Fresh release qualification is unchanged.
+
+### Manual TestPyPI and PyPI publication (maintainers)
+
+**Before uploading to either index**, review the exact runtime corresponding
+sources, distribution patches/build scripts and notices, make the required
+sources accessible, and complete the version-specific runtime approval
+receipt. See [TESTPYPI.md](qualification/release/TESTPYPI.md) and
+[RUNTIME_REVIEW.md](qualification/release/RUNTIME_REVIEW.md).
+The `NOT_FOR_UPLOAD.txt` marker denotes an unapproved candidate; only
+completed redistribution review and explicit maintainer approval permit
+manual publication.
+
+In the repository checkout, verify the extracted candidate and receipt:
+
+```bash
+REPO="$(pwd)"   # repository checkout
+BUNDLE=/absolute/path/to/extracted-release
+VERSION=$(python qualification/release/release_version.py) # checkout must match the built bundle
+RUN_ID=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["run_id"])' "$BUNDLE/qualification.json")
+COMMIT=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$BUNDLE/qualification.json")
+
+python qualification/release/runtime_approval.py verify "$BUNDLE" "$BUNDLE/approval.json" \
+    --receipt "qualification/release/runtime-source-approval-${VERSION}.json" \
+    --run-id "$RUN_ID" --version "$VERSION" --commit "$COMMIT"
+(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
+```
+
+Continue only if the review and all checks pass. Use separate TestPyPI and
+PyPI accounts/API tokens (enter securely when Twine prompts; never embed
+tokens in scripts or Git). No GitHub Trusted Publishing linkage is needed.
+
+```bash
+cd "$BUNDLE"
+python -m pip install --upgrade twine
+python -m twine check --strict dist/*
+python -m twine upload --repository testpypi dist/*
+```
+
+In a separate clean environment, install dependencies from ordinary PyPI
+and select the actual platform wheel from TestPyPI:
+
+```bash
+python -m venv /tmp/chianti-testpypi
+source /tmp/chianti-testpypi/bin/activate
+python -m pip install numpy
+python -m pip install --index-url https://test.pypi.org/simple/ \
+    --no-deps --only-binary=:all: "chianti-tools==${VERSION}"
+chianti-tools doctor --json
+deactivate
+```
+
+On Windows activate the venv using its Scripts directory. Confirm all three
+native backends (C++ CEL, C++ PIE and Fortran CEL) are usable. The build
+workflow already tests all five architectures and Python versions; local
+TestPyPI smoke testing is an additional publication check, not proof of
+index installation on every platform. Optional manual hash/index and
+scientific checks are described in TESTPYPI.md.
+
+Verify the published TestPyPI inventory against the approved hashes:
+
+```bash
+python "$REPO/qualification/release/index_download.py" inventory "$VERSION" "$BUNDLE/approval.json"
+```
+
+After TestPyPI verification, confirm the reviewed source availability and
+production publication approval. Upload the exact same tested files:
+
+```bash
+(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
+python -m twine upload --repository pypi "$BUNDLE"/dist/*
+```
+
+Do not upload the Python-only control wheel or metadata files outside
+`dist/`. Do not upload an unreviewed candidate. Do not rebuild or change
+the distributions between TestPyPI and PyPI.
+
+### Bundled runtime source information
+
+For third-party runtime notices and corresponding-source availability, see
+the [runtime redistribution record](https://github.com/chianti-tools/chianti-tools/blob/main/qualification/release/RUNTIME_REVIEW.md).
+
+## License
+
+CHIANTI-tools is licensed under the GNU General Public License, version 3 only (SPDX: `GPL-3.0-only`). See [LICENSE](LICENSE). Third-party atomic data retain their original notices and terms.

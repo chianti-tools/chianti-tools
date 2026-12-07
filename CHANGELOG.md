@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v0.5.10 — M11.11 BlackHoleWeather scientific validation (accepted) - 2026-12-07
+
+- Archive the accepted M11.10 workstation evidence: all 56 gates, 605 passed/8 skipped, zero failures; retain original archives and pinned M11.8/M11.10 numerical references. Preserve M10 and M11.1–M11.10 scope and evidence.
+- Add `qualify_blackholeweather_science.py`: fresh raw snapshot CIE replay against native leaf identities, statuses, model temperatures, cell-level calculated powers, maps and atomic-file hashes; independent aperture integrals and [O III] branching ratio from the matched radiative rates. No changes to accepted atomic, plasma, cache, or native deposition algorithms.
+- Qualify nested spatial maps (128²/256²/512²), nested [O III] thermal PPV spatial grids, velocity channels (50/100/200), nested finite windows (±500/1000/2000 km/s), matched x/y/z orientations and 100/20/2/0.2 kpc apertures. Independent Gaussian-truncated continuous moments, half-bin quantization bounds, separate spectral/spatial loss and Gaussian PSF/LSF checks. Distinguish numerical bin consistency from hydrodynamic convergence.
+- Add explicit optional `write_fits(..., provenance=...)` and `read_fits_provenance()` for PPV/observation products: strict UTF-8 JSON, SHA-256, FITS checksums, unknown selected-power semantics. Intrinsic and idealized instrument exports qualify velocity/wavelength/energy axes, flux density, moments, sky WCS and provenance. No fabricated observational frame or real instrument calibration.
+- Add full-precision closure NPZ and independent `plot_synth_science_validation.py` for compact publication PNG/PDF/EPS aperture/velocity-convergence figures. Keep FITS products and temporary disk-backed cubes separate. Archive original roadmap texts and proposed M12 PIE/M13 NEI sequence. Workstation closure subsequently passed; fixture/replay-only results remain distinct from real acceptance.
+- Local 32,768-cell artificial fixture: 101/101 non-FITS gates; mixed-refinement and fresh CIE test atomic data replay pass. Nine new tests, 586 passed/36 skipped locally (one new Astropy skip; six historical tarfile warnings). Workstation: 614 passed/8 skipped. Full BHW and FITS closure passed all 121 gates.
+
+- Release maintenance (same v0.5.10 scientific baseline): derive wheel/release identity from source metadata and verify the package declaration; correct project docstring formatting; reorganize user guides, preserve private qualification evidence locally while excluding it from Git and sdists; archive final M11.11 evidence. Cross-platform release validation must be rerun independently.
+
 ## v0.5.9 — M11.10 emissivity-weighted phase diagrams and kinematics (candidate) - 2026-12-07
 
 - Archive accepted M11.9 workstation evidence (61/61 native, 3/3 pipeline gates, 593 passed/8 skipped). Actual thermal PPV speedup 1.96x at eight threads vs Python; native C++ source unchanged.

@@ -1,6 +1,8 @@
 """Astronomical FITS products with explicit bin edges and unit conventions."""
 from __future__ import annotations
 import numpy as np
+import hashlib
+import json
 from .spectra import PPVCube, PositionVelocity, LineProfile
 from .geometry import SlitPV, _edges, _uniform_edges, moment_maps, channel_map
 from .instrument import InstrumentObservation, DetectorCounts, _matrix
@@ -108,7 +110,8 @@ def _distance(d):
 
 def write_fits(product,path,*,spectral_axis="velocity",quantity="luminosity",
                spectral_edges=None,distance_pc=None,sky_center_deg=None,sky_pa_deg=0.,
-               detector=None,include_moments=True,chianti_version=None,overwrite=False):
+               detector=None,include_moments=True,chianti_version=None,overwrite=False,
+               provenance=None):
     """Export PPV/observation, emission map, 3D emissivity, PV or line profile.
 
     PPV SCI order on disk is FITS (horizontal,vertical,spectral); NumPy
@@ -116,10 +119,15 @@ def write_fits(product,path,*,spectral_axis="velocity",quantity="luminosity",
     coordinate. Optional rebin assumes uniform density in source velocity
     bins; exact transformed edges and integrated luminosity are retained.
     Detector arrays can be reordered but not rebinned (noise covariance).
+    Optional provenance mapping is serialized as strict UTF-8 JSON in a
+    checksummed PROVENANCE byte-image extension, with SHA-256 in its header.
+    Caller supplies source/atomic/selection metadata; no provenance inferred.
     No heliocentric/LSR system is invented. Celestial WCS is ICRS TAN, with
     +u west and +v north at PA=0, PA of +v measured north toward east.
     """
     f=_fits()
+    if provenance is not None and not isinstance(product,(PPVCube,InstrumentObservation)):
+        raise ValueError("Provenance extension currently supported for PPV/observation only")
     if not isinstance(product,(PPVCube,InstrumentObservation)) and (quantity!="luminosity" or spectral_edges is not None or detector is not None):
         raise ValueError("Quantity, spectral rebin or detector options apply only to PPV exports")
     if isinstance(product,LineEmission):
@@ -218,7 +226,26 @@ def write_fits(product,path,*,spectral_axis="velocity",quantity="luminosity",
             if x is None:continue
             if x.shape!=data.shape or not np.isfinite(x).all():raise ValueError("Invalid detector shape or values")
             hdus.append(_image(name,x[::-1] if reverse else x,dh,b))
+    if provenance is not None:
+        if not isinstance(provenance,dict): raise TypeError("Expected provenance dict")
+        raw=json.dumps(provenance,sort_keys=True,ensure_ascii=False,allow_nan=False,separators=(",",":")).encode("utf-8")
+        ph=f.Header();ph["ENCODING"]="UTF-8";ph["CONTENT"]="JSON";ph["PROVSHA"]=hashlib.sha256(raw).hexdigest()
+        hdus.append(f.ImageHDU(np.frombuffer(raw,dtype=np.uint8).copy(),header=ph,name="PROVENANCE"))
+        hdus[0].header["PROVSHA"]=ph["PROVSHA"]
     return _write(path,hdus,overwrite)
+
+def read_fits_provenance(path):
+    """Read and verify the optional PPV provenance extension (no pickle)."""
+    with _fits().open(path,checksum=True) as hdus:
+        h=hdus["PROVENANCE"]
+        if h.header.get("ENCODING")!="UTF-8" or h.header.get("CONTENT")!="JSON" or h.data.ndim!=1 or h.data.dtype!=np.uint8:
+            raise ValueError("Invalid FITS provenance encoding")
+        raw=h.data.tobytes(); digest=hashlib.sha256(raw).hexdigest()
+        if digest!=h.header.get("PROVSHA") or digest!=hdus[0].header.get("PROVSHA") or h.verify_checksum()!=1 or h.verify_datasum()!=1:
+            raise ValueError("FITS provenance checksum mismatch")
+        value=json.loads(raw.decode("utf-8"))
+        if not isinstance(value,dict): raise ValueError("Invalid FITS provenance object")
+        return value
 
 def _spectrum_hdu(e,unit,lum,vel=None):
     f=_fits(); h=_axis_table(e,unit,vel)
