@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.5.7 — M11.8 multi-line emissivity caching and optimization (candidate) - 2026-12-07
+
+- Preserve accepted M11.7 workstation JSON/logs/checksums and successful audit; no changes to established scalar atomic physics or M11.7 selection defaults.
+- Add `LineSpec`, `MultiLineCIE`: instance-local equilibrium/charge and atomic data caches; same-ion population reuse, compatible cross-ion plasma sharing, explicit per-line numerical support/status. Fixed log-temperature/density sparse coefficient lattice, vectorized integer node lookup, bounded occupied-node cache, direct reference mode, chunk/traversal independence and counters. Record equilibrium/collision/level/radiative checksums and resolved solver.
+- Add shared-geometry selected multi-line HDF5 v3 store and one-line replay; preserve unknown NaN emissivity, model temperature, provenance and per-line power/phase budgets. Existing v1/v2 stores unchanged. Add one-pass conservative multi-line AMR map projection using M11.4 footprints.
+- Scientific NPZ is the default multiphase audit output (JSON optional); add multi-line NPZ maps and phase/status partitions, PNG/EPS replotting, and PPV derived NPZ arrays (optional full cube, default disk-backed NPY). Multi-line HDF5 single-line replay integrated into the PPV example. Selected FITS provenance and clipped-cell thermal PPV limitations retained.
+- Fix `download_chianti`/cleanup to preserve the full `abundance/` hierarchy and references, including older archived sets; leave all other cleanup rules unchanged. Mocked download regressions for CHIANTI 6–11, SCUPS and SPLUPS reader coverage. Correct BHW abundance-mismatch example and document explicit Asplund 2021 reference.
+- Add `qualify_multiline.py`, `benchmark_multiline.py`, multi-line CLI/plot examples, Markdown, LaTeX and Sphinx docs. Local 553 passed/35 skipped vs untouched v0.5.6 537/35; 16 new tests. Fixture pipeline all 68 gates passed; real full BHW/CHIANTI 11.0.2 qualification pending. Synthetic benchmark demonstrates fewer solves and warm cache reuse; no real-data speedup claimed.
+
 ## v0.5.6 — M11.7 multiphase plasma filtering and extreme-temperature handling (candidate) - 2026-12-07
 
 - Introduce opt-in selected CIE evaluator with strict, mask and explicit clip policies using actual equilibrium/collision interpolation support; preserve legacy atomic solvers and hydro fields.

@@ -1280,10 +1280,178 @@ also rejected by the example (the underlying M10/M11 PPV uses original hydro
 temperature). Direct Python callers must respect those limits. Nonrelativistic
 LOS kinematics, single-temperature optically thin CEL physics, and axis-aligned
 AMR views remain unchanged. PIE, NEI, relativistic transfer, spatially varying
-abundance models, reusable atomic grids and large-scale CIE performance
-qualification remain future work. Chunk-local grid errors can vary with chunk
-boundaries; direct evaluation and accounting are tested for chunk invariance.
+abundance models and full scientific BHW validation remain future work. The
+legacy single-line grid has chunk-local interpolation nodes; the opt-in M11.8
+fixed lattice below provides reusable, chunk-independent atomic grids.
 
 See `qualification/synth/M11_7_STATUS.md` and `qualify_multiphase.py` for the
 independent raw-data audit and sampled direct-emissivity qualification.
+
+### Multi-line CIE caching and optimization (M11.8, v0.5.7)
+
+`MultiLineCIE` is an opt-in streaming evaluator. It does not change the
+accepted `plasma_state`, `cie_model` or `MultiphaseCIE` algorithms. Each
+`LineSpec(ion, wavelength, nlevels, max_delta)` describes a vacuum transition.
+The result is an ordered tuple of `SelectedEmission` objects sharing the
+original `HydroCells`. Each line retains its own numerical temperature support,
+model temperature, selection status and matched-transition provenance. All
+M11.7 mask/clip/raise, composition, sink, rapid/hot and physical-filter rules
+are preserved. Unknown emissivity is NaN; calculated contribution uses zero
+only for deposition bookkeeping.
+
+The evaluator loads the equilibrium table once and normalizes its element
+fractions once. It forms the common charge grid
+$\eta_e(T)=\sum_Z A_Z\sum_q qf_{Z,q}(T)$ at the native equilibrium nodes and
+interpolates it in log temperature. For lines with the same numerical support,
+$n_H=\rho/m_{H,\rm mix}$ and $n_e=n_H\eta_e$ are evaluated once per chunk.
+Atomic data are loaded once per compatible ion/requested level count. Same-ion
+transitions with identical level and support settings reuse the same solved
+population vector; $\epsilon_{ul}=n_e n_{Z,q}C_{ul}(T,n_e)$, with
+$C_{ul}=p_u A_{ul}hc/(\lambda_{ul}n_e)$. Densities are never interpolated
+in place of the cell's actual densities.
+
+For `method="grid"`, define a fixed log-temperature axis between each line's
+numerical support endpoints with no interval wider than `logt_step` (default
+0.0125 dex). The log-density axis has integer nodes $k\Delta_n$ (cm^-3,
+`logne_step` default 0.125 dex), anchored at log10(ne)=0. Each active cell
+requires four surrounding lattice nodes. Only occupied nodes are solved;
+for compatible transitions each population solve produces a vector of line
+coefficients. Reuse these nodes for subsequent chunks and snapshots with the
+same model. Interpolate logarithmic coefficients when all four are positive,
+otherwise interpolate linear coefficients, as in M10. The lattice does not
+move with chunk extrema. `max_grid_points` (default 100000) limits occupied
+nodes per ion/level/support group and guards the temperature axis allocation;
+exceeding the limit raises, rather than silently coarsening or extrapolating.
+`method="direct"` shares exact population solves without a coefficient lattice.
+
+The cache belongs to one evaluator instance, not a persistent disk or global
+cache. Its data, resolved population backend, composition, support, transition
+set and grid settings are fixed at construction. Construct a new evaluator if
+any of these change, including atomic files. `cache_info()` reports atomic
+loads, shared plasma evaluations, population solves, occupied nodes and
+unique-node cache hits per batch. It is not a strict process-RAM cap or a
+thread-safe parallel cache. The legacy solver and its existing fallbacks are
+unchanged. Grid accuracy remains transition-dependent: compare against direct
+samples and refine grid steps as required, especially for new ions and
+level counts.
+
+```python
+from chianti_tools import synth
+
+comp = synth.Composition.from_chianti(
+    "chianti/abundance/sun_photospheric_2021_asplund.abund")
+lines = [synth.LineSpec("O III", 5008.24, 5),
+         synth.LineSpec("O III", 4960.29, 5),
+         synth.LineSpec("N II", 6585.27, 5),
+         synth.LineSpec("O VI", 1031.93, 5, 0.5),
+         synth.LineSpec("O VII", 21.602, 10, 0.05)]
+ev = synth.MultiLineCIE(comp, lines, root="chianti",
+    ioneq_path="chianti/ioneq/chianti.ioneq", bounds="mask",
+    sink_radius_pc=3.052, composition_metallicity_solar=1.0,
+    allow_composition_mismatch=True, pop_solver="numpy")
+# For this BHW example the Asplund mixture intentionally differs from
+# the export X_H=0.62. The metallicity parameter is a declaration, not scaling.
+snap = "../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf"
+# Source must already have passed validate_leaf_geometry.
+synth.write_multiline_store("bhw_lines.h5", synth.iter_snapshot(snap), ev)
+print(ev.cache_info())
+```
+
+The HDF5 multi-line schema v3 stores one original native geometry/ID table
+(including BHW source records and scalars), and cell-major `(cells, lines)`
+arrays for raw emissivity, status and model temperature. It retains line
+provenance, equilibrium/collision/level/radiative SHA-256 values and separate
+selected-power budgets. Atomic no-overwrite publication and chunk checksums
+are retained. `iter_multiline_store` yields tuples of `SelectedEmission`;
+`line_index=0` reads only the first line. Existing v1/v2 readers explicitly
+reject v3. `iter_multiline_contribution(path, line_index)` provides explicit
+calculated-contribution replay for existing projection/PPV APIs. Unknown power
+is never reinterpreted as a physical zero. No all-line PPV acceleration or
+selected FITS provenance qualification is claimed; one line is replayed into
+PPV at a time. Thermal PPV for clipped cells is still rejected by the example.
+
+```python
+import numpy as np
+from chianti_tools.synth.readers._common import PC
+edges = np.linspace(-10, 10, 513) * 1000 * PC
+product = synth.project_multiline(synth.iter_multiline_store("bhw_lines.h5"),
+    axis="y", horizontal_edges_cm=edges, vertical_edges_cm=edges)
+synth.write_multiline_maps_npz("bhw_lines_xz.npz", product)
+with np.load("bhw_lines_xz.npz", allow_pickle=False) as f:
+    print(f["ions"], f["wavelengths_A"], f["surface_brightness_arcsec2"].shape)
+```
+
+`project_multiline` shares the exact rectangular M11.4 cell-pixel footprints
+across lines; it accepts `(ev(c) for c in synth.iter_snapshot(snap))` directly
+if no HDF5 store is needed. It accumulates per-line pixel powers and separate
+input, retained and spatially lost luminosities without renormalizing.
+No dense finest-resolution hydro grid is constructed. Memory depends on
+chunk size, number of lines, cache nodes, output pixels and footprint-pair
+budget. Phase statistics refer to the original source domain, not just
+cells projected into the image. Whole-cell selection and numerical support
+status are accounted for by phase and line.
+
+Scientific NPZ map products use `(line, vertical, horizontal)` order for
+`luminosity_map` (erg/s), `surface_brightness` (erg cm^-2 s^-1 sr^-1), and
+`surface_brightness_arcsec2`. Pixel edges are cm; axes and exact vacuum
+wavelengths are saved. `total_luminosity` refers to the retained image,
+`input_luminosity` to selected calculated source power. The common
+`volume_map_cm3` describes geometric volume, not just emitting volume.
+`phase_cell_counts`, `phase_mass_g`, `phase_volume_cm3` are whole-source
+partitions. `phase_status_*` has shape `(line, phase, status)` in M11.7 status
+order 0..5, and `phase_calculated_luminosity_erg_s` has `(line, phase)` shape.
+The separate `supported_cell_counts` and `unsupported_cell_counts` describe
+selected statuses; the latter includes explicit clips. Metadata is encoded
+as a Unicode JSON scalar `metadata_json`; no pickle is needed. The default
+`examples/synth_multiphase.py --out` is now `multiphase_audit.npz` (explicit
+`.json` still supported). Qualification JSON/logs remain unchanged.
+
+```bash
+export PYTHONPATH="$PWD/src"
+SNAP=../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf
+CHI=./chianti
+IONEQ="$CHI/ioneq/chianti.ioneq"
+ABUND="$CHI/abundance/sun_photospheric_2021_asplund.abund"
+python examples/synth_multiline.py "$SNAP" \
+  --root "$CHI" --ioneq "$IONEQ" --abund-file "$ABUND" \
+  --composition-metallicity-solar 1 --allow-composition-mismatch \
+  --bounds mask --sink-radius-pc 3.052 --axis y --fov-kpc 20 --bins 512 \
+  --store bhw_lines.h5 --out bhw_lines_xz.npz
+MPLBACKEND=Agg python examples/plot_synth_multiline.py bhw_lines_xz.npz \
+  --out bhw_lines_xz --cmap inferno --decades 5
+MPLBACKEND=Agg python examples/synth_amr_ppv.py bhw_lines.h5 \
+  --multiline-emission-store --line-index 0 --axis y --fov-kpc 20 \
+  --bins 256 --vmax 1000 --channels 100 --slit-width-kpc 1 \
+  --plot-vmax 500 --out bhw_OIII_kinematics
+```
+
+The example defaults to the five listed transitions; `--line` may be repeated
+with `ion,wavelength_A,nlevels,max_delta_A`. The plot example reads NPZ only
+and writes PNG/EPS. `synth_amr_ppv.py` saves the NPZ numerical moments,
+channel maps, PV and full/slit profiles with units and selection provenance.
+The full PPV remains disk-backed NPY by default; `--npz-cube` explicitly also
+embeds the full cube in compressed NPZ. A mass proxy is labeled in grams, not
+line luminosity. FITS remains available for previously qualified unselected
+products; selected-store FITS provenance is not yet qualified. Use distinct
+output paths; existing stores/NPZ are not overwritten.
+
+**CHIANTI database cleaning:** starting with v0.5.7, `download_chianti` and
+`clean_chianti_folder` preserve the complete top-level `abundance/` tree,
+including `archive/`, `version_3/`, original `.abund` contents and references,
+when present. The existing `.elvlc`, `.wgfa`, `.scups`, `.splups`, VERSION,
+README, `masterlist/` and `ioneq/chianti.ioneq` rules are otherwise unchanged.
+Already-deleted abundance files are not restored automatically; use an
+existing original database or restore its abundance directory. Choose an
+explicit scientifically appropriate composition. Asplund et al. (2021,
+A&A 653, A141) is the adopted solar reference for the BHW example, not a
+universal AGN abundance prescription.
+
+See `qualification/synth/M11_8_STATUS.md`, `qualify_multiline.py` and
+`benchmark_multiline.py`. Full qualification checks sampled direct CIE
+parity (volume-weighted normalized L1 <= 1%), direct shared-solver parity,
+chunk invariance, population reuse, independent raw HDF5 phase statistics,
+full streamed selected emission/store replay, map conservation and alternate
+chunk sizes. `--samples-only` is only preliminary validation. Full physical
+CIE validity, new atomic level-count convergence, calibrated instruments,
+relativistic emission, PIE/NEI and oblique AMR footprints remain out of scope.
 

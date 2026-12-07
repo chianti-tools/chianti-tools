@@ -313,7 +313,8 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
     ``README_CHIANTI`` and ``VERSION``.  The ``ioneq`` folder is preserved only
     with ``ioneq/chianti.ioneq`` so CIE ion-fraction workflows remain available;
     other files/folders inside ``ioneq`` are removed.  Empty directories are
-    removed.  The top-level ``masterlist`` directory is never touched.
+    removed.  The top-level ``masterlist`` and ``abundance`` directories
+    are never touched, including archived abundance files and references.
     """
 
     root = Path(root).expanduser()
@@ -323,7 +324,7 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
     if not yes:
         ans = input(
             "Remove unnecessary files from the CHIANTI folder and keep only "
-            ".elvlc, .wgfa, .scups/.splups? [y/N] "
+            ".elvlc, .wgfa, .scups/.splups, chianti.ioneq, masterlist and abundance? [y/N] "
         ).strip().lower()
         if ans not in ("y", "yes"):
             print("chianti-tools: leaving CHIANTI folder unchanged.")
@@ -336,7 +337,7 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
 
     for path in sorted(root.rglob("*"), key=lambda p: len(p.parts), reverse=True):
         rel = path.relative_to(root)
-        if rel.parts and rel.parts[0] == "masterlist":
+        if rel.parts and rel.parts[0] in ("masterlist", "abundance"):
             continue
         if path.is_file():
             if path.parent == root and path.name in keep_top_names:
@@ -360,7 +361,7 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
 
     for path in sorted([p for p in root.rglob("*") if p.is_dir()], key=lambda p: len(p.parts), reverse=True):
         rel = path.relative_to(root)
-        if rel.parts and rel.parts[0] == "masterlist":
+        if rel.parts and rel.parts[0] in ("masterlist", "abundance"):
             continue
         if rel.parts and rel.parts[0] == "ioneq":
             # Keep the top-level ioneq directory itself when chianti.ioneq was
@@ -469,6 +470,8 @@ def download_chianti(
     clean:
         ``True`` cleans without prompting, ``False`` skips cleaning, and
         ``None`` asks interactively before removing unnecessary files.
+        Cleaning retains the complete abundance and masterlist trees,
+        and the default ionization-equilibrium file.
     overwrite:
         Replace an existing destination when ``True``.  When ``False`` and the
         destination already exists, no download is performed.

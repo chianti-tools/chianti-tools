@@ -28,11 +28,13 @@ def main():
     p.add_argument('--rapid-fraction-c',type=float,default=.01); p.add_argument('--hot-temperature-k',type=float,default=1e9)
     p.add_argument('--chunk-size',type=int,default=65536); p.add_argument('--allow-eager',action='store_true')
     p.add_argument('--method',choices=['grid','direct'],default='grid'); p.add_argument('--logt-step',type=float,default=.0125); p.add_argument('--logne-step',type=float,default=.125); p.add_argument('--max-grid-points',type=int,default=20000)
-    p.add_argument('--store',type=Path,help='Optional new selected emission HDF5 store; can be expensive before M11.8')
+    p.add_argument('--store',type=Path,help='Optional selected HDF5 store; this legacy evaluator uses chunk-local grids (see synth_multiline.py for cached evaluation)')
     p.add_argument('--map-out',type=Path,help='Optional NPZ selected contribution map (requires --store)')
     p.add_argument('--axis',choices=list('xyz'),default='y'); p.add_argument('--fov-kpc',type=float,default=20); p.add_argument('--bins',type=int,default=256)
-    p.add_argument('--out',type=Path,default=Path('multiphase_audit.json'))
+    p.add_argument('--out',type=Path,default=Path('multiphase_audit.npz'),help='Scientific audit NPZ (default) or explicit .json')
     a=p.parse_args()
+    if a.out.suffix.lower() not in ('.npz','.json'): p.error('--out must be .npz or .json')
+    if a.map_out is not None and a.map_out.suffix.lower()!='.npz': p.error('--map-out must be .npz')
     if a.map_out is not None and a.store is None: p.error('--map-out requires --store')
     if a.fov_kpc<=0 or a.bins<1: p.error('Positive FOV and bins required')
     if any(x is not None and x.exists() for x in (a.out,a.store,a.map_out)): p.error('Output already exists; choose a new name')
@@ -57,12 +59,14 @@ def main():
         for c in source():
             if not provenance: provenance.update(ev.provenance_for(c))
             yield c
-    report=dict(audit=synth.audit_phases(audit_source(),edges=a.phase_edges,temperature_bounds=ev.temperature_bounds,
+    report=dict(source=str(a.snapshot),audit=synth.audit_phases(audit_source(),edges=a.phase_edges,temperature_bounds=ev.temperature_bounds,
                 predicate=predicate,region=region,sink_radius_pc=a.sink_radius_pc,
                 rapid_fraction_c=a.rapid_fraction_c,hot_temperature_K=a.hot_temperature_k),provenance=provenance,
                 note='Hydro phase statistics, not a full-snapshot CIE luminosity')
     # Save audit even if later expensive CIE evaluation fails; do not claim a store was published.
-    with a.out.open('x') as f: json.dump(report,f,indent=2,allow_nan=False); f.write('\n')
+    if a.out.suffix.lower()=='.npz': synth.write_phase_audit_npz(a.out,report)
+    else:
+        with a.out.open('x') as f: json.dump(report,f,indent=2,allow_nan=False); f.write('\n')
     print(json.dumps(report,indent=2,allow_nan=False),flush=True)
     if a.store is not None:
         label=f'{a.ion} {ev.matched_wavelength:g} A selected CIE contribution ({a.bounds})'
@@ -72,8 +76,12 @@ def main():
             edges=np.linspace(-a.fov_kpc/2,a.fov_kpc/2,a.bins+1)*1000*PC
             m=synth.project_amr(synth.iter_emission_store(a.store,chunk_size=a.chunk_size,allow_selected=True),axis=a.axis,horizontal_edges_cm=edges,vertical_edges_cm=edges)
             with a.map_out.open('xb') as f:
-                np.savez_compressed(f,label=label,luminosity_map=m.luminosity_map,surface_brightness=m.surface_brightness,
-                    horizontal_edges_cm=edges,vertical_edges_cm=edges,los_axis=a.axis,selection_metadata=json.dumps(meta,allow_nan=False))
+                np.savez_compressed(f,label=label,ion=provenance["ion"],wavelength_A=ev.matched_wavelength,luminosity_unit="erg s^-1",
+                    surface_brightness_unit="erg cm^-2 s^-1 sr^-1",surface_brightness_arcsec2_unit="erg cm^-2 s^-1 arcsec^-2",luminosity_map=m.luminosity_map,surface_brightness=m.surface_brightness,surface_brightness_arcsec2=m.surface_brightness_arcsec2,
+                    total_luminosity=m.total_luminosity,input_luminosity=m.input_luminosity,lost_luminosity=m.lost_luminosity,
+                    volume_map_cm3=m.volume_map_cm3,
+                    horizontal_edges_cm=edges,vertical_edges_cm=edges,los_axis=a.axis,horizontal_axis=m.horizontal_axis,vertical_axis=m.vertical_axis,
+                    selection_metadata=json.dumps(meta,allow_nan=False),metadata_json=json.dumps(meta,allow_nan=False))
             print('Calculated contribution input:',m.input_luminosity,'window:',m.total_luminosity)
 
 if __name__=='__main__': main()

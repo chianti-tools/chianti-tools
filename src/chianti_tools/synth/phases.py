@@ -204,7 +204,7 @@ class MultiphaseCIE:
                  sink_radius_pc=None, sink_center_pc=(0,0,0), region=None,
                  composition_tolerance=.01, allow_composition_mismatch=False,
                  composition_metallicity_solar=None, rapid_fraction_c=.01, hot_temperature_K=1e9,
-                 pop_solver=None, **line_options):
+                 pop_solver=None, _atomic_context=None, **line_options):
         if not isinstance(composition,Composition): raise TypeError('Expected Composition')
         if bounds not in ('raise','mask','clip'): raise ValueError('Expected raise, mask or clip')
         if not np.isfinite(composition_tolerance) or composition_tolerance<0: raise ValueError('Invalid composition tolerance')
@@ -224,17 +224,17 @@ class MultiphaseCIE:
             if k in line_options and (not np.isfinite(line_options[k]) or (line_options[k]<0 if k=='max_delta' else line_options[k]<=0)):
                 raise ValueError('Invalid '+k)
         self.composition_metallicity_solar=composition_metallicity_solar
-        self.root=io._require_root(root); self.table=cie.read_ioneq(root=self.root,path=ioneq_path)
+        self.root=io._require_root(root); self.table=cie.read_ioneq(root=self.root,path=ioneq_path) if _atomic_context is None else _atomic_context.table
         self.bounds=bounds; self.predicate=predicate; self.region=region
         self.sink_radius_pc=sink_radius_pc; self.sink_center_pc=sink_center_pc
         self.composition_tolerance=composition_tolerance; self.allow_composition_mismatch=allow_composition_mismatch
         self.pop_solver=pop_solver; self.line_options={k:v.item() if isinstance(v,np.generic) else v for k,v in line_options.items()}
         z,stage,element=cie.ion_to_z_stage(ion); name=f'{element}_{stage}'
-        elj,omij,aij=emissivity._load_ion_data_for_emissivity(name,nlevels=line_options.get('nlevels'),root=self.root)
+        elj,omij,aij=(emissivity._load_ion_data_for_emissivity(name,nlevels=line_options.get('nlevels'),root=self.root) if _atomic_context is None else _atomic_context.ion_data(name,line_options.get('nlevels')))
         grid=_log_grid(self.table); eq=(float(10**grid[0]),float(10**grid[-1]))
         # Fail early even if every input cell is later excluded.
         for atomic_number in set([z]+[k for k,a in composition.abundances.items() if a]):
-            _normalized_stages(self.table,atomic_number)
+            (_normalized_stages(self.table,atomic_number) if _atomic_context is None else _atomic_context.stages(atomic_number))
         collision=np.asarray(omij['temperature'],dtype=float)
         if collision.ndim!=1 or not collision.size or not np.isfinite(collision).all() or np.any(collision<=0) or np.any(np.diff(collision)<=0): raise ValueError('Invalid collision temperature grid')
         coll=(float(collision.min()),float(collision.max()))
@@ -248,7 +248,7 @@ class MultiphaseCIE:
         self.matched_wavelength=float(match['matched_wavelength'])
         if actual<2 or not 1<=match['lower_level']<match['upper_level']<=actual: raise ValueError('Invalid matched transition')
         collision_path,collision_format=io.find_collision_file(self.root,element,stage)
-        self.provenance=dict(collision_file=str(collision_path.resolve()),collision_format=collision_format,collision_sha256=hashlib.sha256(collision_path.read_bytes()).hexdigest(),nlevels_used=actual,lower_level=match['lower_level'],upper_level=match['upper_level'],chianti_version=io._read_chianti_version(self.root),rapid_fraction_c=rapid_fraction_c,hot_temperature_K=hot_temperature_K,composition_metallicity_solar=composition_metallicity_solar,kind='selected CIE contribution; unsupported power unknown',ion=name,requested_wavelength_A=self.wavelength,matched_wavelength_A=self.matched_wavelength,root=str(self.root),ioneq_path=str(self.table.path),ioneq_sha256=hashlib.sha256(self.table.path.read_bytes()).hexdigest(),equilibrium_bounds_K=eq,collision_interpolation_bounds_K=coll,temperature_bounds_K=self.temperature_bounds,bounds=bounds,abundances=dict(composition.abundances),abundance_source=composition.source,hydrogen_mass_fraction=composition.hydrogen_mass_fraction,pop_solver=pop_solver,line_options=self.line_options,predicate=repr(predicate),region=repr(region),sink_radius_pc=sink_radius_pc,sink_center_pc=list(sink_center_pc),geometry_selection='whole cell center',composition_tolerance=composition_tolerance,allow_composition_mismatch=allow_composition_mismatch)
+        self.provenance=dict(collision_file=str(collision_path.resolve()),collision_format=collision_format,collision_sha256=(hashlib.sha256(collision_path.read_bytes()).hexdigest() if _atomic_context is None else _atomic_context.digest(collision_path)),nlevels_used=actual,lower_level=match['lower_level'],upper_level=match['upper_level'],chianti_version=io._read_chianti_version(self.root),rapid_fraction_c=rapid_fraction_c,hot_temperature_K=hot_temperature_K,composition_metallicity_solar=composition_metallicity_solar,kind='selected CIE contribution; unsupported power unknown',ion=name,requested_wavelength_A=self.wavelength,matched_wavelength_A=self.matched_wavelength,root=str(self.root),ioneq_path=str(self.table.path),ioneq_sha256=(hashlib.sha256(self.table.path.read_bytes()).hexdigest() if _atomic_context is None else _atomic_context.digest(self.table.path)),equilibrium_bounds_K=eq,collision_interpolation_bounds_K=coll,temperature_bounds_K=self.temperature_bounds,bounds=bounds,abundances=dict(composition.abundances),abundance_source=composition.source,hydrogen_mass_fraction=composition.hydrogen_mass_fraction,pop_solver=pop_solver,line_options=self.line_options,predicate=repr(predicate),region=repr(region),sink_radius_pc=sink_radius_pc,sink_center_pc=list(sink_center_pc),geometry_selection='whole cell center',composition_tolerance=composition_tolerance,allow_composition_mismatch=allow_composition_mismatch)
 
     def provenance_for(self,c):
         """Check export composition assumptions and return explicit provenance."""

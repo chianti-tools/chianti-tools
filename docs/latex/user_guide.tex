@@ -245,8 +245,11 @@ direct-data workflow:
 README_CHIANTI
 VERSION
 ioneq/chianti.ioneq
+masterlist/
+abundance/
 \end{lstlisting}
 
+The complete \verb|abundance/| and \verb|masterlist/| trees are preserved in v0.5.7.
 The \texttt{ioneq} folder is not deleted when
 \texttt{ioneq/chianti.ioneq} is present. The cleaner preserves that file for
 CIE ion-fraction workflows and removes other files or subfolders inside
@@ -4657,10 +4660,144 @@ creation, and the selected-store mode of the AMR PPV example for
 provenance-labeled selected-contribution plots. That example rejects
 selected-store FITS output and thermal broadening of clipped cells pending
 qualification. The legacy numerical PPV and FITS conventions are unchanged.
-Chunk-local coefficient grids are not shared; exact direct evaluation and
-phase accounting are chunk-invariant, but interpolation errors can vary.
+The legacy single-line coefficient grids are chunk-local; M11.8 below
+introduces an opt-in fixed shared lattice. Exact direct evaluation and
+phase accounting remain chunk-invariant.
 Neither full BHW CIE science nor relativistic, PIE or NEI physics is
 qualified by this milestone. See \verb|qualification/synth/M11_7_STATUS.md|
 for workstation qualification and limitations.
+
+\section{M11.8: Multi-line emissivity caching and optimization (v0.5.7)}
+
+\texttt{MultiLineCIE} is an opt-in streaming evaluator. Each
+\texttt{LineSpec} identifies a vacuum transition and level count. The result
+is an ordered tuple of selected-emission objects sharing the original leaf
+geometry. The accepted single-line algorithms and the M11.7
+raise/mask/clip, composition, selection and unknown-power rules are unchanged.
+Line support and model temperatures are retained individually.
+
+Equilibrium fractions and the charge grid are loaded and normalized once.
+For compatible support intervals, each cell's plasma densities are shared:
+\[
+\eta_e(T)=\sum_Z A_Z\sum_q q f_{Z,q}(T),\qquad
+n_H=\rho/m_{H,\rm mix},\qquad n_e=n_H\eta_e(T).
+\]
+For an ion and level set, reuse its statistical-equilibrium solution for
+all matching transitions:
+\[
+C_{ul}(T,n_e)=\frac{p_u A_{ul}hc}{\lambda_{ul}n_e},\qquad
+\epsilon_{ul}=n_e n_{Z,q} C_{ul}(T,n_e).
+\]
+The fixed temperature lattice spans the numerical support endpoints in
+$\log_{10}T$ with a maximum step of 0.0125 dex by default. The density lattice
+has nodes $\log_{10}(n_e/[\mathrm{cm}^{-3}])=k\Delta_n$, with default
+$\Delta_n=0.125$ dex. Solve only occupied four-corner nodes; interpolate log
+coefficients when all corners are positive, otherwise interpolate linear
+coefficients as in M10. Actual local densities and ion fractions are not
+replaced by interpolated densities. The lattice is independent of chunk
+extrema. The occupied-node limit is 100000 per ion/level/support group by
+default; exceeding it raises. The alternative direct method shares exact
+population vectors without a lattice.
+
+Cache identity is instance-local: atomic root/files, resolved solver,
+composition, support, transition set and lattice settings are fixed at
+construction. Create a new evaluator when any changes. No persistent/global
+cache, strict RSS cap or thread-safe parallel cache is implied. The
+\texttt{cache\_info()} counters include loads, population solves, occupied
+nodes and unique-node hits. Direct samples are needed to qualify a new line,
+level truncation and grid resolution.
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import synth
+import numpy as np
+from chianti_tools.synth.readers._common import PC
+comp = synth.Composition.from_chianti(
+    "chianti/abundance/sun_photospheric_2021_asplund.abund")
+lines = [synth.LineSpec("O III", 5008.24, 5),
+         synth.LineSpec("O III", 4960.29, 5),
+         synth.LineSpec("N II", 6585.27, 5),
+         synth.LineSpec("O VI", 1031.93, 5, 0.5),
+         synth.LineSpec("O VII", 21.602, 10, 0.05)]
+ev = synth.MultiLineCIE(comp, lines, root="chianti",
+    ioneq_path="chianti/ioneq/chianti.ioneq", bounds="mask",
+    sink_radius_pc=3.052, composition_metallicity_solar=1.0,
+    allow_composition_mismatch=True, pop_solver="numpy")
+snap = "../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf"
+# Already leaf-audited snapshot; explicit BHW X_H mismatch.
+synth.write_multiline_store("bhw_lines.h5", synth.iter_snapshot(snap), ev)
+print(ev.cache_info())
+edges = np.linspace(-10, 10, 513)*1000*PC
+product = synth.project_multiline(
+    synth.iter_multiline_store("bhw_lines.h5"), axis="y",
+    horizontal_edges_cm=edges, vertical_edges_cm=edges)
+synth.write_multiline_maps_npz("bhw_lines_xz.npz", product)
+\end{lstlisting}
+
+The shared HDF5 schema v3 stores one native geometry table, raw emissivity,
+status and model temperature in (cell, line) order, plus independent budgets
+and provenance for each line. File checksums, atomic no-overwrite publication
+and unknown NaN values are preserved. Legacy v1/v2 readers reject v3.
+\verb|iter_multiline_contribution| explicitly returns selected calculated
+power for one line to the existing AMR PPV interface.
+
+The conservative multi-line projection shares M11.4 rectangular footprint
+intersections, tracking spatial loss per line without renormalization. It can
+consume the evaluator directly without a store. The NPZ map has order
+(line, vertical, horizontal), pixel edges in cm, luminosity in erg/s,
+surface brightness per steradian and per square arcsecond. The retained and
+input calculated powers are distinct. Whole-source phase counts, masses and
+volumes are preserved, including the (line, phase, status) partitions and
+calculated phase luminosities. Geometry volume is not emitting volume.
+Metadata is a Unicode JSON scalar, not a pickled object.
+
+\begin{lstlisting}[language=bash]
+export PYTHONPATH="$PWD/src"
+SNAP=../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf
+CHI=./chianti
+IONEQ="$CHI/ioneq/chianti.ioneq"
+ABUND="$CHI/abundance/sun_photospheric_2021_asplund.abund"
+python examples/synth_multiline.py "$SNAP" \
+  --root "$CHI" --ioneq "$IONEQ" --abund-file "$ABUND" \
+  --composition-metallicity-solar 1 --allow-composition-mismatch \
+  --bounds mask --sink-radius-pc 3.052 --axis y --fov-kpc 20 --bins 512 \
+  --store bhw_lines.h5 --out bhw_lines_xz.npz
+MPLBACKEND=Agg python examples/plot_synth_multiline.py bhw_lines_xz.npz \
+  --out bhw_lines_xz --cmap inferno --decades 5
+MPLBACKEND=Agg python examples/synth_amr_ppv.py bhw_lines.h5 \
+  --multiline-emission-store --line-index 0 --axis y --fov-kpc 20 \
+  --bins 256 --vmax 1000 --channels 100 --slit-width-kpc 1 \
+  --plot-vmax 500 --out bhw_OIII_kinematics
+\end{lstlisting}
+
+The line list may be overridden with repeated \verb|--line| targets. The
+Asplund et al. (2021, A\&A 653, A141) solar reference intentionally differs
+from the BHW export hydrogen mass fraction; the declared metallicity is not
+an automatic abundance scaling. The phase-audit example defaults to NPZ;
+explicit JSON remains supported. PPV derived numeric products (moments,
+channel maps, PV, full/slit profiles) are saved to NPZ, with an optional
+\verb|--npz-cube|; large PPV defaults to disk-backed NPY. PNG/EPS plots can
+be regenerated from numerical maps. Selected FITS provenance, clipped-cell
+thermal PPV and simultaneous multi-line PPV deposition remain unqualified.
+
+\paragraph{Database cleaning.}
+Starting with v0.5.7, \verb|download_chianti| and
+\verb|clean_chianti_folder| preserve the complete \verb|abundance/| tree
+including archive/version subdirectories and original references. All other
+cleanup rules, including the default \verb|ioneq/chianti.ioneq| and
+\verb|masterlist/|, are unchanged. Previously removed files are not restored
+automatically. A full database is still required for external ChiantiPy
+workflows that need other auxiliary tables.
+
+\paragraph{Qualification.}
+See \verb|qualification/synth/M11_8_STATUS.md| for full real-data commands,
+and \verb|qualify_multiline.py| for sampled direct solver and cached-grid
+comparisons (volume-weighted normalized L1 at most 1\%), chunk independence,
+shared solves, independent raw HDF5 phase partitions, full selected CIE
+store/replay and conservative map comparisons. The synthetic timing tool
+\verb|benchmark_multiline.py| measures cold/warm and separate-line caches
+without claiming full BHW speed. Numerical support is not proof of physical
+CIE validity; new level-count convergence, PIE/NEI, relativistic plasma
+physics, arbitrary tilted AMR footprints and instrument calibration remain
+separate tasks.
 
 \end{document}

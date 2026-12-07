@@ -14,6 +14,9 @@ def main():
     g.add_argument("--proxy",action="store_true",help="Mass-weighted kinematics; not CIE")
     g.add_argument("--emission-store",action="store_true",help="M11.5 HDF5 intrinsic emissivity store")
     g.add_argument("--selected-emission-store",action="store_true",help="M11.7 selected CIE contribution; unknown power omitted, not assumed zero")
+    g.add_argument("--multiline-emission-store",action="store_true",help="M11.8 shared HDF5 selected CIE store")
+    p.add_argument("--line-index",type=int,help="Zero-based line in multi-line store")
+    p.add_argument("--npz-cube",action="store_true",help="Also embed PPV cube in NPZ (large output; NPY remains default)")
     p.add_argument("--ion"); p.add_argument("--wavelength",type=float)
     p.add_argument("--axis",choices=list("xyz"),default="y")
     p.add_argument("--los-sign",type=int,choices=[-1,1],default=1)
@@ -39,15 +42,23 @@ def main():
     plotv=a.vmax if a.plot_vmax is None else a.plot_vmax
     if not 0<plotv<=a.vmax: p.error("plot-vmax must be in (0,vmax]")
     selected_meta=None
+    if a.multiline_emission_store != (a.line_index is not None): p.error("--line-index is required only with --multiline-emission-store")
+    if Path(a.out+".npz").exists(): p.error("NPZ output already exists")
     if a.proxy:
         if a.thermal or a.fits: p.error("Mass proxy is not a spectral line: no thermal broadening or line FITS")
         source=synth.iter_snapshot(a.source,chunk_size=a.chunk_size,allow_eager=a.allow_eager)
         evaluator=lambda c:c.mass_density
         ion,wave="mass proxy",1.
         label="Mass-weighted kinematics (not CIE)"
-    elif a.selected_emission_store:
-        selected_meta=synth.emission_store_metadata(a.source)
-        if "selection_provenance" not in selected_meta: p.error("Expected M11.7 selected emission store")
+    elif a.selected_emission_store or a.multiline_emission_store:
+        if a.multiline_emission_store:
+            meta=synth.multiline_store_metadata(a.source)
+            if not 0<=a.line_index<len(meta['line_provenance']): p.error('Invalid zero-based line index')
+            selected_meta=dict(schema=meta['schema'],source=meta['source'],line_index=a.line_index,
+                selection_provenance=meta['line_provenance'][a.line_index],selection_summary=meta['line_summaries'][a.line_index],power_semantics=meta['power_semantics'])
+        else:
+            selected_meta=synth.emission_store_metadata(a.source)
+            if "selection_provenance" not in selected_meta: p.error("Expected M11.7 selected emission store")
         info=selected_meta["selection_provenance"]
         ion,wave=info["ion"],info["matched_wavelength_A"]
         from chianti_tools import cie
@@ -57,7 +68,7 @@ def main():
         if a.thermal and (summary["clipped_below"]["cells"] or summary["clipped_above"]["cells"]):
             p.error("Clipped atomic temperatures differ from hydro temperatures; thermal PPV is not qualified for clipped cells")
         if a.fits: p.error("Selected-store FITS provenance is not yet qualified; retain PPV and selection JSON")
-        source=synth.iter_emission_store(a.source,chunk_size=a.chunk_size,allow_selected=True)
+        source=(synth.iter_multiline_contribution(a.source,a.line_index,chunk_size=a.chunk_size) if a.multiline_emission_store else synth.iter_emission_store(a.source,chunk_size=a.chunk_size,allow_selected=True))
         evaluator=None; label=f"{ion} {wave:g} A — selected CIE contribution ({info['bounds']})"
         if Path(a.out+"_selection.json").exists(): p.error("Selection metadata output already exists")
     else:
@@ -115,5 +126,19 @@ def main():
         ax.set(title=f"{x:g} to {y:g} km/s",xlabel=q.horizontal_axis+" (kpc)",ylabel=q.vertical_axis+" (kpc)",aspect="equal")
     fig.colorbar(im,ax=axs.ravel().tolist(),label="Integrated mass (g)" if a.proxy else "Luminosity (erg/s)")
     fig.savefig(a.out+"_channels.png",dpi=180); plt.close(fig)
+    # Numeric products are independent of the rendered figures. Preserve the
+    # native disk cube; only duplicate it into compressed NPZ on explicit request.
+    from chianti_tools.synth.multiline_products import _save_npz
+    unit='g' if a.proxy else 'erg s^-1'
+    extra={'luminosity_cube':q.luminosity_cube} if a.npz_cube else {}
+    _save_npz(a.out+".npz",label=label,ion=ion,wavelength_A=wave,los_axis=q.los_axis,los_sign=q.los_sign,
+        horizontal_edges_cm=q.horizontal_edges_cm,vertical_edges_cm=q.vertical_edges_cm,velocity_edges_kms=q.velocity_edges_kms,
+        moment0=mm.moment0,moment1_kms=mm.moment1,moment2_kms=mm.moment2,
+        channel_edges_kms=edges,channel_maps=np.stack(maps),pv_position_edges_cm=pv.position_edges_cm,pv_luminosity=pv.luminosity,
+        profile_luminosity=profile.luminosity,profile_density=profile.luminosity_density,slit_profile_density=slit_profile,
+        input_luminosity=q.input_luminosity,total_luminosity=q.total_luminosity,spatial_lost_luminosity=q.spatial_lost_luminosity,
+        spectral_lost_luminosity=q.spectral_lost_luminosity,power_unit=unit,profile_density_unit=unit+' (km s^-1)^-1',
+        metadata_json=json.dumps(dict(label=label,power_unit=unit,selection=selected_meta,thermal=q.thermal,instrumental_fwhm_kms=q.instrumental_fwhm_kms,
+            slit_width_pc=a.slit_width_kpc*1000,ppv_directory=Path(a.out+"_ppv").name),allow_nan=False),**extra)
     if a.fits: synth.write_fits(q,a.out+"_IFU.fits",spectral_axis=a.spectral_axis)
 if __name__=="__main__": main()

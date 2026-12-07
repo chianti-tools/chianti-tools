@@ -822,6 +822,62 @@ Functions
 
 .. autofunction:: chianti_tools.synth.phases.audit_phases
 
+chianti_tools.synth.multiline
+-----------------------------
+
+.. automodule:: chianti_tools.synth.multiline
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.multiline.LineSpec
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.multiline.MultiLineCIE
+   :members:
+   :show-inheritance:
+
+chianti_tools.synth.multiline_store
+-----------------------------------
+
+.. automodule:: chianti_tools.synth.multiline_store
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.multiline_store.write_multiline_store
+
+.. autofunction:: chianti_tools.synth.multiline_store.multiline_store_metadata
+
+.. autofunction:: chianti_tools.synth.multiline_store.iter_multiline_store
+
+.. autofunction:: chianti_tools.synth.multiline_store.iter_multiline_contribution
+
+chianti_tools.synth.multiline_products
+--------------------------------------
+
+.. automodule:: chianti_tools.synth.multiline_products
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.multiline_products.MultiLineMaps
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.multiline_products.project_multiline
+
+.. autofunction:: chianti_tools.synth.multiline_products.write_phase_audit_npz
+
+.. autofunction:: chianti_tools.synth.multiline_products.write_multiline_maps_npz
+
 chianti_tools.synth.model
 -------------------------
 

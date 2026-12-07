@@ -18,3 +18,8 @@ from .emission_store import write_emission_store, iter_emission_store, emission_
 from .amr_spectra import AMRPPVCube, ppv_amr, load_amr_ppv
 from .phases import MultiphaseCIE, SelectedEmission, audit_phases, phase_indices, phase_filter
 from .emission_store import iter_selected_emission_store
+from .multiline import LineSpec, MultiLineCIE
+from .multiline_store import (write_multiline_store, multiline_store_metadata,
+                              iter_multiline_store, iter_multiline_contribution)
+from .multiline_products import (MultiLineMaps, project_multiline,
+                                 write_multiline_maps_npz, write_phase_audit_npz)
