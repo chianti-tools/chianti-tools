@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.5.5 — M11.6 multiresolution PV, PPV and IFU (candidate) - 2026-12-06
+
+- Add exact Cartesian leaf footprint PPV with stable channel CDF fractions and independently accounted spatial and spectral loss. Share accepted M11.4 footprint kernel.
+- Add optional persistent disk-backed float64 NPY cube and replay, compatible with PV, slit, profile, moments, velocity channel maps and existing uniform-sky FITS/WCS.
+- Add real native and synthetic large-scale geometry/kinematics qualification, plotting example, and Markdown/LaTeX docs. Actual BHW CIE extreme-temperature policies remain M11.7.
+
 ## v0.5.4 — M11.5 chunk-based and out-of-core processing (candidate) - 2026-12-06
 
 - Add native-leaf streaming for BHW, Athena++/AthenaPK HDF5 and AthenaK binary, with explicit eager opt-in for legacy VTK. Preserve existing readers and native field identity.

@@ -4542,4 +4542,47 @@ instead. Strict temperature bounds remain in effect; shared atomic
 grids, extreme-temperature treatment and disk-backed PPV outputs are
 later milestones. See \verb|qualification/synth/M11_5_STATUS.md|.
 
+
+\section{M11.6: Multiresolution PV, PPV and IFU synthesis}
+For a sky pixel $p$ and velocity channel $k$, intersect each native
+leaf with the pixel prism to obtain $\Delta V_{i,p}$. With LOS velocity
+$u_i$ and Gaussian dispersion $\sigma_i$, the integrated luminosity is
+\[
+L_{k,p}=\sum_i\epsilon_i\Delta V_{i,p}
+\left[\Phi\!\left(\frac{v_{k+1}-u_i}{\sigma_i}\right)
+-\Phi\!\left(\frac{v_k-u_i}{\sigma_i}\right)\right].
+\]
+Here $\Phi$ is the normal CDF; thermal and instrumental dispersions
+are combined in quadrature, in consistent velocity units.
+For zero dispersion bin the cell's bulk velocity, including the final
+right edge. No renormalization of clipped Gaussian tails is performed.
+\[
+L_{\rm input}=\sum_{k,p}L_{k,p}
++L_{\rm spatial\,loss}+L_{\rm spectral\,loss}.
+\]
+Spatial loss includes the depth window; spectral loss counts only
+the retained spatial volume. The existing PV/slit, channel map,
+moment and FITS functions operate on this PPV.
+\begin{lstlisting}[language=Python]
+import numpy as np
+from chianti_tools import synth
+from chianti_tools.synth.readers._common import PC
+edges = np.linspace(-10,10,257)*1000*PC
+q = synth.ppv_amr(
+    synth.iter_emission_store("OIII_emissivity.h5"),
+    np.linspace(-1000,1000,201),
+    ion="O III", wavelength=5008.24, axis="y",
+    horizontal_edges_cm=edges, vertical_edges_cm=edges,
+    thermal=True, output_dir="OIII_ppv")
+pv = q.pv(slit_center_pc=0,slit_width_pc=1000)
+synth.write_fits(q,"OIII_IFU.fits",spectral_axis="wavelength")
+\end{lstlisting}
+A disk-backed cube is a read-only NPY memmap plus JSON metadata; FITS
+conversion and instrument convolution may allocate large arrays.
+Axis-aligned Cartesian projection only; rotated sky slits remain
+available. Arbitrary oblique AMR viewing and relativistic emission
+are not qualified. Mass-weighted BHW qualification is not CIE.
+Extreme-temperature treatment and shared atomic grids are future
+milestones. See \verb|qualification/synth/M11_6_STATUS.md|.
+
 \end{document}

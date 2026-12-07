@@ -1,4 +1,5 @@
 """Positive, conservative footprint deposition of Cartesian leaf-cell emission."""
+from __future__ import annotations
 from dataclasses import dataclass
 import operator
 import numpy as np
@@ -77,6 +78,85 @@ def _emissivity(cells, value):
     return a
 
 
+def _input_pairs(cells,emissivity):
+    if isinstance(cells,HydroCells):
+        if emissivity is None: raise TypeError("Expected aligned emissivity")
+        chunks=((cells,emissivity(cells) if callable(emissivity) else emissivity),)
+    elif emissivity is None:
+        chunks=iter(cells)
+    elif callable(emissivity):
+        chunks=((c,emissivity(c)) for c in cells)
+    else:
+        raise TypeError("Streaming projection requires a callable or paired chunks")
+    for c,value in chunks:
+        if not isinstance(c,HydroCells):
+            raise TypeError("Expected HydroCells chunks")
+        e=_emissivity(c,value)
+        yield c,e
+
+
+def _footprints(c,s,he,ve,h,v,d,depth_cm,pair_budget):
+    """Return volume, per-cell window/miss fractions and bounded (cell,pixel,dV) batches."""
+    nh,nv=len(he)-1,len(ve)-1
+    p=[np.asarray(a[s],dtype=float) for a in c.position_cm]
+    w=[np.asarray(a[s],dtype=float) for a in c.width_cm]
+    vol=np.asarray(c.cell_volume[s],dtype=float)
+    if (not all(np.isfinite(a).all() for a in p+w+[vol]) or
+        any(np.any(a<=0) for a in w+[vol]) or
+        not np.allclose(vol,w[0]*w[1]*w[2],rtol=1e-10,atol=0)):
+        raise ValueError("Invalid cell geometry or inconsistent volume")
+    lo=[p[i]-w[i]/2 for i in range(3)]
+    hi=[p[i]+w[i]/2 for i in range(3)]
+    if any(np.any(b<=a) for a,b in zip(lo,hi)):
+        raise ValueError("Unrepresentable cell boundaries")
+    def fractions(k, bounds):
+        low,high=bounds
+        l,r=lo[k],hi[k]
+        miss=np.clip((np.maximum(0,low-l)+np.maximum(0,r-high))/w[k],0,1)
+        keep=np.clip((np.minimum(r,high)-np.maximum(l,low))/w[k],0,1)
+        keep=np.where(miss==0,1.,keep)
+        return keep,miss
+    hd,hm=fractions(h,(he[0],he[-1]))
+    vd,vm=fractions(v,(ve[0],ve[-1]))
+    dd,dm=(np.ones_like(vol),np.zeros_like(vol)) if depth_cm is None else fractions(d,depth_cm)
+    frac=hd*vd*dd
+    miss=hm+hd*vm+hd*vd*dm
+    def deposit():
+        active=np.flatnonzero(frac>0)
+        if not active.size: return
+        a,b=lo[h][active],hi[h][active]
+        f,g=lo[v][active],hi[v][active]
+        wx,wy=w[h][active],w[v][active]
+        q=vol[active]*dd[active]
+        i0=np.clip(np.searchsorted(he,a,side="right")-1,0,nh-1)
+        i1=np.clip(np.searchsorted(he,b,side="left")-1,0,nh-1)
+        j0=np.clip(np.searchsorted(ve,f,side="right")-1,0,nv-1)
+        j1=np.clip(np.searchsorted(ve,g,side="left")-1,0,nv-1)
+        nx=i1-i0+1
+        pairs=nx*(j1-j0+1)
+        single=pairs==1
+        if single.any():
+            idx=active[single]
+            yield idx,i0[single]+nh*j0[single],vol[idx]*frac[idx]
+        multi=~single
+        if not multi.any(): return
+        a,b,f,g,wx,wy,q,i0,j0,nx,pairs,active=[z[multi] for z in
+            (a,b,f,g,wx,wy,q,i0,j0,nx,pairs,active)]
+        ends=np.cumsum(pairs,dtype=np.int64)
+        starts=ends-pairs
+        for k in range(0,int(ends[-1]),pair_budget):
+            flat=np.arange(k,min(k+pair_budget,ends[-1]),dtype=np.int64)
+            cidx=np.searchsorted(ends,flat,side="right")
+            offset=flat-starts[cidx]
+            i=i0[cidx]+offset%nx[cidx]
+            j=j0[cidx]+offset//nx[cidx]
+            dx=np.maximum(0,np.minimum(b[cidx],he[i+1])-np.maximum(a[cidx],he[i]))
+            dy=np.maximum(0,np.minimum(g[cidx],ve[j+1])-np.maximum(f[cidx],ve[j]))
+            dv=q[cidx]*(dx/wx[cidx])*(dy/wy[cidx])
+            yield active[cidx],i+nh*j,dv
+    return vol,frac,miss,deposit()
+
+
 def project_amr(cells, emissivity=None, *, axis="z", horizontal_edges_cm,
                 vertical_edges_cm, depth_cm=None, chunk_size=65536,
                 pair_budget=262144):
@@ -110,19 +190,7 @@ def project_amr(cells, emissivity=None, *, axis="z", horizontal_edges_cm,
     volume=np.zeros_like(power)
     lin=lwin=vin=vwin=lost=0.
     count=0
-    if isinstance(cells,HydroCells):
-        if emissivity is None: raise TypeError("Expected aligned emissivity")
-        chunks=((cells,emissivity(cells) if callable(emissivity) else emissivity),)
-    elif emissivity is None:
-        chunks=iter(cells)
-    elif callable(emissivity):
-        chunks=((c,emissivity(c)) for c in cells)
-    else:
-        raise TypeError("Streaming projection requires a callable or paired chunks")
-    for c,value in chunks:
-        if not isinstance(c,HydroCells):
-            raise TypeError("Expected HydroCells chunks")
-        e=_emissivity(c,value)
+    for c,e in _input_pairs(cells,emissivity):
         n=e.size
         if e.ndim!=1 or len(c.position_cm)!=3 or len(c.width_cm)!=3:
             raise ValueError("Expected aligned Cartesian cell arrays")
@@ -131,74 +199,16 @@ def project_amr(cells, emissivity=None, *, axis="z", horizontal_edges_cm,
         count+=n
         for start in range(0,n,chunk_size):
             s=slice(start,start+chunk_size)
-            p=[np.asarray(a[s],dtype=float) for a in c.position_cm]
-            w=[np.asarray(a[s],dtype=float) for a in c.width_cm]
-            vol=np.asarray(c.cell_volume[s],dtype=float)
-            if (not all(np.isfinite(a).all() for a in p+w+[vol]) or
-                any(np.any(a<=0) for a in w+[vol]) or
-                not np.allclose(vol,w[0]*w[1]*w[2],rtol=1e-10,atol=0)):
-                raise ValueError("Invalid cell geometry or inconsistent volume")
-            lo=[p[i]-w[i]/2 for i in range(3)]
-            hi=[p[i]+w[i]/2 for i in range(3)]
-            if any(np.any(b<=a) for a,b in zip(lo,hi)):
-                raise ValueError("Unrepresentable cell boundaries")
+            vol,frac,miss,pairs=_footprints(c,s,he,ve,h,v,d,depth_cm,pair_budget)
             L=e[s]*vol
             lin+=float(L.sum())
             vin+=float(vol.sum())
-            def fractions(k, bounds):
-                low,high=bounds
-                l,r=lo[k],hi[k]
-                miss=np.clip((np.maximum(0,low-l)+np.maximum(0,r-high))/w[k],0,1)
-                keep=np.clip((np.minimum(r,high)-np.maximum(l,low))/w[k],0,1)
-                keep=np.where(miss==0,1.,keep)
-                return keep,miss
-            hd,hm=fractions(h,(he[0],he[-1]))
-            vd,vm=fractions(v,(ve[0],ve[-1]))
-            dd,dm=(np.ones_like(vol),np.zeros_like(vol)) if depth_cm is None else fractions(d,depth_cm)
-            frac=hd*vd*dd
-            # Sum lost power directly, preserving small losses next to bright cells.
-            lost+=float(np.sum(L*(hm+hd*vm+hd*vd*dm)))
+            lost+=float(np.sum(L*miss))
             lwin+=float(np.sum(L*frac))
             vwin+=float(np.sum(vol*frac))
-            active=frac>0
-            if not active.any():
-                continue
-            a,b=lo[h][active],hi[h][active]
-            f,g=lo[v][active],hi[v][active]
-            wx,wy=w[h][active],w[v][active]
-            q=vol[active]*dd[active]
-            ell=e[s][active]
-            i0=np.clip(np.searchsorted(he,a,side="right")-1,0,nh-1)
-            i1=np.clip(np.searchsorted(he,b,side="left")-1,0,nh-1)
-            j0=np.clip(np.searchsorted(ve,f,side="right")-1,0,nv-1)
-            j1=np.clip(np.searchsorted(ve,g,side="left")-1,0,nv-1)
-            nx=i1-i0+1
-            pairs=nx*(j1-j0+1)
-            single=pairs==1
-            if single.any():
-                ids=i0[single]+nh*j0[single]
-                dv=vol[active][single]*frac[active][single]
-                np.add.at(volume,ids,dv)
-                np.add.at(power,ids,dv*ell[single])
-            multi=~single
-            if not multi.any():
-                continue
-            a,b,f,g,wx,wy,q,ell,i0,j0,nx,pairs=[z[multi] for z in
-                (a,b,f,g,wx,wy,q,ell,i0,j0,nx,pairs)]
-            ends=np.cumsum(pairs,dtype=np.int64)
-            starts=ends-pairs
-            for k in range(0,int(ends[-1]),pair_budget):
-                flat=np.arange(k,min(k+pair_budget,ends[-1]),dtype=np.int64)
-                cidx=np.searchsorted(ends,flat,side="right")
-                offset=flat-starts[cidx]
-                i=i0[cidx]+offset%nx[cidx]
-                j=j0[cidx]+offset//nx[cidx]
-                dx=np.maximum(0,np.minimum(b[cidx],he[i+1])-np.maximum(a[cidx],he[i]))
-                dy=np.maximum(0,np.minimum(g[cidx],ve[j+1])-np.maximum(f[cidx],ve[j]))
-                dv=q[cidx]*(dx/wx[cidx])*(dy/wy[cidx])
-                ids=i+nh*j
-                np.add.at(volume,ids,dv)
-                np.add.at(power,ids,dv*ell[cidx])
+            for ids,pixel,dv in pairs:
+                np.add.at(volume,pixel,dv)
+                np.add.at(power,pixel,dv*e[s][ids])
     if not count:
         raise ValueError("No input cells")
     if not np.isfinite([lin,lwin,vin,vwin,lost]).all() or not np.isfinite(power).all() or not np.isfinite(volume).all():

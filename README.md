@@ -1124,3 +1124,76 @@ BHW snapshot extends outside those bounds; M11.7 will address this).
 No implicit extrapolation is performed. Per-chunk CIE grids are not yet
 shared, so different chunk sizes can lead to different interpolation
 errors. See `qualification/synth/M11_5_STATUS.md`.
+
+### Multiresolution PV, PPV and IFU synthesis (M11.6, v0.5.5)
+
+The axis-aligned native-leaf PPV projector reuses the M11.4 exact
+rectangular overlap. For pixel p and velocity channel k, with LOS
+bulk velocity $u_i$, cell emissivity $\epsilon_i$, overlap volume
+$\Delta V_{i,p}$ and Gaussian dispersion $\sigma_i$,
+
+$$ L_{k,p}=\sum_i\epsilon_i\Delta V_{i,p}
+\left[\Phi\left(\frac{v_{k+1}-u_i}{\sigma_i}\right)
+-\Phi\left(\frac{v_k-u_i}{\sigma_i}\right)\right], $$
+
+where $\Phi$ is the standard normal CDF and
+$\sigma_i^2=k_BT_i/m_{\rm ion}+\sigma_{\rm inst}^2$ (convert to
+km/s and omit unrequested broadening). For zero dispersion use a
+half-open velocity bin, including the final right edge. Gaussian wings
+outside the velocity window are not renormalized. Spatial and spectral
+losses are accumulated independently:
+
+$$ L_{\rm input}=\sum_{k,p}L_{k,p}+L_{\rm spatial\,loss}
++L_{\rm spectral\,loss}. $$
+
+The spatial loss includes FOV/depth clipping; the spectral loss is
+computed only for the retained spatial volume. The projected PPV
+luminosity is integrated over each velocity bin and pixel. Intensity is
+$L_{k,p}/(4\pi A_p)$. Bin-center moments, finite slit PV, rotated
+sky-aperture PV, spectra and fractional velocity-channel maps reuse
+M10 observation functions. Slit extraction assumes constant intensity
+within each output sky pixel, as before.
+
+```python
+import numpy as np
+from chianti_tools import synth
+from chianti_tools.synth.readers._common import PC
+
+# Replay a qualified intrinsic single-line M11.5 store.
+edges = np.linspace(-10, 10, 257)*1000*PC
+q = synth.ppv_amr(
+    synth.iter_emission_store("OIII_emissivity.h5"),
+    np.linspace(-1000, 1000, 201),
+    ion="O III", wavelength=5008.24,
+    axis="y", horizontal_edges_cm=edges, vertical_edges_cm=edges,
+    thermal=True, instrumental_fwhm_kms=20,
+    output_dir="OIII_ppv")
+pv = q.pv(slit_center_pc=0, slit_width_pc=1000)
+moments = synth.moment_maps(q)
+channel = synth.channel_map(q, -100, 0)
+synth.write_fits(q, "OIII_IFU.fits", spectral_axis="wavelength")
+```
+
+Supply the actual matched rest wavelength from the store's emissivity
+calculation. Use a native intrinsic LineEmission directly as the first
+argument instead of a store if already loaded. Streamed callbacks and
+paired intrinsic arrays also work; their ion/wavelength are explicitly
+declared by the caller. With output_dir a new NPY memmap and JSON
+metadata are published in a directory; reopen with
+`synth.load_amr_ppv("OIII_ppv")`. Without it, max_cube_bytes guards the
+resident cube. Scratch allocations are bounded by cell and intersection
+batches plus output sky planes; OS page cache may use additional memory.
+Existing FITS export and instrument convolution may allocate larger
+arrays (FITS requires uniform spatial edges; velocity edges may be
+nonuniform). FITS records original source luminosity, retained sky
+luminosity and spatial and spectral losses. Arbitrary oblique AMR
+viewing is not certified here; the LOS is x, y or z. Rotated slit
+extraction operates on the resulting sky plane. The existing M10
+view_ppv algorithm is unchanged. The nonrelativistic velocity model
+and optically thin CIE assumptions require physical validation for
+fast/hot jet material.
+
+The BHW example uses a mass-weighted kinematic proxy, not an emission
+line; extreme-temperature CIE policies and large-scale atomic-grid
+optimization are M11.7 and M11.8. See
+`examples/synth_amr_ppv.py` and `qualification/synth/M11_6_STATUS.md`.

@@ -185,6 +185,9 @@ def write_fits(product,path,*,spectral_axis="velocity",quantity="luminosity",
     if view is not None:
         h["INCLDEG"]=view.inclination_deg;h["AZIMDEG"]=view.azimuth_deg;h["ROLLDEG"]=view.roll_deg
         for i,x in enumerate(view.origin_pc):h[f"ORIGIN{i+1}"]=x
+    if not obs and hasattr(q,"spatial_lost_luminosity"):
+        h["SPATLOSS"]=q.spatial_lost_luminosity;h["SPECLOSS"]=q.spectral_lost_luminosity
+        h["SRCLUM"]=q.input_luminosity;h["SKYLUM"]=q.sky_luminosity
     if obs:
         h["PSFU_PC"],h["PSFV_PC"]=obs.psf_fwhm_pc
         h["ADLSFKMS"]=obs.lsf_fwhm_kms;h["SPATLOSS"]=obs.spatial_lost_luminosity;h["SPECLOSS"]=obs.spectral_lost_luminosity
@@ -192,7 +195,7 @@ def write_fits(product,path,*,spectral_axis="velocity",quantity="luminosity",
     mh=h.copy()
     tab=_spectral_header(h,3,edges,ctype,unit)
     primary=_base(q.ion,q.wavelength)
-    for k in ("LOSAXIS","LOSSIGN","THERMAL","LSFKMS","INLUM","OUTLUM","EXPLLOSS","DISTPC","INCLDEG","AZIMDEG","ROLLDEG","ORIGIN1","ORIGIN2","ORIGIN3","PSFU_PC","PSFV_PC","ADLSFKMS","SPATLOSS","SPECLOSS","SKYPA","CHIANTIV"):
+    for k in ("LOSAXIS","LOSSIGN","THERMAL","LSFKMS","INLUM","OUTLUM","EXPLLOSS","DISTPC","INCLDEG","AZIMDEG","ROLLDEG","ORIGIN1","ORIGIN2","ORIGIN3","PSFU_PC","PSFV_PC","ADLSFKMS","SPATLOSS","SPECLOSS","SRCLUM","SKYLUM","SKYPA","CHIANTIV"):
         if k in h:primary[k]=h[k]
     hdus=[f.PrimaryHDU(header=primary),_image("SCI",science,h,bun),
           _image("LUMINOSITY",lum,h,"erg s-1"),_axis_table(edges,unit,vel)]

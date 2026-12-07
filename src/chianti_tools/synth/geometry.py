@@ -235,7 +235,7 @@ def slit_pv(cube, position_edges_pc, *, pa_deg=0., center_pc=(0.,0.), width_pc):
     theta=np.deg2rad(pa); s=np.array([np.sin(theta),np.cos(theta)]); t=np.array([np.cos(theta),-np.sin(theta)])
     he,ve=cube.horizontal_edges_pc,cube.vertical_edges_pc
     data=cube.luminosity_cube; out=np.zeros((data.shape[0],len(e)-1))
-    for j,i in np.argwhere(np.any(data>0,axis=0)):
+    for j,i in np.argwhere(cube.luminosity_map>0):
         corners=np.array([[he[i],ve[j]],[he[i+1],ve[j]],[he[i+1],ve[j+1]],[he[i],ve[j+1]]])-center
         poly=np.column_stack((corners@s,corners@t))
         poly=_clip(_clip(poly,1,-width/2,True),1,width/2,False)

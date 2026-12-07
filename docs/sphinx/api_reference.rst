@@ -878,6 +878,26 @@ Functions
 
 .. autofunction:: chianti_tools.synth.multiresolution.project_amr
 
+chianti_tools.synth.amr_spectra
+-------------------------------
+
+.. automodule:: chianti_tools.synth.amr_spectra
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.amr_spectra.AMRPPVCube
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.amr_spectra.load_amr_ppv
+
+.. autofunction:: chianti_tools.synth.amr_spectra.ppv_amr
+
 chianti_tools.synth.stream
 --------------------------
 

@@ -31,6 +31,7 @@ MODULE_ORDER = [
     "chianti_tools.synth.emission",
     "chianti_tools.synth.projection",
     "chianti_tools.synth.multiresolution",
+    "chianti_tools.synth.amr_spectra",
     "chianti_tools.synth.stream",
     "chianti_tools.synth.emission_store",
     "chianti_tools.synth.spectra",
