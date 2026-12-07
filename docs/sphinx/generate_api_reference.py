@@ -27,6 +27,7 @@ MODULE_ORDER = [
     "chianti_tools.synth.regions",
     "chianti_tools.synth.leaf",
     "chianti_tools.synth.filters",
+    "chianti_tools.synth.phases",
     "chianti_tools.synth.model",
     "chianti_tools.synth.emission",
     "chianti_tools.synth.projection",

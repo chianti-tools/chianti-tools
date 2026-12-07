@@ -4083,7 +4083,7 @@ table caching and C++ acceleration are later milestones.
 
 Use `examples/synth_stream.py` for mass proxy or explicit CIE input
 with a CHIANTI abundance file. CIE uses strict temperature bounds (the
-BHW snapshot extends outside those bounds; M11.7 will address this).
+BHW snapshot extends outside those bounds; use the M11.7 selected evaluator below).
 No implicit extrapolation is performed. Per-chunk CIE grids are not yet
 shared, so different chunk sizes can lead to different interpolation
 errors. See `qualification/synth/M11_5_STATUS.md`.
@@ -4157,6 +4157,96 @@ and optically thin CIE assumptions require physical validation for
 fast/hot jet material.
 
 The BHW example uses a mass-weighted kinematic proxy, not an emission
-line; extreme-temperature CIE policies and large-scale atomic-grid
-optimization are M11.7 and M11.8. See
+line; extreme-temperature CIE policies are introduced in M11.7 below;
+large-scale atomic-grid optimization remains M11.8. See
 `examples/synth_amr_ppv.py` and `qualification/synth/M11_6_STATUS.md`.
+### Multiphase plasma filtering and temperature support (M11.7, v0.5.6)
+
+`MultiphaseCIE` is an opt-in evaluator for native leaf chunks. The legacy
+`plasma_state` and `cie_model` numerical algorithms and defaults are unchanged.
+Select the composition explicitly; the original hydro temperature and pressure
+are never overwritten. Numerical temperature support is the intersection of
+the actual CIE equilibrium table, the collision solver's interpolation grid,
+and optional narrower user limits. The collision grid is not a guarantee of
+physical validity of every raw Burgess–Tully fit, nor does numerical support
+establish low-density CIE or a relativistic plasma model.
+
+- `bounds="raise"` (default): fail on selected unsupported cells.
+- `bounds="mask"`: calculate only supported selected cells. Unsupported or
+  excluded emissivity and model temperature are NaN (unknown or not evaluated).
+- `bounds="clip"`: approximate both equilibrium and excitation at the nearest
+  numerical support boundary; count clipped cells separately. This is not
+  extrapolation or a validated treatment of extreme-temperature gas.
+
+For the original temperature $T_i$ and user phase edges $b_j$, a phase is
+$[b_j,b_{j+1})$; the first and last phases are open-ended. Inclusive range
+predicates from M10.10 are unchanged. `phase_filter` constructs half-open
+predicates. `audit_phases` computes independent whole-domain and selected
+counts, mass $\sum_i\rho_i V_i$, volume $\sum_i V_i$, field extrema, support
+partitions, and overlapping hot/rapid diagnostics. Invalid nonfinite or
+nonpositive thermodynamic fields raise rather than being silently dropped.
+Default phase edges are illustrative (1e4, 1e5, 1e6, 1e8 K); the user can
+replace them. Neither rapid (default speed >= 0.01c) nor hot (default T >=
+1e9 K) flags imply automatic exclusion. Use explicit filters when required.
+
+```python
+from chianti_tools import synth
+
+comp = synth.Composition.from_chianti("chosen.abund")
+pred = synth.phase_filter(1) & synth.field_range("speed_kms", upper=3000)
+ev = synth.MultiphaseCIE(comp, "O III", 5008.24, root="chianti",
+    ioneq_path="chianti/ioneq/chianti.ioneq", nlevels=5,
+    bounds="mask", predicate=pred, sink_radius_pc=3.052,
+    composition_metallicity_solar=1.0, pop_solver="numpy")
+source = "snapshot_high_turb_02080.rhdf"
+report = synth.audit_phases(synth.iter_snapshot(source),
+    temperature_bounds=ev.temperature_bounds, predicate=pred,
+    sink_radius_pc=3.052)
+# Supply allow_composition_mismatch=True only if the chosen abundance
+# convention intentionally differs from the BHW export assumptions.
+meta = synth.write_emission_store("OIII_selected.h5",
+    synth.iter_snapshot(source), ev, label="O III selected CIE contribution")
+for result in synth.iter_selected_emission_store("OIII_selected.h5"):
+    print(result.summary())
+```
+
+BHW exported hydrogen mass fraction is checked against the chosen mixture
+(default absolute tolerance 0.01); an explicitly declared solar metallicity
+scale is compared against the export assumption when both are available.
+Solar scale is not inferred from arbitrary abundance files. Exported nH and
+metallicity are not silently used to change the mixture. Any allowed mismatch
+is recorded. Provenance records the root, version if available, equilibrium
+and collision file checksums, matched transition, abundance ratios, policies
+and selection. Whole-cell center geometry (including optional sink exclusion)
+is not an exact curved subcell intersection: use AMR pixel/depth clipping for
+exact rectangular observation windows.
+
+`SelectedEmission.status`: 0 excluded, 1 supported/calculated, 2 below
+support, 3 above support, 4 clipped below, 5 clipped above. The calculated
+contribution is $\epsilon_i$ for status 1/4/5 and a bookkeeping zero otherwise;
+NaN in `emissivity` means no atomic prediction was made. A calculated zero
+with status 1/4/5 is different. The summed contribution is not total physical
+emission of the source if any cells were omitted. The HDF5 selected-store v2
+schema keeps the full original geometry, status and model temperature per
+cell, plus selection totals and provenance. Legacy v1 intrinsic stores
+remain unchanged; older readers reject v2. To explicitly project selected
+contributions, use `iter_emission_store(path, allow_selected=True)`; the
+normal replay default rejects selected stores. Preserve the selection JSON
+with all derived products; do not label them full-source CIE predictions.
+
+`examples/synth_multiphase.py` audits phases and optionally creates a selected
+store and map. `examples/synth_amr_ppv.py --selected-emission-store` produces
+selected-contribution PPV, PV, moments and channels plus provenance JSON.
+Selected-store FITS provenance propagation is not qualified in M11.7; the
+example rejects that export. Thermal PPV from clipped atomic temperatures is
+also rejected by the example (the underlying M10/M11 PPV uses original hydro
+temperature). Direct Python callers must respect those limits. Nonrelativistic
+LOS kinematics, single-temperature optically thin CEL physics, and axis-aligned
+AMR views remain unchanged. PIE, NEI, relativistic transfer, spatially varying
+abundance models, reusable atomic grids and large-scale CIE performance
+qualification remain future work. Chunk-local grid errors can vary with chunk
+boundaries; direct evaluation and accounting are tested for chunk invariance.
+
+See `qualification/synth/M11_7_STATUS.md` and `qualify_multiphase.py` for the
+independent raw-data audit and sampled direct-emissivity qualification.
+

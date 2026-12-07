@@ -4582,7 +4582,85 @@ conversion and instrument convolution may allocate large arrays.
 Axis-aligned Cartesian projection only; rotated sky slits remain
 available. Arbitrary oblique AMR viewing and relativistic emission
 are not qualified. Mass-weighted BHW qualification is not CIE.
-Extreme-temperature treatment and shared atomic grids are future
-milestones. See \verb|qualification/synth/M11_6_STATUS.md|.
+Extreme-temperature treatment is introduced below; shared atomic grids
+remain a future milestone. See \verb|qualification/synth/M11_6_STATUS.md|.
+
+
+\section{M11.7: Multiphase plasma filtering and extreme-temperature handling}
+The native BlackHoleWeather export spans approximately $1$ to
+$2.56\times10^{10}$ K. The opt-in \verb|synth.MultiphaseCIE| evaluator
+preserves the original hydro fields and uses the existing CIE solver only
+on eligible cells. Numerical support is the intersection of the actual
+ionization-equilibrium table, the solver collision-interpolation grid,
+and an optional narrower user interval:
+\[
+[T_{\min},T_{\max}]=[T_{\rm eq,min},T_{\rm eq,max}]\cap
+[T_{\rm col,min},T_{\rm col,max}]\cap[T_{\rm user,min},T_{\rm user,max}].
+\]
+This is numerical support, not a proof of CIE validity or physical
+validity of all scaled collision fits at extreme temperatures.
+The default \verb|bounds="raise"| rejects selected unsupported cells;
+\verb|bounds="mask"| leaves their emissivity unknown (NaN);
+\verb|bounds="clip"| explicitly approximates both ionization and
+excitation at the nearest support boundary, recording the atomic-model
+temperature separately. The legacy plasma-state and emission solver
+interfaces are unchanged.
+
+For disjoint half-open temperature phases $P_j=[b_j,b_{j+1})$,
+with open-ended first and last phases, the count, mass and volume satisfy
+\[
+N=\sum_j N_j,\qquad M=\sum_j\sum_{i\in P_j}\rho_i V_i,\qquad
+V=\sum_j\sum_{i\in P_j}V_i.
+\]
+The same identities hold for the selected subset. Rapid and hot flags
+are overlapping diagnostics and do not automatically exclude material.
+Use explicit velocity/temperature cuts, physical predicates, and Boolean
+region or sink-center selection. Whole-cell center selection is not
+fractional subcell geometry; exact rectangular FOV/depth clipping remains
+available in the multiresolution projectors.
+
+Each leaf retains a disposition code: 0 excluded; 1 supported and
+calculated; 2 below support; 3 above support; 4 clipped below; 5 clipped
+above. Only codes 1, 4 and 5 carry calculated emissivities. The selected
+contribution is
+\[
+L_{\rm calc}=\sum_{i:\,s_i\in\{1,4,5\}}\epsilon_i V_i.
+\]
+Excluded or unsupported cells are not physically zero emission; their
+zero deposition is bookkeeping only. The original geometry and status
+are retained in the selected HDF5 v2 store. Old v1 stores are unchanged;
+legacy readers reject the new schema. Explicit opt-in replay is required.
+The composition is chosen explicitly and checked against the BHW export
+hydrogen mass fraction and declared metallicity scale, when available;
+allowed mismatches and file checksums are recorded. Exported nH is not
+silently used to override the chosen abundances.
+\begin{lstlisting}[language=Python]
+from chianti_tools import synth
+comp = synth.Composition.from_chianti("chosen.abund")
+pred = synth.phase_filter(1) & synth.field_range("speed_kms", upper=3000)
+ev = synth.MultiphaseCIE(comp, "O III", 5008.24,
+    root="chianti", ioneq_path="chianti/ioneq/chianti.ioneq",
+    nlevels=5, bounds="mask", predicate=pred,
+    sink_radius_pc=3.052, pop_solver="numpy")
+snap = "snapshot_high_turb_02080.rhdf"
+audit = synth.audit_phases(synth.iter_snapshot(snap),
+    temperature_bounds=ev.temperature_bounds, predicate=pred,
+    sink_radius_pc=3.052)
+# Explicitly allow a composition mismatch only when scientifically intended.
+synth.write_emission_store("OIII_selected.h5",
+    synth.iter_snapshot(snap), ev, label="selected O III contribution")
+for result in synth.iter_selected_emission_store("OIII_selected.h5"):
+    print(result.summary())
+\end{lstlisting}
+Use \verb|examples/synth_multiphase.py| for audits and optional store/map
+creation, and the selected-store mode of the AMR PPV example for
+provenance-labeled selected-contribution plots. That example rejects
+selected-store FITS output and thermal broadening of clipped cells pending
+qualification. The legacy numerical PPV and FITS conventions are unchanged.
+Chunk-local coefficient grids are not shared; exact direct evaluation and
+phase accounting are chunk-invariant, but interpolation errors can vary.
+Neither full BHW CIE science nor relativistic, PIE or NEI physics is
+qualified by this milestone. See \verb|qualification/synth/M11_7_STATUS.md|
+for workstation qualification and limitations.
 
 \end{document}

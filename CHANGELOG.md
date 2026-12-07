@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.5.6 — M11.7 multiphase plasma filtering and extreme-temperature handling (candidate) - 2026-12-07
+
+- Introduce opt-in selected CIE evaluator with strict, mask and explicit clip policies using actual equilibrium/collision interpolation support; preserve legacy atomic solvers and hydro fields.
+- Add half-open phase predicates, bounded streaming phase/mass/volume audits, physical and center-region selection, composition consistency, and rapid/hot diagnostics.
+- Add selected HDF5 v2 store with unknown-power status, model temperature, provenance and explicit replay opt-in; support selected AMR map/PPV examples. Legacy v1 stores remain unchanged.
+- Archive M11.6 workstation evidence and acceptance. Add 15 focused tests, real BHW raw-reference and sampled direct-CIE qualification, Markdown/LaTeX and Sphinx documentation. Local 537 passed, 35 skipped; same-environment v0.5.5: 522 passed, 35 skipped. Workstation qualification pending.
+
 ## v0.5.5 — M11.6 multiresolution PV, PPV and IFU (candidate) - 2026-12-06
 
 - Add exact Cartesian leaf footprint PPV with stable channel CDF fractions and independently accounted spatial and spectral loss. Share accepted M11.4 footprint kernel.

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Native-leaf PPV, PV, moment and velocity-channel maps; disk-backed PPV."""
 import argparse
+import json
 from pathlib import Path
 import numpy as np
 from chianti_tools import synth
@@ -12,6 +13,7 @@ def main():
     g=p.add_mutually_exclusive_group(required=True)
     g.add_argument("--proxy",action="store_true",help="Mass-weighted kinematics; not CIE")
     g.add_argument("--emission-store",action="store_true",help="M11.5 HDF5 intrinsic emissivity store")
+    g.add_argument("--selected-emission-store",action="store_true",help="M11.7 selected CIE contribution; unknown power omitted, not assumed zero")
     p.add_argument("--ion"); p.add_argument("--wavelength",type=float)
     p.add_argument("--axis",choices=list("xyz"),default="y")
     p.add_argument("--los-sign",type=int,choices=[-1,1],default=1)
@@ -36,12 +38,28 @@ def main():
         p.error("Positive FOV, depth, bins, velocities, channels, slit width and decades required")
     plotv=a.vmax if a.plot_vmax is None else a.plot_vmax
     if not 0<plotv<=a.vmax: p.error("plot-vmax must be in (0,vmax]")
+    selected_meta=None
     if a.proxy:
         if a.thermal or a.fits: p.error("Mass proxy is not a spectral line: no thermal broadening or line FITS")
         source=synth.iter_snapshot(a.source,chunk_size=a.chunk_size,allow_eager=a.allow_eager)
         evaluator=lambda c:c.mass_density
         ion,wave="mass proxy",1.
         label="Mass-weighted kinematics (not CIE)"
+    elif a.selected_emission_store:
+        selected_meta=synth.emission_store_metadata(a.source)
+        if "selection_provenance" not in selected_meta: p.error("Expected M11.7 selected emission store")
+        info=selected_meta["selection_provenance"]
+        ion,wave=info["ion"],info["matched_wavelength_A"]
+        from chianti_tools import cie
+        if a.ion is not None and cie.ion_to_z_stage(a.ion)!=cie.ion_to_z_stage(ion): p.error("Ion conflicts with stored line")
+        if a.wavelength is not None and not np.isclose(a.wavelength,wave,rtol=0,atol=1e-8): p.error("Use exact matched rest wavelength")
+        summary=selected_meta["selection_summary"]
+        if a.thermal and (summary["clipped_below"]["cells"] or summary["clipped_above"]["cells"]):
+            p.error("Clipped atomic temperatures differ from hydro temperatures; thermal PPV is not qualified for clipped cells")
+        if a.fits: p.error("Selected-store FITS provenance is not yet qualified; retain PPV and selection JSON")
+        source=synth.iter_emission_store(a.source,chunk_size=a.chunk_size,allow_selected=True)
+        evaluator=None; label=f"{ion} {wave:g} A — selected CIE contribution ({info['bounds']})"
+        if Path(a.out+"_selection.json").exists(): p.error("Selection metadata output already exists")
     else:
         if a.ion is None or a.wavelength is None: p.error("Supply actual ion and matched rest wavelength")
         source=synth.iter_emission_store(a.source,chunk_size=a.chunk_size)
@@ -53,6 +71,11 @@ def main():
     q=synth.ppv_amr(source,vel,evaluator,ion=ion,wavelength=wave,axis=a.axis,
         horizontal_edges_cm=he,vertical_edges_cm=he,depth_cm=depth,los_sign=a.los_sign,
         thermal=a.thermal,instrumental_fwhm_kms=a.fwhm,chunk_size=a.chunk_size,output_dir=a.out+"_ppv")
+    if selected_meta is not None:
+        with Path(a.out+"_selection.json").open("x") as f:
+            json.dump(selected_meta,f,indent=2,allow_nan=False); f.write("\n")
+        with (Path(a.out+"_ppv")/"selection.json").open("x") as f:
+            json.dump(selected_meta,f,indent=2,allow_nan=False); f.write("\n")
     mm=synth.moment_maps(q)
     pv=q.pv(slit_center_pc=0,slit_width_pc=a.slit_width_kpc*1000)
     profile=q.profile()

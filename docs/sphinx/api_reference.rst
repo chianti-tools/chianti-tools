@@ -796,6 +796,32 @@ Functions
 
 .. autofunction:: chianti_tools.synth.filters.filter_plasma
 
+chianti_tools.synth.phases
+--------------------------
+
+.. automodule:: chianti_tools.synth.phases
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.phases.SelectedEmission
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.synth.phases.MultiphaseCIE
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.phases.phase_indices
+
+.. autofunction:: chianti_tools.synth.phases.phase_filter
+
+.. autofunction:: chianti_tools.synth.phases.audit_phases
+
 chianti_tools.synth.model
 -------------------------
 
@@ -927,6 +953,8 @@ Functions
 .. autofunction:: chianti_tools.synth.emission_store.emission_store_metadata
 
 .. autofunction:: chianti_tools.synth.emission_store.iter_emission_store
+
+.. autofunction:: chianti_tools.synth.emission_store.iter_selected_emission_store
 
 chianti_tools.synth.spectra
 ---------------------------
