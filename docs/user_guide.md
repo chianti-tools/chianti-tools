@@ -4511,3 +4511,37 @@ phase partitions and loss budgets, then records hashes and timings for each
 thread count. `profile_synth_pipeline.py` separately times raw snapshot
 read/validation, existing atomic-cache evaluation, and projection/summary.
 Synthetic and small HDF5 fixture results are not a real-BHW speed claim.
+
+## M11.10 (v0.5.9): emissivity-weighted phase diagrams and kinematics
+
+Replay the accepted M11.8 multi-line HDF5 store without recomputing atomic populations. `synth.phase_kinematics` accumulates source and rectangular-aperture phase budgets, temperature–density, temperature–pressure and radius–radial-velocity histograms, and projected shell/phase moments. Volume, mass and each calculated line contribution are separate weights. `synth.write_kinematics_npz` saves full-precision arrays, edges, weight names and provenance without pickle; the standalone plotter needs only this NPZ.
+
+For cell–pixel intersection volume $V_{ip}$, weights are $V_{ip}$, $\rho_i V_{ip}$ or $\epsilon_i V_{ip}$. With $W=\sum_i w_i$, the centroid is $\bar v=\sum_i w_i v_i/W$ and bulk variance is $\sum_i w_i(v_i-\bar v)^2/W$. Stable centered batch moments are merged rather than subtracting large raw second moments. For emission weights the optional line dispersion adds $\sum_i w_i k_B T_i/(m_{ion}W)$ and $\mathrm{FWHM}^2/(8\ln2)$ to the bulk variance (consistent velocity units). Mass/volume line dispersions are undefined. These are infinite-velocity-window moments, not finite PPV moments or PSF-convolved measurements.
+
+Default M11 temperature edges are 1e4, 1e5, 1e6, 1e8 K; `--phase-preset bhw` selects 200, 1.6e4, 1.16e6, 5.8e6 K following the supplied BlackHoleWeather kinematic papers (Barbani et al. 2026, A&A 711 A154, section 5.2; Piana et al. 2026, A&A 715 A171, section 3.5.3). Radial edges default to 100, 1000, 10000, 50000 pc plus overflow. Shell and phase membership uses half-open native cell-center bins, not exact fractional spheres. Rectangular pixel/depth overlap is exact. The default mass/volume reference is all cells; `--reference-scope common-selected` intersects line selection masks, including unsupported cells. Unsupported emission remains unknown; only calculated contributions enter the line weights. Source/aperture histograms separately account for out-of-range weights and status. Histogram values are integrated per bin, not densities per dex.
+
+K-plots use absolute LOS centroid offset from systemic velocity versus dispersion per projected pixel and shell/phase. Pixel counts or physical-weight distributions are selectable; approximate binned highest-density 85/92/97 percent contours are not confidence intervals. Zero and out-of-range points are accounted separately. Integrated shell/phase crosses are not the mean of pixel dispersions. Display thresholds, normalization and color choices do not change saved arrays. The BHW preset is a convention, not a reproduction of all authors' selections.
+
+```bash
+export PYTHONPATH="$PWD/src"
+STORE=../chianti-tools-v0.5.8/bhw_multiline_emission.h5
+make -C src/chianti_tools/cpp synth OPENMP=1
+python qualification/synth/qualify_kinematics.py \
+  --store "$STORE" \
+  --reference-npz qualification/synth/evidence_m11_8/workstation/bhw_multiline_xz.npz \
+  --axis y --fov-kpc 20 --bins 128 --phase-preset m11 \
+  --replay-backend cpp --threads 8 \
+  --npz-out bhw_phase_kinematics.npz --out kinematics_qualification.json
+MPLBACKEND=Agg python examples/plot_synth_kinematics.py \
+  bhw_phase_kinematics.npz --out bhw_kinematics_publication \
+  --weight-indices 1 2 5 6 --scope aperture --dispersion bulk \
+  --min-pixel-fraction 1e-3 --common-scale --ratio 0 1 \
+  --formats png pdf eps --dpi 300
+python examples/synth_phase_kinematics.py "$STORE" \
+  --axis z --fov-kpc 100 --bins 128 --phase-preset bhw \
+  --out bhw_kplot_z.npz
+```
+
+Weight indices 0/1 denote volume/mass, 2+ denote stored lines. Ratio indices refer to zero-based stored lines, and ratios are ratios of bin-integrated powers, not means of local ratios. K-plots always refer to the aperture; `--scope` controls phase diagrams. Choose a separate fine-field run for micro-scale structure. Memory scales with weights × shells × phases × sky pixels; the configurable output estimate guard is not an RSS limit. No new CIE solver or C++ kernel is introduced; `--backend cpp` accelerates footprints only. Thermal line moments reject positive clipped-temperature contributions. Nonrelativistic single-temperature CIE, Cartesian LOS, and no PSF/LSF beyond an optional constant Gaussian dispersion are the scientific scope. The qualifier runs independent raw HDF5 checks and differently chunked replay; actual BHW acceptance is pending.
+
+M11.9 is accepted: all 61 native and 3 pipeline gates passed on the workstation, with 593 passed/8 skipped regressions. Real thermal PPV (128² × 50) was 65.88 s Python, 127.33 s native one thread, 33.56 s eight threads. Warm full CIE pipeline was 39.29 s Python and 36.16 s native eight threads. Do not extrapolate synthetic speedups. The GNU Make synth target is phony and rebuilds when invoked; explicitly select OPENMP=1 for a thread sweep. Live stage/chunk progress is available in the native qualifier and pipeline profiler. Matplotlib colormap updates use `with_extremes` when available.

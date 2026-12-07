@@ -910,6 +910,37 @@ Functions
 
 .. autofunction:: chianti_tools.synth.plotting.plot_ppv_arrays
 
+chianti_tools.synth.kinematics
+------------------------------
+
+.. automodule:: chianti_tools.synth.kinematics
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.synth.kinematics.PhaseKinematics
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.kinematics.phase_kinematics
+
+.. autofunction:: chianti_tools.synth.kinematics.write_kinematics_npz
+
+chianti_tools.synth.kinematics_plot
+-----------------------------------
+
+.. automodule:: chianti_tools.synth.kinematics_plot
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.kinematics_plot.plot_kinematics
+
 chianti_tools.synth.model
 -------------------------
 

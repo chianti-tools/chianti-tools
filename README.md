@@ -1546,3 +1546,7 @@ phase partitions and loss budgets, then records hashes and timings for each
 thread count. `profile_synth_pipeline.py` separately times raw snapshot
 read/validation, existing atomic-cache evaluation, and projection/summary.
 Synthetic and small HDF5 fixture results are not a real-BHW speed claim.
+
+### M11.10 phase diagrams and k-plots (v0.5.9)
+
+Replay a shared multi-line emission store using `examples/synth_phase_kinematics.py`, then replot the numerical NPZ using `examples/plot_synth_kinematics.py`. Separate mass, volume and calculated line luminosity weights; source and aperture phase budgets; half-open radial shells; stable LOS centroid and bulk/thermal line dispersions. See the user guide and `qualification/synth/M11_10_STATUS.md` for reproducible qualification. M11.9 accepted; M11.10 candidate pending real BHW qualification.

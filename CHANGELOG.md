@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.5.9 — M11.10 emissivity-weighted phase diagrams and kinematics (candidate) - 2026-12-07
+
+- Archive accepted M11.9 workstation evidence (61/61 native, 3/3 pipeline gates, 593 passed/8 skipped). Actual thermal PPV speedup 1.96x at eight threads vs Python; native C++ source unchanged.
+- Add streaming `phase_kinematics`, `PhaseKinematics`, `write_kinematics_npz` for shared multi-line store replay: volume/mass/line weights, source/aperture phase and radial budgets, temperature-density/pressure and radial-velocity histograms, stable centered pixel and integrated moments, thermal/constant instrumental widths, support/selection and histogram loss accounting. Half-open cell-center shell membership; exact rectangular apertures; no new atomic calculation.
+- Add BHW phase preset, separate pixel-count and weight k-plots, bulk versus combined line dispersion, binned HDR contours, optional line-ratio phase diagrams, independent NPZ replotting and compact PNG/PDF/EPS exports. Preserve numerical arrays and explicitly label fixtures.
+- Add raw HDF5 independent two-pass qualifier, accepted map coarsening and changed-chunk replay with optional native footprints; local mixed-refinement fixture and 32768-cell synthetic model each pass all 56 gates. 12 new regression tests; 578 passed/35 skipped locally (6 existing tarfile warnings). Actual BHW qualification pending.
+- Retain native kernels; document phony GNU Make target (always rebuilds), reject invalid OPENMP mode, verify switching serial/OpenMP; add live stage/chunk reporting and parallel-efficiency reporting to native qualification and profiling. Use modern Matplotlib colormap API with legacy fallback. Update guides, API reference and evidence.
+
 ## v0.5.8 — M11.9 C++ and OpenMP synthesis acceleration (candidate) - 2026-12-07
 
 - Archive accepted M11.8 workstation evidence, including original five-line map and [O III] kinematics NPZ, hashes and logs (104/104 real-data gates; 580 passed, 8 skipped).

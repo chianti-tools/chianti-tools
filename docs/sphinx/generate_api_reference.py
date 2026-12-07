@@ -33,6 +33,8 @@ MODULE_ORDER = [
     "chianti_tools.synth.multiline_products",
     "chianti_tools.synth.native",
     "chianti_tools.synth.plotting",
+    "chianti_tools.synth.kinematics",
+    "chianti_tools.synth.kinematics_plot",
     "chianti_tools.synth.model",
     "chianti_tools.synth.emission",
     "chianti_tools.synth.projection",

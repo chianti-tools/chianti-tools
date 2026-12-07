@@ -25,3 +25,5 @@ from .multiline_products import (MultiLineMaps, project_multiline,
                                  write_multiline_maps_npz, write_phase_audit_npz)
 
 from .native import native_synth_status
+from .kinematics import (BHW_PHASE_EDGES, PhaseKinematics, phase_kinematics,
+                         write_kinematics_npz)

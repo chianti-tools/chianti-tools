@@ -4880,4 +4880,54 @@ it saves PNG, while PDF/EPS are selectable. Real BHW native performance,
 other-platform native builds, relativistic physics, oblique AMR geometry and
 selected-store FITS provenance remain separate qualification tasks.
 
+\section{M11.10: Emissivity-weighted phase diagrams and kinematics (v0.5.9)}
+Replay the accepted shared HDF5 emission store without new atomic solves.
+For cell--pixel overlap $V_{ip}$ choose $w_i=V_{ip}$, $\rho_iV_{ip}$,
+or $\epsilon_iV_{ip}$. Source and aperture budgets are independent.
+\begin{equation}
+ W=\sum_i w_i,\qquad \bar v=\frac{\sum_i w_iv_i}{W},\qquad
+ \sigma_b^2=\frac{\sum_i w_i(v_i-\bar v)^2}{W}.
+\end{equation}
+Centered batch moments are merged for numerical stability. The emission-weighted
+line variance (in consistent velocity units) is
+\begin{equation}
+ \sigma_l^2=\sigma_b^2+\frac{\sum_i w_i k_BT_i/m_{\rm ion}}{W}
+ +\frac{\mathrm{FWHM}_{\rm inst}^2}{8\ln 2}.
+\end{equation}
+Mass and volume have no line width. These are infinite-window moments, not
+finite PPV measurements. Positive clipped contributions cannot be thermally
+broadened. Unsupported emissivity is unknown and is separately accounted.
+Temperature phase and radial shell membership is half-open at native cell
+centers; pixel/depth rectangle intersections are exact. Default radial edges
+are 100, 1000, 10000 and 50000 pc plus overflow. The BHW temperature preset
+uses 200, $1.6\times10^4$, $1.16\times10^6$, $5.8\times10^6$ K, following
+Barbani et al. (2026), A\&A 711 A154 and Piana et al. (2026), A\&A 715 A171.
+The standard M11 phase boundaries remain available. Histograms contain
+integrated weights per bin, with out-of-range budgets. Line ratios are ratios
+of integrated powers. K-plots use $|\bar v-v_{\rm sys}|$ and dispersion per
+pixel, phase and shell, weighted by pixel counts or physical weight. Binned
+85/92/97 percent contours are not confidence intervals. Display masks do not
+modify NPZ arrays. Full BHW qualification remains pending.
+\begin{lstlisting}[language=bash]
+export PYTHONPATH="$PWD/src"
+STORE=../chianti-tools-v0.5.8/bhw_multiline_emission.h5
+make -C src/chianti_tools/cpp synth OPENMP=1
+python qualification/synth/qualify_kinematics.py \
+  --store "$STORE" --axis y --fov-kpc 20 --bins 128 \
+  --reference-npz qualification/synth/evidence_m11_8/workstation/bhw_multiline_xz.npz \
+  --replay-backend cpp --threads 8 \
+  --npz-out bhw_phase_kinematics.npz \
+  --out kinematics_qualification.json
+MPLBACKEND=Agg python examples/plot_synth_kinematics.py \
+  bhw_phase_kinematics.npz --out bhw_publication \
+  --weight-indices 1 2 5 6 --scope aperture \
+  --min-pixel-fraction 1e-3 --formats png pdf eps
+\end{lstlisting}
+The native footprint kernel is unchanged. The new moments use NumPy; no
+claim of acceleration of the complete diagnostic pipeline. The local
+mixed-refinement and larger synthetic fixtures each passed all 56 gates;
+578 tests passed, 35 skipped. M11.9 workstation closure: 61 native and 3
+pipeline gates, 593 tests passed and 8 skipped. Eight-thread thermal PPV
+33.56 s versus 65.88 s Python; warm full pipeline 36.16 s versus 39.29 s.
+
 \end{document}

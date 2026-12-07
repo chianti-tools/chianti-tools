@@ -97,8 +97,15 @@ clean:
 
 # Optional synthesis library; serial by default for portable builds.
 # Use make synth OPENMP=1 (or supply OMP_FLAGS for non-GNU toolchains).
+# synth is deliberately phony: every invocation recompiles, including a
+# switch of OPENMP/OMP_FLAGS. No stale serial library or -B needed.
 SYNTH_TARGET := $(SHLIB_PREFIX)ctsynth$(SHLIB_EXT)
 OPENMP ?= 0
+ifneq ($(OPENMP),0)
+  ifneq ($(OPENMP),1)
+    $(error OPENMP must be 0 or 1)
+  endif
+endif
 ifeq ($(OPENMP),1)
 OMP_FLAGS ?= -fopenmp
 else

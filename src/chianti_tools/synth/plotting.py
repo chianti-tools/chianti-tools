@@ -43,7 +43,10 @@ def log_layer(ax,x,y,values,*,cmap='inferno',decades=5,peak=None,zero_color='bla
     # first colormap color, rather than changing the numerical data.
     backdrop=np.where(a==0,0,1)
     ax.pcolormesh(x,y,backdrop,cmap=ListedColormap([zero_color,invalid_color]),vmin=0,vmax=1,shading='flat',rasterized=True)
-    cm=plt.get_cmap(cmap).copy(); cm.set_bad((0,0,0,0)); cm.set_under(cm(0.0))
+    base=plt.get_cmap(cmap)
+    if hasattr(base,"with_extremes"): cm=base.with_extremes(bad=(0,0,0,0),under=base(0.0))
+    else:  # compatibility with older Matplotlib
+        cm=base.copy(); cm.set_bad((0,0,0,0)); cm.set_under(base(0.0))
     vmax=peak if peak>0 else 1.; vmin=vmax*10.**(-decades)
     if not 0<vmin<vmax: vmin=np.nextafter(vmax,0.)
     if vmin<=0: vmin=np.nextafter(0.,1.)
@@ -129,7 +132,10 @@ def plot_ppv_arrays(data, out, *, cmap='inferno', decades=3., moment_min_fractio
         ax=axs[0,i]
         if i==0: im=logimage(ax,h,v,z)
         else:
-            cm=plt.get_cmap('RdBu_r' if i==1 else 'viridis').copy(); cm.set_bad(invalid_color)
+            base=plt.get_cmap('RdBu_r' if i==1 else 'viridis')
+            if hasattr(base,'with_extremes'): cm=base.with_extremes(bad=invalid_color)
+            else:
+                cm=base.copy(); cm.set_bad(invalid_color)
             im=ax.pcolormesh(h,v,z,cmap=cm,shading='flat',rasterized=True)
         spatial(ax,name); fig.colorbar(im,ax=ax)
     if 'blue_channel' in data:
