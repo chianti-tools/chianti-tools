@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Stream a BHW leaf snapshot into a conservative mass-column image."""
 import argparse
+import json
 import numpy as np
 from chianti_tools import synth
 from chianti_tools.synth.readers._common import PC
@@ -14,6 +15,7 @@ def main():
     p.add_argument("--bins",type=int,default=512)
     p.add_argument("--chunk-size",type=int,default=65536)
     p.add_argument("--out",default="amr_column")
+    p.add_argument("--backend",choices=["python","cpp"],default="python"); p.add_argument("--threads",type=int,default=1)
     a=p.parse_args()
     if a.fov_kpc<=0 or a.bins<1 or (a.depth_kpc is not None and a.depth_kpc<=0):
         p.error("Positive FOV, depth and bins required")
@@ -22,11 +24,11 @@ def main():
     # Unit specific power (1 erg/s/g) makes this a mass column, NOT a CIE map.
     m=synth.project_amr(synth.iter_blackholeweather(a.snapshot,chunk_size=a.chunk_size),
         lambda c:c.mass_density,axis=a.axis,horizontal_edges_cm=edges,
-        vertical_edges_cm=edges,depth_cm=depth)
+        vertical_edges_cm=edges,depth_cm=depth,backend=a.backend,threads=a.threads)
     column=m.column_emissivity # numerically g/cm^2 for this test field
     np.savez_compressed(a.out+".npz",column_density_g_cm2=column,
         mass_map_g=m.luminosity_map,volume_map_cm3=m.volume_map_cm3,
-        horizontal_edges_cm=edges,vertical_edges_cm=edges,los_axis=a.axis)
+        horizontal_edges_cm=edges,vertical_edges_cm=edges,los_axis=a.axis,metadata_json=json.dumps(dict(kind="mass column proxy; not CIE",deposition=m.deposition)))
     import matplotlib.pyplot as plt
     from matplotlib.colors import LogNorm
     fig,ax=plt.subplots(figsize=(7,6),layout="constrained")

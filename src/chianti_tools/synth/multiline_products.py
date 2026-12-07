@@ -9,6 +9,7 @@ from .multiresolution import _edges,_footprints,MultiresolutionMap
 from .multiline_store import _results,_encode,_add_summary
 from .phases import DEFAULT_PHASE_EDGES,STATUS,phase_indices,_edges as _phase_edges
 from .stream import _size
+from .native import _Depositor
 
 
 @dataclass
@@ -30,14 +31,18 @@ class MultiLineMaps:
 
 
 def project_multiline(results,*,axis='z',horizontal_edges_cm,vertical_edges_cm,
-                      depth_cm=None,phase_edges=DEFAULT_PHASE_EDGES,chunk_size=65536,pair_budget=262144):
+                      depth_cm=None,phase_edges=DEFAULT_PHASE_EDGES,chunk_size=65536,pair_budget=262144,backend="python",threads=1):
     """Project ordered SelectedEmission tuples in one geometry pass.
 
     Reuse the accepted rectangular leaf footprint for all transitions. Run
     validate_leaf_geometry on the original source first. Unknown power is
     omitted from deposition but its mass/volume/count remains in the budgets.
     The phase partitions refer to the original domain, not the image aperture.
+    backend="cpp" and threads select optional native footprint and accumulation
+    kernels; the default Python reference and per-line science budgets are
+    unchanged. The library must be built explicitly before requesting C++.
     """
+    dep=_Depositor(backend,threads)
     if axis not in ('x','y','z'): raise ValueError('Invalid LOS axis')
     size=_size(chunk_size); budget=_size(pair_budget)
     he,ve=_edges(horizontal_edges_cm),_edges(vertical_edges_cm)
@@ -73,18 +78,19 @@ def project_multiline(results,*,axis='z',horizontal_edges_cm,vertical_edges_cm,
             sv[j]+=np.bincount(idx,weights=c.cell_volume,minlength=nphase*len(STATUS)).reshape(nphase,len(STATUS))
             pl[j]+=np.bincount(phase,weights=es[j]*c.cell_volume,minlength=nphase)
         for start in range(0,n,size):
-            sl=slice(start,start+size); vol,frac,miss,pairs=_footprints(c,sl,he,ve,h,v,d,depth_cm,budget)
+            sl=slice(start,start+size); vol,frac,miss,pairs=_footprints(c,sl,he,ve,h,v,d,depth_cm,budget,dep)
             L=es[:,sl]*vol
             lin+=L.sum(axis=1); lwin+=(L*frac).sum(axis=1); lost+=(L*miss).sum(axis=1)
             vin+=float(vol.sum()); vwin+=float((vol*frac).sum())
+            chunk_e=es[:,sl] if dep.lib is None else np.ascontiguousarray(es[:,sl])
             for ids,pixel,dv in pairs:
-                np.add.at(volume,pixel,dv)
-                for j in range(nl): np.add.at(power[j],pixel,dv*es[j,sl][ids])
+                dep.maps(power,volume,chunk_e,ids,pixel,dv)
     if not count: raise ValueError('No input cells')
     if any(not np.isfinite(a).all() for a in (power,lin,lwin,lost,volume,pm,pv,sm,sv,pl)) or not np.isfinite([vin,vwin]).all():
         raise ValueError('Nonfinite multi-line projection totals')
+    deposition=dep.provenance()
     maps=tuple(MultiresolutionMap(axis,'xyz'[h],'xyz'[v],he,ve,power[j].reshape(nv,nh),volume.reshape(nv,nh),
-                float(lin[j]),float(lwin[j]),vin,vwin,depth_cm,count,float(lost[j])) for j in range(nl))
+                float(lin[j]),float(lwin[j]),vin,vwin,depth_cm,count,float(lost[j]),deposition) for j in range(nl))
     return MultiLineMaps(maps,first,tuple(sums),edges,pn,pm,pv,sn,sm,sv,pl,source,time_myr)
 
 
@@ -140,5 +146,5 @@ def write_multiline_maps_npz(filename,product):
         supported_cell_counts=np.asarray([r['supported']['cells'] for r in s],np.int64),
         unsupported_cell_counts=np.asarray([sum(r[k]['cells'] for k in ('below_support','above_support','clipped_below','clipped_above')) for r in s],np.int64),
         luminosity_unit='erg s^-1',surface_brightness_unit='erg cm^-2 s^-1 sr^-1',surface_brightness_arcsec2_unit='erg cm^-2 s^-1 arcsec^-2',
-        metadata_json=_encode(dict(schema='chianti-tools-multiline-maps-v1',source=product.source,time_myr=product.time_myr,line_provenance=p,line_summaries=s,
+        metadata_json=_encode(dict(schema='chianti-tools-multiline-maps-v1',source=product.source,time_myr=product.time_myr,line_provenance=p,line_summaries=s,deposition=first.deposition,
             power_semantics='selected calculated contribution only; excluded/unsupported power unknown',phase_budget_scope='whole source, before image clipping')))

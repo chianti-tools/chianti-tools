@@ -878,6 +878,38 @@ Functions
 
 .. autofunction:: chianti_tools.synth.multiline_products.write_multiline_maps_npz
 
+chianti_tools.synth.native
+--------------------------
+
+.. automodule:: chianti_tools.synth.native
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.native.native_synth_status
+
+chianti_tools.synth.plotting
+----------------------------
+
+.. automodule:: chianti_tools.synth.plotting
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.synth.plotting.pretty_line_label
+
+.. autofunction:: chianti_tools.synth.plotting.positive_peak
+
+.. autofunction:: chianti_tools.synth.plotting.log_layer
+
+.. autofunction:: chianti_tools.synth.plotting.masked_moments
+
+.. autofunction:: chianti_tools.synth.plotting.save_publication
+
+.. autofunction:: chianti_tools.synth.plotting.plot_ppv_arrays
+
 chianti_tools.synth.model
 -------------------------
 

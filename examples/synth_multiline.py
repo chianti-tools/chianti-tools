@@ -38,6 +38,7 @@ def main():
     p.add_argument('--method',choices=['grid','direct'],default='grid'); p.add_argument('--pop-solver',default='numpy')
     p.add_argument('--store',type=Path,help='Optional new shared-geometry HDF5 store; without this, evaluate and project directly')
     p.add_argument('--out',type=Path,required=True,help='New .npz scientific map product')
+    p.add_argument('--backend',choices=['python','cpp'],default='python'); p.add_argument('--threads',type=int,default=1)
     a=p.parse_args()
     if a.out.suffix.lower()!='.npz': p.error('--out must be .npz')
     if a.store is not None and a.store.resolve()==a.out.resolve(): p.error('Store and NPZ output must differ')
@@ -68,7 +69,7 @@ def main():
         results=synth.iter_multiline_store(a.store,chunk_size=a.chunk_size)
     else: results=(ev(c) for c in source())
     product=synth.project_multiline(results,axis=a.axis,horizontal_edges_cm=edges,vertical_edges_cm=edges,
-                                  depth_cm=depth,phase_edges=a.phase_edges,chunk_size=a.chunk_size)
+                                  depth_cm=depth,phase_edges=a.phase_edges,chunk_size=a.chunk_size,backend=a.backend,threads=a.threads)
     synth.write_multiline_maps_npz(a.out,product)
     for m,prov in zip(product.maps,product.provenance):
         print(f"{prov['ion']} {prov['matched_wavelength_A']:g} A: selected input={m.input_luminosity:.8e}, window={m.total_luminosity:.8e}, outside={m.lost_luminosity:.8e} erg/s")

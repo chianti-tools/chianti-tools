@@ -4800,4 +4800,84 @@ CIE validity; new level-count convergence, PIE/NEI, relativistic plasma
 physics, arbitrary tilted AMR footprints and instrument calibration remain
 separate tasks.
 
+
+\section{M11.9: Native AMR synthesis acceleration and publication figures (v0.5.8)}
+The accepted CIE plasma, population and multi-line cache algorithms are
+unchanged. An opt-in native C++ library accelerates bounded rectangular
+cell--pixel overlap enumeration and deposition. Python remains the default
+reference. Compile the independent synthesis library from source:
+\begin{lstlisting}[language=bash]
+export PYTHONPATH="$PWD/src"
+make -C src/chianti_tools/cpp synth OPENMP=1
+python -c 'from chianti_tools import synth; print(synth.native_synth_status())'
+\end{lstlisting}
+Use \verb|OPENMP=0| for serial C++; multiple threads require the OpenMP
+build. Explicit C++ requests fail if unavailable. No new wheel/Conda binary
+qualification is implied. The map and PPV equations remain
+\begin{equation}
+ L_p=\sum_i \epsilon_i\Delta V_{ip},\qquad
+ L_{pk}=\sum_i\epsilon_i\Delta V_{ip}G_k,
+\end{equation}
+where the rectangular intersection volume $\Delta V_{ip}$ and Gaussian or
+delta channel fraction $G_k$ retain their accepted definitions. Python
+validates geometry and accounts for spatial and spectral losses; C++ computes
+bounded pair arrays, line/volume map rows and Gaussian channel rows. Parallel
+workers write disjoint ranges or rows; no per-thread full cubes are allocated.
+Delta-channel scatter is serial. Order within each row is independent of
+thread count; C++ \verb|erfc| and SciPy \verb|ndtr| can differ at roundoff.
+Native provenance includes requested threads, compiler, ABI and library hash.
+\begin{lstlisting}[language=Python]
+import numpy as np
+from chianti_tools import synth
+from chianti_tools.synth.readers._common import PC
+edges = np.linspace(-10, 10, 513) * 1000 * PC
+product = synth.project_multiline(
+    synth.iter_multiline_store("bhw_multiline_emission.h5"),
+    axis="y", horizontal_edges_cm=edges,
+    vertical_edges_cm=edges, backend="cpp", threads=4)
+synth.write_multiline_maps_npz("bhw_native_maps.npz", product)
+\end{lstlisting}
+The same optional backend controls apply to \verb|project_amr| and
+\verb|ppv_amr|. The local synthetic and small HDF5 fixture tests are not
+real BlackHoleWeather performance results. Use \verb|qualify_native_synth.py|
+with the accepted M11.8 shared store and NPZ for full native parity, conservation,
+phase budgets, thread scaling and PPV checks. The optional
+\verb|profile_synth_pipeline.py| measures raw snapshot read and validation,
+existing atomic cache evaluation, and remaining projection/summary time.
+See \verb|qualification/synth/M11_9_STATUS.md| for commands and acceptance gates.
+
+\paragraph{Publication graphics.}
+Map and colorbar image layers are rasterized at 300 dpi by default; text and
+axes stay vector. Tight PNG/PDF and compact PostScript Level 3 EPS (via
+optional Poppler \verb|pdftops|) avoid huge pixel-polygon EPS outputs.
+If the converter is absent, direct rasterized EPS is larger and a warning
+is emitted. The original numerical NPZ products are unchanged. Pretty ion
+labels identify common optical forbidden lines with brackets; internal labels
+remain available. For Moment 1 and 2 display only, the threshold is
+\begin{equation}
+ M_{0,\mathrm{cut}}=\max(M_{0,\mathrm{absolute}}, f_{\mathrm{peak}}\max_p M_{0,p}),
+\end{equation}
+with default $f_{\mathrm{peak}}=10^{-3}$ and absolute cut zero. Nonpositive,
+invalid and faint pixels have masked kinematics in the plot only. The raw
+moments, channels, profiles and PPV are unchanged. Zero calculated power
+is distinct from invalid data and does not imply known zero unsupported
+power. New NPZ products preserve the integrated blue channel; historical
+NPZ without this field displays its central stored channel.
+\begin{lstlisting}[language=bash]
+MPLBACKEND=Agg python examples/plot_synth_multiline.py \
+  bhw_multiline_xz.npz --out bhw_publication --dpi 300 \
+  --formats png pdf eps --ion-labels pretty --decades 5
+MPLBACKEND=Agg python examples/plot_synth_ppv.py \
+  bhw_OIII_kinematics.npz --out bhw_OIII_publication \
+  --moment-min-fraction 1e-3 --moment-min-power 0 \
+  --zero-color black --invalid-color lightgray \
+  --formats png pdf eps --dpi 300
+\end{lstlisting}
+Use \verb|--dpi 600| for higher resolution and \verb|--ion-labels internal|
+for original ion identifiers. The computation CLI \verb|synth_amr_ppv.py|
+also provides these controls and \verb|--backend cpp --threads 4|; by default
+it saves PNG, while PDF/EPS are selectable. Real BHW native performance,
+other-platform native builds, relativistic physics, oblique AMR geometry and
+selected-store FITS provenance remain separate qualification tasks.
+
 \end{document}

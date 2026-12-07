@@ -24,6 +24,7 @@ class MultiresolutionMap:
     depth_cm: tuple | None
     cells: int
     lost_luminosity: float
+    deposition: dict | None = None
 
     @property
     def pixel_area_cm2(self):
@@ -95,7 +96,7 @@ def _input_pairs(cells,emissivity):
         yield c,e
 
 
-def _footprints(c,s,he,ve,h,v,d,depth_cm,pair_budget):
+def _footprints(c,s,he,ve,h,v,d,depth_cm,pair_budget,depositor=None):
     """Return volume, per-cell window/miss fractions and bounded (cell,pixel,dV) batches."""
     nh,nv=len(he)-1,len(ve)-1
     p=[np.asarray(a[s],dtype=float) for a in c.position_cm]
@@ -145,6 +146,9 @@ def _footprints(c,s,he,ve,h,v,d,depth_cm,pair_budget):
         ends=np.cumsum(pairs,dtype=np.int64)
         starts=ends-pairs
         for k in range(0,int(ends[-1]),pair_budget):
+            if depositor is not None and depositor.lib is not None:
+                yield depositor.pairs(a,b,f,g,wx,wy,q,i0,j0,nx,ends,active,he,ve,k,min(pair_budget,int(ends[-1])-k))
+                continue
             flat=np.arange(k,min(k+pair_budget,ends[-1]),dtype=np.int64)
             cidx=np.searchsorted(ends,flat,side="right")
             offset=flat-starts[cidx]
@@ -159,7 +163,7 @@ def _footprints(c,s,he,ve,h,v,d,depth_cm,pair_budget):
 
 def project_amr(cells, emissivity=None, *, axis="z", horizontal_edges_cm,
                 vertical_edges_cm, depth_cm=None, chunk_size=65536,
-                pair_budget=262144):
+                pair_budget=262144, backend="python", threads=1):
     """Conservatively project nonoverlapping Cartesian leaf cells.
 
     Supply HydroCells and an aligned emissivity array or LineEmission, or an
@@ -172,7 +176,12 @@ def project_amr(cells, emissivity=None, *, axis="z", horizontal_edges_cm,
     this routine does not deduplicate or audit global overlaps.
     Memory O(N_pixels + chunk_size + pair_budget), excluding caller fields.
     No dense finest grid, no center assignment, no signed cancellation.
+    backend="cpp" opts into the separately compiled synthesis library;
+    threads>1 requires its OpenMP build. Geometry checks and budget equations
+    are unchanged. Python remains the default reference.
     """
+    from .native import _Depositor
+    dep=_Depositor(backend,threads)
     if axis not in ("x","y","z"):
         raise ValueError("axis must be x, y or z")
     chunk_size,pair_budget=operator.index(chunk_size),operator.index(pair_budget)
@@ -199,7 +208,7 @@ def project_amr(cells, emissivity=None, *, axis="z", horizontal_edges_cm,
         count+=n
         for start in range(0,n,chunk_size):
             s=slice(start,start+chunk_size)
-            vol,frac,miss,pairs=_footprints(c,s,he,ve,h,v,d,depth_cm,pair_budget)
+            vol,frac,miss,pairs=_footprints(c,s,he,ve,h,v,d,depth_cm,pair_budget,dep)
             L=e[s]*vol
             lin+=float(L.sum())
             vin+=float(vol.sum())
@@ -207,11 +216,10 @@ def project_amr(cells, emissivity=None, *, axis="z", horizontal_edges_cm,
             lwin+=float(np.sum(L*frac))
             vwin+=float(np.sum(vol*frac))
             for ids,pixel,dv in pairs:
-                np.add.at(volume,pixel,dv)
-                np.add.at(power,pixel,dv*e[s][ids])
+                dep.maps(power[None,:],volume,e[s][None,:],ids,pixel,dv)
     if not count:
         raise ValueError("No input cells")
     if not np.isfinite([lin,lwin,vin,vwin,lost]).all() or not np.isfinite(power).all() or not np.isfinite(volume).all():
         raise ValueError("Nonfinite projected totals")
     return MultiresolutionMap(axis,"xyz"[h],"xyz"[v],he,ve,power.reshape(nv,nh),
-        volume.reshape(nv,nh),lin,lwin,vin,vwin,depth_cm,count,lost)
+        volume.reshape(nv,nh),lin,lwin,vin,vwin,depth_cm,count,lost,dep.provenance())

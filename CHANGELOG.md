@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.5.8 — M11.9 C++ and OpenMP synthesis acceleration (candidate) - 2026-12-07
+
+- Archive accepted M11.8 workstation evidence, including original five-line map and [O III] kinematics NPZ, hashes and logs (104/104 real-data gates; 580 passed, 8 skipped).
+- Add optional `ct_synth_backend.cpp` / `libctsynth` GNU Make `synth` target, with serial and OpenMP builds. Accelerate bounded Cartesian multi-pixel footprint enumeration, shared multi-line/volume accumulation, delta scatter and tail-stable Gaussian PPV channel rows. Separate writers and stable pair order give deterministic native output across thread counts; no per-thread PPV cubes or tail renormalization. Retain Python default and all accepted geometry/atomic/cache/selection equations. Native explicit requests fail if unavailable; manual build, no new wheel/Conda qualification.
+- Add `backend`/`threads` to AMR map, multi-line map and AMR PPV interfaces and relevant examples; record deposition provenance in numerical products. Add `native_synth_status`, native parity/throughput qualifier and optional raw snapshot/CIE profiling; preserve conservation and disk-backed replay. Linux serial/OpenMP tested; real BHW native performance pending.
+- Correct `plot_synth_multiline.py`: 300 dpi raster map and colorbar layers, vector text/axes, PNG/tight PDF and compact EPS via optional Poppler `pdftops -eps -level3`, with checked EPS bounding box and warned larger raster EPS fallback. Regenerate actual BHW maps from accepted NPZ without new atomic calculations.
+- Pretty spectroscopic labels for common optical CEL and UV/X-ray ions; `--ion-labels internal` retains original names. Display-only relative/absolute Moment 0 threshold for kinematics, distinct zero-contribution and invalid backgrounds; preserve original numerical arrays. New PPV NPZ includes exact blue channel and display settings; `plot_synth_ppv.py` replots saved products, retaining central channel for historical NPZ without blue data. PNG/PDF/EPS selectable, configurable DPI and colors.
+- Add 13 focused native and plotting regression tests (serial and OpenMP), local full regression 566 passed/35 skipped/0 failed; synthetic 42/42 and small HDF5 fixture 48/48 gates, fixture pipeline profile 3/3, reproducible workstation commands and synchronized Markdown/Sphinx/LaTeX docs. Preserve v0.5.7 abundance-directory cleanup correction and original atomic algorithms.
+
 ## v0.5.7 — M11.8 multi-line emissivity caching and optimization (candidate) - 2026-12-07
 
 - Preserve accepted M11.7 workstation JSON/logs/checksums and successful audit; no changes to established scalar atomic physics or M11.7 selection defaults.

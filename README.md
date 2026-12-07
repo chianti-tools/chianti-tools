@@ -1455,3 +1455,94 @@ chunk sizes. `--samples-only` is only preliminary validation. Full physical
 CIE validity, new atomic level-count convergence, calibrated instruments,
 relativistic emission, PIE/NEI and oblique AMR footprints remain out of scope.
 
+
+
+### Native AMR synthesis acceleration and publication figures (M11.9, v0.5.8)
+
+The existing CIE and multi-line cache physics is unchanged. The optional C++
+backend accelerates exact rectangular leaf/pixel footprint enumeration and
+accumulation, not the atomic population solver. Build from the source tree
+with GNU Make (no package installation required):
+
+```bash
+export PYTHONPATH="$PWD/src"
+make -C src/chianti_tools/cpp synth OPENMP=1
+python -c 'from chianti_tools import synth; print(synth.native_synth_status())'
+```
+
+`make synth OPENMP=0` builds a serial version; on other toolchains provide
+compatible `OMP_FLAGS`. These builds are independent of the established
+CEL/PIE and Fortran libraries. Python is the default for `project_amr`,
+`project_multiline` and `ppv_amr`; select `backend="cpp", threads=4` explicitly
+for OpenMP. A requested native backend is not silently replaced by Python;
+if the library is unavailable, use `backend="python", threads=1` or build it.
+Serial C++ supports `threads=1`. The reported status includes ABI, compiler,
+OpenMP version and SHA-256 of the shared library. Native wheel/Conda builds
+have not been qualified for this new optional library.
+
+```python
+import numpy as np
+from chianti_tools import synth
+from chianti_tools.synth.readers._common import PC
+edges = np.linspace(-10, 10, 513) * 1000 * PC
+store = "bhw_multiline_emission.h5"
+product = synth.project_multiline(synth.iter_multiline_store(store),
+    axis="y", horizontal_edges_cm=edges, vertical_edges_cm=edges,
+    backend="cpp", threads=4)
+synth.write_multiline_maps_npz("bhw_native_maps.npz", product)
+```
+
+For the same native cell/pixel intersection volume, the map sums
+`epsilon_i * dV_ip` and PPV sums `epsilon_i * dV_ip * G_k`, where `G_k` is the
+accepted Gaussian channel probability (or exact delta-bin membership).
+Python checks geometry, clipping and loss budgets; C++ computes bounded
+multi-pixel pairs, preserving order. OpenMP workers own independent pair
+ranges, map rows (line or volume), and Gaussian spectral channel rows.
+Delta scatter is serial; no duplicate thread-private PPV cubes. Native thread
+counts preserve accumulation order within each row. Native `erfc` and SciPy
+`ndtr` may differ at roundoff, so compare normalized L1 and conservation.
+The native backend and requested thread count are recorded in new products.
+There is no new native atomic-physics algorithm, relativistic treatment or
+oblique AMR projection. Linux serial and OpenMP builds are tested locally;
+real BHW performance and other-platform parity must be measured.
+
+**Publication graphics.** Replot existing NPZ maps, with vector text and axes
+and 300 dpi rasterized science/colorbar layers. Default formats for map replot
+are PNG, tight PDF and EPS. EPS is converted from the tight PDF with optional
+Poppler `pdftops -eps -level3`; the numeric bounding box is checked. If
+`pdftops` is unavailable, a warning precedes larger rasterized EPS export;
+use `--formats png pdf` if desired. No new required Python dependency.
+
+```bash
+MPLBACKEND=Agg python examples/plot_synth_multiline.py \
+  bhw_multiline_xz.npz --out bhw_publication --dpi 300 \
+  --formats png pdf eps --ion-labels pretty --cmap inferno --decades 5
+MPLBACKEND=Agg python examples/plot_synth_ppv.py \
+  bhw_OIII_kinematics.npz --out bhw_OIII_publication \
+  --moment-min-fraction 1e-3 --moment-min-power 0 \
+  --zero-color black --invalid-color lightgray \
+  --formats png pdf eps --dpi 300
+```
+
+Use `--dpi 600` for higher raster resolution; `--ion-labels internal` keeps
+CHIANTI identifiers. Familiar optical forbidden lines use brackets, while UV
+and X-ray lines use spectroscopic stage labels. Moment 1 and 2 are masked in
+the **display only** below the larger of the absolute Moment 0 threshold and
+`--moment-min-fraction` times its peak (default 0.001; zero disables the
+relative cut). Absolute units are erg/s per pixel, or g for a mass proxy.
+Zero selected contribution (default black) differs from invalid/nonfinite
+pixels (default lightgray); it does not imply vacuum or known zero unsupported
+power. The numerical NPZ, cube, line profiles and science budgets remain
+unchanged. Older PPV NPZ without the exact blue channel shows its central
+saved channel; new products store the exact blue channel and its bounds.
+The `synth_amr_ppv.py` CLI has the same display controls and `--backend cpp
+--threads 4`; PNG remains the default for that computation CLI, with
+additional PDF/EPS selectable. The separate replotter needs only the NPZ.
+
+**Qualification.** See `qualification/synth/M11_9_STATUS.md` for the full
+workstation commands. `qualify_native_synth.py` compares stored CIE maps with
+the accepted M11.8 NPZ and Python/native maps, delta/thermal PPV, moments,
+phase partitions and loss budgets, then records hashes and timings for each
+thread count. `profile_synth_pipeline.py` separately times raw snapshot
+read/validation, existing atomic-cache evaluation, and projection/summary.
+Synthetic and small HDF5 fixture results are not a real-BHW speed claim.

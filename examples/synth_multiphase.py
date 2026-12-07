@@ -32,6 +32,7 @@ def main():
     p.add_argument('--map-out',type=Path,help='Optional NPZ selected contribution map (requires --store)')
     p.add_argument('--axis',choices=list('xyz'),default='y'); p.add_argument('--fov-kpc',type=float,default=20); p.add_argument('--bins',type=int,default=256)
     p.add_argument('--out',type=Path,default=Path('multiphase_audit.npz'),help='Scientific audit NPZ (default) or explicit .json')
+    p.add_argument('--backend',choices=['python','cpp'],default='python'); p.add_argument('--threads',type=int,default=1)
     a=p.parse_args()
     if a.out.suffix.lower() not in ('.npz','.json'): p.error('--out must be .npz or .json')
     if a.map_out is not None and a.map_out.suffix.lower()!='.npz': p.error('--map-out must be .npz')
@@ -74,7 +75,7 @@ def main():
         print(json.dumps(meta,indent=2,allow_nan=False),flush=True)
         if a.map_out is not None:
             edges=np.linspace(-a.fov_kpc/2,a.fov_kpc/2,a.bins+1)*1000*PC
-            m=synth.project_amr(synth.iter_emission_store(a.store,chunk_size=a.chunk_size,allow_selected=True),axis=a.axis,horizontal_edges_cm=edges,vertical_edges_cm=edges)
+            m=synth.project_amr(synth.iter_emission_store(a.store,chunk_size=a.chunk_size,allow_selected=True),axis=a.axis,horizontal_edges_cm=edges,vertical_edges_cm=edges,backend=a.backend,threads=a.threads)
             with a.map_out.open('xb') as f:
                 np.savez_compressed(f,label=label,ion=provenance["ion"],wavelength_A=ev.matched_wavelength,luminosity_unit="erg s^-1",
                     surface_brightness_unit="erg cm^-2 s^-1 sr^-1",surface_brightness_arcsec2_unit="erg cm^-2 s^-1 arcsec^-2",luminosity_map=m.luminosity_map,surface_brightness=m.surface_brightness,surface_brightness_arcsec2=m.surface_brightness_arcsec2,

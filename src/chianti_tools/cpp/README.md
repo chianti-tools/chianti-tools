@@ -94,3 +94,12 @@ as `-std=c++17` and Unix PIC. Clean before switching compilers, platforms, or
 flags; clean removes supported platform artifacts and legacy names.
 M1 validates native Linux; macOS/Windows are configuration-only checks.
 Portable loaders and wheel/Conda packaging are later milestones.
+
+## Optional synthesis backend (M11.9)
+
+`make synth OPENMP=1` builds `libctsynth.so` on Linux (platform extension
+elsewhere); `make synth OPENMP=0` builds serial C++. This is an explicit
+manual build separate from automatic CEL/PIE packaging. Use
+`synth.native_synth_status()` and `backend="cpp", threads=4` for AMR map/PPV
+interfaces. No fast-math flags; do not replace the accepted physics algorithms.
+See `qualification/synth/M11_9_STATUS.md` for reference comparisons and timings.

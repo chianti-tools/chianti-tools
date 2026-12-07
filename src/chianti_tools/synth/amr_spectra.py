@@ -29,6 +29,7 @@ class AMRPPVCube(PPVCube):
     cells: int
     depth_cm: tuple | None
     storage_path: str | None = None
+    deposition: dict | None = None
 
     @property
     def lost_luminosity(self):
@@ -50,7 +51,7 @@ def _metadata(q):
         instrumental_fwhm_kms=q.instrumental_fwhm_kms,depth_cm=q.depth_cm,
         cells=q.cells,input_luminosity=q.input_luminosity,sky_luminosity=q.sky_luminosity,
         spatial_lost_luminosity=q.spatial_lost_luminosity,
-        spectral_lost_luminosity=q.spectral_lost_luminosity)
+        spectral_lost_luminosity=q.spectral_lost_luminosity,deposition=q.deposition)
 
 
 def load_amr_ppv(directory):
@@ -69,13 +70,13 @@ def load_amr_ppv(directory):
     return AMRPPVCube(m["ion"],m["wavelength"],axis,h,v,he,ve,edges,
         np.outer(np.diff(ve),np.diff(he)),cube,m["input_luminosity"],m["los_sign"],m["thermal"],
         m["instrumental_fwhm_kms"],m["sky_luminosity"],m["spatial_lost_luminosity"],
-        m["spectral_lost_luminosity"],m["cells"],None if m["depth_cm"] is None else tuple(m["depth_cm"]),str(path))
+        m["spectral_lost_luminosity"],m["cells"],None if m["depth_cm"] is None else tuple(m["depth_cm"]),str(path),m.get("deposition"))
 
 
 def ppv_amr(cells, velocity_edges_kms, emissivity=None, *, ion=None,wavelength=None,
             axis="z",horizontal_edges_cm,vertical_edges_cm,depth_cm=None,los_sign=1,
             thermal=False,instrumental_fwhm_kms=0.,chunk_size=65536,pair_budget=262144,
-            max_cube_bytes=512*1024**2,output_dir=None):
+            max_cube_bytes=512*1024**2,output_dir=None,backend="python",threads=1):
     """Conservative axis-aligned native-leaf PPV (velocity, vertical, horizontal).
 
     Accept a LineEmission, HydroCells with emissivity, callable stream, or
@@ -92,7 +93,13 @@ def ppv_amr(cells, velocity_edges_kms, emissivity=None, *, ion=None,wavelength=N
     limits only resident output, not disk size. OS page cache is not a
     strict RSS cap. The returned object is compatible with PV, moments,
     channel maps and existing FITS export (uniform sky grid for FITS).
+    backend="cpp" optionally accelerates exact footprint pairs, delta
+    deposition and Gaussian CDF deposition. threads>1 uses OpenMP for
+    independent pair ranges and Gaussian channel rows. Python is the default;
+    the C++ backend must be compiled explicitly. Loss accounting is unchanged.
     """
+    from .native import _Depositor
+    dep=_Depositor(backend,threads)
     if isinstance(cells,LineEmission):
         if emissivity is not None: raise ValueError("LineEmission already supplies emissivity")
         line=cells
@@ -156,7 +163,7 @@ def ppv_amr(cells, velocity_edges_kms, emissivity=None, *, ion=None,wavelength=N
             count+=n
             for start in range(0,n,chunk_size):
                 s=slice(start,start+chunk_size)
-                vol,frac,miss,pairs=_footprints(c,s,he,ve,h,v,d,depth_cm,pair_budget)
+                vol,frac,miss,pairs=_footprints(c,s,he,ve,h,v,d,depth_cm,pair_budget,dep)
                 power=e[s]*vol
                 lin+=float(power.sum()); sky+=float(np.sum(power*frac))
                 spatial_loss+=float(np.sum(power*miss))
@@ -180,15 +187,12 @@ def ppv_amr(cells, velocity_edges_kms, emissivity=None, *, ion=None,wavelength=N
                 for ids,pixel,dv in pairs:
                     p=dv*e[s][ids]
                     keep=(p>0)&delta[ids]&~outside[ids]
-                    if keep.any(): np.add.at(flat,(channel[ids[keep]],pixel[keep]),p[keep])
+                    if keep.any(): dep.delta(flat,channel[ids[keep]],pixel[keep],p[keep])
                     broad=(p>0)&~delta[ids]
                     if broad.any():
                         vel=speed[ids[broad]]; sigma=sig[ids[broad]]
                         pix=pixel[broad]; pp=p[broad]
-                        for j in range(nb):
-                            lo=(edges[j]-vel)/sigma; hi=(edges[j+1]-vel)/sigma
-                            prob=np.where(lo>=0,ndtr(-lo)-ndtr(-hi),ndtr(hi)-ndtr(lo))
-                            np.add.at(flat[j],pix,pp*prob)
+                        dep.gaussian(flat,edges,vel,sigma,pix,pp)
         if not count or not np.isfinite([lin,sky,spatial_loss,spectral_loss]).all():
             raise ValueError("Empty input or nonfinite luminosity budget")
         # Plane-wise checks and reductions avoid a full cube-sized boolean temporary.
@@ -199,7 +203,7 @@ def ppv_amr(cells, velocity_edges_kms, emissivity=None, *, ion=None,wavelength=N
         if not np.isfinite(total): raise ValueError("Nonfinite total luminosity")
         q=AMRPPVCube(ion,wavelength,axis,"xyz"[h],"xyz"[v],he,ve,edges,
             np.outer(np.diff(ve),np.diff(he)),cube,lin,int(los_sign),bool(thermal),fwhm,
-            sky,spatial_loss,spectral_loss,count,depth_cm)
+            sky,spatial_loss,spectral_loss,count,depth_cm,deposition=dep.provenance())
         if tmp is None: return q
         (tmp/"metadata.json").write_text(json.dumps(_metadata(q),indent=2,allow_nan=False)+"\n")
         cube.flush()

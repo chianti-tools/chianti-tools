@@ -90,6 +90,20 @@ print-config:
 
 # Remove generated artifacts for all platforms, including legacy library names.
 clean:
+	rm -f libctsynth.so libctsynth.dylib ctsynth.dll
 	rm -f libctcel.so libctpie.so libctcel.dylib libctpie.dylib ctcel.dll ctpie.dll libctcel.dll libctpie.dll \
 	      libctpop.so libctpop.dylib ctpop.dll libctpop.dll libpieicf_hheo*.so libpieicf_hheo*.dylib libpieicf_hheo*.dll \
 	      libctcel.dll.a libctpie.dll.a ctcel.dll.a ctpie.dll.a ct_cel_backend.o ct_pie_backend.o
+
+# Optional synthesis library; serial by default for portable builds.
+# Use make synth OPENMP=1 (or supply OMP_FLAGS for non-GNU toolchains).
+SYNTH_TARGET := $(SHLIB_PREFIX)ctsynth$(SHLIB_EXT)
+OPENMP ?= 0
+ifeq ($(OPENMP),1)
+OMP_FLAGS ?= -fopenmp
+else
+OMP_FLAGS ?=
+endif
+.PHONY: synth
+synth:
+	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) $(SHLIB_LDFLAGS) -o $(SYNTH_TARGET) ct_synth_backend.cpp $(LDFLAGS) $(OMP_FLAGS)

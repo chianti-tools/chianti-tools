@@ -23,3 +23,5 @@ from .multiline_store import (write_multiline_store, multiline_store_metadata,
                               iter_multiline_store, iter_multiline_contribution)
 from .multiline_products import (MultiLineMaps, project_multiline,
                                  write_multiline_maps_npz, write_phase_audit_npz)
+
+from .native import native_synth_status
