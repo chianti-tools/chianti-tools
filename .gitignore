@@ -27,7 +27,7 @@ docs/sphinx/_build/
 # docs/generated/
 
 # linux qualification output
-qualification/
+# qualification/
 
 # macOS native build output
 *.dylib
@@ -55,3 +55,35 @@ wheelhouse/
 raw-wheelhouse/
 portable-evidence/
 
+
+# Private research evidence: preserve locally, never add to the public index.
+/qualification/private/
+/qualification/synth/evidence/
+/qualification/synth/evidence_*/
+/qualification/synth/local_*
+/qualification/native/evidence/
+/qualification/m1/evidence/
+/qualification/m2/evidence/
+/qualification/real_data/evidence/
+/qualification/real_data/results/
+/qualification/**/*.tar.gz
+/qualification/**/*.zip
+/qualification/**/*.fits
+/qualification/**/*.fits.gz
+/qualification/**/*.npz
+/qualification/**/*.npy
+/qualification/**/*.h5
+/qualification/**/*.hdf5
+/qualification/**/*.rhdf
+/qualification/**/*.phdf
+/qualification/**/*.athdf
+/qualification/**/M12_M13_ROADMAP.md
+/qualification/**/parallel_roadmap_original.md
+/qualification/**/blackholeweather_roadmap_original.md
+/chianti/
+/rc_data/
+/compatibility-evidence/
+/source-evidence/
+/candidate/
+/bhw_science_products/
+/bhw_multiline_emission.h5

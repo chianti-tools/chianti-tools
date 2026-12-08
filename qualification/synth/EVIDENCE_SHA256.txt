@@ -1,0 +1,3 @@
+5849b2826a13e44c471ac594dba84a262d8020d6506c6cea6d243737cec4721d  qualification/synth/evidence/field_alignment.json
+2da20ed0bbd38cc65ebcdf7bfd1f61b05e1bf3576bb8ea676ca786f2c6e32228  qualification/synth/evidence/pytest-v0.4.0.log
+817ef027943a6bc2aafb6eb76db7a720427addd8111ab4925cbec4c44e3bd019  qualification/synth/evidence/reader_qualification.json

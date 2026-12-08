@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v0.5.10 — M11.11 BlackHoleWeather scientific validation (accepted) - 2026-12-07
+## v0.5.10 — M11.11 BlackHoleWeather scientific validation (accepted)
 
 - Archive the accepted M11.10 workstation evidence: all 56 gates, 605 passed/8 skipped, zero failures; retain original archives and pinned M11.8/M11.10 numerical references. Preserve M10 and M11.1–M11.10 scope and evidence.
 - Add `qualify_blackholeweather_science.py`: fresh raw snapshot CIE replay against native leaf identities, statuses, model temperatures, cell-level calculated powers, maps and atomic-file hashes; independent aperture integrals and [O III] branching ratio from the matched radiative rates. No changes to accepted atomic, plasma, cache, or native deposition algorithms.
@@ -11,85 +11,87 @@
 
 - Release maintenance (same v0.5.10 scientific baseline): derive wheel/release identity from source metadata and verify the package declaration; correct project docstring formatting; reorganize user guides, preserve private qualification evidence locally while excluding it from Git and sdists; archive final M11.11 evidence. Cross-platform release validation must be rerun independently.
 
-## v0.5.9 — M11.10 emissivity-weighted phase diagrams and kinematics (candidate) - 2026-12-07
+- Documentation maintenance: enable MyST dollar/AMS mathematics and MathJax in the shared Sphinx configuration; normalize display delimiters in both Markdown guides and PIE methods notes, leaving LaTeX and scientific code unchanged. Add a source-format regression check.
+
+## v0.5.9 — M11.10 emissivity-weighted phase diagrams and kinematics (accepted)
 
 - Archive accepted M11.9 workstation evidence (61/61 native, 3/3 pipeline gates, 593 passed/8 skipped). Actual thermal PPV speedup 1.96x at eight threads vs Python; native C++ source unchanged.
 - Add streaming `phase_kinematics`, `PhaseKinematics`, `write_kinematics_npz` for shared multi-line store replay: volume/mass/line weights, source/aperture phase and radial budgets, temperature-density/pressure and radial-velocity histograms, stable centered pixel and integrated moments, thermal/constant instrumental widths, support/selection and histogram loss accounting. Half-open cell-center shell membership; exact rectangular apertures; no new atomic calculation.
 - Add BHW phase preset, separate pixel-count and weight k-plots, bulk versus combined line dispersion, binned HDR contours, optional line-ratio phase diagrams, independent NPZ replotting and compact PNG/PDF/EPS exports. Preserve numerical arrays and explicitly label fixtures.
-- Add raw HDF5 independent two-pass qualifier, accepted map coarsening and changed-chunk replay with optional native footprints; local mixed-refinement fixture and 32768-cell synthetic model each pass all 56 gates. 12 new regression tests; 578 passed/35 skipped locally (6 existing tarfile warnings). Actual BHW qualification pending.
+- Add raw HDF5 independent two-pass qualifier, accepted map coarsening and changed-chunk replay with optional native footprints; local mixed-refinement fixture and 32768-cell synthetic model each pass all 56 gates. 12 new regression tests; 578 passed/35 skipped locally (6 existing tarfile warnings). Actual BHW qualification: 56/56 gates, 605 passed/8 skipped; accepted.
 - Retain native kernels; document phony GNU Make target (always rebuilds), reject invalid OPENMP mode, verify switching serial/OpenMP; add live stage/chunk reporting and parallel-efficiency reporting to native qualification and profiling. Use modern Matplotlib colormap API with legacy fallback. Update guides, API reference and evidence.
 
-## v0.5.8 — M11.9 C++ and OpenMP synthesis acceleration (candidate) - 2026-12-07
+## v0.5.8 — M11.9 C++ and OpenMP synthesis acceleration (accepted)
 
 - Archive accepted M11.8 workstation evidence, including original five-line map and [O III] kinematics NPZ, hashes and logs (104/104 real-data gates; 580 passed, 8 skipped).
 - Add optional `ct_synth_backend.cpp` / `libctsynth` GNU Make `synth` target, with serial and OpenMP builds. Accelerate bounded Cartesian multi-pixel footprint enumeration, shared multi-line/volume accumulation, delta scatter and tail-stable Gaussian PPV channel rows. Separate writers and stable pair order give deterministic native output across thread counts; no per-thread PPV cubes or tail renormalization. Retain Python default and all accepted geometry/atomic/cache/selection equations. Native explicit requests fail if unavailable; manual build, no new wheel/Conda qualification.
-- Add `backend`/`threads` to AMR map, multi-line map and AMR PPV interfaces and relevant examples; record deposition provenance in numerical products. Add `native_synth_status`, native parity/throughput qualifier and optional raw snapshot/CIE profiling; preserve conservation and disk-backed replay. Linux serial/OpenMP tested; real BHW native performance pending.
+- Add `backend`/`threads` to AMR map, multi-line map and AMR PPV interfaces and relevant examples; record deposition provenance in numerical products. Add `native_synth_status`, native parity/throughput qualifier and optional raw snapshot/CIE profiling; preserve conservation and disk-backed replay. Linux serial/OpenMP tested; real BHW workstation qualification accepted (61 native and 3 pipeline gates; 593 passed, 8 skipped).
 - Correct `plot_synth_multiline.py`: 300 dpi raster map and colorbar layers, vector text/axes, PNG/tight PDF and compact EPS via optional Poppler `pdftops -eps -level3`, with checked EPS bounding box and warned larger raster EPS fallback. Regenerate actual BHW maps from accepted NPZ without new atomic calculations.
 - Pretty spectroscopic labels for common optical CEL and UV/X-ray ions; `--ion-labels internal` retains original names. Display-only relative/absolute Moment 0 threshold for kinematics, distinct zero-contribution and invalid backgrounds; preserve original numerical arrays. New PPV NPZ includes exact blue channel and display settings; `plot_synth_ppv.py` replots saved products, retaining central channel for historical NPZ without blue data. PNG/PDF/EPS selectable, configurable DPI and colors.
 - Add 13 focused native and plotting regression tests (serial and OpenMP), local full regression 566 passed/35 skipped/0 failed; synthetic 42/42 and small HDF5 fixture 48/48 gates, fixture pipeline profile 3/3, reproducible workstation commands and synchronized Markdown/Sphinx/LaTeX docs. Preserve v0.5.7 abundance-directory cleanup correction and original atomic algorithms.
 
-## v0.5.7 — M11.8 multi-line emissivity caching and optimization (candidate) - 2026-12-07
+## v0.5.7 — M11.8 multi-line emissivity caching and optimization (accepted)
 
 - Preserve accepted M11.7 workstation JSON/logs/checksums and successful audit; no changes to established scalar atomic physics or M11.7 selection defaults.
 - Add `LineSpec`, `MultiLineCIE`: instance-local equilibrium/charge and atomic data caches; same-ion population reuse, compatible cross-ion plasma sharing, explicit per-line numerical support/status. Fixed log-temperature/density sparse coefficient lattice, vectorized integer node lookup, bounded occupied-node cache, direct reference mode, chunk/traversal independence and counters. Record equilibrium/collision/level/radiative checksums and resolved solver.
 - Add shared-geometry selected multi-line HDF5 v3 store and one-line replay; preserve unknown NaN emissivity, model temperature, provenance and per-line power/phase budgets. Existing v1/v2 stores unchanged. Add one-pass conservative multi-line AMR map projection using M11.4 footprints.
 - Scientific NPZ is the default multiphase audit output (JSON optional); add multi-line NPZ maps and phase/status partitions, PNG/EPS replotting, and PPV derived NPZ arrays (optional full cube, default disk-backed NPY). Multi-line HDF5 single-line replay integrated into the PPV example. Selected FITS provenance and clipped-cell thermal PPV limitations retained.
 - Fix `download_chianti`/cleanup to preserve the full `abundance/` hierarchy and references, including older archived sets; leave all other cleanup rules unchanged. Mocked download regressions for CHIANTI 6–11, SCUPS and SPLUPS reader coverage. Correct BHW abundance-mismatch example and document explicit Asplund 2021 reference.
-- Add `qualify_multiline.py`, `benchmark_multiline.py`, multi-line CLI/plot examples, Markdown, LaTeX and Sphinx docs. Local 553 passed/35 skipped vs untouched v0.5.6 537/35; 16 new tests. Fixture pipeline all 68 gates passed; real full BHW/CHIANTI 11.0.2 qualification pending. Synthetic benchmark demonstrates fewer solves and warm cache reuse; no real-data speedup claimed.
+- Add `qualify_multiline.py`, `benchmark_multiline.py`, multi-line CLI/plot examples, Markdown, LaTeX and Sphinx docs. Local 553 passed/35 skipped vs untouched v0.5.6 537/35; 16 new tests. Fixture pipeline all 68 gates passed; real full BHW/CHIANTI 11.0.2 workstation qualification: all 104 gates passed, 580 passed, 8 skipped in 15.78 s. Original evidence archived. Synthetic benchmark demonstrates fewer solves and warm cache reuse; no real-data speedup claimed.
 
-## v0.5.6 — M11.7 multiphase plasma filtering and extreme-temperature handling (candidate) - 2026-12-07
+## v0.5.6 — M11.7 multiphase plasma filtering and extreme-temperature handling (accepted)
 
 - Introduce opt-in selected CIE evaluator with strict, mask and explicit clip policies using actual equilibrium/collision interpolation support; preserve legacy atomic solvers and hydro fields.
 - Add half-open phase predicates, bounded streaming phase/mass/volume audits, physical and center-region selection, composition consistency, and rapid/hot diagnostics.
 - Add selected HDF5 v2 store with unknown-power status, model temperature, provenance and explicit replay opt-in; support selected AMR map/PPV examples. Legacy v1 stores remain unchanged.
-- Archive M11.6 workstation evidence and acceptance. Add 15 focused tests, real BHW raw-reference and sampled direct-CIE qualification, Markdown/LaTeX and Sphinx documentation. Local 537 passed, 35 skipped; same-environment v0.5.5: 522 passed, 35 skipped. Workstation qualification pending.
+- Archive M11.6 workstation evidence and acceptance. Add 15 focused tests, real BHW raw-reference and sampled direct-CIE qualification, Markdown/LaTeX and Sphinx documentation. Local 537 passed, 35 skipped; same-environment v0.5.5: 522 passed, 35 skipped. Workstation accepted: 564 passed, 8 skipped; all 48 real BHW sampled-CIE/phase gates passed. Original artifacts archived.
 
-## v0.5.5 — M11.6 multiresolution PV, PPV and IFU (candidate) - 2026-12-06
+## v0.5.5 — M11.6 multiresolution PV, PPV and IFU (accepted)
 
 - Add exact Cartesian leaf footprint PPV with stable channel CDF fractions and independently accounted spatial and spectral loss. Share accepted M11.4 footprint kernel.
 - Add optional persistent disk-backed float64 NPY cube and replay, compatible with PV, slit, profile, moments, velocity channel maps and existing uniform-sky FITS/WCS.
 - Add real native and synthetic large-scale geometry/kinematics qualification, plotting example, and Markdown/LaTeX docs. Actual BHW CIE extreme-temperature policies remain M11.7.
 
-## v0.5.4 — M11.5 chunk-based and out-of-core processing (candidate) - 2026-12-06
+## v0.5.4 — M11.5 chunk-based and out-of-core processing (accepted)
 
 - Add native-leaf streaming for BHW, Athena++/AthenaPK HDF5 and AthenaK binary, with explicit eager opt-in for legacy VTK. Preserve existing readers and native field identity.
 - Add bounded single-line emissivity evaluation, validated checksummed HDF5 store with atomic no-overwrite publication and independent replay chunk sizes. Project paired streams directly.
 - Add native and synthetic large-scale qualification, example and Markdown/LaTeX documentation. CIE grid sharing and extreme-temperature handling remain separate milestones.
 
-## v0.5.3 — M11.4 conservative multiresolution projection (candidate) - 2026-12-06
+## v0.5.3 — M11.4 conservative multiresolution projection (accepted)
 
 - Add exact axis-aligned Cartesian leaf footprints, arbitrary pixel edges and optional LOS depth clipping. Accumulate only positive contributions in fixed-size batches; no finest-grid allocation.
 - Provide streamed emissivity callables, intrinsic LineEmission support, volume/path-length maps, intensity and independently accumulated lost luminosity. Preserve existing uniform projection.
-- Add independent overlap oracle, uniform-grid parity, full-size synthetic benchmark, workstation qualification and plotting example. Real BHW projection qualification pending.
+- Add independent overlap oracle, uniform-grid parity, full-size synthetic benchmark, workstation qualification and plotting example. All four real snapshots passed projection qualification; 532 passed, 8 skipped.
 
-## v0.5.2 — M11.3 global AMR leaf geometry and conservation (candidate) - 2026-12-06
+## v0.5.2 — M11.3 global AMR leaf geometry and conservation (accepted)
 
 - Add sparse dyadic lattice audit with global source-ID uniqueness, duplicate/ancestor detection, exact integer coverage and gap/excess counts, and physical mass/volume gates.
 - Support streamed BlackHoleWeather and eager native Athena readers; no dense maximum-resolution cube.
 - Add adversarial tests, independent dense-oracle regression, full-size synthetic nested benchmark and qualification CLI. No changes to emission or projection physics.
 
-## v0.5.1 — M11.2 unified SMR/AMR cell model (candidate) - 2026-12-06
+## v0.5.1 — M11.2 unified SMR/AMR cell model (accepted)
 
 - Add shared MeshInfo with aligned native refinement, block and local-cell IDs, domain bounds and provenance. Retain BlackHoleWeather IDs without copying the member arrays.
 - Extend Athena++/AthenaPK yt adapters and add full Cartesian AthenaK binary v1.1 primitive output support; recognize primitive-bearing compatible native Parthenon RHDF signatures. Legacy VTK identifies only the exported grid.
 - Add mixed-level actual-format fixtures, raw-field identity checks, mesh inspection and qualification scripts, and Markdown/LaTeX documentation. No changes to CIE atomic physics or projection algorithms.
 - Native SMR/AMR production qualification remains pending; global leaf overlap/gaps and conservative projection are separate milestones.
 
-## v0.5.0 — M11.1 BlackHoleWeather HDF5 reader (candidate) - 2026-12-06
+## v0.5.0 — M11.1 BlackHoleWeather HDF5 reader (accepted)
 
 - Add validated schema-v2 exported active-cell reader, metadata and chunk iteration; preserve all raw member fields and original physical geometry.
 - Add snapshot inspection and native density/temperature slice examples; qualification checks alignment, mass, volume, refinement and slice counts.
 - Preserve accepted M10 CIE and observation algorithms. Native restart decoding and conservative SMR/AMR projections remain future milestones.
-- Real BlackHoleWeather snapshot acceptance pending workstation qualification.
+- First workstation regression passed (477 passed, 8 skipped); reader conservation and alignment passed, but the central slices double-counted shared faces. Correct scale-aware half-open slice selection and add four roundoff/area tests. Corrected workstation: all 18 real-snapshot gates PASS; 481 passed, 8 skipped in 11.74 s; central slice counts 139264 each, area ratios unity to roundoff.
 
-## v0.4.10 — M10.11 region-aware scientific validation (accepted) - 2026-12-02
+## v0.4.10 — M10.11 region-aware scientific validation (accepted)
 
 - Add independent exact box and sampled sphere-weight references, geometric/physical complement conservation and multi-line end-to-end real-snapshot qualification.
 - Verify maps, PPV, slit, instrumental response and FITS/WCS through region selection; report cross-format luminosity ratios.
 - Correct partial-cell counting diagnostic without changing weights or intrinsic CIE calculations.
 - Add regression tests, convergence plot example and synchronized Markdown/LaTeX documentation. Workstation: 9/9 line-reader and 27/27 IFU FITS spectral-axis cases passed; 453 passed, 8 skipped.
 
-## v0.4.9 — M10.10 physical plasma filtering (accepted) - 2026-12-02
+## v0.4.9 — M10.10 physical plasma filtering (accepted)
 
 - Add Boolean cell-averaged physical range predicates, hydro/plasma selection, and conservative composition with spatial weights.
 - Add opt-in passive scalar loading for all three simulation readers; preserve intrinsic plasma and emission.
@@ -97,64 +99,68 @@
 - Add filtering examples, regression tests, real-snapshot qualification and Markdown/LaTeX documentation.
 - Workstation: 75/75 physical-field and combined region checks, 3/3 real CIE line checks, 448 passed, 8 skipped; independent FITS/NPZ audit passed.
 
-## v0.4.8 — M10.9 spatial region selection (candidate) - 2026-12-02
+## v0.4.8 — M10.9 spatial region selection (accepted)
 
 - Add spatial primitives and Boolean region expressions, exact box-only overlap and deterministic fractional subcell sampling.
 - Preserve parent geometry and intrinsic CIE state; use aligned volume weights across projection and PPV, with weighted emissivity FITS extensions.
 - Add region examples, tests and real-snapshot qualification; synchronize Markdown and LaTeX guides.
+- Workstation: 27/27 geometry cases and 3/3 CIE line cases passed; 436 passed, 8 skipped. Independent NPZ/FITS audit passed.
 
-## v0.4.7 — M10.8 FITS/WCS and scientific validation (candidate) - 2026-12-02
+## v0.4.7 — M10.8 FITS/WCS and scientific validation (accepted)
 
 - Export IFU cubes with velocity, wavelength and energy WCS, exact bin edges, conservative spectral rebinning and calibrated physical units.
 - Export emissivity, maps, channels, PV, spectra, moments and optional detector extensions; provide NPZ conversion example.
-- Add Astropy round-trip, flux conservation, expanding-shell, bipolar and rotation tests. Workstation qualification pending.
+- Add Astropy round-trip, flux conservation, expanding-shell, bipolar and rotation tests. Workstation: 27/27 FITS configurations passed; 425 passed, 8 skipped.
 
-## v0.4.6 — M10.7 instrumental response (candidate) - 2026-12-02
+## v0.4.6 — M10.7 instrumental response (accepted)
 
 - Add separable bin-integrated Gaussian PSF/LSF, conservative spectral/spatial rebinning, distance/angle conversion and separate response losses.
 - Add ideal detector expectations, seeded Poisson/read noise, safety against double LSF and new NPZ plotting example.
 - Preserve all accepted synthesis implementations. Add 11 analytical tests, independent reference qualification and synchronize documentation.
+- All 18 workstation response configurations passed; 411 regression tests passed, 8 skipped; independent NPZ audit passed.
 
-## v0.4.5 — M10.6 advanced long-slit and IFU observations (accepted) - 2026-12-02
+## v0.4.5 — M10.6 advanced long-slit and IFU observations (accepted)
 
 - Add conservative oblique cell-center PPV projection, explicit physical sky geometry and separate spatial/spectral window accounting.
 - Add exact area-overlap rotated finite slits, velocity-channel maps and luminosity-weighted moments.
 - Preserve the accepted axis-aligned implementation and both PV plotting styles. Add ten analytical tests, real-snapshot qualifier, advanced example and synchronized docs.
 - Workstation: 27/27 views passed, 400 passed, 8 skipped. Add shared-scale PPV channel mosaics (color/grayscale) and explicit full-field versus slit profile comparison.
 
-## v0.4.4 — M10.5 velocity-resolved synthetic observations (accepted) - 2026-12-01
+## v0.4.4 — M10.5 velocity-resolved synthetic observations (accepted)
 
 - Add conservative velocity channels, PPV cubes, integrated profiles and finite or full-width axis-aligned PV slits.
 - Add optional bin-integrated thermal and instrumental Gaussian broadening, explicit velocity sign and window-loss diagnostics.
 - Add eight analytical tests and real-superwind qualification, plotting examples, and synchronized Markdown and LaTeX documentation.
 - All 27 real-data cases passed; 390 regression tests passed, 8 skipped. Improve PV example display with bounded relative-log contrast and independent plotting of saved NPZ cubes.
 
-## v0.4.3 — M10.4 emission maps and luminosities candidate - 2026-12-01
+## v0.4.3 — M10.4 emission maps and luminosities (accepted)
 
 - Add conservative Cartesian projection, intrinsic luminosity, column emissivity, isotropic surface brightness and optional far-field flux.
 - Add eight analytical projection tests and independent real-snapshot map qualification.
 - Add plotting example and synchronize Markdown, Sphinx Markdown and LaTeX user guides for M10.1–M10.4.
+- All 27 real-data axis projections passed; independent stored-map audit passed; workstation regression: 382 passed, 8 skipped, 0 failed.
 
-## v0.4.2 — M10.3 CIE 3D emission-line emissivity candidate - 2026-12-01
+## v0.4.2 — M10.3 CIE 3D emission-line emissivity (accepted)
 
 - Add synth.cie_model(), single-line volumetric emissivity and matched-transition metadata.
 - Reuse the accepted atomic emissivity calculation, with direct and bounded log T/log ne grid modes.
 - Preserve exact cell density and ion fraction in both modes; no 4*pi factor, projection or broadening.
-- Add eight emissivity tests and sampled direct-population real-snapshot qualification covering UV, optical and X-ray lines.
+- Add eight emissivity tests and sampled direct-population real-snapshot qualification covering UV, optical and X-ray lines. All nine real-data cases passed after correction of the optical vacuum target; 374 regression tests passed, 8 skipped.
 
-## v0.4.1 — M10.2 physical plasma state and composition (accepted) - 2026-12-01
+## v0.4.1 — M10.2 physical plasma state and composition (accepted)
 
 - Add explicit elemental number abundances, CHIANTI abundance-file ingestion, and mass/particle conversion.
 - Add fixed, fully ionized and CHIANTI CIE electron-density models with on-demand ion fractions and densities.
 - Preserve simulation temperature, pressure, readers, and existing atomic physics; report composition-derived mean molecular weight and EOS consistency separately.
 - Add nine analytical/fixture tests and real-snapshot qualification script. All three snapshots passed with CHIANTI 11.0.2; regression 366 passed, 8 skipped, 0 failed.
 
-## v0.4.0 — CIE synthesis reader integration candidate - 2026-12-01
+## v0.4.0 — CIE synthesis reader integration (M10.1 accepted)
 
 - Start the 0.4.x scientific development series from v0.3.137.
 - Add the shared Athena++/AthenaPK and AthenaK snapshot readers under synth.readers.
 - Preserve cell geometry, all velocity components and code-unit conversion.
-- Add optional synth dependencies and reader tests, with real HDF5 qualification pending.
+- Add optional synth dependencies and reader tests; all three real uniform Cartesian snapshots passed global and independent cell-by-cell qualification.
+- Correct four legacy version/documentation tests; workstation regression: 357 passed, 8 skipped, 0 failed.
 - Preserve existing atomic physics, native solvers and conda recipe. Conda staged-recipe tests reported passing; merge/feedstock publication pending.
 
 ## v0.3.137 — 2026-11-27
@@ -3134,6 +3140,45 @@ pyEQUIB/PyNeb behavior when the same low-level atomic datasets are used.
 
 
 # CHANGELOG
+
+## v0.5.5 — M11.6 multiresolution PV, PPV and IFU (accepted)
+
+- Add exact Cartesian leaf footprint PPV with stable channel CDF fractions and independently accounted spatial and spectral loss. Share accepted M11.4 footprint kernel.
+- Add optional persistent disk-backed float64 NPY cube and replay, compatible with PV, slit, profile, moments, velocity channel maps and existing uniform-sky FITS/WCS.
+- Add real native and synthetic large-scale geometry/kinematics qualification, plotting example, and Markdown/LaTeX docs. Actual BHW CIE extreme-temperature policies remain M11.7.
+
+## v0.5.4 — M11.5 chunk-based and out-of-core processing (accepted)
+
+- Add native-leaf streaming for BHW, Athena++/AthenaPK HDF5 and AthenaK binary, with explicit eager opt-in for legacy VTK. Preserve existing readers and native field identity.
+- Add bounded single-line emissivity evaluation, validated checksummed HDF5 store with atomic no-overwrite publication and independent replay chunk sizes. Project paired streams directly.
+- Add native and synthetic large-scale qualification, example and Markdown/LaTeX documentation. CIE grid sharing and extreme-temperature handling remain separate milestones.
+
+## v0.5.3 — M11.4 conservative multiresolution projection (accepted)
+
+- Add exact axis-aligned Cartesian leaf footprints, arbitrary pixel edges and optional LOS depth clipping. Accumulate only positive contributions in fixed-size batches; no finest-grid allocation.
+- Provide streamed emissivity callables, intrinsic LineEmission support, volume/path-length maps, intensity and independently accumulated lost luminosity. Preserve existing uniform projection.
+- Add independent overlap oracle, uniform-grid parity, full-size synthetic benchmark, workstation qualification and plotting example. All four real snapshots passed projection qualification; 532 passed, 8 skipped.
+
+## v0.4.6 — M10.7 instrumental response (accepted)
+
+- Add separable bin-integrated Gaussian PSF/LSF, conservative spectral/spatial rebinning, distance/angle conversion and separate response losses.
+- Add ideal detector expectations, seeded Poisson/read noise, safety against double LSF and new NPZ plotting example.
+- Preserve all accepted synthesis implementations. Add 11 analytical tests, independent reference qualification and synchronize documentation.
+- All 18 workstation response configurations passed; 411 regression tests passed, 8 skipped; independent NPZ audit passed.
+
+## v0.4.5 — M10.6 advanced long-slit and IFU observations (accepted)
+
+- Add conservative oblique cell-center PPV projection, explicit physical sky geometry and separate spatial/spectral window accounting.
+- Add exact area-overlap rotated finite slits, velocity-channel maps and luminosity-weighted moments.
+- Preserve the accepted axis-aligned implementation and both PV plotting styles. Add ten analytical tests, real-snapshot qualifier, advanced example and synchronized docs.
+- Workstation: 27/27 views passed, 400 passed, 8 skipped. Add shared-scale PPV channel mosaics (color/grayscale) and explicit full-field versus slit profile comparison.
+
+## v0.4.4 — M10.5 velocity-resolved synthetic observations (accepted)
+
+- Add conservative velocity channels, PPV cubes, integrated profiles and finite or full-width axis-aligned PV slits.
+- Add optional bin-integrated thermal and instrumental Gaussian broadening, explicit velocity sign and window-loss diagnostics.
+- Add eight analytical tests and real-superwind qualification, plotting examples, and synchronized Markdown and LaTeX documentation.
+- All 27 real-data cases passed; 390 regression tests passed, 8 skipped. Improve PV example display with bounded relative-log contrast and independent plotting of saved NPZ cubes.
 
 ## v0.1.4 — 2025-06-14
 

@@ -19,7 +19,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 SYSTEM = platform.system()
 MACHINE = platform.machine()
-VERSION = "0.4.10"
+sys.path.insert(0, str(ROOT / "qualification/release"))
+from release_version import release_version
+VERSION = release_version(ROOT)
 BASE = ROOT / "qualification/baseline/scientific-baseline-full.json"
 PREFIX, SUFFIX = {"Linux": ("lib", ".so"), "Darwin": ("lib", ".dylib"),
                   "Windows": ("", ".dll")}[SYSTEM]
@@ -71,7 +73,8 @@ def validate_binary(data, *, bundled=False):
 def inspect(wheel):
     from packaging.utils import parse_wheel_filename
     _, version, _, tags = parse_wheel_filename(wheel.name)
-    assert str(version) == VERSION and all(t.interpreter == "py3" and t.abi == "none" for t in tags)
+    assert str(version) == VERSION, f"Wheel version {version} does not match source release {VERSION}: {wheel.name}"
+    assert all(t.interpreter == "py3" and t.abi == "none" for t in tags), f"Expected py3-none platform tags: {tags}"
     plats = {t.platform for t in tags}
     if SYSTEM == "Linux":
         assert f"manylinux_2_28_{MACHINE}" in plats and all(p.startswith("manylinux") for p in plats)

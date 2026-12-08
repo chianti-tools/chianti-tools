@@ -2708,7 +2708,9 @@ are inferred from the native widths and levels, not reference voxels.
 For maximum level $L$, one level-$\ell$ cell occupies $8^{L-\ell}$ finest
 cell equivalents. An exact, disjoint leaf partition satisfies
 
-$$ \sum_i 8^{L-\ell_i}=N_xN_yN_z8^L. $$
+$$
+\sum_i 8^{L-\ell_i}=N_xN_yN_z8^L.
+$$
 
 The equality alone is insufficient: overlaps can cancel gaps. The
 validator represents the integer lattice positions as 63-bit Morton
@@ -2814,8 +2816,12 @@ F = m.flux(distance_pc=1000.0)              # erg cm^-2 s^-1
 ```
 
 The intrinsic line luminosity and isotropic intensity are
-$$L=\sum_i\epsilon_i\Delta V_i,\qquad
- I=\frac{1}{4\pi}\int\epsilon\,ds.$$
+
+$$
+L=\sum_i\epsilon_i\Delta V_i,\qquad
+ I=\frac{1}{4\pi}\int\epsilon\,ds.
+$$
+
 The projected luminosity map conserves the same total $L$ along every
 Cartesian axis. The column emissivity has no $4\pi$ division; surface
 brightness does. The total observed flux in the unobscured Euclidean
@@ -3282,7 +3288,9 @@ slice without CHIANTI data.
 For intrinsic emissivity $\epsilon_i$ and cell volume $V_i$, geometric
 weight $w_i$ and physical mask $m_i\in\{0,1\}$, the selected luminosity is
 
-$$ L_{R,m}=\sum_i\epsilon_i V_i w_i m_i. $$
+$$
+L_{R,m}=\sum_i\epsilon_i V_i w_i m_i.
+$$
 
 The discrete identities $w_i+(1-w_i)=1$ and $w_im_i+w_i(1-m_i)=w_i$
 require corresponding luminosity, map and PPV partitions to sum to their
@@ -3312,8 +3320,10 @@ line-of-sight depth window, intersect the cell's physical intervals with
 the pixel prism. Let $d_{i,p,a}$ be the corresponding overlap length
 along coordinate a. The luminosity and isotropic intensity are
 
-$$ L_p=\sum_i\epsilon_i V_i\prod_{a=x,y,z}\frac{d_{i,p,a}}{\Delta a_i},
-\qquad I_p=\frac{L_p}{4\pi A_p}. $$
+$$
+L_p=\sum_i\epsilon_i V_i\prod_{a=x,y,z}\frac{d_{i,p,a}}{\Delta a_i},
+\qquad I_p=\frac{L_p}{4\pi A_p}.
+$$
 
 The volume map uses the same overlap weights without emissivity.
 The effective path length is $V_p/A_p$. Full coverage conserves
@@ -3415,9 +3425,11 @@ rectangular overlap. For pixel p and velocity channel k, with LOS
 bulk velocity $u_i$, cell emissivity $\epsilon_i$, overlap volume
 $\Delta V_{i,p}$ and Gaussian dispersion $\sigma_i$,
 
-$$ L_{k,p}=\sum_i\epsilon_i\Delta V_{i,p}
+$$
+L_{k,p}=\sum_i\epsilon_i\Delta V_{i,p}
 \left[\Phi\left(\frac{v_{k+1}-u_i}{\sigma_i}\right)
--\Phi\left(\frac{v_k-u_i}{\sigma_i}\right)\right], $$
+-\Phi\left(\frac{v_k-u_i}{\sigma_i}\right)\right],
+$$
 
 where $\Phi$ is the standard normal CDF and
 $\sigma_i^2=k_BT_i/m_{\rm ion}+\sigma_{\rm inst}^2$ (convert to
@@ -3426,8 +3438,10 @@ half-open velocity bin, including the final right edge. Gaussian wings
 outside the velocity window are not renormalized. Spatial and spectral
 losses are accumulated independently:
 
-$$ L_{\rm input}=\sum_{k,p}L_{k,p}+L_{\rm spatial\,loss}
-+L_{\rm spectral\,loss}. $$
+$$
+L_{\rm input}=\sum_{k,p}L_{k,p}+L_{\rm spatial\,loss}
++L_{\rm spectral\,loss}.
+$$
 
 The spatial loss includes FOV/depth clipping; the spectral loss is
 computed only for the retained spatial volume. The projected PPV

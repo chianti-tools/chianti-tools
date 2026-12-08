@@ -5,15 +5,15 @@ This note describes the line-ratio effective-temperature estimators used by
 helpers.  The goal is to estimate a blackbody-equivalent ionizing temperature
 from the observed excitation-sensitive flux ratios
 
-\[
+$$
 R_{\rm O3} = I([O\,{\sc iii}]\,5007)/I(H\beta),
-\]
+$$
 
 and
 
-\[
+$$
 R_{\rm He2} = I({\rm He\,{\sc ii}}\,4686)/I(H\beta).
-\]
+$$
 
 The default benchmark estimator is a flux-proxy PIE estimator.  It uses only
 `R_O3` and `R_He2` as estimator inputs.  It deliberately does not use table13
@@ -26,22 +26,22 @@ abundance assumptions.
 For comparison, the benchmark also prints the Dopita--Meatheringham excitation
 class temperature.  The empirical excitation class is
 
-\[
+$$
 EC = 0.45 R_{\rm O3}, \quad R_{\rm He2}=0,
-\]
+$$
 
 for objects without He II, and
 
-\[
+$$
 EC = 5.54\,(R_{\rm He2}+0.78), \quad R_{\rm He2}>0,
-\]
+$$
 
 for objects with He II.  The empirical temperature is then
 
-\[
+$$
 \log_{10} T_{\rm eff,DM90}
 = 4.439 + 0.1174 EC - 0.00172 EC^2.
-\]
+$$
 
 This value is printed only as a comparison in the PIE-proxy benchmark.  It is
 not used as the default PIE temperature.
@@ -50,15 +50,15 @@ not used as the default PIE temperature.
 
 The default estimator approximates the line ratios as scaled PIE ion fractions:
 
-\[
+$$
 R_{\rm O3}^{\rm model}
 = A_{\rm O3}\, f_{\rm PIE}(O^{++};T_{\rm eff},\log U),
-\]
+$$
 
-\[
+$$
 R_{\rm He2}^{\rm model}
 = A_{\rm He2}\, f_{\rm PIE}(He^{++};T_{\rm eff},\log U).
-\]
+$$
 
 The constants `A_O3` and `A_He2` absorb abundance, emissivity, aperture, and
 geometry effects in this flux-ratio-only estimator.  They are calibrated from
@@ -68,21 +68,21 @@ abundance-dependent photoionization solution.
 
 The ionization parameter is closed using the monotonic O III flux-ratio relation
 
-\[
+$$
 \log U = a + b\log_{10} R_{\rm O3},
-\]
+$$
 
 with the default coefficients
 
-\[
+$$
 a=-3.6393,\qquad b=0.21334.
-\]
+$$
 
 Weak He II detections below the default threshold
 
-\[
+$$
 R_{\rm He2}<0.02
-\]
+$$
 
 are treated as O III-only rows.  This prevents marginal He II measurements from
 dominating the temperature estimate.
@@ -92,14 +92,14 @@ dominating the temperature estimate.
 For rows with usable He II, the joint one-zone proxy temperature is found by
 minimizing the log-ratio residuals
 
-\[
+$$
 \chi^2(T_{\rm eff}) =
 \left[\log_{10} R_{\rm O3}^{\rm model}
       -\log_{10} R_{\rm O3}^{\rm obs}\right]^2
 +
 \left[\log_{10} R_{\rm He2}^{\rm model}
       -\log_{10} R_{\rm He2}^{\rm obs}\right]^2,
-\]
+$$
 
 at the flux-closure value of `logU`.  The benchmark reports this value as
 
@@ -125,22 +125,22 @@ Teff_HeII  -> teff_heii
 These are computed at the same flux-closure ionization parameter used for the
 joint estimator.  In the current benchmark implementation,
 
-\[
+$$
 \log U_{\rm O3}=\log U_{\rm He2}=\log U
-\]
+$$
 
 unless an explicitly requested diagnostic mode changes the closure.  The
 single-line temperatures are obtained by solving
 
-\[
+$$
 R_{\rm O3}^{\rm model}(T_{\rm eff,O3},\log U_{\rm O3}) = R_{\rm O3}^{\rm obs},
-\]
+$$
 
 and
 
-\[
+$$
 R_{\rm He2}^{\rm model}(T_{\rm eff,He2},\log U_{\rm He2}) = R_{\rm He2}^{\rm obs}.
-\]
+$$
 
 `Teff_O3` and `Teff_HeII` are diagnostics.  They should not overwrite the joint
 `PIE_Teff`.  If the two split-line temperatures disagree strongly, the row is
@@ -151,9 +151,9 @@ both lines prefer the same temperature.
 
 For rows with no usable He II, the estimator is O III-only.  The script solves
 
-\[
+$$
 R_{\rm O3}^{\rm model}(T_{\rm eff,O3},\log U_{\rm O3}) = R_{\rm O3}^{\rm obs}
-\]
+$$
 
 using the low-temperature branch of the PIE response.  The reported `PIE_Teff`
 for O III-only rows is therefore the O III-only value.  No independent He II

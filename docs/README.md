@@ -93,3 +93,33 @@ python -m sphinx -W --keep-going -b html docs docs/_build/html
 The existing `cd docs/sphinx && make html` workflow is unchanged.
 The hosted build is HTML-only initially; the existing LaTeX/EPS workflow
 remains available separately.
+
+## Mathematical notation in Markdown
+
+The shared `docs/conf.py` enables MyST `dollarmath` and `amsmath` and
+Sphinx MathJax. Use `$...$` for inline expressions (no spaces just inside
+the delimiters), and place display delimiters on their own lines with a
+blank line before and after the block:
+
+```markdown
+The luminosity is
+
+$$
+L = \sum_i \epsilon_i V_i.
+$$
+
+The next paragraph is ordinary text.
+```
+
+Do not use raw `\[` and `\]` as display delimiters in MyST Markdown.
+Keep both copies of the user guide synchronized. The separate LaTeX
+sources retain their original LaTeX delimiters.
+
+After changing parser configuration, force a fresh build from the root:
+
+```bash
+python -m sphinx -E -a -W --keep-going -b html docs docs/_build/html
+python -m pytest -q tests/test_docs_math.py
+```
+
+The source-format test does not replace checking the rendered HTML.

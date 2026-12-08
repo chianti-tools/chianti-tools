@@ -32,7 +32,8 @@ def cleanup(root,out,verified):
     assert inventory(out)==inventory(verified), "Uploaded evidence differs; refusing deletion"
     assert all((root/name).is_dir() and inventory(root/name) and inventory(root/name)==inventory(verified/name) for name in STAGING), "Incomplete archived staging evidence"
     results=json.loads((verified/"job-results.json").read_text())
-    assert set(results)=={"release-version","portable","python-compatibility","source","assemble"} and all(x["result"]=="success" for x in results.values())
+    required = {"portable", "python-compatibility", "source", "assemble"}
+    assert set(results) in (required, required | {"release-version"}) and all(x["result"] == "success" for x in results.values())
     run=os.environ["GITHUB_RUN_ID"]; repo=os.environ["GITHUB_REPOSITORY"]
     assert (verified/"run-id.txt").read_text().strip()==run
     assert (verified/"commit.txt").read_text().strip()==os.environ["GITHUB_SHA"]

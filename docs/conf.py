@@ -28,7 +28,11 @@ extensions = [
     "myst_parser",
     "sphinx.ext.autodoc",
     "sphinx.ext.napoleon",
+    "sphinx.ext.mathjax",
 ]
+
+# MyST parses mathematics before Sphinx renders it through MathJax.
+myst_enable_extensions = ["dollarmath", "amsmath"]
 root_doc = "index"
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 # The active documentation is in sphinx/. The generated assets are still
