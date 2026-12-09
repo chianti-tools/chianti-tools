@@ -1,4 +1,4 @@
-"""Replay indexed scientific captures and require all 25 compatibility reports."""
+"""Replay indexed scientific captures and require all 20 compatibility reports."""
 import hashlib
 import json
 from pathlib import Path
@@ -29,7 +29,7 @@ def main(root,out,version,commit,run_id):
     report=verify(root,version,commit,run_id)
     compat={}
     for target,(system,machine) in TARGETS.items():
-        for py in ("3.9","3.10","3.11","3.12","3.13"):
+        for py in ("3.10","3.11","3.12","3.13"):
             d=json.loads((normalized/f"testpypi-compatibility-{target}"/f"py{py}"/"compatibility.json").read_text())
             assert d["status"]=="PASS" and d["version"]==version and d["mode"]=="wheel"
             assert d["platform"]==system and d["architecture"]==machine and d["python"].startswith(py+".")

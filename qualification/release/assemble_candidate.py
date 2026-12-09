@@ -13,7 +13,7 @@ version, commit, run_id = sys.argv[3:6]
 report = verify(root, version, commit, run_id)
 compat = {}
 for target,(system,machine) in TARGETS.items():
-    for py in ("3.9","3.10","3.11","3.12","3.13"):
+    for py in ("3.10","3.11","3.12","3.13"):
         label=f"{target}-py{py}"
         grouped = root/f"compatibility-{target}"/f"py{py}"/"compatibility.json"
         legacy = root/f"compatibility-{label}"/"compatibility.json"

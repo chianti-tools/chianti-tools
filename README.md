@@ -11,6 +11,8 @@ The full workflow guide is in [`docs/user_guide.md`](docs/user_guide.md).  This 
 
 ## Installation
 
+Python 3.10 or newer is required; CPython 3.10–3.13 are the release qualification targets. Python 3.9 is no longer supported.
+
 ### Install from PyPI
 
 Published portable wheels are available via [PyPI](https://pypi.org/project/chianti-tools/):
@@ -1467,7 +1469,7 @@ The complete cross-platform release is built by
 `.github/workflows/pypi-release.yml` (**PyPI cross-platform release**).
 This is the only release workflow and does not call any other workflow YAML.
 Manual workflow_dispatch runs build and qualify all five portable wheels,
-CPython 3.9–3.13 on each platform, and both native and Python-only source
+CPython 3.10–3.13 on each platform, and both native and Python-only source
 installations. The workflow never publishes to PyPI or TestPyPI.
 
 Download and extract `chianti-tools-<version>-pypi-release.zip`. Its

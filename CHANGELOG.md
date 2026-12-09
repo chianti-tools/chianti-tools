@@ -13,6 +13,8 @@
 
 - Documentation maintenance: enable MyST dollar/AMS mathematics and MathJax in the shared Sphinx configuration; normalize display delimiters in both Markdown guides and PIE methods notes, leaving LaTeX and scientific code unchanged. Add a source-format regression check.
 
+- Release compatibility maintenance: require Python >=3.10 (Python 3.9 reached end of life and cannot evaluate PEP 604 annotations in the new synthesis modules). Align the wheel qualification workflow, candidate assembly and index verification with 20 compatibility cases across five platforms and CPython 3.10–3.13. No numerical source changes.
+
 ## v0.5.9 — M11.10 emissivity-weighted phase diagrams and kinematics (accepted)
 
 - Archive accepted M11.9 workstation evidence (61/61 native, 3/3 pipeline gates, 593 passed/8 skipped). Actual thermal PPV speedup 1.96x at eight threads vs Python; native C++ source unchanged.

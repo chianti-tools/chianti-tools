@@ -18,7 +18,7 @@ def load(p):
 def candidate(root):
     q=load(root/"qualification.json")
     assert q["status"]=="PASS" and q["publication_authorized"] is False
-    assert len(q["platforms"])==5 and len(q["compatibility"])==25 and set(q["source_install"])=={"source","off"}
+    assert len(q["platforms"])==5 and len(q["compatibility"])==20 and set(q["source_install"])=={"source","off"}
     dist=root/"dist"
     actual={p.name:digest(p) for p in dist.iterdir() if p.is_file()}
     assert len(actual)==6 and actual==q["distributions_sha256"]

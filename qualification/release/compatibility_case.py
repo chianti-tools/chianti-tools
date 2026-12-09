@@ -21,7 +21,7 @@ with (out / 'compatibility.log').open('w', encoding='utf-8') as log:
         with tempfile.TemporaryDirectory(prefix='ct-compat-') as tmp:
             run(sys.executable, '-m', 'venv', tmp)
             py = Path(tmp) / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-            numpy = {'3.9':'1.26.4','3.10':'2.2.6'}.get(expected,'2.3.5')
+            numpy = {'3.10':'2.2.6'}.get(expected,'2.3.5')
             run(py,'-m','pip','--isolated','install','--index-url','https://pypi.org/simple/','--only-binary=:all:', 'numpy=='+numpy)
             if index_approval:
                 wheelhouse = Path(tmp) / 'download'

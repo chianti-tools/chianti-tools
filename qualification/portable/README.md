@@ -26,7 +26,7 @@ platform wheels are never uploaded as release-wheel artifacts.
 * Repaired wheels use py3-none because none of the three libraries
   links against the Python ABI. The frozen scientific consumer qualification
   uses Python 3.12; the integrated release workflow additionally smoke-tests
-  CPython 3.9–3.13 on all five platforms.
+  CPython 3.10–3.13 on all five platforms.
 
 Consumer gates: filename and WHEEL tag agreement, wheel RECORD hashes,
 native and vendored binary architecture checks, inventory hashes, installed

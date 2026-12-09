@@ -2,7 +2,7 @@
 
 Only one expensive native build is needed. The existing **PyPI cross-platform
 release** action builds/repairs all five wheels, runs the unchanged scientific
-and 25 compatibility gates, builds the sdist, and produces the existing eight
+and 20 compatibility gates, builds the sdist, and produces the existing eight
 artifacts. It does NOT publish. Keep that successful run and its artifacts.
 
 ## 1. Review and preserve exact source

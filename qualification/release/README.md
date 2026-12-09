@@ -12,8 +12,8 @@ names and no dependency on other workflow YAML files. Scientific consumer
 qualification is unchanged. It builds five repaired wheels and runs the full 29-case,
 596-value Python 3.12 frozen qualification, including the sole authorized
 ARM64 exception. Each repaired wheel is then installed via pip's local
-index selection on Python 3.9, 3.10, 3.11, 3.12 and 3.13 on its native host
-(25 combinations). Compatibility smoke checks exercise both CEL native
+index selection on Python 3.10, 3.11, 3.12 and 3.13 on its native host
+(20 combinations). Compatibility smoke checks exercise both CEL native
 solvers and native PIE against Python, the atomic table payload, package
 metadata, and console doctor. This is a compatibility smoke, not a new
 scientific freeze for each NumPy release. The Linux consumer job tests a clean
@@ -34,7 +34,7 @@ contains NOT_FOR_UPLOAD.txt. Before any public distribution, inspect precise
 runtime source provenance, obtain or retain corresponding sources including
 distribution patches/build scripts and review redistribution obligations.
 The M5 notices are not a certification of those obligations. The macOS
-minimum remains 15.0; only advertised CPython 3.9–3.13 are smoke-tested.
+minimum remains 15.0; only advertised CPython 3.10–3.13 are smoke-tested.
 Conda-forge follows manual public release.
 
 ## Downloadable artifacts
@@ -54,7 +54,7 @@ an unpublished candidate until runtime redistribution obligations are reviewed.
 
 The successful run retains five release-wheel-* artifacts, release-sdist,
 release-qualification and the versioned PyPI release. Five platform jobs
-each run all five Python versions in independent venvs. The native consumer
+each run all four Python versions in independent venvs. The native consumer
 science gates and frozen comparator remain unchanged. The aggregate accepts
 only matching same-run evidence and wheel hashes.
 
