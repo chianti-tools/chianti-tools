@@ -29,6 +29,18 @@ with tarfile.open(source,"r:gz") as archive:
                  "src/chianti_tools/cpp/Makefile","src/chianti_tools/f90/Makefile","atomic/auger/table2",
                  "qualification/baseline/scientific-baseline-full.json"):
         assert name in files,name
+    # M12.1 source/ABI is opt-in, but header and implementation must ship.
+    if tuple(int(x) for x in version.split('.')[:2]) >= (0,6):
+        for name in ("src/chianti_tools/cpp/ct_rt_backend.hpp", "src/chianti_tools/cpp/ct_rt_backend.cpp",
+                     "src/chianti_tools/rt/__init__.py", "src/chianti_tools/rt/state.py",
+                     "src/chianti_tools/rt/atomic.py", "src/chianti_tools/rt/native.py",
+                     "examples/rt_native_example.cpp", "qualification/rt/M11_BASELINE_SHA256.json"):
+            assert name in files,name
+    if tuple(int(x) for x in version.split('.')[:3]) >= (0,6,2):
+        for name in ("src/chianti_tools/cpp/ct_rt_spectral.cpp", "src/chianti_tools/rt/spectral.py",
+                     "src/chianti_tools/rt/chianti_rates.py", "qualification/rt/M11_APPROVED_MAINTENANCE.json",
+                     "qualification/rt/qualify_m12_3.py", "examples/rt_spectral_native_example.cpp"):
+            assert name in files,name
     metadata=BytesParser().parsebytes(archive.extractfile(files["PKG-INFO"]).read())
     assert metadata["Version"]==version and metadata["License-Expression"]=="GPL-3.0-only"
     assert hashlib.sha256(archive.extractfile(files["qualification/baseline/scientific-baseline-full.json"]).read()).hexdigest()=="e38887f9b0e0247d4e3621b7f4118d2caac69d9f3a8d878b2770e8d0a59394d2"
