@@ -723,6 +723,53 @@ Functions
 
 .. autofunction:: chianti_tools.convert.run_rc2atomneb
 
+chianti_tools.rt.sed
+--------------------
+
+.. automodule:: chianti_tools.rt.sed
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.sed.SED
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.sed.SEDHistory
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.energy
+-----------------------
+
+.. automodule:: chianti_tools.rt.energy
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.energy.EnergyGrid
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.energy.GroupedSED
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.sources
+------------------------
+
+.. automodule:: chianti_tools.rt.sources
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.sources.PointSource
+   :members:
+   :show-inheritance:
+
 chianti_tools.rt.state
 ----------------------
 

@@ -5040,4 +5040,25 @@ python examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py \\
     table4.dat table6.dat table13.dat
 \end{lstlisting}
 
+
+\subsection{M12.2 --- SEDs and radiation sources (v0.6.1)}
+The \texttt{rt.SED} interface stores photon energy in eV and absolute differential luminosity in erg s$^{-1}$ eV$^{-1}$. Readers support Starburst99 (stellar, total, nebular), energy luminosity and photon luminosity tables, frequency and wavelength luminosity tables, and logarithmic frequency versus $\nu L_\nu$ tables (PG 1211+143). No automatic redshift or normalization is applied. Blackbody, power-law and broken-power-law constructors provide finite-band spectra. Positive samples are joined by power laws by default; intervals touching zero are linear. Outside support the spectrum is zero.
+\begin{lstlisting}[language=Python]
+from chianti_tools import rt
+sed = rt.SED.from_table("sed/pg1211_sed.dat", format="log_nu_log_nuLnu")
+history = rt.SEDHistory.from_starburst99("sed/evolving/standard.spectrum1")
+stellar = history.at_age(4.5)
+sed = sed.normalized("ionizing_luminosity", 1e44, emin_eV=13.6)
+grid = rt.EnergyGrid.logarithmic(13.6, 1e5, 128, thresholds_eV=[24.6, 54.4])
+groups = grid.bin(sed)
+source = rt.PointSource(sed, position_pc=(0, 0, 0))
+field = source.thin_field([[1, 0, 0], [10, 0, 0]], grid)
+u, xi = source.ionization_parameters([[1, 0, 0]], 100.)
+\end{lstlisting}
+Age interpolation uses a common grid, linear luminosity samples by default, with optional logarithmic interpolation and no age extrapolation. Normalization supports scaling, represented-band bolometric luminosity, ionizing luminosity and photon rate. For each energy group,
+\begin{equation}
+L_g=\int_g L_E\,dE,\qquad Q_g=\int_g\frac{L_E}{c_{\rm eV} E}\,dE,
+\end{equation}
+where $c_{\rm eV}=1.602176634\times10^{-12}$ erg/eV. Analytical integration of the declared interpolant conserves both quantities over the requested band. Empty groups have zero rates and undefined mean energy. The point-source field is $Q_g/(4\pi r^2)$; singular positions raise. Thin $U=Q_{\rm H}/(4\pi r^2 n_{\rm H}c)$ and $\xi=L_{1-1000\,\rm Ryd}/(n_{\rm H}r^2)$ use configurable bands and hydrogen density. Group means are not exact atomic quadratures. Source preparation is Python; native spectral rates and transport remain future milestones. Large snapshot arrays should be processed in bounded chunks. Real spectra are private references; missing CHIANTI rate coverage remains open for M12.3--M12.4.
+
 \end{document}

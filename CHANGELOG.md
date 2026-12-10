@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.6.1 — M12.2 SEDs and radiation sources (candidate) - 2026-12-10
+
+- Accept M12.1 native interface workstation evidence (35 focused tests, 664 full regression); retain unresolved modern CHIANTI rate inventory and redistribution issues for later milestones.
+- Add canonical SED, Starburst99 history, five explicit ASCII formats, finite-band blackbody and power laws, normalization and exact piecewise spectral integrals. Preserve absolute luminosity and file hashes; no silent extrapolation.
+- Add custom/logarithmic threshold-aware energy groups conserving photon and energy luminosity, isotropic point source geometry and optically thin U/xi. No transport, attenuation, atomic kernels or PIE solve yet.
+- Add synthetic tests, private real-spectrum qualification, public example and synchronized guides. Preserve M11 physics and native ABI 1; retain Python >=3.10.
+
+- Local M12.2 qualification: 26 focused tests, 17/17 real-spectrum gates, 660 passed/28 skipped full native-enabled regression; maximum group conservation error 8.88e-16. Starburst99 quanta1 discrepancies recorded, not treated as exact equality.
+
 ## v0.6.0 — M12.1 atomic and native source audit (candidate) - 2026-12-10
 
 - Freeze the corrected v0.5.10 public/private source identities and preserve the accepted M11 scientific references. Record the successful v0.5.10 PyPI release and final cross-platform run as maintainer-confirmed; keep Python >=3.10 and existing qualification targets.

@@ -4682,3 +4682,65 @@ python examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py \
     table4.dat table6.dat table13.dat
 ```
 
+
+### M12.2 — SEDs and radiation sources (v0.6.1)
+
+`rt.SED` stores strictly increasing photon energy (eV) and absolute differential
+luminosity (erg/s/eV). It reads Starburst99 `spectrum1` (stellar by default;
+`total` and `nebular` optional) and two-column tables with explicit formats:
+`energy_LE` (eV, erg/s/eV), `energy_photon` (eV, photons/s/eV), `nu_Lnu`
+(Hz, erg/s/Hz), `lambda_Llambda` (Angstrom, erg/s/Angstrom), and
+`log_nu_log_nuLnu` (log Hz, log erg/s, as in the PG 1211+143 rest-frame SED).
+No redshift correction or automatic luminosity rescaling is applied.
+`SED.blackbody`, `SED.powerlaw` and `SED.broken_powerlaw` create finite-band
+analytical shapes (blackbody sampled). Power-law indices refer to differential
+energy luminosity. Default interpolation is log-log between positive samples;
+intervals touching zero are linear in energy. Linear interpolation is optional.
+Outside tabulated support luminosity is zero, not extrapolated. Integrated
+"bolometric" luminosity refers only to the represented band.
+
+```python
+from chianti_tools import rt
+sed = rt.SED.from_table("sed/pg1211_sed.dat", format="log_nu_log_nuLnu")
+history = rt.SEDHistory.from_starburst99("sed/evolving/standard.spectrum1")
+stellar = history.at_age(4.5)
+sed = sed.normalized("ionizing_luminosity", 1e44, emin_eV=13.6)
+grid = rt.EnergyGrid.logarithmic(13.6, 1e5, 128, thresholds_eV=[24.6, 54.4])
+groups = grid.bin(sed)
+source = rt.PointSource(sed, position_pc=(0, 0, 0))
+field = source.thin_field([[1, 0, 0], [10, 0, 0]], grid)
+u, xi = source.ionization_parameters([[1, 0, 0]], 100.)
+```
+
+Age interpolation is linear in luminosity samples by default, optional log
+interpolation for positive values; common energy grids are required and ages
+outside support raise. Normalization returns a new spectrum: `scale`,
+`bolometric`, `ionizing_luminosity`, or `photon_rate`; zero normalization bands
+cannot be rescaled. Group boundaries may be supplied directly or generated
+logarithmically, with explicitly inserted thresholds.
+
+For photon energy $E$ in eV and $c_{\rm eV}=1.602176634\times10^{-12}$ erg/eV,
+energy and photon luminosity are integrated independently:
+
+$$
+L_g=\int_g L_E\,dE,\qquad Q_g=\int_g\frac{L_E}{c_{\rm eV}E}\,dE.
+$$
+
+Integrals are analytical for the selected piecewise interpolant. Groups
+conserve both quantities over the requested band, not necessarily the entire
+SED. Empty groups have zero rates and undefined (NaN) mean photon energy.
+Group mean energy does not determine exact ion-specific rates. Threshold-aware
+atomic quadrature and native cross-section kernels are deferred to M12.3.
+The point source returns the M12.1 `RadiationField` convention using
+$Q_g/(4\pi r^2)$; singular source positions raise rather than silently soften.
+Thin $U=Q_{\rm H}/(4\pi r^2n_{\rm H}c)$ and $\xi=L_{1-1000\,\rm Ryd}/(n_{\rm H}r^2)$
+use explicit hydrogen density; thresholds and xi band are configurable.
+These are not attenuated radiation, equilibrium solutions, or native transport.
+Python handles source preparation once per source; per-cell spectral RT and
+atomic rates remain scheduled native C++ work. For large snapshots use bounded
+chunks rather than constructing an all-cell radiation array.
+
+Run `examples/rt_sed_example.py` or `qualification/rt/qualify_m12_2.py --sed-dir /path/to/sed`.
+Actual astrophysical spectra remain private qualification references; the public
+package contains synthetic tests. Missing CHIANTI rate coverage remains open
+for M12.3–M12.4; no legacy SED-dependent PIE tables are production atomic data.
