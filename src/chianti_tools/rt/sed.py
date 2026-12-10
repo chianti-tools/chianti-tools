@@ -71,6 +71,56 @@ class SED:
         return cls(e[idx],l[idx],interpolation, f'{format}; sha256={hashlib.sha256(Path(path).read_bytes()).hexdigest()}')
 
     @classmethod
+    def from_shape(cls, path, *, format='nu_nuFnu', ionizing_luminosity_erg_s,
+                   emin_eV=RYD_EV, emax_eV=1000*RYD_EV,
+                   count_header=True, interpolation='loglog'):
+        """Read a relative spectral shape and normalize its energy luminosity.
+
+        ``nu_nuFnu``: Hz and frequency times flux density; ``nu_Fnu``:
+        Hz and differential flux density; ``energy_FE``: eV and differential
+        energy flux; ``energy_photon``: eV and differential photon flux.
+        Flux amplitude is arbitrary. No distance or redshift is assumed.
+        By default require a leading integer row count and normalize over
+        1--1000 Ryd. The entire curve is scaled, not just the ionizing band.
+        """
+        raw = Path(path).read_bytes()
+        from io import StringIO
+        lines = [line.split('#', 1)[0].strip() for line in raw.decode().splitlines()]
+        lines = [line for line in lines if line]
+        count = int(lines.pop(0)) if count_header else None
+        a = np.loadtxt(StringIO('\n'.join(lines)), ndmin=2)
+        if (a.shape[1] != 2 or len(a) < 2 or not np.all(np.isfinite(a))
+                or (count is not None and count != len(a))):
+            raise ValueError('invalid spectral shape or sample count')
+        x, y = a.T
+        if np.any(x <= 0) or np.any(y < 0):
+            raise ValueError('positive coordinates and nonnegative shape required')
+        if format == 'nu_nuFnu':
+            e = x*H_ERG_S/EV_ERG; l = y/e
+        elif format == 'nu_Fnu':
+            e = x*H_ERG_S/EV_ERG; l = y*EV_ERG/H_ERG_S
+        elif format == 'energy_FE':
+            e = x; l = y
+        elif format == 'energy_photon':
+            e = x; l = y*x*EV_ERG
+        else:
+            raise ValueError('unknown spectral shape format')
+        idx = np.argsort(e)
+        shape = cls(e[idx], l[idx], interpolation,
+                    f'relative {format}; sha256={hashlib.sha256(raw).hexdigest()}')
+        return shape.with_ionizing_luminosity(ionizing_luminosity_erg_s,
+                                             emin_eV=emin_eV, emax_eV=emax_eV)
+
+    def with_ionizing_luminosity(self, luminosity_erg_s, *,
+                                emin_eV=RYD_EV, emax_eV=1000*RYD_EV):
+        """Return a shape-preserving normalization (default 1--1000 Ryd).
+
+        Only represented spectral support contributes; no extrapolation.
+        """
+        return self.normalized('ionizing_luminosity', luminosity_erg_s,
+                               emin_eV=emin_eV, emax_eV=emax_eV)
+
+    @classmethod
     def from_starburst99(cls,path,*,age_myr=None,component='stellar',interpolation='loglog'):
         """Select a Starburst99 age; multi-age files require explicit age."""
         hist=SEDHistory.from_starburst99(path,component=component,interpolation=interpolation)

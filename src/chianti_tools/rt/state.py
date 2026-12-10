@@ -116,10 +116,14 @@ class RadiationField:
     (ncell,ngroup). This is integral 4*pi*J_E/E_photon dE (E_photon in erg),
     NOT net vector flux, spectral density, source luminosity or optical depth.
     For a single radial beam the scalar equals its photon number flux.
+    Optional energy intensity is integral 4*pi*J_E dE, erg cm^-2 s^-1
+    per group, using the same angular convention. This enables first-moment
+    primary excess-energy evaluation without assuming a source-specific shape.
     Does not imply a particular SED, angular distribution or RT algorithm.
     """
     energy_edges_eV: np.ndarray
     photon_intensity_cm2_s: np.ndarray
+    energy_intensity_erg_cm2_s: np.ndarray | None = None
 
     def __post_init__(self):
         edges = _array(self.energy_edges_eV,1,"energy_edges_eV")
@@ -130,3 +134,12 @@ class RadiationField:
             raise ValueError("photon intensity must be nonnegative and match energy groups")
         object.__setattr__(self,"energy_edges_eV",edges)
         object.__setattr__(self,"photon_intensity_cm2_s",photons)
+        if self.energy_intensity_erg_cm2_s is not None:
+            energy=_array(self.energy_intensity_erg_cm2_s,2,"energy_intensity_erg_cm2_s")
+            if energy.shape!=photons.shape or np.any(energy<0) or np.any((energy==0)!=(photons==0)):
+                raise ValueError("energy moment must be nonnegative and match photon groups")
+            from .sed import EV_ERG
+            mean=np.divide(energy,photons,out=np.zeros_like(energy),where=photons>0)/EV_ERG
+            if np.any(~np.isfinite(mean)) or np.any((photons>0)&((mean<edges[:-1]*(1-1e-10))|(mean>edges[1:]*(1+1e-10)))):
+                raise ValueError("group mean outside energy bounds")
+            object.__setattr__(self,"energy_intensity_erg_cm2_s",energy)

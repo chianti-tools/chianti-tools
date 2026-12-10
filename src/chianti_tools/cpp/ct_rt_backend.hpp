@@ -35,6 +35,23 @@ int ct_rt_validate_layout(int64_t nelem, int64_t nstage, const int32_t* z);
 int ct_rt_electron_density(int64_t ncell, int64_t nelem, int64_t nstage,
     const int32_t* z, const double* abundance, const double* nH,
     const double* fraction, double* ne, int32_t* status, int32_t threads);
+/* Additive ABI 1 extension. Call spectral_version to discover support.
+ * Matrix layout [stage,group] for kernels, [cell,stage] for fractions/rates,
+ * [cell,group] for intensity/opacity. Code 3 = nonfinite numerical result;
+ * outputs invalid on nonzero return. Primary kinetic energy is not net heat.
+ */
+int ct_rt_spectral_version(void);
+int ct_rt_verner(int64_t n,const double* energy,const double* params,int32_t kind,int32_t l,double* sigma);
+int ct_rt_opacity(int64_t nc,int64_t ne,int64_t ns,int64_t ng,const int32_t* z,const double* abundance,const double* nh,const double* fraction,const double* sigma,double* opacity,int32_t threads);
+int ct_rt_spectral_rates(int64_t nc,int64_t ns,int64_t ng,const double* phi,const double* sigma,const double* excess,double* rate,double* primary,int32_t threads);
+int ct_rt_volume_rates(int64_t nc,int64_t ne,int64_t ns,int64_t ng,const int32_t* z,const double* abundance,const double* nh,const double* fraction,const double* phi,const double* sigma,const double* excess,double* absorption,double* primary,int32_t threads);
+/* Optional angle-integrated energy intensity [erg cm^-2 s^-1/group],
+ * edges[ng+1] in eV. lower[stage,group] = primary excess kernel at group
+ * lower edge, holding sigma fixed at its midpoint value. Same units as excess.
+ * First-moment evaluation improves near-threshold heating without SED tables.
+ */
+int ct_rt_spectral_moment_rates(int64_t nc,int64_t ns,int64_t ng,const double* phi,const double* energy,const double* edges,const double* sigma,const double* lower,double* rate,double* primary,int32_t threads);
+int ct_rt_volume_moment_rates(int64_t nc,int64_t ne,int64_t ns,int64_t ng,const int32_t* z,const double* abundance,const double* nh,const double* fraction,const double* phi,const double* energy,const double* edges,const double* sigma,const double* lower,double* absorption,double* primary,int32_t threads);
 #ifdef __cplusplus
 }
 #endif

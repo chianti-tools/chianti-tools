@@ -13,3 +13,7 @@ from .sed import SED, SEDHistory
 from .energy import EnergyGrid, GroupedSED
 from .sources import PointSource
 __all__ += ['SED','SEDHistory','EnergyGrid','GroupedSED','PointSource']
+from .spectral import PhotoCrossSections, SpectralKernels
+__all__ += ['PhotoCrossSections','SpectralKernels']
+from .chianti_rates import inventory_chianti_rates, restore_chianti_rates
+__all__ += ['inventory_chianti_rates','restore_chianti_rates']

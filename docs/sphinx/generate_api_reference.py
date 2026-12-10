@@ -30,6 +30,8 @@ MODULE_ORDER = [
     "chianti_tools.rt.state",
     "chianti_tools.rt.atomic",
     "chianti_tools.rt.native",
+    "chianti_tools.rt.spectral",
+    "chianti_tools.rt.chianti_rates",
     "chianti_tools.synth.regions",
     "chianti_tools.synth.leaf",
     "chianti_tools.synth.filters",

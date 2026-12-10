@@ -22,10 +22,17 @@ class PointSource:
         r=np.linalg.norm(p-np.asarray(self.position_pc),axis=1)*PC_CM
         if np.any(r<=0) or not np.all(np.isfinite(r)): raise ValueError('point source singularity or invalid radius')
         return r
-    def thin_field(self,positions_pc,grid: EnergyGrid):
-        """Local angle-integrated group photon intensity, without attenuation."""
-        r=self._radius(positions_pc); q=grid.bin(self.sed).photon_rate_s
-        return RadiationField(grid.edges_eV,q[None,:]/(4*np.pi*r[:,None]**2))
+    def thin_field(self,positions_pc,grid: EnergyGrid,*,include_energy=False):
+        """Optically thin group photon intensity; optional energy moment.
+
+        By default no extra cell-by-group array is allocated. With
+        include_energy=True, spectral rates use the group energy moment for
+        primary excess energy, while cross sections remain midpoint samples.
+        """
+        r=self._radius(positions_pc); groups=grid.bin(self.sed)
+        area=4*np.pi*r[:,None]**2
+        energy=groups.luminosity_erg_s[None,:]/area if include_energy else None
+        return RadiationField(grid.edges_eV,groups.photon_rate_s[None,:]/area,energy)
     def ionization_parameters(self,positions_pc,hydrogen_density_cm3,*,hydrogen_threshold_eV=13.6,xi_band_eV=(RYD_EV,1000*RYD_EV)):
         """Return optically thin U (dimensionless) and xi (erg cm/s)."""
         r=self._radius(positions_pc); n=np.broadcast_to(np.asarray(hydrogen_density_cm3,float),r.shape)

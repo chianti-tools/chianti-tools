@@ -63,3 +63,18 @@ def test_broken():
     s=rt.SED.broken_powerlaw([1,10,100],[-1,1],luminosity_erg_s=10)
     assert s.bolometric_luminosity()==pytest.approx(10)
     assert s.evaluate(10)==pytest.approx(s.evaluate(1)/10)
+
+@pytest.mark.parametrize('fmt',['nu_nuFnu','nu_Fnu','energy_FE','energy_photon'])
+def test_relative_shape(tmp_path,fmt):
+    from chianti_tools.rt.sed import RYD_EV
+    e=np.array([1.,10.,100.,20000.]); l=1/e
+    nu=e*EV_ERG/H_ERG_S
+    x,y={'nu_nuFnu':(nu,e*l),'nu_Fnu':(nu,l*H_ERG_S/EV_ERG),'energy_FE':(e,l),'energy_photon':(e,l/(e*EV_ERG))}[fmt]
+    p=tmp_path/'shape'; np.savetxt(p,np.c_[x,y],header='4',comments='')
+    s=rt.SED.from_shape(p,format=fmt,ionizing_luminosity_erg_s=1.567e45)
+    assert s.ionizing_luminosity(RYD_EV,1000*RYD_EV)==pytest.approx(1.567e45,rel=1e-13)
+    np.testing.assert_allclose(s.luminosity_erg_s_eV/s.luminosity_erg_s_eV[0],l/l[0],rtol=1e-13)
+    t=s.with_ionizing_luminosity(2*1.567e45)
+    np.testing.assert_allclose(t.luminosity_erg_s_eV,2*s.luminosity_erg_s_eV,rtol=1e-13)
+    p.write_text(p.read_text().replace('4\n','5\n',1))
+    with pytest.raises(ValueError): rt.SED.from_shape(p,format=fmt,ionizing_luminosity_erg_s=1e45)

@@ -822,6 +822,36 @@ Functions
 
 .. autofunction:: chianti_tools.rt.native.electron_density
 
+chianti_tools.rt.spectral
+-------------------------
+
+.. automodule:: chianti_tools.rt.spectral
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.spectral.PhotoCrossSections
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.spectral.SpectralKernels
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.chianti_rates
+------------------------------
+
+.. automodule:: chianti_tools.rt.chianti_rates
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.chianti_rates.inventory_chianti_rates
+
+.. autofunction:: chianti_tools.rt.chianti_rates.restore_chianti_rates
+
 chianti_tools.synth.regions
 ---------------------------
 

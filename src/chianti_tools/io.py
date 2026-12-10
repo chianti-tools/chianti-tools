@@ -309,11 +309,12 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
     """Remove unnecessary files from a CHIANTI data tree.
 
     Keeps only files needed by ``chianti-tools`` direct readers:
-    ``.elvlc``, ``.wgfa``, ``.scups``, ``.splups`` plus top-level
+    ``.elvlc``, ``.wgfa``, ``.scups``, ``.splups`` and ionization/recombination
+    rate files (M12.3), plus top-level
     ``README_CHIANTI`` and ``VERSION``.  The ``ioneq`` folder is preserved only
     with ``ioneq/chianti.ioneq`` so CIE ion-fraction workflows remain available;
     other files/folders inside ``ioneq`` are removed.  Empty directories are
-    removed.  The top-level ``masterlist`` and ``abundance`` directories
+    removed.  The top-level ``masterlist``, ``abundance`` and ``ip`` directories
     are never touched, including archived abundance files and references.
     """
 
@@ -324,20 +325,23 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
     if not yes:
         ans = input(
             "Remove unnecessary files from the CHIANTI folder and keep only "
-            ".elvlc, .wgfa, .scups/.splups, chianti.ioneq, masterlist and abundance? [y/N] "
+            "emissivity and ionization/recombination rate files, chianti.ioneq, ip, masterlist and abundance? [y/N] "
         ).strip().lower()
         if ans not in ("y", "yes"):
             print("chianti-tools: leaving CHIANTI folder unchanged.")
             return root
 
-    keep_suffixes = {".elvlc", ".wgfa", ".scups", ".splups"}
+    keep_suffixes = {".elvlc", ".wgfa", ".scups", ".splups",
+                     ".diparams", ".easplups", ".easplom", ".rrparams", ".drparams",
+                     ".trparams", ".cilvl", ".reclvl", ".rrlvl", ".dilvl", ".ealvl",
+                     ".rrcoeffs", ".drcoeffs", ".ctilvl", ".ctrlvl", ".models", ".ions"}
     keep_top_names = {"README_CHIANTI", "VERSION"}
     removed_files = 0
     removed_dirs = 0
 
     for path in sorted(root.rglob("*"), key=lambda p: len(p.parts), reverse=True):
         rel = path.relative_to(root)
-        if rel.parts and rel.parts[0] in ("masterlist", "abundance"):
+        if rel.parts and rel.parts[0] in ("masterlist", "abundance", "ip"):
             continue
         if path.is_file():
             if path.parent == root and path.name in keep_top_names:
@@ -361,7 +365,7 @@ def clean_chianti_folder(root: str | Path, *, yes: bool = False) -> Path:
 
     for path in sorted([p for p in root.rglob("*") if p.is_dir()], key=lambda p: len(p.parts), reverse=True):
         rel = path.relative_to(root)
-        if rel.parts and rel.parts[0] in ("masterlist", "abundance"):
+        if rel.parts and rel.parts[0] in ("masterlist", "abundance", "ip"):
             continue
         if rel.parts and rel.parts[0] == "ioneq":
             # Keep the top-level ioneq directory itself when chianti.ioneq was

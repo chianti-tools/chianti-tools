@@ -1674,17 +1674,124 @@ Integrals are analytical for the selected piecewise interpolant. Groups
 conserve both quantities over the requested band, not necessarily the entire
 SED. Empty groups have zero rates and undefined (NaN) mean photon energy.
 Group mean energy does not determine exact ion-specific rates. Threshold-aware
-atomic quadrature and native cross-section kernels are deferred to M12.3.
+atomic quadrature and native cross-section kernels are described in M12.3 below.
 The point source returns the M12.1 `RadiationField` convention using
 $Q_g/(4\pi r^2)$; singular source positions raise rather than silently soften.
 Thin $U=Q_{\rm H}/(4\pi r^2n_{\rm H}c)$ and $\xi=L_{1-1000\,\rm Ryd}/(n_{\rm H}r^2)$
 use explicit hydrogen density; thresholds and xi band are configurable.
 These are not attenuated radiation, equilibrium solutions, or native transport.
 Python handles source preparation once per source; per-cell spectral RT and
-atomic rates remain scheduled native C++ work. For large snapshots use bounded
+atomic rates are introduced in M12.3; transport remains future work. For large snapshots use bounded
 chunks rather than constructing an all-cell radiation array.
 
 Run `examples/rt_sed_example.py` or `qualification/rt/qualify_m12_2.py --sed-dir /path/to/sed`.
 Actual astrophysical spectra remain private qualification references; the public
 package contains synthetic tests. Missing CHIANTI rate coverage remains open
 for M12.3–M12.4; no legacy SED-dependent PIE tables are production atomic data.
+
+### M12.3 — Native opacity and spectral rates (v0.6.2)
+
+The optional `libctrt` C++17/OpenMP backend now evaluates the ground-state
+photoabsorption fits of Verner & Yakovlev (1995, A&AS, 109, 125) and Verner et al.
+(1996, ApJ, 465, 487). `rt.PhotoCrossSections(atomic_root)` reads the existing
+Verner tables, checks duplicate/missing bound-ion entries, and records SHA-256
+identities. H through Zn are supported; bare nuclei have exactly zero bound-free
+cross section. No unknown bound-ion stage is treated as a zero. The upper energy
+limit for these kernels is 100 keV, the published comparison range of the V95
+fits. The SED reader itself has no such imposed limit. Choose the represented
+transport band explicitly and report discarded luminosity; in particular the
+PG 1211+143 SED extends beyond 100 keV.
+
+`model="hybrid"` selects V96 below its Emax and the sum of the V95 subshell
+fits at and above Emax (or whenever V96 has no record). `model="subshell"`
+uses V95 throughout. This is a ground-state, nonresonant approximation. A
+V96-to-V95 switch is not automatically smoothed: at the Si IV 2p threshold
+146.6 eV the physical inner-shell contribution opens abruptly. The individual
+shell thresholds are included in the excess-energy kernel above the switch.
+Below the switch the V96 outer threshold is used. The primary kinetic energy
+of the photoelectron is not the total heat: Auger branching, secondary electron
+energy partition, Compton exchange and detailed thermal balance are not yet
+included.
+
+```python
+from chianti_tools import rt
+import numpy as np
+
+layout = rt.IonLayout((1, 2, 8))
+data = rt.PhotoCrossSections("atomic")
+grid = rt.EnergyGrid.logarithmic(1.0, 1e5, 512,
+                                thresholds_eV=data.thresholds(layout))
+kernels = data.kernels(layout, grid)
+sed = rt.SED.from_shape("pg1211_spectrum.dat", format="nu_nuFnu",
+                        ionizing_luminosity_erg_s=1.567e45)
+source = rt.PointSource(sed)
+field = source.thin_field([[1, 0, 0], [10, 0, 0]], grid,
+                          include_energy=True)
+f = np.zeros((2, layout.nstages))
+f[:, layout.stage_index(1, 0)] = 1
+f[:, layout.stage_index(2, 0)] = 1
+f[:, layout.stage_index(8, 2)] = 1
+state = rt.PlasmaState(layout, [1e4, 1e4], [100, 100],
+                       [1., .1, 5e-4], f)
+kappa = kernels.opacity(state, threads=8)  # cm^-1, cell/group
+rate, excess = kernels.rates(field, threads=8)  # per ion, cell/stage
+absorption, primary = kernels.volume_rates(state, field, threads=8)
+```
+
+The example fractions are prescribed, not calculated PIE fractions. The kernel
+matrix contains no source spectrum, luminosity or reference radius. Use a common
+energy grid for multiple SEDs; add all thresholds and fit switches using
+`data.thresholds(layout)` before grouping. Use `grid.with_thresholds(...)` to
+insert SED breakpoints for convergence studies. The cross sections are sampled
+at the geometric group midpoint. If $\Phi_g$ is the local angle-integrated
+photon intensity per group and $n_{Z,q}=n_{\rm H}A_Z f_{Z,q}$, then
+
+$$
+\kappa_g=\sum_{Z,q}n_{Z,q}\sigma_{Z,q,g},\qquad \Gamma_{Z,q}=\sum_g\Phi_g\sigma_{Z,q,g}.
+$$
+
+With photon intensity alone, the primary excess rate is the sum of $\Phi_g K_g$,
+where $K_g$ is the cross-section-weighted primary kinetic energy at the group
+midpoint. A field may additionally carry `energy_intensity_erg_cm2_s`, the
+angle-integrated energy intensity per group $F_g$. The optional `include_energy`
+flag preserves backward compatibility and avoids an extra cell-by-group array
+unless requested. The first-moment method holds cross sections fixed at the
+midpoint and uses the true group energy moment:
+
+$$
+H_{Z,q}=\sum_g\left[\Phi_g K_{Z,q,g}^{\rm lower}+\sigma_{Z,q,g}(F_g-\Phi_g E_{g,-}c_{\rm eV})\right].
+$$
+
+Here $K^{\rm lower}$ is the sum of the midpoint cross sections times the
+primary electron excess at the lower edge. Threshold-aligned groups ensure
+nonnegative excess for active channels; only tiny roundoff violations are
+bounded. The energy moment removes the approximation of replacing the actual
+mean photon energy by the geometric midpoint, not the cross-section sampling
+approximation. Verify group convergence for the actual attenuated spectrum.
+This is a supplied-field rate calculation, not transport. The native routines
+operate on bounded cell chunks without allocating a cell/stage/group tensor.
+Use the volumetric path when stage-resolved rates are not needed.
+
+The CHIANTI cleanup routine now keeps total and level-resolved ionization and
+recombination files and the `ip/` directory. Existing cleaned databases are not
+restored by this change alone. To inventory or restore from an externally
+extracted, complete database of exactly the same VERSION:
+
+```bash
+python qualification/rt/restore_chianti_rates.py --chianti-root ./chianti \
+    --out chianti_rate_inventory.json
+python qualification/rt/restore_chianti_rates.py --chianti-root ./chianti \
+    --source-root /path/to/full/chianti --out restore_plan.json
+python qualification/rt/restore_chianti_rates.py --chianti-root ./chianti \
+    --source-root /path/to/full/chianti --apply --out restored_rates.json
+```
+
+The restore operation copies only missing files; it checks version and existing
+bytes before any copy and refuses conflicts. Full ChiantiPy comparisons require
+an uncleaned external database, not merely the restored subset. The optional
+`qualification/rt/compare_chianti_rates.py` evaluates available DI+EA/RR/DR
+rates using external ChiantiPy and records failures/unsupported entries rather
+than converting them to zeros. The modern rate diagnostics remain unqualified
+locally because the full CHIANTI database and ChiantiPy are unavailable. No
+modern coefficient is silently substituted into the frozen CIE or PIE solver.
+See `qualification/rt/M12_3_STATUS.md` and `examples/rt_spectral_example.py`.

@@ -39,9 +39,14 @@ def native_rt_status(library=None):
     try:
         lib,path=_load(library)
         omp=lib.ct_rt_openmp_version()
+        caps=['layout_validation','supplied_fraction_electron_density']
+        if hasattr(lib,'ct_rt_spectral_version'):
+            lib.ct_rt_spectral_version.argtypes=[]
+            lib.ct_rt_spectral_version.restype=ct.c_int
+            if lib.ct_rt_spectral_version()==1 and all(hasattr(lib,n) for n in ('ct_rt_verner','ct_rt_opacity','ct_rt_spectral_rates','ct_rt_volume_rates','ct_rt_spectral_moment_rates','ct_rt_volume_moment_rates')):
+                caps.extend(['verner_cross_sections','bound_free_opacity','spectral_absorption_and_primary_excess','volumetric_absorption_and_primary_excess','energy_moment_primary_excess'])
         return dict(available=True,abi=1,openmp=bool(omp),openmp_version=omp,
-                    library_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
-                    capabilities=['layout_validation','supplied_fraction_electron_density'])
+                    library_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),capabilities=caps)
     except (RuntimeError,OSError) as exc:
         return dict(available=False,reason=str(exc))
 

@@ -5055,10 +5055,68 @@ source = rt.PointSource(sed, position_pc=(0, 0, 0))
 field = source.thin_field([[1, 0, 0], [10, 0, 0]], grid)
 u, xi = source.ionization_parameters([[1, 0, 0]], 100.)
 \end{lstlisting}
+
+Relative spectra with a leading sample count can be normalized explicitly to the
+ionizing luminosity over 1--1000 Ryd by default. The frequency-based
+\texttt{nu\_nuFnu} format denotes Hz and frequency times flux density, up to an
+arbitrary constant. Other shape formats are \texttt{nu\_Fnu},
+\texttt{energy\_FE}, and \texttt{energy\_photon}. No distance or extrapolation
+is assumed. The entire spectrum is scaled; the bolometric luminosity need not
+match the original absolute SED.
+\begin{lstlisting}[language=Python]
+sed = rt.SED.from_shape("pg1211_spectrum.dat", format="nu_nuFnu",
+                        ionizing_luminosity_erg_s=1.567e45)
+sed = sed.with_ionizing_luminosity(1.567e45)
+\end{lstlisting}
+The example CLI supports \texttt{--relative-shape} and
+\texttt{--ionizing-luminosity} with custom energy bounds. Existing normalization
+defaults are unchanged. The frequency-based format is not the standard XSTAR
+energy-based input format.
+
 Age interpolation uses a common grid, linear luminosity samples by default, with optional logarithmic interpolation and no age extrapolation. Normalization supports scaling, represented-band bolometric luminosity, ionizing luminosity and photon rate. For each energy group,
 \begin{equation}
 L_g=\int_g L_E\,dE,\qquad Q_g=\int_g\frac{L_E}{c_{\rm eV} E}\,dE,
 \end{equation}
-where $c_{\rm eV}=1.602176634\times10^{-12}$ erg/eV. Analytical integration of the declared interpolant conserves both quantities over the requested band. Empty groups have zero rates and undefined mean energy. The point-source field is $Q_g/(4\pi r^2)$; singular positions raise. Thin $U=Q_{\rm H}/(4\pi r^2 n_{\rm H}c)$ and $\xi=L_{1-1000\,\rm Ryd}/(n_{\rm H}r^2)$ use configurable bands and hydrogen density. Group means are not exact atomic quadratures. Source preparation is Python; native spectral rates and transport remain future milestones. Large snapshot arrays should be processed in bounded chunks. Real spectra are private references; missing CHIANTI rate coverage remains open for M12.3--M12.4.
+where $c_{\rm eV}=1.602176634\times10^{-12}$ erg/eV. Analytical integration of the declared interpolant conserves both quantities over the requested band. Empty groups have zero rates and undefined mean energy. The point-source field is $Q_g/(4\pi r^2)$; singular positions raise. Thin $U=Q_{\rm H}/(4\pi r^2 n_{\rm H}c)$ and $\xi=L_{1-1000\,\rm Ryd}/(n_{\rm H}r^2)$ use configurable bands and hydrogen density. Group means are not exact atomic quadratures. Source preparation is Python; native spectral rates are introduced in M12.3; transport remains a future milestone. Large snapshot arrays should be processed in bounded chunks. Real spectra are private references; missing CHIANTI rate coverage remains open for M12.3--M12.4.
+
+
+\subsection{M12.3 --- Native opacity and spectral rates (v0.6.2)}
+The standalone C++17/OpenMP \texttt{libctrt} implements Verner \& Yakovlev (1995, A\&AS, 109, 125) subshell and Verner et al.\ (1996, ApJ, 465, 487) outer-shell photoabsorption fits. \texttt{rt.PhotoCrossSections} reads the two original atomic tables with SHA-256 provenance, supports H through Zn, requires data for bound stages and sets only bare nuclei to physical zero. The kernel energy range is restricted to at most 100 keV; choose the represented band explicitly. The hybrid model uses V96 below its upper validity bound and V95 subshell sums at and above that bound, or for ions without a V96 fit. The subshell model uses V95 throughout. No smoothing is applied at absorption edges, including the Si IV inner-shell opening at 146.6 eV. These are ground-state, nonresonant fits. The primary excess energy is not net thermal heating; Auger and secondary-electron energy partition are later work.
+\begin{lstlisting}[language=Python]
+from chianti_tools import rt
+import numpy as np
+layout = rt.IonLayout((1, 2, 8))
+data = rt.PhotoCrossSections("atomic")
+grid = rt.EnergyGrid.logarithmic(1.0, 1e5, 512,
+                                thresholds_eV=data.thresholds(layout))
+kernels = data.kernels(layout, grid)
+sed = rt.SED.from_shape("pg1211_spectrum.dat", format="nu_nuFnu",
+                        ionizing_luminosity_erg_s=1.567e45)
+source = rt.PointSource(sed)
+field = source.thin_field([[1, 0, 0], [10, 0, 0]], grid,
+                          include_energy=True)
+f = np.zeros((2, layout.nstages))
+f[:, layout.stage_index(1, 0)] = 1
+f[:, layout.stage_index(2, 0)] = 1
+f[:, layout.stage_index(8, 2)] = 1
+state = rt.PlasmaState(layout, [1e4, 1e4], [100, 100],
+                       [1., .1, 5e-4], f)
+kappa = kernels.opacity(state, threads=8)
+rate, excess = kernels.rates(field, threads=8)
+absorption, primary = kernels.volume_rates(state, field, threads=8)
+\end{lstlisting}
+These supplied fractions are not an equilibrium solution. Kernels contain no SED or source luminosity. Insert atomic thresholds and fit switches before grouping. At the geometric group midpoint,
+\begin{equation}
+\kappa_g=\sum_{Z,q}n_{Z,q}\sigma_{Z,q,g},\qquad
+\Gamma_{Z,q}=\sum_g\Phi_g\sigma_{Z,q,g},
+\end{equation}
+where $n_{Z,q}=n_{\rm H}A_Zf_{Z,q}$ and $\Phi_g$ is the group photon intensity. Optional angle-integrated group energy intensity $F_g$ enables the native first-moment primary-energy estimator
+\begin{equation}
+H_{Z,q}=\sum_g\left[\Phi_g K_{Z,q,g}^{\rm lower}+
+\sigma_{Z,q,g}(F_g-\Phi_g E_{g,-}c_{\rm eV})\right].
+\end{equation}
+Here $K^{\rm lower}$ uses midpoint cross sections and the lower-edge excess energy of the active channels. Without the optional energy moment use the midpoint excess. Photon and energy moments must be consistent with the group edges. The method removes the mean-energy approximation but not the cross-section sampling approximation; verify convergence for the actual spectrum. Rates and opacity are evaluated on bounded cell chunks without allocating a cell/stage/group tensor. Transport, charge-state equilibrium and net heating are not yet implemented.
+
+The CHIANTI cleanup now preserves ionization/recombination files and \verb|ip/|. Existing cleaned trees require restoration from an uncleaned database with the same VERSION. Use \verb|qualification/rt/restore_chianti_rates.py| in default dry-run mode, then with \verb|--apply| after review. The restoration copies missing files only and refuses conflicting bytes. The optional external ChiantiPy diagnostic \verb|qualification/rt/compare_chianti_rates.py| requires a full database and records missing/unsupported data; it is not a production rate provider. Full modern CHIANTI rate qualification is pending. See \verb|qualification/rt/M12_3_STATUS.md| for numerical validation and limits.
 
 \end{document}

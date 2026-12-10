@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.6.2 — M12.3 native opacity and spectral rates (candidate) - 2026-12-10
+
+- Accept M12.2 final workstation evidence (692 passed, 18/18 SED gates, 28 focused tests); preserve normalized PG 1211+143 input and hashes privately. Retain Python >=3.10 and legacy ABI 1.
+- Add independent native C++17 Verner 1995 subshell and 1996 outer-shell cross-section kernels, hybrid and subshell-only modes, H–Zn coverage, explicit atomic edge insertion, 100 keV validity cap and strict missing-stage checks. Preserve physical inner-shell jumps, especially Si IV at 146.6 eV. No new third-party atomic datasets or precomputed source-dependent rates.
+- Add reusable source-independent spectral arrays, cell/group bound-free opacity, per-ion absorption and primary photoelectron excess, and fused volumetric budgets. Optional local group energy moment improves near-threshold energy estimates; photon-only mode remains backward compatible. No Auger, secondary electron partition, net heat, equilibrium or transport yet. Add native symbols and static/shared build examples; no default PyPI binary expansion.
+- Fix CHIANTI cleanup to retain ionization/recombination files and ionization potentials. Add checksum inventory and safe same-version dry-run/restore. Original M11 manifest retained; record exact maintenance digest for io.py only, with AST outside cleanup unchanged. Provide optional external ChiantiPy rate diagnostic, not locally qualified; do not replace missing coefficients with zero.
+- Add numerical convergence qualifier with 75,330 point comparisons, 512-cell matrix checks and five actual SEDs against resolved quadrature, 20/20 local gates. Initial midpoint-only primary-excess failure retained; moment path resolves the error without relaxing tolerances. Update guides, examples and API reference. Full local regression: 688 passed/28 skipped (31.74 s); 24 new M12.3 tests. Full actual CHIANTI rate coverage and independent physics validation remain outstanding.
+
 ## v0.6.1 — M12.2 SEDs and radiation sources (candidate) - 2026-12-10
 
 - Accept M12.1 native interface workstation evidence (35 focused tests, 664 full regression); retain unresolved modern CHIANTI rate inventory and redistribution issues for later milestones.
