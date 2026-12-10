@@ -32,6 +32,12 @@ MODULE_ORDER = [
     "chianti_tools.rt.native",
     "chianti_tools.rt.spectral",
     "chianti_tools.rt.chianti_rates",
+    "chianti_tools.rt.electron_rates",
+    "chianti_tools.rt.equilibrium",
+    "chianti_tools.rt.auger",
+    "chianti_tools.rt.charge_exchange",
+    "chianti_tools.rt.secondary",
+
     "chianti_tools.synth.regions",
     "chianti_tools.synth.leaf",
     "chianti_tools.synth.filters",

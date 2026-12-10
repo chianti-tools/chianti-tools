@@ -99,7 +99,7 @@ pip install chianti-tools[plot]
 
 Cleaned downloads preserve the complete `abundance/` directory and nested `.abund` references as of v0.5.7. Restore any tables removed by older downloads before using `synth.Composition.from_chianti()`.
 
-`chianti-tools` can work directly from raw CHIANTI directory trees.  The core CEL readers need only the level, radiative transition, and collision-strength files used by the n-level solver.  A cleaned/minimal database is therefore sufficient for normal `chianti-tools` calculations, while external packages such as ChiantiPy require the full uncleaned CHIANTI tree.
+`chianti-tools` can work directly from raw CHIANTI directory trees.  The core CEL readers need only the level, radiative transition, and collision-strength files used by the n-level solver.  A cleaned/minimal database is sufficient for legacy CEL diagnostics only, while external packages such as ChiantiPy require the full uncleaned CHIANTI tree.
 
 | Data source | Level file | A-value file | Collision file |
 |---|---|---|---|
@@ -125,7 +125,7 @@ The complete `abundance/` and `masterlist/` directories are preserved starting i
 cleaner preserves that file for CIE ion-fraction workflows and removes other
 files or subfolders inside `ioneq`.
 
-A cleaned/minimal CHIANTI folder is sufficient for `chianti-tools`, but it is not sufficient for ChiantiPy.  ChiantiPy needs a full, uncleaned CHIANTI tree with files such as `ip/chianti.ip`, abundance tables, and ionization-potential tables.  Use a full database for `examples/benchmark_chiantipy.py`.
+A cleaned/minimal CHIANTI folder is sufficient for legacy CEL diagnostics, but not for the full PIE/NEI development workflow or ChiantiPy.  ChiantiPy needs a full, uncleaned CHIANTI tree with files such as `ip/chianti.ip`, abundance tables, and ionization-potential tables.  Use a full database for `examples/benchmark_chiantipy.py`.
 
 ### 1.3 Recombination rc_data
 
@@ -185,13 +185,13 @@ so they do not overwrite saved datapath settings:
 Download or update CHIANTI data:
 
 ```python
-ct.download_chianti("latest")
+ct.download_chianti()  # qualified CHIANTI 11.0.2, full tree
 ct.download_chianti("10", overwrite=True)
-ct.update_chianti()  # same as ct.download_chianti("latest", overwrite=True)
+ct.update_chianti()  # reinstall qualified 11.0.2
+ct.update_chianti(version="latest")  # explicitly opt into latest
 ```
 
-In interactive sessions, `ct.download_chianti("latest")` asks where to place the
-data and whether to clean the downloaded tree.
+In interactive sessions, the downloader asks where to place the data. The complete tree is preserved without a cleaning prompt by default. Use `clean=True` for a reduced diagnostics-only tree, or `clean=None` to ask.
 
 ## 2. Quick Start
 
@@ -4876,3 +4876,30 @@ than converting them to zeros. The modern rate diagnostics remain unqualified
 locally because the full CHIANTI database and ChiantiPy are unavailable. No
 modern coefficient is silently substituted into the frozen CIE or PIE solver.
 See `qualification/rt/M12_3_STATUS.md` and `examples/rt_spectral_example.py`.
+
+
+### CHIANTI Zenodo download migration
+
+CHIANTI downloads now use version-specific Zenodo records (concept DOI [10.5281/zenodo.25104155](https://doi.org/10.5281/zenodo.25104155)). The `latest` alias queries Zenodo concept record 25104155 dynamically; explicit versions and major aliases remain pinned. The default is qualified CHIANTI `11.0.2`; request `latest` explicitly to discover newer, unqualified releases. Archive size and checksum are verified against the REST API before extraction. The complete database is preserved by default (`clean=False`); `clean=True` explicitly opts into reduction. Older version aliases such as `10.1` and `6.01` remain supported.
+
+### M12.4 — Fixed-temperature combined equilibrium (v0.6.3 candidate)
+
+The additive native equilibrium interface solves supplied low-density rates at fixed hydrodynamic temperature and density, including charge neutrality. Electron-impact ionization and adjacent photoionization move charge q to q+1, recombination moves q to q-1, and explicitly supplied upward jumps can cross several boundaries. Charged-stage recombination must be positive. Vacuum is masked externally. The dark branch selects conventional CIE or its neutral limit. No implicit temperature solve is performed.
+
+```python
+from chianti_tools import rt
+rates = rt.ElectronRateTable.from_comparison("chianti_rate_comparison.json")
+C, RR, DR = rates.evaluate([1e4])
+result = rt.solve_equilibrium(
+    rates.layout, [1e4], [100.], [1., .085] + [1e-4] * 8,
+    C, RR + DR, photoionization_s=[0.] * rates.layout.nstages,
+    threads=1,
+)
+print(result.electron_density_cm3, result.state.fractions)
+```
+
+The comparison reader uses explicitly evaluated CHIANTI 11.0.2 reference rates, with no runtime ChiantiPy dependency. Tables use bounded log-temperature/log-rate interpolation, with linear rate interpolation when either endpoint is zero. `ChiantiElectronRates(root).prepare_table(layout, temperatures)` independently reads ground-state DI/EA/RR/DR fits, but remains provisional until the external raw-fit parity qualifier passes. Advanced/density-dependent models and total-recombination prescriptions are not included. The local reference is bounded to 1e4–1e7 K, not the full BlackHoleWeather temperature range.
+
+`AugerProbabilities(...).kernels(data, layout, grid)` uses consistent Verner 1995 subshell absorption and sparse charge branching. Unknown active multi-electron shell probabilities raise by default; `missing="single"` explicitly assigns them to adjacent transitions and records all such shells. Do not add total absorption to these branch rates. `solve_equilibrium` accepts explicit charge-exchange reactions `(Z_recombining, q_recombining, Z_ionizing, q_ionizing)` and two-body coefficients in cm3/s, with damped native iteration and explicit failure on nonconvergence. `ChargeExchangeFits` reads an external CHXDAT v5.2.0 file and reports temperature validity. No out-of-range zero is implicit. `secondary_energy_partition` is an opt-in high-energy H/He diagnostic, not an energy-resolved coupled secondary solver. Supplied per-ion secondary frequencies can be passed explicitly. Primary photoelectron energy must not be counted as net heat.
+
+See `qualification/rt/M12_4_STATUS.md` for numerical and external qualification commands. The candidate does not establish production atomic-rate parity, complete Auger coverage, or self-consistent secondary feedback. Existing M11 CIE and M12.3 spectral algorithms are unchanged.

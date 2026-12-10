@@ -45,6 +45,12 @@ def native_rt_status(library=None):
             lib.ct_rt_spectral_version.restype=ct.c_int
             if lib.ct_rt_spectral_version()==1 and all(hasattr(lib,n) for n in ('ct_rt_verner','ct_rt_opacity','ct_rt_spectral_rates','ct_rt_volume_rates','ct_rt_spectral_moment_rates','ct_rt_volume_moment_rates')):
                 caps.extend(['verner_cross_sections','bound_free_opacity','spectral_absorption_and_primary_excess','volumetric_absorption_and_primary_excess','energy_moment_primary_excess'])
+        if hasattr(lib,'ct_rt_equilibrium_version'):
+            lib.ct_rt_equilibrium_version.argtypes=[]
+            lib.ct_rt_equilibrium_version.restype=ct.c_int
+            if lib.ct_rt_equilibrium_version()==1 and hasattr(lib,'ct_rt_equilibrium'):
+                caps.append('supplied_rate_charge_neutral_equilibrium')
+                if hasattr(lib,'ct_rt_cx_equilibrium'): caps.append('supplied_charge_exchange_network')
         return dict(available=True,abi=1,openmp=bool(omp),openmp_version=omp,
                     library_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),capabilities=caps)
     except (RuntimeError,OSError) as exc:

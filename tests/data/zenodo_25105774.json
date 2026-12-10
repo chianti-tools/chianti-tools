@@ -1,0 +1,60 @@
+{
+  "id": 25105774,
+  "conceptrecid": "25104155",
+  "metadata": {
+    "title": "CHIANTI database files (11.0.2)",
+    "doi": "10.5281/zenodo.25105774",
+    "publication_date": "2025-05-05",
+    "description": "<p>A gzipped tar file containing the CHIANTI database files for version 11.0.2.</p>",
+    "access_right": "open",
+    "creators": [
+      {
+        "name": "Young, Peter R.",
+        "affiliation": "Goddard Space Flight Center",
+        "orcid": "0000-0001-9034-2925"
+      }
+    ],
+    "keywords": [
+      "atomic data",
+      "database",
+      "astrophysics"
+    ],
+    "dates": [
+      {
+        "type": "available",
+        "description": "Version 11.0.2"
+      }
+    ],
+    "version": "11.0.2",
+    "resource_type": {
+      "title": "Dataset",
+      "type": "dataset"
+    },
+    "license": {
+      "id": "cc-by-4.0"
+    },
+    "relations": {
+      "version": [
+        {
+          "index": 19,
+          "is_last": true,
+          "parent": {
+            "pid_type": "recid",
+            "pid_value": "25104155"
+          }
+        }
+      ]
+    }
+  },
+  "files": [
+    {
+      "id": "9b197105-6e4f-4b9a-a0bf-dbe501e517f8",
+      "key": "CHIANTI_11.0.2_database.tar.gz",
+      "size": 607363221,
+      "checksum": "md5:d7c16c6dc0d50f9b5c091150675ccb40",
+      "links": {
+        "self": "https://zenodo.org/api/records/25105774/files/CHIANTI_11.0.2_database.tar.gz/content"
+      }
+    }
+  ]
+}

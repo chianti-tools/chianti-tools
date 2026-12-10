@@ -52,6 +52,35 @@ int ct_rt_volume_rates(int64_t nc,int64_t ne,int64_t ns,int64_t ng,const int32_t
  */
 int ct_rt_spectral_moment_rates(int64_t nc,int64_t ns,int64_t ng,const double* phi,const double* energy,const double* edges,const double* sigma,const double* lower,double* rate,double* primary,int32_t threads);
 int ct_rt_volume_moment_rates(int64_t nc,int64_t ne,int64_t ns,int64_t ng,const int32_t* z,const double* abundance,const double* nh,const double* fraction,const double* phi,const double* energy,const double* edges,const double* sigma,const double* lower,double* absorption,double* primary,int32_t threads);
+/* M12.4 additive extension: supplied rates, fixed temperature, charge neutrality.
+ * c[ cell,stage ] electron-impact coefficient q->q+1 [cm^3/s];
+ * r[ cell,stage ] recombination q->q-1 [cm^3/s], positive for q>0;
+ * g[ cell,stage ] adjacent photoionization [1/s], zero at bare stages.
+ * jump[ cell,njump ] explicitly supplied nonadjacent upward rates [1/s];
+ * lo/hi are packed stage indices of the same element. No CX or secondary
+ * energy partition assumed. Vacuum not supported. Status 1 density,
+ * 2 invalid rates, 3 no supported positive root, 4 nonrepresentable ne.
+ * Dark branch selects conventional CIE with density cancelling analytically.
+ */
+int ct_rt_equilibrium_version(void);
+int ct_rt_equilibrium(int64_t nc,int64_t nelem,int64_t ns,const int32_t* z,
+    const double* a,const double* nh,const double* c,const double* r,const double* g,
+    int64_t nj,const int32_t* lo,const int32_t* hi,const double* jump,double tol,
+    double* f,double* ne,double* charge_error,int32_t* iterations,int32_t* status,int32_t threads);
+/* Coupled charge exchange, with explicit two-body coefficients [cm^3/s]
+ * cx[ncell,nreaction]. recomb and ionize index the initial ionic stages
+ * of two distinct elements. Recombining stage goes down by one, ionizing
+ * stage goes up by one. Damped fixed-point iteration; residual is maximum
+ * per-element L1 stationarity / total transition activity, not a charge error.
+ * Cell status 5 nonconvergence, 6 allocation failure. No silently accepted
+ * fallback solution. A unique root is not asserted for a nonlinear network.
+ */
+int ct_rt_cx_equilibrium(int64_t nc,int64_t nel,int64_t ns,const int32_t* z,
+    const double* a,const double* nh,const double* c,const double* r,const double* g,
+    int64_t nj,const int32_t* lo,const int32_t* hi,const double* jump,
+    int64_t nr,const int32_t* recomb,const int32_t* ionize,const double* cx,
+    double tol,double damping,int32_t maxiter,double* f,double* ne,double* residual,
+    int32_t* iterations,int32_t* status,int32_t threads);
 #ifdef __cplusplus
 }
 #endif

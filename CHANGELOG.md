@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.6.3 — M12.4 combined equilibrium candidate - 2026-12-10
+
+- Accept final M12.3 workstation evidence: 754 tests, 20 spectral gates, full CHIANTI 11.0.2 and 296 evaluated rate transitions.
+- Add additive native fixed-temperature charge-neutral equilibrium with log-domain recurrence, upward jumps and supplied two-body charge exchange. Preserve M11 and spectral kernels.
+- Add bounded reference rate tables and provisional independent ground-state CHIANTI raw-fit readers; external parity remains pending.
+- Add explicit subshell Auger branching, external CHXDAT reader, opt-in high-energy secondary energy diagnostic and supplied secondary frequencies. Missing shell coverage and fully coupled secondary feedback are not qualified.
+- Add analytical and dense-matrix tests, examples and separate external raw-fit qualification.
+
 ## v0.6.2 — M12.3 native opacity and spectral rates (candidate) - 2026-12-10
 
 - Accept M12.2 final workstation evidence (692 passed, 18/18 SED gates, 28 focused tests); preserve normalized PG 1211+143 input and hashes privately. Retain Python >=3.10 and legacy ABI 1.

@@ -229,8 +229,7 @@ database}\label{chianti-data-full-vs-cleanedminimal-database}
 \texttt{chianti-tools} can work directly from raw
 CHIANTI directory trees. The core CEL readers need only the level,
 radiative transition, and collision-strength files used by the n-level
-solver. A cleaned/minimal database is therefore sufficient for normal
-\texttt{chianti-tools} calculations, while external
+solver. A cleaned/minimal database is sufficient for legacy CEL diagnostics only, while PIE/NEI workflows and external
 packages such as ChiantiPy require the full uncleaned CHIANTI tree.
 
 \begin{longtable}[]{@{}llll@{}}
@@ -344,14 +343,14 @@ commented so they do not overwrite saved datapath settings:
 Download or update CHIANTI data:
 
 \begin{lstlisting}[language=Python]
-ct.download_chianti("latest")
+ct.download_chianti()  # qualified CHIANTI 11.0.2, full tree
 ct.download_chianti("10", overwrite=True)
-ct.update_chianti()  # same as ct.download_chianti("latest", overwrite=True)
+ct.update_chianti()  # reinstall qualified 11.0.2
+ct.update_chianti(version="latest")  # explicitly opt into latest
 \end{lstlisting}
 
 In interactive sessions,
-\texttt{ct.download\_chianti("latest")} asks where to
-place the data and whether to clean the downloaded tree.
+the downloader asks where to place the data. The full tree is preserved without a cleaning prompt by default. Explicitly select \texttt{clean=True} to reduce the tree, or \texttt{clean=None} to ask.
 
 \section{Quick Start}\label{quick-start}
 
@@ -5118,5 +5117,14 @@ H_{Z,q}=\sum_g\left[\Phi_g K_{Z,q,g}^{\rm lower}+
 Here $K^{\rm lower}$ uses midpoint cross sections and the lower-edge excess energy of the active channels. Without the optional energy moment use the midpoint excess. Photon and energy moments must be consistent with the group edges. The method removes the mean-energy approximation but not the cross-section sampling approximation; verify convergence for the actual spectrum. Rates and opacity are evaluated on bounded cell chunks without allocating a cell/stage/group tensor. Transport, charge-state equilibrium and net heating are not yet implemented.
 
 The CHIANTI cleanup now preserves ionization/recombination files and \verb|ip/|. Existing cleaned trees require restoration from an uncleaned database with the same VERSION. Use \verb|qualification/rt/restore_chianti_rates.py| in default dry-run mode, then with \verb|--apply| after review. The restoration copies missing files only and refuses conflicting bytes. The optional external ChiantiPy diagnostic \verb|qualification/rt/compare_chianti_rates.py| requires a full database and records missing/unsupported data; it is not a production rate provider. Full modern CHIANTI rate qualification is pending. See \verb|qualification/rt/M12_3_STATUS.md| for numerical validation and limits.
+
+\paragraph{CHIANTI Zenodo download migration.}
+Downloads use version-specific Zenodo records (concept DOI
+\href{https://doi.org/10.5281/zenodo.25104155}{10.5281/zenodo.25104155}).
+The \texttt{latest} alias queries Zenodo concept record 25104155 dynamically; explicit versions and major aliases remain pinned. The qualified default is \texttt{11.0.2}; explicitly request \texttt{latest} for newer, unqualified releases. Archive size and checksum are verified
+before extraction. The full database is retained by default (\verb|clean=False|) for M12/M13.
+Legacy version aliases remain supported.
+\section{M12.4: Fixed-temperature combined equilibrium (v0.6.3 candidate)}
+The native solver uses explicit adjacent electron-impact ionization, recombination, photoionization and sparse upward charge transitions, enforcing charge neutrality at fixed hydrodynamic temperature and density. The reference rate tables are bounded to their supplied temperature grid. Independent ground-state CHIANTI rate-fit readers are provisional until external raw-data parity is established. Auger branching uses subshell cross sections with explicit missing-shell policy. Charge exchange uses supplied two-body coefficients and a damped stationary iteration. Secondary energy partition is an opt-in high-energy diagnostic, not a coupled heating or ionization model. No thermal balance or radiation transport is performed. See the Markdown guide and qualification status for runnable examples.
 
 \end{document}

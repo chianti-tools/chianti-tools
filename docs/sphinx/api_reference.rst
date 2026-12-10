@@ -852,6 +852,84 @@ Functions
 
 .. autofunction:: chianti_tools.rt.chianti_rates.restore_chianti_rates
 
+chianti_tools.rt.electron_rates
+-------------------------------
+
+.. automodule:: chianti_tools.rt.electron_rates
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.electron_rates.ElectronRateTable
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.electron_rates.ChiantiElectronRates
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.equilibrium
+----------------------------
+
+.. automodule:: chianti_tools.rt.equilibrium
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.equilibrium.EquilibriumResult
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.equilibrium.solve_equilibrium
+
+.. autofunction:: chianti_tools.rt.equilibrium.equilibrium_from_radiation
+
+chianti_tools.rt.auger
+----------------------
+
+.. automodule:: chianti_tools.rt.auger
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.auger.AugerProbabilities
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.auger.PhotoTransitionKernels
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.charge_exchange
+--------------------------------
+
+.. automodule:: chianti_tools.rt.charge_exchange
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.charge_exchange.ChargeExchangeFits
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.secondary
+--------------------------
+
+.. automodule:: chianti_tools.rt.secondary
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.secondary.secondary_energy_partition
+
 chianti_tools.synth.regions
 ---------------------------
 

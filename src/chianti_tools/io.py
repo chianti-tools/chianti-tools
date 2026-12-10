@@ -32,6 +32,8 @@ import shutil
 
 import numpy as np
 
+from .data import DEFAULT_CHIANTI_VERSION
+
 
 RYD_K = 157887.518  # Rydberg energy / k_B in Kelvin
 
@@ -263,7 +265,7 @@ def _interactive_download_prompts_enabled() -> bool:
 
 
 def prompt_download_chianti_if_missing(
-    version: str | int | None = "latest",
+    version: str | int | None = DEFAULT_CHIANTI_VERSION,
     *,
     enabled: bool | None = None,
 ) -> Path | None:
@@ -289,18 +291,18 @@ def prompt_download_chianti_if_missing(
     try:
         ans = input(
             "chianti-tools: CHIANTI data were not found. "
-            f"Download CHIANTI {version or 'latest'} now? [y/N] "
+            f"Download CHIANTI {version or DEFAULT_CHIANTI_VERSION} now? [y/N] "
         ).strip().lower()
     except (EOFError, KeyboardInterrupt):
         print("chianti-tools: CHIANTI data download skipped.")
         return None
 
     if ans in {"y", "yes"}:
-        return download_chianti(version, dest=None, clean=None)
+        return download_chianti(version, dest=None, clean=False)
 
     print(
         "chianti-tools: CHIANTI data download skipped. "
-        "Use chianti_tools.download_chianti('latest') or chianti_tools.set_root(...) later."
+        "Use chianti_tools.download_chianti() or chianti_tools.set_root(...) later."
     )
     return None
 
@@ -454,10 +456,10 @@ def _find_extracted_chianti_dir(parent: Path) -> Path:
 
 
 def download_chianti(
-    version: str | int | None = "latest",
+    version: str | int | None = DEFAULT_CHIANTI_VERSION,
     *,
     dest: str | Path | None = None,
-    clean: bool | None = None,
+    clean: bool | None = False,
     overwrite: bool = False,
 ) -> Path:
     """Download and install a CHIANTI database into ``<package>/chianti``.
@@ -466,13 +468,15 @@ def download_chianti(
     ----------
     version:
         Exact version such as ``"11.0.2"`` or major-version alias such as
-        ``"11"``.  Major aliases use the newest saved release for that series.
+        ``"11"``. Major aliases use the newest saved release for that series.
+        Defaults to the qualified release 11.0.2.
+        ``"latest"`` explicitly discovers the current Zenodo concept-record release.
     dest:
         Destination directory.  Defaults to the saved ``datapath`` entry when
         valid, otherwise ``<package>/chianti``.  In interactive sessions,
         ``dest=None`` asks for the destination and Enter accepts the default.
     clean:
-        ``True`` cleans without prompting, ``False`` skips cleaning, and
+        ``True`` cleans without prompting, ``False`` (default) preserves the full tree, and
         ``None`` asks interactively before removing unnecessary files.
         Cleaning retains the complete abundance and masterlist trees,
         and the default ionization-equilibrium file.
@@ -481,9 +485,10 @@ def download_chianti(
         destination already exists, no download is performed.
     """
 
-    from .data import resolve_chianti_version
+    from .data import _version_key, resolve_chianti_archive
+    import hashlib
 
-    ver, url = resolve_chianti_version(version)
+    ver = _version_key(version)
     if dest is None:
         default_dest = _saved_chianti_path() or bundled_chianti_path()
         dest = _prompt_download_destination("CHIANTI", default_dest)
@@ -495,21 +500,39 @@ def download_chianti(
         set_root(dest)
         return dest
 
+    metadata = resolve_chianti_archive(ver)
+    ver = metadata.version
+    url = metadata.url
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmpdir = dest.parent / f".chianti_download_{ver.replace('.', '_')}"
     if tmpdir.exists():
         shutil.rmtree(tmpdir)
     tmpdir.mkdir(parents=True)
 
-    archive = tmpdir / Path(url).name
+    archive = tmpdir / metadata.filename
     print(f"chianti-tools: downloading CHIANTI {ver} from {url}")
-    _download_with_progress(url, archive, label=f"downloading CHIANTI {ver}")
+    try:
+        _download_with_progress(url, archive, label=f"downloading CHIANTI {ver}")
+        algorithm, expected = metadata.checksum.split(":", 1)
+        h = hashlib.new(algorithm, usedforsecurity=False)
+        with archive.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                h.update(block)
+        if archive.stat().st_size != metadata.size or h.hexdigest().lower() != expected.lower():
+            raise RuntimeError(f"Zenodo archive integrity check failed for {metadata.filename}")
+    except Exception:
+        archive.unlink(missing_ok=True)
+        raise
+    print(f"chianti-tools: verified Zenodo record {metadata.record_id} ({metadata.checksum})")
 
     print(f"chianti-tools: unpacking {archive}")
     with tarfile.open(archive, "r:gz") as tar:
         tar.extractall(tmpdir)
 
     extracted = _find_extracted_chianti_dir(tmpdir)
+    actual_version = _read_chianti_version(extracted)
+    if actual_version is not None and actual_version != ver and _version_key(actual_version) != ver:
+        raise RuntimeError(f"CHIANTI archive VERSION {actual_version!r} does not match requested {ver!r}")
     if dest.exists():
         shutil.rmtree(dest)
     if extracted.resolve() == tmpdir.resolve():
@@ -543,20 +566,17 @@ def download_chianti(
 
 def update_chianti(
     *,
+    version: str | int | None = DEFAULT_CHIANTI_VERSION,
     dest: str | Path | None = None,
-    clean: bool | None = None,
+    clean: bool | None = False,
 ) -> Path:
-    """Update the configured CHIANTI database to the latest saved release.
+    """Replace the configured database with the requested release.
 
-    This is a convenience wrapper around
-    ``download_chianti("latest", overwrite=True)``.  It replaces any existing
-    CHIANTI database at the chosen destination, whether that database is older
-    or newer than the latest saved release.  In interactive sessions, the
-    destination prompt behaves the same way as :func:`download_chianti`.
+    Defaults to qualified CHIANTI 11.0.2, preserving the complete tree.
+    Pass version="latest" explicitly to discover a newer, unqualified release.
+    This is an overwrite operation, even if the installed release is newer.
     """
-
-    return download_chianti("latest", dest=dest, clean=clean, overwrite=True)
-
+    return download_chianti(version, dest=dest, clean=clean, overwrite=True)
 
 
 def set_root(root: str | Path) -> Path:
@@ -585,7 +605,7 @@ def _require_root(root: str | Path | None = None) -> Path:
         return found
     raise ValueError(
         "CHIANTI data are not available. Pass root=..., call chianti_tools.set_root(...), "
-        "or install a bundled database with chianti_tools.download_chianti('latest'). "
+        "or install a bundled database with chianti_tools.download_chianti(). "
         "If you want a different version, choose one of the saved CHIANTI database URLs "
         "in chianti_tools.data.CHIANTI_DATABASE_URLS."
     )

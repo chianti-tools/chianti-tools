@@ -90,7 +90,7 @@ print-config:
 
 # Remove generated artifacts for all platforms, including legacy library names.
 clean:
-	rm -f libctrt.so libctrt.dylib ctrt.dll libctrt.a ct_rt_backend.o ct_rt_spectral.o
+	rm -f libctrt.so libctrt.dylib ctrt.dll libctrt.a ct_rt_backend.o ct_rt_spectral.o ct_rt_equilibrium.o
 	rm -f libctsynth.so libctsynth.dylib ctsynth.dll
 	rm -f libctcel.so libctpie.so libctcel.dylib libctpie.dylib ctcel.dll ctpie.dll libctcel.dll libctpie.dll \
 	      libctpop.so libctpop.dylib ctpop.dll libctpop.dll libpieicf_hheo*.so libpieicf_hheo*.dylib libpieicf_hheo*.dll \
@@ -122,8 +122,9 @@ RT_TARGET := $(SHLIB_PREFIX)ctrt$(SHLIB_EXT)
 AR ?= ar
 .PHONY: rt rt-static
 rt:
-	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) $(SHLIB_TARGET_LDFLAGS) -o $(RT_TARGET) ct_rt_backend.cpp ct_rt_spectral.cpp $(LDFLAGS) $(OMP_FLAGS)
+	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) $(SHLIB_TARGET_LDFLAGS) -o $(RT_TARGET) ct_rt_backend.cpp ct_rt_spectral.cpp ct_rt_equilibrium.cpp $(LDFLAGS) $(OMP_FLAGS)
 rt-static:
 	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) -c ct_rt_backend.cpp -o ct_rt_backend.o
 	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) -c ct_rt_spectral.cpp -o ct_rt_spectral.o
-	$(AR) rcs libctrt.a ct_rt_backend.o ct_rt_spectral.o
+	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) -c ct_rt_equilibrium.cpp -o ct_rt_equilibrium.o
+	$(AR) rcs libctrt.a ct_rt_backend.o ct_rt_spectral.o ct_rt_equilibrium.o

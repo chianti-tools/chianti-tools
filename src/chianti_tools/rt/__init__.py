@@ -1,6 +1,6 @@
 """M12 radiation-source and standalone radiation/plasma interfaces and atomic-data audit.
 
-No radiative transport, equilibrium or thermal solver is exposed yet.
+Supplied-rate equilibrium is exposed; no radiative transport or thermal solver yet.
 """
 from .state import IonLayout, PlasmaState, RadiationField, charge_from_bound_electrons, bound_electrons_from_charge
 from .native import native_rt_status, electron_density
@@ -17,3 +17,12 @@ from .spectral import PhotoCrossSections, SpectralKernels
 __all__ += ['PhotoCrossSections','SpectralKernels']
 from .chianti_rates import inventory_chianti_rates, restore_chianti_rates
 __all__ += ['inventory_chianti_rates','restore_chianti_rates']
+from .equilibrium import EquilibriumResult, solve_equilibrium, equilibrium_from_radiation
+__all__ += ['EquilibriumResult','solve_equilibrium','equilibrium_from_radiation']
+from .electron_rates import ElectronRateTable, ChiantiElectronRates
+__all__ += ['ElectronRateTable','ChiantiElectronRates']
+from .auger import AugerProbabilities, PhotoTransitionKernels
+__all__ += ['AugerProbabilities','PhotoTransitionKernels']
+from .charge_exchange import ChargeExchangeFits
+from .secondary import secondary_energy_partition
+__all__ += ['ChargeExchangeFits','secondary_energy_partition']

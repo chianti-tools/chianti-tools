@@ -1,5 +1,7 @@
 """Downloader regression: archived abundances and references survive cleanup."""
 import tarfile
+import hashlib
+from chianti_tools import data as dbdata
 from pathlib import Path
 import shutil
 import pytest
@@ -25,6 +27,14 @@ def test_download_preserves_full_abundance_tree(tmp_path,monkeypatch,version,nes
         if nested: f.add(source,arcname='CHIANTI_DB')
         else:
             for p in source.iterdir(): f.add(p,arcname=p.name)
+    canonical = dbdata._version_key(version)
+    rid = dbdata.ZENODO_RECORDS[canonical]
+    filename = f'CHIANTI_{version}_database.tar.gz'
+    record = {'id': rid, 'conceptrecid': str(dbdata.ZENODO_CONCEPT_ID),
+              'metadata': {'version': canonical}, 'files': [
+                  {'key': filename, 'size': archive.stat().st_size,
+                   'checksum': 'md5:'+hashlib.md5(archive.read_bytes()).hexdigest()}]}
+    monkeypatch.setattr(dbdata, '_record', lambda requested: record if requested == rid else pytest.fail('wrong record'))
     monkeypatch.setattr(io,'_download_with_progress',lambda url,path,**kw:shutil.copyfile(archive,path))
     monkeypatch.setattr(io,'set_root',lambda p:p)
     dest=tmp_path/'chianti'; io.download_chianti(version,dest=dest,clean=True)
