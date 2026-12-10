@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chianti-tools"
-version = "0.5.10"
+version = "0.6.0"
 description = "CHIANTI atomic-data, level-population, emissivity, and diagnostic toolkit for UV, optical, and X-ray work"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -78,7 +78,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 chianti_tools = [
   "py.typed",
-  "cpp/*.cpp", "cpp/*.sh", "cpp/*.md", "cpp/Makefile",
+  "cpp/*.cpp", "cpp/*.hpp", "cpp/*.sh", "cpp/*.md", "cpp/Makefile",
   "f90/*.f90", "f90/*.sh", "f90/*.md", "f90/Makefile",
 ]
 

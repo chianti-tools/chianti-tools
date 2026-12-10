@@ -1376,7 +1376,7 @@ Replay a shared multi-line emission store using `examples/synth_phase_kinematics
 
 ### M11.11 BlackHoleWeather scientific closure (v0.5.10)
 
-Use `qualification/synth/qualify_blackholeweather_science.py` with the original BHW snapshot, accepted shared emission store and archived M11.8/M11.10 NPZ references. It checks fresh CIE replay, geometry, nested spatial/spectral products, independent finite-window moments, branching ratio, idealized instrumental response, and provenance-preserving FITS/WCS. `examples/plot_synth_science_validation.py` replots the numerical closure NPZ; no new atomic or native synthesis kernels. See `qualification/synth/M11_11_STATUS.md` for the exact workstation commands and [M11_SCIENCE_FREEZE.md](qualification/synth/M11_SCIENCE_FREEZE.md) for acceptance scope. The v0.5.10 scientific freeze is accepted (121/121 real-data gates; 614 passed, 8 skipped). PIE and NEI synthesis are future work.
+Use `qualification/synth/qualify_blackholeweather_science.py` with the original BHW snapshot, accepted shared emission store and archived M11.8/M11.10 NPZ references. It checks fresh CIE replay, geometry, nested spatial/spectral products, independent finite-window moments, branching ratio, idealized instrumental response, and provenance-preserving FITS/WCS. `examples/plot_synth_science_validation.py` replots the numerical closure NPZ; no new atomic or native synthesis kernels. See `qualification/synth/M11_11_STATUS.md` for the exact workstation commands and [M11_SCIENCE_FREEZE.md](qualification/synth/M11_SCIENCE_FREEZE.md) for acceptance scope. The v0.5.10 scientific freeze is accepted (121/121 real-data gates; 614 passed, 8 skipped). PIE/RT development begins in M12; NEI synthesis remains future work.
 
 For example, replot the qualified closure product without repeating synthesis:
 
@@ -1387,6 +1387,68 @@ MPLBACKEND=Agg python examples/plot_synth_science_validation.py \
 ```
 
 The real-data evidence is intentionally retained outside the public Git index and source distributions. See [private evidence policy](qualification/PRIVATE_EVIDENCE.md) for restoring archived reference products to their original paths.
+
+### M12.1 — Atomic data and native RT foundation (v0.6.0)
+
+The corrected v0.5.10 release is the frozen CIE reference. M12 develops a
+standalone C++17/OpenMP RT library, with post-processing of existing
+simulation snapshots as the first application. M12.1 provides an explicit
+atomic-data coverage audit, charge-state layout and supplied plasma/radiation
+interfaces, and a native ABI. It **does not yet solve RT, PIE or thermal
+balance**. Existing CIE and nebular PIE functions are unchanged.
+
+```bash
+export PYTHONPATH="$PWD/src"
+make -C src/chianti_tools/cpp rt OPENMP=1
+python examples/rt_state_example.py
+python qualification/rt/audit_m12_1.py --out m12_1_audit.json
+```
+
+```python
+from chianti_tools import rt
+
+layout = rt.IonLayout((1, 2))
+state = rt.PlasmaState(
+    layout=layout,
+    temperature_K=[1e4],
+    hydrogen_density_cm3=[10.0],
+    abundance_per_H=[1.0, 0.1],
+    fractions=[[0.0, 1.0, 0.0, 0.0, 1.0]],
+)
+field = rt.RadiationField([13.6, 54.4, 100.0], [[1e8, 1e6]])
+print(rt.native_rt_status())
+print(rt.electron_density(state))  # [12.] cm^-3, supplied fractions only
+```
+
+Ionic charge is $q=Z-N$, with bound-electron count $N$; all stages
+$q=0,\ldots,Z$ are packed consecutively for each element. The field holds
+local angle-integrated photon intensity integrated over each energy group,
+not a net vector flux or a luminosity. All densities are in CGS, with $n_H$
+representing H nuclei. Fractions must be finite and normalized per element;
+unknown states must be handled explicitly, not converted to zero. Native
+charge summation does not infer missing species, ionization equilibrium or T.
+
+$$
+n_e=n_H\sum_Z A_Z\sum_{q=0}^{Z}qf_{Z,q}.
+$$
+
+The audit flags missing exact rates without substitution: for the ten
+priority elements, 20 RR transitions are missing (Si, S, Fe). Verner total
+and subshell fits also have potentially large transition discrepancies.
+The optional `--chianti-root` records rate-file coverage and compares
+legacy-fit CIE fractions at CHIANTI table nodes; it does not independently
+calculate all CHIANTI rates. The production rate-selection policy remains
+open. See `qualification/rt/M12_1_STATUS.md` for the audit and limitations.
+
+The opt-in library is not yet bundled as a qualified runtime binary in
+portable wheels. To link it from standalone C++ (no Athena or Python):
+
+```bash
+make -C src/chianti_tools/cpp rt-static OPENMP=0
+c++ -std=c++17 -I src/chianti_tools/cpp examples/rt_native_example.cpp \
+    src/chianti_tools/cpp/libctrt.a -o /tmp/ct_rt_example
+/tmp/ct_rt_example
+```
 
 ## Examples
 

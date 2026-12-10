@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.6.0 — M12.1 atomic and native source audit (candidate) - 2026-12-10
+
+- Freeze the corrected v0.5.10 public/private source identities and preserve the accepted M11 scientific references. Record the successful v0.5.10 PyPI release and final cross-platform run as maintainer-confirmed; keep Python >=3.10 and existing qualification targets.
+- Add the independent `chianti_tools.rt` interface and opt-in C++17/OpenMP `libctrt` ABI 1 (shared and static targets), strict charge indexing, supplied plasma/radiation arrays, layout and cell-state validation, and native electron-density contribution. No solver, transport or thermal equilibrium yet; no changes to original CIE, PIE diagnostics or M11 synthesis kernels.
+- Add explicit atomic-data audit with SHA-256, exact-fit coverage, missing RR/DR flags, sample rate values and Verner fit-boundary comparison. Optional full CHIANTI-tree file inventory and legacy-fit CIE/table diagnostic. Audit 465 adjacent transitions: 59 collisional gaps, 171 exact RR gaps, 280 subshell-only PI transitions; 20 exact RR gaps among ten priority elements. No missing-fit substitution or new third-party atomic data.
+- Audit legacy RT/atomic/superwind references privately, verify all seven overlapping rate files match, and check ten binned/ASCII photoionization/heating pairs. Preserve latest fifteen-milestone roadmap; post-processing precedes independent native Athena integration. Defer actual full CHIANTI rate-source qualification until external data are available.
+- Add `qualification/rt/audit_m12_1.py`, frozen science manifest, native examples, synchronized README/Markdown/Sphinx/LaTeX docs and 35 focused regression tests. Local serial and OpenMP tests passed; full local 636 passed, 28 skipped, six historical tarfile warnings. No new PIE/RT scientific or cross-platform binary acceptance claimed.
+
 ## v0.5.10 — M11.11 BlackHoleWeather scientific validation (accepted)
 
 - Archive the accepted M11.10 workstation evidence: all 56 gates, 605 passed/8 skipped, zero failures; retain original archives and pinned M11.8/M11.10 numerical references. Preserve M10 and M11.1–M11.10 scope and evidence.

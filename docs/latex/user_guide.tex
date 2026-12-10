@@ -4093,8 +4093,64 @@ python qualification/synth/qualify_blackholeweather_science.py \
   --backend cpp --threads 8 --products bhw_science_products \
   --out blackholeweather_science_qualification.json
 \end{lstlisting}
-Local synthetic closure: 101 non-FITS gates, 586 passed and 36 skipped tests, zero failures. Actual workstation: 614 passed and 8 skipped (19.11 s); all 121 real BHW and FITS gates passed. Fixture or replay-only status does not establish scientific acceptance. See \texttt{qualification/synth/M11\_11\_STATUS.md} and \texttt{M11\_SCIENCE\_FREEZE.md}. The future roadmap retains M12 PIE and M13 NEI.
+Local synthetic closure: 101 non-FITS gates, 586 passed and 36 skipped tests, zero failures. Actual workstation: 614 passed and 8 skipped (19.11 s); all 121 real BHW and FITS gates passed. Fixture or replay-only status does not establish scientific acceptance. See \texttt{qualification/synth/M11\_11\_STATUS.md} and \texttt{M11\_SCIENCE\_FREEZE.md}. M12 PIE/RT development begins at v0.6.0; M13 NEI remains future work.
 
+
+
+\subsection{M12.1: Atomic data and native RT foundation (v0.6.0)}
+
+The corrected v0.5.10 release remains the frozen CIE reference. M12
+introduces an independent C++17/OpenMP radiative-transfer library for
+post-processing existing snapshots. M12.1 provides coverage auditing,
+charge-state and supplied radiation/plasma interfaces, and a standalone
+native ABI. It does not yet solve RT, PIE, or thermal equilibrium.
+The existing CIE and nebular PIE APIs are unchanged.
+
+\begin{lstlisting}[language=bash]
+export PYTHONPATH="$PWD/src"
+make -C src/chianti_tools/cpp rt OPENMP=1
+python examples/rt_state_example.py
+python qualification/rt/audit_m12_1.py --out m12_1_audit.json
+\end{lstlisting}
+
+\begin{lstlisting}[language=python]
+from chianti_tools import rt
+layout = rt.IonLayout((1, 2))
+state = rt.PlasmaState(layout=layout, temperature_K=[1e4],
+    hydrogen_density_cm3=[10.0], abundance_per_H=[1.0, 0.1],
+    fractions=[[0.0, 1.0, 0.0, 0.0, 1.0]])
+field = rt.RadiationField([13.6, 54.4, 100.0], [[1e8, 1e6]])
+print(rt.native_rt_status())
+print(rt.electron_density(state))  # [12.] cm^-3
+\end{lstlisting}
+
+Ionic charge is $q=Z-N$ with bound-electron count $N$. All stages
+$q=0,\ldots,Z$ are packed consecutively per element. The radiation field
+stores photon intensity integrated over solid angle and each energy group,
+not a net vector flux or luminosity. All densities use CGS; $n_H$ is the
+hydrogen nuclei density. Native summation for supplied fractions is
+\begin{equation}
+n_e=n_H\sum_Z A_Z\sum_{q=0}^{Z}q f_{Z,q}.
+\end{equation}
+This is the electron contribution of the supplied species, not an
+ionization or thermal solution. Missing states are not normalized or
+converted to physical zeros. The atomic audit flags 20 missing exact RR
+transitions among the ten priority elements (Si, S, Fe) and differences
+between total and subshell cross-section fits. The optional CHIANTI-tree
+inventory and legacy-fit CIE comparison are diagnostic; the production
+rate-source selection remains open.
+
+The native library is opt-in from source; a portable binary RT runtime is
+not yet qualified. A standalone static consumer requires neither Python
+nor Athena:
+\begin{lstlisting}[language=bash]
+make -C src/chianti_tools/cpp rt-static OPENMP=0
+c++ -std=c++17 -I src/chianti_tools/cpp examples/rt_native_example.cpp \
+    src/chianti_tools/cpp/libctrt.a -o /tmp/ct_rt_example
+/tmp/ct_rt_example
+\end{lstlisting}
+See \verb|qualification/rt/M12_1_STATUS.md| for the audit, provenance,
+qualification results and remaining limitations.
 
 \section{Validation and
 Benchmarks}\label{validation-and-benchmarks}

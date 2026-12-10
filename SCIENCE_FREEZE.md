@@ -1,5 +1,7 @@
 # chianti-tools scientific freezes
 
+The corrected v0.5.10 public and private source distributions are frozen after the maintainer-confirmed PyPI release and CI run 49033058517. The scientific acceptance (121/121 BHW gates; 614 passed, 8 skipped) is unchanged. The M12.1 baseline file inventory is `qualification/rt/M11_BASELINE_SHA256.json`; original archive hashes and detailed evidence are retained privately.
+
 - Latest CIE multiresolution baseline: [M11 scientific freeze (v0.5.10)](qualification/synth/M11_SCIENCE_FREEZE.md).
 - Historical M0 atomic baseline follows; its original scope and hash are unchanged.
 

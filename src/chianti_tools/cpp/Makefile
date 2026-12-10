@@ -90,6 +90,7 @@ print-config:
 
 # Remove generated artifacts for all platforms, including legacy library names.
 clean:
+	rm -f libctrt.so libctrt.dylib ctrt.dll libctrt.a ct_rt_backend.o
 	rm -f libctsynth.so libctsynth.dylib ctsynth.dll
 	rm -f libctcel.so libctpie.so libctcel.dylib libctpie.dylib ctcel.dll ctpie.dll libctcel.dll libctpie.dll \
 	      libctpop.so libctpop.dylib ctpop.dll libctpop.dll libpieicf_hheo*.so libpieicf_hheo*.dylib libpieicf_hheo*.dll \
@@ -114,3 +115,14 @@ endif
 .PHONY: synth
 synth:
 	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) $(SHLIB_LDFLAGS) -o $(SYNTH_TARGET) ct_synth_backend.cpp $(LDFLAGS) $(OMP_FLAGS)
+
+# M12.1 standalone ABI foundation. Explicit opt-in; existing default wheels
+# and CEL/PIE builds are unchanged. No Python or hydro framework dependency.
+RT_TARGET := $(SHLIB_PREFIX)ctrt$(SHLIB_EXT)
+AR ?= ar
+.PHONY: rt rt-static
+rt:
+	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) $(SHLIB_TARGET_LDFLAGS) -o $(RT_TARGET) ct_rt_backend.cpp $(LDFLAGS) $(OMP_FLAGS)
+rt-static:
+	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) -c ct_rt_backend.cpp -o ct_rt_backend.o
+	$(AR) rcs libctrt.a ct_rt_backend.o

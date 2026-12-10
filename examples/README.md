@@ -540,3 +540,16 @@ python examples/benchmark_pie_hybrid_teff_all_apjs257.py table4.dat table6.dat t
 python examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py table4.dat table6.dat table13.dat
 ```
 
+
+## M12.1 native RT interface foundation
+
+From the source tree:
+
+```bash
+make -C src/chianti_tools/cpp rt OPENMP=1
+PYTHONPATH=src python examples/rt_state_example.py
+```
+
+`rt_native_example.cpp` is an independent C++ static-link consumer of ABI 1.
+Both examples use prescribed fractions only; neither computes PIE or radiation
+transport. See `qualification/rt/M12_1_STATUS.md`.
