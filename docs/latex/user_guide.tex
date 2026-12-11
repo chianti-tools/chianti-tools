@@ -5435,4 +5435,35 @@ python qualification/rt/qualify_m12_5c.py --chianti-root ./chianti --rate-compar
 \end{lstlisting}
 Local actual-table qualification uses archived accepted states; full mode replays the predecessor and runs a new coupled AGN wrapper calculation. Original supplementary data and private evidence remain excluded from distributions.
 
+
+\subsection{M12.5d: Initial coupled thermal-equilibrium root solver}
+The new \texttt{rt.solve\_thermal\_equilibrium} API solves one bracketed, isochoric partial thermal root. The hydrogen density, composition and local radiation representations remain fixed. Both representations must describe the same physical field; the Compton spectrum can cover energies outside the photoionization grid. Reuse prepared atomic kernels, but solve the complete stationary ionization network at each trial temperature. The thermal balance and normalized residual are
+\begin{equation}
+ L(T)=H_{\rm primary}+H_{\rm Auger}+H_C-C_{\rm GF2012}-C_C,\qquad
+ \delta_{\rm th}=\frac{|L(T)|}{H(T)+C(T)}.
+\end{equation}
+Logarithmic bisection uses $T_m=\sqrt{T_lT_h}$ and requires a positive denominator, $\delta_{\rm th}\leq10^{-6}$ and inner stationarity and feedback residuals at most $10^{-9}$. A narrow bracket alone is insufficient. Use strict prepared temperature domains inside $10^4$--$10^8$ K; the explicit Compton model retains its own validity guards. No historical cooling continuation, unresolved-energy heating, radiation transport, or time evolution is implied.
+\begin{lstlisting}[language=Python]
+solution = rt.solve_thermal_equilibrium(
+    rate_table, hydrogen_density_cm3=100.,
+    abundance_per_H=abundance, branches=relaxation.branches,
+    field=field, cooling_table=cooling_table,
+    radiation=compton_radiation, backend="xstar", kernel=compton_kernel,
+    outside="clip", temperature_bounds_K=(1e4, 1e6),
+    equilibrium_options=dict(charge_exchange=cx, cx_outside="zero",
+        cx_invalid="zero", cx_method="native", primary_bands=bands,
+        deposition=deposition, threads=8))
+print(solution.status, solution.bracket_K)
+if solution.converged:
+    print(solution.temperature_K, solution.thermal.net_power)
+    print(solution.equilibrium.equilibrium.state.fractions)
+\end{lstlisting}
+Here \texttt{bands} is the prepared FS10 primary-plus-Auger kernel. Explicit clipping is the historical XSTAR boundary convention for the original PG1211 SED; strict supported-band radiation is preferred otherwise. The result retains each successful temperature, heating, cooling, net power and normalized residual. A zero denominator is undefined. Same-sign endpoints (\texttt{no\_bracket}) do not exclude interior roots. \texttt{degenerate}, \texttt{evaluation\_failed}, \texttt{residual\_not\_met} and \texttt{max\_iterations} are not accepted root solutions. Only convergence returns the full plasma and thermal ledger. Invalid configuration raises. Existing defaults are unchanged.
+\begin{lstlisting}[language=bash]
+python examples/rt_thermal_equilibrium_example.py --chianti-root ./chianti --sed "$SED/pg1211_spectrum.dat" --outside clip --threads 8 --out thermal_equilibrium.json
+python qualification/rt/qualify_m12_5d.py --out m12_5d-local.json
+python qualification/rt/qualify_m12_5d.py --chianti-root ./chianti --rate-comparison "$REF" --sed-dir "$SED" --threads 8 --out m12_5d.json
+\end{lstlisting}
+The restricted local qualifier checks analytic roots, failure contracts, provenance and the actual PG1211 Compton-only zero-exchange temperature against independent adaptive quadrature and a Brent root. A synthetic regression exercises the actual coupled solver with a manufactured cooling root. Full mode adds new ten-element equilibrium calculations and an independent outer Brent root with the same ionization physics, scalar original-table cooling and adaptive Compton integration, as well as simultaneous density and radiation scaling. The diagnostic bracket $10^4$--$10^6$ K is not an exhaustive search. Multiple roots, stability, missing thermal processes, cold cooling and independent physical comparisons remain future work.
+
 \end{document}

@@ -49,6 +49,7 @@ MODULE_ORDER = [
     "chianti_tools.rt.cooling",
     "chianti_tools.rt.thermal",
     "chianti_tools.rt.compton",
+    "chianti_tools.rt.thermal_equilibrium",
 
     "chianti_tools.synth.regions",
     "chianti_tools.synth.leaf",

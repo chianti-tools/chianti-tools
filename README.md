@@ -2029,3 +2029,8 @@ python qualification/rt/qualify_m12_5b.py --chianti-root ./chianti --rate-compar
 ## M12.5c — Compton heating and cooling
 
 Optional local Thomson and signed XSTAR `coheat.dat` exchange, with explicit angular energy weights and strict bounds. Use `rt.ComptonRadiation.from_sed` for optically thin SED quadrature (not restricted to the photoionizing band), or the explicitly approximate `from_field` for existing group moments. `rt.compton_rates` returns heating, cooling, signed net power, Thomson reference temperature and coverage diagnostics. `rt.compton_thermal_diagnostics` extends the accepted fixed-temperature FS10/GF2012 ledger without changing its solver or cooling kernels. See the user guide and `examples/rt_compton_example.py`. Original XSTAR data are external/private; thermal roots and scattering transport are not yet implemented.
+
+
+## M12.5d — Initial coupled thermal-equilibrium root
+
+The additive `rt.solve_thermal_equilibrium` API brackets one isochoric partial thermal root, re-solving the ionization network at each trial temperature. It requires strict GF2012 bounds, explicit FS10 primary/Auger and Compton models, and fixed radiation/density/composition. Only a converged normalized energy residual returns a solution; same-sign endpoints, zero powers, failed inner evaluations and iteration limits are reported explicitly. See the user guide and `examples/rt_thermal_equilibrium_example.py`. This is not an exhaustive multiple-root search, a complete physical thermal model or radiative transport. M12.5c is workstation accepted (926 passes, 21/21 gates); M12.5d full raw-data qualification remains pending.

@@ -1202,6 +1202,28 @@ Functions
 
 .. autofunction:: chianti_tools.rt.compton.compton_thermal_diagnostics
 
+chianti_tools.rt.thermal_equilibrium
+------------------------------------
+
+.. automodule:: chianti_tools.rt.thermal_equilibrium
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.thermal_equilibrium.ThermalTrial
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.thermal_equilibrium.ThermalEquilibriumResult
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.thermal_equilibrium.solve_thermal_equilibrium
+
 chianti_tools.synth.regions
 ---------------------------
 

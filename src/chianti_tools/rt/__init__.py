@@ -1,6 +1,6 @@
 """M12 radiation-source and standalone radiation/plasma interfaces and atomic-data audit.
 
-Supplied-rate equilibrium is exposed; no radiative transport or thermal solver yet.
+Local ionization and partial thermal equilibrium are exposed; no radiative transport.
 """
 from .state import IonLayout, PlasmaState, RadiationField, charge_from_bound_electrons, bound_electrons_from_charge
 from .native import native_rt_status, electron_density
@@ -64,3 +64,5 @@ from .compton import (ComptonRadiation, XstarComptonKernel, ComptonRates, compto
                       ComptonThermalDiagnostics, compton_thermal_diagnostics)
 __all__ += ['ComptonRadiation','XstarComptonKernel','ComptonRates','compton_rates',
             'ComptonThermalDiagnostics','compton_thermal_diagnostics']
+from .thermal_equilibrium import ThermalTrial, ThermalEquilibriumResult, solve_thermal_equilibrium
+__all__ += ['ThermalTrial', 'ThermalEquilibriumResult', 'solve_thermal_equilibrium']

@@ -5355,3 +5355,46 @@ python qualification/rt/qualify_m12_5c.py --chianti-root ./chianti --rate-compar
 ```
 
 The local mode checks the original table, SEDs and archived states, independent interpolation and spectral quadrature, Thomson/KN limits, grouped approximation, historical net contraction, scaling and ledger. Full mode additionally replays M12.5b and executes the new wrapper on a newly converged AGN state. External data and private evidence remain excluded from distributions.
+
+## M12.5d — Initial coupled thermal-equilibrium root solver
+
+`rt.solve_thermal_equilibrium` is a single-cell, isochoric, bracketed **partial** thermal-equilibrium solver. Hydrogen density, elemental abundances and the two representations of the local radiation field are fixed. The caller is responsible for their physical consistency: the photoionization field can use the threshold-aligned 1 eV–100 keV grid while the Compton representation covers the broader SED. At each trial temperature the complete coupled ionization solver is called again, including explicit primary/Auger FS10 deposition and selected CX policies. Prepared atomic tables and kernels are reused; no interpolated ionization states or temperature-dependent radiation transport are assumed.
+
+$$
+L(T)=H_{\rm primary}+H_{\rm Auger}+H_C-C_{\rm GF2012}-C_C.
+$$
+
+The logarithmic midpoint $T_m=\sqrt{T_lT_h}$ is used to maintain a sign-changing bracket. Convergence requires the normalized residual
+
+$$
+\delta_{\rm th}=\frac{|L(T)|}{H(T)+C(T)}\leq10^{-6}
+$$
+
+with positive total denominator and accepted inner stationarity/secondary feedback residuals at most $10^{-9}$. Width alone never certifies a root. The bounds must lie inside the prepared rate and cooling domains and the strict GF2012 interval $10^4$–$10^8$ K. The explicitly selected Compton backend retains its own coverage guards (the Thomson guard can restrict the admissible bracket further). The root solver does not accept historical GF2012 continuation. No net ionization-potential, fluorescence, excitation or unresolved power is promoted to heat.
+
+```python
+solution = rt.solve_thermal_equilibrium(
+    rate_table, hydrogen_density_cm3=100.,
+    abundance_per_H=abundance, branches=relaxation.branches,
+    field=field, cooling_table=cooling_table,
+    radiation=compton_radiation, backend="xstar", kernel=compton_kernel,
+    outside="clip", temperature_bounds_K=(1e4, 1e6),
+    equilibrium_options=dict(charge_exchange=cx, cx_outside="zero",
+        cx_invalid="zero", cx_method="native", primary_bands=bands,
+        deposition=deposition, threads=8),
+)
+print(solution.status, solution.bracket_K)
+if solution.converged:
+    print(solution.temperature_K, solution.thermal.net_power)
+    print(solution.equilibrium.equilibrium.state.fractions)
+```
+
+Here `bands` is the prepared `FS10AugerKernels`, not just the primary kernel. Explicit `outside="clip"` is for the original PG1211 SED coverage; use `raise` with an appropriately supported Compton spectrum otherwise. `ThermalEquilibriumResult.history` contains each successful `ThermalTrial` (temperature in K, heating/cooling/net in erg cm$^{-3}$ s$^{-1}$, normalized residual or `None` at zero total power). Failed inner evaluations report `evaluation_failed` and `failed_temperature_K`; invalid configuration raises. `no_bracket` means endpoint signs agree and does not exclude interior roots. `degenerate` flags a zero-power evaluation, not a unique temperature. `residual_not_met` and `max_iterations` are nonconverged statuses. Only a converged result returns a solution temperature and full plasma/thermal ledger. Multiple-root enumeration, stability, low-temperature extension, missing process accounting, and external physical comparison remain future milestones. No change to existing fixed-temperature defaults.
+
+```bash
+python examples/rt_thermal_equilibrium_example.py --chianti-root ./chianti --sed "$SED/pg1211_spectrum.dat" --outside clip --threads 8 --out thermal_equilibrium.json
+python qualification/rt/qualify_m12_5d.py --out m12_5d-local.json
+python qualification/rt/qualify_m12_5d.py --chianti-root ./chianti --rate-comparison "$REF" --sed-dir "$SED" --threads 8 --out m12_5d.json
+```
+
+Local qualification checks analytic roots, nonconvergence contracts, provenance and the actual PG1211 XSTAR Compton-only zero-exchange temperature against adaptive quadrature and a Brent root. A separate synthetic regression uses the actual coupled solver with a manufactured cooling root. Full mode adds new CHIANTI 11.0.2 ionization/thermal roots at fixed density and radiation, an independent outer Brent calculation (same ionization physics but scalar original-table cooling and adaptive Compton exchange), and density/radiation similarity. The numerical tests do not establish complete physical thermal balance. The 1e4–1e6 K diagnostic bracket is not an exhaustive root survey.
