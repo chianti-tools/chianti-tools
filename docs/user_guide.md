@@ -5302,3 +5302,56 @@ The archived-state qualifier independently replays the prior AGN populations; fu
 python qualification/rt/qualify_m12_5b.py --archive-only --out m12_5b-local.json
 python qualification/rt/qualify_m12_5b.py --chianti-root ./chianti --rate-comparison "$REF" --sed-dir "$SED" --threads 8 --out m12_5b.json
 ```
+
+## M12.5c — Thomson and XSTAR Compton exchange
+
+The Compton radiation input contains positive photon energies and nonnegative cell-major angular energy weights $W_i=\int_i 4\pi J_E\,dE$ (erg cm$^{-2}$ s$^{-1}$). These are $c$ times local radiation energy density, not a net vector flux; a single freely streaming radial beam is the special case where the scalar equals its flux. For a prescribed SED and radius, integrate the represented spectral interpolant; do not restrict the Compton integral automatically to the photoionization band.
+
+Let $\theta=k_B T_e/(m_ec^2)$ and $\epsilon=E/(m_ec^2)$. The Thomson reference and XSTAR table models are alternatives:
+
+$$
+Q_{\rm T}=n_e\sigma_T\sum_i W_i(\epsilon_i-4\theta),\qquad Q_{\rm X}=-n_e\sigma_T\sum_i W_i K(\theta,\epsilon_i).
+$$
+
+The original XSTAR `coheat.dat` is a signed photon-gain kernel; the gas-gain sign is opposite. The 101-by-101 printed grid uses bilinear interpolation of the signed values on log coordinates. The low-energy limit $K\simeq4\theta-\epsilon$ and the cold-electron Klein–Nishina energy-transfer integral independently support its cross-section normalization. See the [XSTAR manual, Thermal Equilibrium](https://heasarc.gsfc.nasa.gov/docs/software/xstar/docs/sphinx/xstardoc/docs/build/html/physics.html#thermal-equilibrium) (Ross 1979; Shestakov et al. 1988, JQSRT 40, 577). The exact generating release and external executable parity remain unverified.
+
+The Thomson reference temperature is $T_C=\sum_i W_i E_i/(4k_B\sum_i W_i)$ with energies in erg; it is not the XSTAR zero-exchange temperature. A dark field has undefined (NaN) $T_C$ and zero powers. Thomson rejects active $\theta$ or $\epsilon$ above the explicit default limit 0.01. This is a conservative approximation guard, not a universal accuracy certificate. The XSTAR table spans dimensionless coordinates $10^{-7}$--$10^2$ (photon energies approximately 0.0511 eV--51.1 MeV). The strict default rejects active nodes outside the table. Historical `outside="clip"` explicitly clips coordinates and returns the affected fraction of incident energy; this is not validated extrapolation. A specified SED band reports its excluded luminosity fraction. The two fractions describe coverage, not missing heating.
+
+```python
+from chianti_tools import rt
+# sed is an absolute SED; distances are in pc; temperatures are in K.
+k = rt.XstarComptonKernel("atomic/compton/coheat.dat")
+rad = rt.ComptonRadiation.from_sed(
+    sed, [1000., 10000., 100000.],
+    band_eV=(k.energy_eV[0], k.energy_eV[-1]),
+    split_energies_eV=k.energy_eV, order=32,
+)
+c = rt.compton_rates([1e4, 3e4, 1e5], [100., 100., 100.],
+                     rad, backend="xstar", kernel=k)
+print(c.heating, c.cooling, c.net_power)
+print(c.thomson_temperature_K, c.outside_fraction, c.excluded_sed_fraction)
+# The same interface accepts a converged FS10/GF2012 result.
+thermal = rt.compton_thermal_diagnostics(result, cooling_table, rad,
+                                        backend="xstar", kernel=k)
+print(thermal.total_heat, thermal.total_cooling, thermal.net_power)
+```
+
+`ComptonRadiation.from_sed` uses Gauss–Legendre integration in log energy, split at original SED knots and optional extra knots (use XSTAR energies for the table). Use bounded cell batches. `ComptonRadiation.from_field(field)` requires group energy and photon moments and explicitly approximates the spectrum by the mean photon energy of each group. Those moments alone do not determine the second photon moment needed by Thomson; the approximation must be frequency-converged. For general radiation, supply the angular energy weights directly, for example `rt.ComptonRadiation([[100., 1000.]], [[1., 2.]])`. No source geometry is assumed by the rate function.
+
+The positive and negative spectral parts give nonnegative $H_C$ and $C_C$ and $Q_C=H_C-C_C$; they are not individual microscopic scattering probabilities. At the final converged populations the partial ledger is
+
+$$
+L=H_{\rm primary}+H_{\rm Auger}+H_C-C_{\rm GF2012}-C_C.
+$$
+
+The wrapper preserves the original M12.5b result in `base`, adds only Compton exchange, and recomputes instantaneous thermal times from the same thermal energy. Existing APIs and defaults are unchanged. GF2012 strict bounds still apply; no thermal root, Comptonization, radiative transfer, complete thermal physics, or relativistic plasma-equilibrium qualification is provided.
+
+The historical superwind calculation clips both axes, uses trapezoidal integration on the original SED samples, and interpolates precomputed positive and negative powers in log temperature. Its net agrees on identical nodes with the signed contraction. The new quadrature instead integrates the declared SED interpolant. These are distinct numerical models; the sparse AGN SED produces significant quadrature differences. Do not interpret the historical comparison as full Athena++ hydro or XSTAR executable parity.
+
+```bash
+python examples/rt_compton_example.py --backend xstar --sed "$SED/pg1211_spectrum.dat" --outside clip
+python qualification/rt/qualify_m12_5c.py --out m12_5c-local.json
+python qualification/rt/qualify_m12_5c.py --chianti-root ./chianti --rate-comparison "$REF" --sed-dir "$SED" --threads 8 --out m12_5c.json
+```
+
+The local mode checks the original table, SEDs and archived states, independent interpolation and spectral quadrature, Thomson/KN limits, grouped approximation, historical net contraction, scaling and ledger. Full mode additionally replays M12.5b and executes the new wrapper on a newly converged AGN state. External data and private evidence remain excluded from distributions.

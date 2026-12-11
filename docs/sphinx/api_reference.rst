@@ -1170,6 +1170,38 @@ Functions
 
 .. autofunction:: chianti_tools.rt.thermal.fixed_temperature_diagnostics
 
+chianti_tools.rt.compton
+------------------------
+
+.. automodule:: chianti_tools.rt.compton
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.compton.ComptonRadiation
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.compton.XstarComptonKernel
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.compton.ComptonRates
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.compton.ComptonThermalDiagnostics
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.compton.compton_rates
+
+.. autofunction:: chianti_tools.rt.compton.compton_thermal_diagnostics
+
 chianti_tools.synth.regions
 ---------------------------
 

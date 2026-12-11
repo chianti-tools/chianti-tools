@@ -2025,3 +2025,7 @@ The archived-state qualifier independently replays the prior AGN populations; fu
 python qualification/rt/qualify_m12_5b.py --archive-only --out m12_5b-local.json
 python qualification/rt/qualify_m12_5b.py --chianti-root ./chianti --rate-comparison "$REF" --sed-dir "$SED" --threads 8 --out m12_5b.json
 ```
+
+## M12.5c — Compton heating and cooling
+
+Optional local Thomson and signed XSTAR `coheat.dat` exchange, with explicit angular energy weights and strict bounds. Use `rt.ComptonRadiation.from_sed` for optically thin SED quadrature (not restricted to the photoionizing band), or the explicitly approximate `from_field` for existing group moments. `rt.compton_rates` returns heating, cooling, signed net power, Thomson reference temperature and coverage diagnostics. `rt.compton_thermal_diagnostics` extends the accepted fixed-temperature FS10/GF2012 ledger without changing its solver or cooling kernels. See the user guide and `examples/rt_compton_example.py`. Original XSTAR data are external/private; thermal roots and scattering transport are not yet implemented.

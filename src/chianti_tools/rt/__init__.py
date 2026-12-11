@@ -59,3 +59,8 @@ __all__ += ['GnatFerlandCooling','IonCoolingTable','IonCoolingRates','inventory_
 
 from .thermal import ThermalDiagnostics, fixed_temperature_diagnostics
 __all__ += ['ThermalDiagnostics', 'fixed_temperature_diagnostics']
+
+from .compton import (ComptonRadiation, XstarComptonKernel, ComptonRates, compton_rates,
+                      ComptonThermalDiagnostics, compton_thermal_diagnostics)
+__all__ += ['ComptonRadiation','XstarComptonKernel','ComptonRates','compton_rates',
+            'ComptonThermalDiagnostics','compton_thermal_diagnostics']

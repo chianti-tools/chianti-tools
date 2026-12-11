@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## v0.6.4 — M12.5c Thomson and XSTAR Compton exchange (private candidate)
+
+- Accept M12.5b workstation evidence (915 passes in 25.56 s, 23 focused, 19/19 full gates). Preserve original returned archive and files. Add signed XSTAR log-bilinear kernel, analytical Thomson backend, explicit angular spectral energy weights, log-energy Gauss-Legendre SED quadrature, group-mean approximation, explicit strict/clipped boundary policies and spectral coverage diagnostics. Add optional Compton thermal wrapper; existing equilibrium/cooling/heating kernels, native ABI, defaults and original atomic data unchanged. Qualify against independent scalar/adaptive integration, original nodes, Thomson and cold Klein-Nishina limits, original superwind net on identical trapezoid nodes, grouped convergence, density and batch scaling. Local 19/19 actual-table archived-state gates and 11 new synthetic tests; 34 focused/docs passes; full workstation mode adds predecessor replay and new coupled-wrapper solve (21 gates), expected regression 926. No external XSTAR executable parity, complete thermal roots, low-temperature cooling or transport asserted. Original coheat.dat remains private.
+
 ## v0.6.4 — M12.5b fixed-temperature thermal diagnostics (private candidate)
 
 - Accept M12.5a workstation evidence: 907 passed in 26.39 s, 17/17 gates, 15 focused tests. Add `ThermalDiagnostics` and `fixed_temperature_diagnostics`, primary/Auger heat, GF2012 cooling, partial net power, ideal monatomic energy and instantaneous times. Preserve all existing scientific kernels and defaults. Eight new tests; 23 combined focused/docs checks and 4/4 archived-state gates pass. Full workstation qualifier has 19 gates; expected regression 915. Full local regression interrupted; no full-suite pass asserted. No Compton or thermal roots.

@@ -12,3 +12,28 @@ M12.5a checks only grid structure and SHA-256 provenance, not physical kernel
 accuracy, sign convention in a heating equation, scattering or extrapolation.
 See XSTAR documentation https://heasarc.gsfc.nasa.gov/docs/software/xstar/xstar.html .
 Original numerical file is private pending redistribution review.
+
+## M12.5c evaluation
+
+`rt.XstarComptonKernel` evaluates the original signed kernel on logarithmic
+coordinates, interpolating values linearly (never log-interpolating signed
+values). Its low-energy limit is `4*theta - epsilon`: positive means gas
+cooling. With `W = integral 4*pi*J_E dE` in erg cm^-2 s^-1, the gas power is
+`-n_e*sigma_T*sum(W*K)`. The normalization is supported by the supplied
+superwind routines (source SHA-256
+`ee98f2c6742b4a293188aad94f49a005f3ea2b909afcaa57667def97d34b8816`),
+Thomson limit, and independent stationary-electron Klein-Nishina integration.
+See the XSTAR Manual, Thermal Equilibrium:
+https://heasarc.gsfc.nasa.gov/docs/software/xstar/docs/sphinx/xstardoc/docs/build/html/physics.html#thermal-equilibrium
+(Ross 1979; Shestakov et al. 1988, JQSRT 40, 577, as cited there).
+Exact generating XSTAR release and full executable parity remain unverified.
+
+Strict bounds are the default. `outside="clip"` explicitly reproduces the
+historical coordinate clipping, and the result reports the affected fraction
+of incident energy. This is not a physical extrapolation. The complete
+represented SED, not just its ionizing band, is relevant; a selected band
+reports the excluded luminosity fraction. No photon redistribution, scattering
+transport, or relativistic plasma equilibrium is asserted. The table is
+unchanged (SHA-256
+`899c3289e47a11e875caf41a44bb42e9685d1ed2ca78fc585c920520585949f2`)
+and remains private. Do not redistribute until permission is established.
