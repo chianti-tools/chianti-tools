@@ -53,12 +53,12 @@ class ChiantiContinuumLosses:
         self.itoh_nonrel=polynomial_file(nr,(11,));self.itoh_rel=polynomial_file(rel,(11,11))
         self.source_sha256=MappingProxyType(dict(self.source_sha256)|{str((d/n).relative_to(self.root)):_digest(d/n) for n in (nr,rel)})
 
-    def mao_factor(self,z,q,temperature_K):
+    def mao_factor(self,z,q,temperature_K,*,temperature_scope="warm"):
         """Dimensionless thermal energy per capture / kT, strict ADAS grid.
 
         Fit grid: Z**2 * (10..1e7) K (Mao et al. 2017).
         """
-        t=_temperature(temperature_K)
+        t=_temperature(temperature_K,temperature_scope)
         if np.any((t<10*z*z)|(t>1e7*z*z)):raise ValueError('outside Mao fit grid')
         a0,b0,c0,a1,b1,a2,b2,_=self.mao_records[z,q]
         x=np.log(_K*t/_EV)
@@ -81,11 +81,11 @@ class ChiantiContinuumLosses:
         if not np.isfinite(a).all():raise ValueError('nonfinite fblf')
         return a,_digest(p)
 
-    def gaunt_factor(self,layout,temperature_K,*,outside='raise',method='sutherland'):
+    def gaunt_factor(self,layout,temperature_K,*,outside='raise',method='sutherland',temperature_scope='warm'):
         """Sutherland log10 Coulomb coordinate. Explicit clip or strict bounds."""
         if outside not in ('raise','clip'):raise ValueError('invalid Gaunt boundary policy')
         if method not in ('sutherland','itoh_nonrel','itoh_rel'):raise ValueError('invalid Gaunt method')
-        t=_temperature(temperature_K);q=np.concatenate([np.arange(z+1) for z in layout.atomic_numbers]);g=np.ones((len(t),len(q)));mask=np.zeros_like(g,dtype=bool)
+        t=_temperature(temperature_K,temperature_scope);q=np.concatenate([np.arange(z+1) for z in layout.atomic_numbers]);g=np.ones((len(t),len(q)));mask=np.zeros_like(g,dtype=bool)
         charge=q[q>0][None,:];x=np.log10(RY_EV*_EV*charge**2/(_K*t[:,None]))
         if method=='sutherland':
             bad=(x<-4)|(x>4);value=self._spline(np.clip(x,-4,4))
@@ -103,7 +103,7 @@ class ChiantiContinuumLosses:
         if not np.isfinite(g).all() or np.any(g<=0):raise ValueError('invalid interpolated Gaunt factor')
         return g,mask
 
-    def apply_mao(self,coefficients,*,unavailable='derivative'):
+    def apply_mao(self,coefficients,*,unavailable='derivative',temperature_scope='warm'):
         """Return a replacement RR ledger and node-wise Mao selection mask.
 
         Uncovered or out-of-grid nodes retain the derivative prescription only
@@ -111,7 +111,7 @@ class ChiantiContinuumLosses:
         stages remain omitted, even if a Mao factor is available.
         """
         if unavailable not in ('derivative','raise'):raise ValueError('invalid Mao coverage policy')
-        c=coefficients;t=c.temperature_K;loss=c.rr_loss.copy();used=np.zeros_like(loss,dtype=bool)
+        c=coefficients;t=_temperature(c.temperature_K,temperature_scope);loss=c.rr_loss.copy();used=np.zeros_like(loss,dtype=bool)
         for z in c.layout.atomic_numbers:
             for q in range(1,z+1):
                 j=c.layout.stage_index(z,q)
@@ -119,6 +119,6 @@ class ChiantiContinuumLosses:
                 ok=(t>=10*z*z)&(t<=1e7*z*z)&((z,q) in self.mao_records)
                 if unavailable=='raise' and not ok.all():raise ValueError(f'Mao unavailable for {(z,q)}')
                 if ok.any():
-                    loss[ok,j]=_K*t[ok]*c.rr_rate[ok,j]*self.mao_factor(z,q,t[ok]);used[ok,j]=True
+                    loss[ok,j]=_K*t[ok]*c.rr_rate[ok,j]*self.mao_factor(z,q,t[ok],temperature_scope=temperature_scope);used[ok,j]=True
         loss.setflags(write=False);used.setflags(write=False)
         return replace(c,rr_loss=loss,source_sha256=MappingProxyType(dict(c.source_sha256)|dict(self.source_sha256))),used

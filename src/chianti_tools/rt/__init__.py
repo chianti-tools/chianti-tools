@@ -88,3 +88,7 @@ __all__ += ['RecombinationThermalLosses','RecombinationThermalCoefficients','rr_
     'modern_thermal_losses','ModernThermalLossRates']
 from .continuum_losses import ChiantiContinuumLosses
 __all__ += ['ChiantiContinuumLosses']
+
+from .cold_cooling import (ColdAtomicCooling, ColdCoolingNodes, ColdThermalDiagnostic,
+                           cold_thermal_losses, COLD_NODES)
+__all__ += ['ColdAtomicCooling','ColdCoolingNodes','ColdThermalDiagnostic','cold_thermal_losses','COLD_NODES']

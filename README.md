@@ -2180,3 +2180,51 @@ python qualification/rt/qualify_m12_5f2a.py --chianti-root ./chianti --rate-comp
 M12.5f.2a accepted: 989 regression tests, 28/28 integrated gates, 7/7 targeted Fe XX gates. Preserve returned evidence. M12.5g adds opt-in RR and DR kinetic-energy moments, central Mao RR factors with explicit derivative fallback, Sutherland and Itoh integrated free-free factors with explicit boundary masks, and a signed CX ground-state potential-energy ledger. Total recombination overrides are explicitly omitted or diagnosed; no binding-energy double counting or additive GF2012 cooling. The accepted CEL/DI/EA kernels and scientific defaults remain unchanged. Actual continuum local qualification: 8/8; 15 new tests passed. Full 20-gate actual-data qualification and cumulative 1004-test regression remain pending. S X, S XIV and Fe I remain omitted. No modern thermal root or spectral continuum synthesis is claimed.
 
 Run `python qualification/rt/qualify_m12_5g.py --out m12_5g-local.json` for local qualification, then `python qualification/rt/qualify_m12_5g.py --chianti-root ./chianti --rate-comparison "$REF" --out m12_5g.json` for full qualification. Run `python -m pytest -q tests/test_m12_5g.py` and the full regression. Return JSON and logs even on failure.
+
+## M12.5g.1 — Recombination thermal-moment reference closure (private candidate)
+
+The M12.5g workstation returned 1004 regression passes (39.79 s), 112 focused passes (13.66 s), 8/8 local and 19/20 integrated gates (195.35 s). Only `derivative_moments` failed, at 2.560725704301162e-4 against 1e-6. The archived actual thermal powers and original failed qualification are preserved. The production thermal and continuum kernels are unchanged. The original fixed-step (h=1e-4) derivative is retained for diagnostic replay; the new reference evaluates the raw RR/DR fit in 70-digit Decimal arithmetic and compares five-point derivatives at h=1e-8 and 5e-9. Independent DR resonance sums, independent rate evaluations, reference convergence and all 194 fit/3686 temperature cases are required. Per-ion/process/fit/temperature localization and a binary64 step sweep are recorded. The 1e-6 scaled moment tolerance and 1e-300 scale guard are unchanged; convergence and resonance sum errors must be below 1e-8, and rate error below 1e-8 with a 1e-280 rate guard. Parsing shares the qualified raw fit reader; numerical evaluation is independent. A manufactured DR resonance at E/T=600 reproduces a 2.55e-4 old-reference discrepancy, not proof of the actual failing ion. The high-precision reference agrees with production at binary64 output precision. The full qualifier additionally requires all 74 per-ion Mao records to exactly match the central parameters and replays all archived process powers within 1e-10. Seven new regression tests; 119 combined focused tests passed in 21.00 s; 8/8 actual-continuum gates. Expected full regression 1011. Actual full-data reference closure remains pending. GF2012 stays separate and accepted; no new thermal root or low-temperature extrapolation. M12.5h follows successful actual-data qualification.
+
+Run `python qualification/rt/qualify_m12_5g1_recombination.py --chianti-root ./chianti --out m12_5g1-recombination.json` before `python qualification/rt/qualify_m12_5g1.py --chianti-root ./chianti --rate-comparison "$REF" --out m12_5g1.json`. The original qualifier remains available for reproduction. Local mode: `python qualification/rt/qualify_m12_5g1.py --out m12_5g1-local.json`.
+## M12.5h — Opt-in low-temperature atomic cooling diagnostics (private candidate)
+
+M12.5g.1 is accepted: 1011 regression passes (38.82 s), 119 focused passes (13.46 s), 8/8 local and 20/20 integrated gates (191.95 s), all 3686 RR/DR reference rows. Mg XII type-1 DR at 20000 K caused the old fixed-step scaled discrepancy 2.560725704301162e-4; corrected discrepancy is zero at binary64 output precision. The worst corrected discrepancy is 1.4104720575656123e-11 (Si XIV DR). All archived thermal powers replay exactly. Preserve both M12.5g and M12.5g.1 evidence.
+
+The cold diagnostic extends numerical evaluation to 100–10000 K without asserting physical low-temperature fit validity. `ColdAtomicCooling` prepares the existing bound-network selection at the warm boundary and evaluates direct cold nodes, with per-node missing/partial CEL masks, SCUPS endpoint-continuation record counts, and explicit errors. The independent direct 10000 K boundary replay must agree within 1e-10 before copying the exact warm coefficients. No interpolation across cold nodes or omissions. A cold metastable failure masks that node only. DI/EA use the accepted split-24 threshold approximation. Existing warm thermal and continuum APIs retain their default 10000–1e8 K range; `temperature_scope="cold_diagnostic"` explicitly permits 100–1e8 K numerical evaluation. Formulas and default choices are unchanged. No GF2012 extrapolation, neutral-particle excitation, molecular or dust cooling, or modern thermal root is added.
+
+```python
+from chianti_tools import rt
+
+layout = rt.IonLayout((1, 2, 6, 7, 8, 10, 12, 14, 16, 26))
+provider = rt.ColdAtomicCooling("./chianti")
+nodes = provider.prepare_nodes(
+    layout, rt.COLD_NODES, missing="partial",
+    exclude_inverted_radiative=True, generalized_metastable=True,
+)
+rec = rt.RecombinationThermalLosses("./chianti")
+cont = rt.ChiantiContinuumLosses("./chianti")
+# state: PlasmaState with all cells at one exact prepared cold temperature.
+result = rt.cold_thermal_losses(
+    state, nodes, rec, cont, missing="partial",
+    mao_unavailable="derivative", gaunt_outside="clip",
+)
+print(result.rates.electron_cooling)  # erg cm^-3 s^-1
+print(result.rates.baseline.missing_cel)  # shape (cells, packed stages)
+print(result.rates.recombination.missing_moment)
+print(result.mao_used, result.gaunt_outside, result.scups_outside)
+print(result.fit_validity_unverified)
+```
+
+Mao selection respects the existing declared Z-scaled temperature range; the derivative fallback remains a fitted-rate approximation. Sutherland bounds are strict by default; clipping is explicit and masked. At 100 K, 83/102 charged stages are outside the Gaunt table and only 3/102 are in the Mao fit range (before TR omissions). At 10000 K the counts are 1/102 and 74/102. All six TR overrides remain unresolved for thermal moments. CX is a signed ground-state potential-energy ledger, not automatically heat. Pass `cx=rt.ChargeExchangeFits("atomic/cx/CHXDAT.txt"), ip=rt.IonizationPotentials("./chianti"), cx_outside="zero", cx_invalid="zero"` explicitly for the CX diagnostic. The `zero` policies mask disabled reactions. Cold states at different temperatures must be evaluated separately so a bad fit cannot hide another node. The base low-density electron cooling is distinct from finite-density line diagnostics. 
+
+Actual-data qualification targets: complete ten-node ledger and masks, 99/102 represented and 43 partial warm boundary, independent ground and metastable reference records (344 and 52 attempted at 100, 300, 1000, 10000 K), 1940 RR/DR comparisons against the 70-digit reference, 10 priority infrared transition energy-gap matches within 3% (upper energy <=3000 K relative to ground), 30 finite-density comparisons at ne=1 cm^-3, dark log-recurrence CIE and prescribed mixed states, four hard-filtered AGN replays and four fixed-temperature stellar states. Energy-gap matches are candidates, not spectroscopic reidentifications. Unresolved cold metastable cases are recorded as omitted, not counted as successful comparisons. All source inventories and warm results remain explicit. Local: 11 new tests, 130 focused passes in 17.84 s, 9/9 local gates. Full actual-data target 25/25 and 1022 regression passes; pending. Manufactured full-path run completed all 25 gates, 17 passed and 8 failed due to the artificial model/actual-data targets; no real atomic or irradiated-state conclusion follows. No changes to the native ABI, equilibrium solver, or old CEL/DI/EA kernels.
+
+```bash
+python -m pytest -q tests/test_m12_5h.py
+python qualification/rt/qualify_m12_5h.py --out m12_5h-local.json
+python qualification/rt/qualify_m12_5h.py --chianti-root ./chianti \
+    --rate-comparison "$REF" --out m12_5h.json
+```
+
+Return the full JSON and logs even when gates fail. GF2012 remains the accepted thermal-root reference. M12.5i will compare modern cooling with independent references before the integrated freeze.
+

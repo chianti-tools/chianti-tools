@@ -5558,4 +5558,35 @@ The accepted M12.5f.2a baseline has 989 regression passes and 28/28 integrated g
 \end{equation}
 Local actual-continuum qualification passed 8/8 gates and 15 new regression tests passed. The full 20-gate workstation qualification and 1004-test regression remain pending. No modern thermal root or spectral continuum synthesis is asserted.
 
+\section{M12.5g.1: recombination thermal-moment reference closure}
+The M12.5g workstation returned 1004 regression passes and 19/20 integrated gates. Only the derivative-moment comparison failed (scaled discrepancy $2.5607257043\times10^{-4}$, tolerance $10^{-6}$). The old finite-difference reference is preserved. Define $F(x)=e^{3x/2}\alpha(Te^x)$. The revised independent calculation evaluates the fit with 70-digit decimal precision and computes
+\begin{equation}
+\Lambda=k_{\rm B}T\frac{F(-2h)-8F(-h)+8F(h)-F(2h)}{12h}.
+\end{equation}
+Use $h=10^{-8}$ and $5\times10^{-9}$ for convergence, and retain the original $10^{-4}$ step and three smaller binary64 steps for diagnosis. Independently compare the DR resonance sum, rate values and every one of the 3686 expected ion-temperature cases. The existing $10^{-6}$ moment tolerance is unchanged. A manufactured resonance at $E/T=600$ produces a similar old-reference error; the actual failing ion remains to be identified on the workstation. All production thermal kernels are unchanged. The full replay requires all 74 Mao file comparisons and unchanged archived thermal powers. Seven new tests, 119 combined focused passes, 8/8 local continuum gates; actual 20-gate qualification and expected 1011-test full regression pending. No new thermal root, complete CX energy partition or low-temperature extension is asserted.
+
+\section{M12.5h: opt-in low-temperature atomic cooling diagnostics}
+M12.5g.1 is accepted: 1011 regression passes, 20/20 integrated gates and all 3686 independent RR/DR comparisons. The original Mg XII DR fixed-step error at 20000 K is $2.5607257043\times10^{-4}$; the corrected error is zero at binary64 output precision. The worst corrected error is $1.4104720576\times10^{-11}$. All archived thermal powers replay exactly.
+
+The cold diagnostic evaluates direct nodes between 100 and 10000 K. The existing warm model is selected at 10000 K; the independent cold boundary computation must replay its coefficients before exact preservation. Cold missing and partial CEL masks are node-specific, and SCUPS endpoint continuation is counted. A failed cold metastable model does not suppress a warm model. Physical fit validity is not inferred below 10000 K. The existing RR, DR and free-free formulas and default warm temperature scope are retained; select \verb|temperature_scope="cold_diagnostic"| explicitly to extend the numerical scope. The cold-node wrapper applies Mao only within its declared fit grid, retains an explicit derivative fallback, and reports Sutherland clipping. At 100 K, 83/102 charged stages are outside the Sutherland grid and only 3/102 stages have an in-range Mao fit, before the TR exclusions. CX potential energy remains separate from thermal cooling. No GF2012 extrapolation, neutral collisions, molecules, dust, or modern thermal-equilibrium root is included.
+\begin{lstlisting}[language=Python]
+from chianti_tools import rt
+layout = rt.IonLayout((1,2,6,7,8,10,12,14,16,26))
+provider = rt.ColdAtomicCooling("./chianti")
+nodes = provider.prepare_nodes(
+    layout, rt.COLD_NODES, missing="partial",
+    exclude_inverted_radiative=True,
+    generalized_metastable=True)
+rec = rt.RecombinationThermalLosses("./chianti")
+cont = rt.ChiantiContinuumLosses("./chianti")
+# state is at one exact prepared temperature.
+result = rt.cold_thermal_losses(
+    state, nodes, rec, cont, missing="partial",
+    mao_unavailable="derivative", gaunt_outside="clip")
+print(result.rates.electron_cooling)
+print(result.rates.baseline.missing_cel)
+print(result.mao_used, result.gaunt_outside)
+\end{lstlisting}
+The new qualifier records 1940 raw RR/DR comparisons, ground and metastable references, ten priority infrared energy-gap matches, finite-density populations, prescribed and dark states, and hard-filtered and stellar fixed-temperature states. Eleven new tests passed, 130 combined focused tests passed (17.84 s), and 9/9 local actual-continuum and manufactured gates passed. A manufactured database exercised the complete qualifier (17/25 gates, eight artificial-data failures). The real 25-gate run and 1022-test full regression are pending.
+
 \end{document}
