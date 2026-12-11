@@ -22,7 +22,7 @@ with (out / 'compatibility.log').open('w', encoding='utf-8') as log:
             run(sys.executable, '-m', 'venv', tmp)
             py = Path(tmp) / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
             numpy = {'3.10':'2.2.6'}.get(expected,'2.3.5')
-            run(py,'-m','pip','--isolated','install','--index-url','https://pypi.org/simple/','--only-binary=:all:', 'numpy=='+numpy)
+            run(py,'-m','pip','--isolated','install','--index-url','https://pypi.org/simple/','--only-binary=:all:', 'numpy=='+numpy, 'scipy>=1.8')
             if index_approval:
                 wheelhouse = Path(tmp) / 'download'
                 run(py,here/'index_download.py',version,index_approval,wheelhouse)
