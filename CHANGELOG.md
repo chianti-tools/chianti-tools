@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## v0.6.4 — M12.5f restricted modern CHIANTI cooling (private candidate)
+
+- Accept M12.5e workstation evidence (945 passes, 53 focused, 19/19 gates). Preserve the original archive. Add opt-in `ChiantiCooling`, `ChiantiCoolingTable`, `ChiantiCoolingRates`, and cooling source inventory; independent BT1–6 descaling, ground-state electron excitation, sparse fixed-density CR levels, two-photon excitation loss, separate DI/EA ground-threshold cooling, packed per-process contraction, exact node recovery, strict bounds and source provenance. Explicit partial CEL policy preserves missing-stage reasons, not physical zero; autoionizing/above-threshold and unsupported level models are omitted only on explicit request. DI/EA use the accepted M12.4f rate prescription. GF2012 and previous thermal solver remain unchanged. 13 new tests and 8/8 local synthetic qualification gates; full actual-data mode pending. No full modern thermal equilibrium, proton excitation, RR/DR, free-free or CX energy closure.
+
 ## v0.6.4 — M12.5e finite thermal scans (private candidate)
 
 - Accept M12.5d workstation evidence (935 passes, 19/19 gates). Add finite logarithmic scan, detected sign-bracket refinement, exact sampled zeros, candidate tangencies, failed-interval retention and two-step isochoric stability slopes. Ten tests, 10/10 local analytic/actual Compton gates; 19 full-workstation gates prepared, expected 945 tests. No change to inherited computational kernels. Isobaric stability and verified off-grid tangential roots remain deferred.

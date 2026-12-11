@@ -2078,3 +2078,45 @@ M12.5d is workstation accepted (935 tests, 19/19 gates). M12.5e local
 qualification tests three manufactured roots and the actual AGN Compton-only
 root. Full CHIANTI scans and independent coupled slopes require workstation
 qualification. No existing physics kernel or default is modified.
+
+### M12.5f — Modern CHIANTI process-resolved electron cooling (partial)
+
+`rt.ChiantiCooling` is an independent opt-in CHIANTI 11.0.2 provider for electron-impact excitation cooling, direct ionization (DI), and excitation-autoionization (EA). It does not replace or augment the aggregate GF2012 cooling table. The latter already contains overlapping processes. M12.5g will address RR/DR, free-free and CX thermal accounting. Do not use this partial modern ledger as a complete thermal equilibrium model.
+
+For level fractions $p_l$, excitation/de-excitation rate coefficients $q_{lu},q_{ul}$ (cm³ s⁻¹) and internally consistent level energy differences $\Delta E_{ul}$ (erg), the net electron energy loss coefficient is
+
+$$
+\Lambda_{\rm CEL}(T,n_e)=\sum_{u>l}(p_lq_{lu}-p_uq_{ul})\Delta E_{ul}.
+$$
+
+At stationary electron-only collisional-radiative equilibrium this equals $\sum_{u>l}p_u A_{ul}\Delta E_{ul}/n_e$. The low-density ground-state limit is $\sum_u q_{0u}\Delta E_{u0}$, with an explicit radiative relaxation path requirement. The solver uses all represented radiative transitions, including theoretical negative-wavelength lines and zero-wavelength two-photon decays (count the total decay energy once). It uses the same level energy differences for detailed balance and energy closure. There is no external pumping, proton excitation, trapping or collisional coupling to other charge states. Known autoionization files, nonpositive radiative level identifiers, collision-connected levels at/above the ionization threshold, inverted energy order and unsupported or missing CEL records are rejected in strict mode; the explicit `missing="partial"` mode omits the affected stage and retains its reason. These omissions are unknown cooling, not physical zero. The dedicated strict SCUPS reader validates each record and does not confuse negative type-6 log-strength knots with record terminators; independent mathematical descaling uses cubic splines, the six Burgess–Tully inverse scalings, endpoint hold outside stored scaled knots and nonnegative clipping for non-logarithmic strengths. This is not a claim of full ChiantiPy executable parity or complete bound-state coverage.
+
+The DI/EA split reuses the accepted M12.4f raw-rate prescription (full knots, local PCHIP, strict nonnegative DI, split-24 quadrature, nonrelativistic temperature window 100–1e8 K). For the initial ground-state threshold approximation,
+
+$$
+\Lambda_{\rm DI}=C_{\rm DI}\chi,\qquad \Lambda_{\rm EA}\simeq C_{\rm EA}\chi.
+$$
+
+EA threshold-energy accounting is approximate; DI uses the total qualified ground-stage rate times the ground-state ionization potential (not shell-resolved electron energy loss). The coefficients have units erg cm³ s⁻¹. The volumetric process powers are $n_e n_{Z,q}\Lambda_{Z,q}$, with charge-neutral electron density recomputed from supplied fractions. Bare ions have exact zero in these three channels only. All table arrays are finite and nonnegative, with exact node recovery and log-temperature interpolation (log-positive coefficients, linear coefficient interpolation for zero endpoints); no temperature extrapolation. Fixed-density mode requires the supplied state's electron density to match the prepared density. The low-density mode is an approximation, not a universal guarantee at arbitrary density.
+
+```python
+from chianti_tools import rt
+import numpy as np
+
+layout = rt.IonLayout((1, 2, 6, 7, 8, 10, 12, 14, 16, 26))
+provider = rt.ChiantiCooling("./chianti")
+inventory = rt.inventory_chianti_cooling("./chianti", layout)
+table = provider.prepare_table(layout, np.geomspace(1e4, 1e8, 801),
+                               density_mode="low_density", missing="partial")
+# state: an existing PlasmaState with the same layout
+rates = table.volume_rates(state)
+print(rates.line_power, rates.direct_ionization_power)
+print(rates.excitation_autoionization_power, rates.total_power)
+print(rates.ion_process_power.shape)  # cell, packed ion, process (CEL, DI, EA)
+print(table.missing_cel, table.issues)
+print(table.source_sha256)
+```
+
+Use `density_mode="fixed_density", electron_density_cm3=ne` for an explicitly prepared positive density. Sparse stationary populations are checked for normalization, nonnegativity, stationarity and collisional/radiative energy closure. Low-density preparation is blocked over ground transitions; finite-density solves can be expensive. `line_power` includes two-photon excitation cooling and must not be counted again in a subsequent continuum ledger. The provider is restricted to CHIANTI 11.0.2 and H–Zn layouts. Strict missing DI/EA inputs always raise even with partial CEL enabled. Inventory and coverage are separate: file presence is not proof of valid model completeness.
+
+Qualification: 13 new synthetic tests and 8/8 restricted numerical gates; full workstation mode checks the full 2605-file rate inventory, actual CEL coverage and source hashes, DI+EA parity, independent scalar and dense level calculations, temperature holdouts, and an archived M12.5e AGN state plus same-rate CIE diagnostics compared separately with GF2012. Use `--require-complete-cel` to make any omitted CEL stage fail qualification. No actual full CHIANTI data were available locally; actual coverage, physical validity, full thermal roots with the modern model and complete cooling physics remain pending. M12.5e workstation accepted (945 tests, 19/19 gates).

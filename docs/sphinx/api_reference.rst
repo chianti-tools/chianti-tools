@@ -1246,6 +1246,32 @@ Functions
 
 .. autofunction:: chianti_tools.rt.thermal_scan.scan_thermal_equilibrium
 
+chianti_tools.rt.chianti_cooling
+--------------------------------
+
+.. automodule:: chianti_tools.rt.chianti_cooling
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.chianti_cooling.ChiantiCoolingRates
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.chianti_cooling.ChiantiCoolingTable
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.chianti_cooling.ChiantiCooling
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.chianti_cooling.inventory_chianti_cooling
+
 chianti_tools.synth.regions
 ---------------------------
 

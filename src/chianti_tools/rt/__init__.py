@@ -68,3 +68,6 @@ from .thermal_equilibrium import ThermalTrial, ThermalEquilibriumResult, solve_t
 __all__ += ['ThermalTrial', 'ThermalEquilibriumResult', 'solve_thermal_equilibrium']
 from .thermal_scan import ThermalRoot, ThermalScanResult, scan_thermal_equilibrium
 __all__ += ['ThermalRoot','ThermalScanResult','scan_thermal_equilibrium']
+
+from .chianti_cooling import ChiantiCooling, ChiantiCoolingTable, ChiantiCoolingRates, inventory_chianti_cooling
+__all__ += ['ChiantiCooling','ChiantiCoolingTable','ChiantiCoolingRates','inventory_chianti_cooling']

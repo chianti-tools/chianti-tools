@@ -5483,4 +5483,24 @@ for root in scan.roots:
     print(root.temperature_K, root.stability, root.dnet_dT)
 print(scan.unresolved_intervals_K, scan.tangent_candidates_K)
 \end{lstlisting}
+
+\subsection{M12.5f: modern CHIANTI process-resolved cooling (partial)}
+The additive \texttt{ChiantiCooling} provider reads CHIANTI 11.0.2 ordinary ion electron collision data, energy levels and radiative rates, with source digests. It independently implements Burgess--Tully types 1--6, cubic scaled interpolation, explicit endpoint hold and nonnegative clipping of non-logarithmic strengths. The low-density ground excitation coefficient and finite-density electron-only collisional-radiative coefficient are
+\begin{equation}
+\Lambda_{\rm LD}=\sum_u q_{0u}\Delta E_{u0},\quad
+\Lambda_{\rm CEL}=\sum_{u>l}(p_lq_{lu}-p_uq_{ul})\Delta E_{ul}.
+\end{equation}
+For stationary populations, $n_e\Lambda_{\rm CEL}=\sum_{u>l}p_u A_{ul}\Delta E_{ul}$ with the same level energies on both sides. Zero wavelength two-photon decays contribute their total energy once. No proton excitation, external pumping or trapping. Strict mode rejects missing or unsupported level models, known autoionization records, and collision-connected levels at or above the first ionization threshold. Explicit partial mode omits affected CEL stages and records reasons; omissions are unknown cooling, not physical zero.
+The M12.4f rate prescription gives separate $\Lambda_{\rm DI}=C_{\rm DI}\chi$ and approximate $\Lambda_{\rm EA}=C_{\rm EA}\chi$, using ground-state ionization potential $\chi$ in erg. This is not a shell-resolved energy-transfer model. The coefficient units are erg cm$^3$ s$^{-1}$; volumetric powers are $n_en_{Z,q}\Lambda_{Z,q}$. Bare stages have physical zero in these channels. Tables have exact node recovery, positive log interpolation and linear coefficient interpolation at zero endpoints, strict temperature bounds and optional explicitly fixed positive electron density. Do not add this partial modern ledger to GF2012, and do not use it as the complete cooling function in the thermal solver.
+\begin{lstlisting}[language=Python]
+provider = rt.ChiantiCooling("./chianti")
+table = provider.prepare_table(layout, temperature_grid,
+    density_mode="low_density", missing="partial")
+rates = table.volume_rates(state)
+print(rates.line_power, rates.direct_ionization_power)
+print(rates.excitation_autoionization_power, rates.total_power)
+print(rates.ion_process_power, table.missing_cel, table.issues)
+\end{lstlisting}
+M12.5e workstation accepted (945 tests, 19/19 gates). M12.5f has 13 new tests and 8/8 synthetic qualification gates. Full actual-data coverage and numerical qualification remain pending; RR/DR, free-free, CX energy accounting, and independent physical validation remain outstanding. The original GF2012 and thermal solver are unchanged.
+
 \end{document}
