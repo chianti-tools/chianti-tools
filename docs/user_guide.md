@@ -5484,3 +5484,63 @@ print(table.source_sha256)
 Use `density_mode="fixed_density", electron_density_cm3=ne` for an explicitly prepared positive density. Sparse stationary populations are checked for normalization, nonnegativity, stationarity and collisional/radiative energy closure. Low-density preparation is blocked over ground transitions; finite-density solves can be expensive. `line_power` includes two-photon excitation cooling and must not be counted again in a subsequent continuum ledger. The provider is restricted to CHIANTI 11.0.2 and H–Zn layouts. Strict missing DI/EA inputs always raise even with partial CEL enabled. Inventory and coverage are separate: file presence is not proof of valid model completeness.
 
 Qualification: 13 new synthetic tests and 8/8 restricted numerical gates; full workstation mode checks the full 2605-file rate inventory, actual CEL coverage and source hashes, DI+EA parity, independent scalar and dense level calculations, temperature holdouts, and an archived M12.5e AGN state plus same-rate CIE diagnostics compared separately with GF2012. Use `--require-complete-cel` to make any omitted CEL stage fail qualification. No actual full CHIANTI data were available locally; actual coverage, physical validity, full thermal roots with the modern model and complete cooling physics remain pending. M12.5e workstation accepted (945 tests, 19/19 gates).
+
+### M12.5f.1: Opt-in CHIANTI bound-network compatibility
+
+The M12.5f workstation run passed 958 regressions and 20/20 restricted gates, but represented only 23 of 102 bound CEL stages. 55 stages failed the original energy-order check and 17 failed the autoionization-model check. This is not a missing-luminosity estimate. `CompatibleChiantiCooling` first prepares the original `ChiantiCooling` table, preserving every represented stage and all DI/EA coefficients exactly, then attempts recovery only for omitted stages. The original class and GF2012 thermal APIs remain unchanged.
+
+Recovery reads the CHIANTI modern fixed-width ELVLC layout, checks the original reader against those fields, and uses a consistent observed-with-theoretical-fallback energy map. If bound spontaneous transitions would run uphill, a complete theoretical map may be selected only if bound membership is unchanged and the radiative inversions disappear. Collision pairs are oriented by the selected energies (the SCUPS fit energy remains unchanged); a spontaneous A coefficient is never reversed. Bound levels below the ground-state ionization threshold are retained unless explicitly identified as autoionizing. All incident/exiting excluded channels are recorded; no excluded excitation is added to CEL or EA. This is a restricted electron-only bound submodel, not a full coupled autoionization/cascade solution. An explicit `exclude_inverted_radiative=True` option drops residual inverted radiative records only in partial mode, and is not recommended as a default physical model. Invalid/duplicate SCUPS records remain rejected with offending headers; metastable ground-excitation traps remain invalid in ground-state low-density mode. Fixed-density evaluation is available as before.
+
+```python
+provider = rt.CompatibleChiantiCooling('./chianti')
+table = provider.prepare_table(layout, temperature_grid, missing='partial')
+rates = table.volume_rates(state)
+print(table.recovery_audit)  # original failure, retained IDs, exclusions, energy basis
+print(rates.missing_cel)    # omitted stages
+print(rates.partial_cel)    # represented but incomplete extracted networks
+```
+
+Use `qualification/rt/qualify_m12_5f1.py` to replay the baseline and audit the pinned CHIANTI database. The actual coverage gate requires a net gain and representation of all eight dominant metal stages in the archived AGN state; partial masks remain explicit. Numerical gates check the original 23-stage replay, identical DI/EA and preserved coefficients, independent ground-coefficient sums, sparse population/energy references including large Fe models, sampled table holdouts and PIE/CIE contraction. Local synthetic tests do not establish actual recovered coverage. Do not add this partial ledger to GF2012 or use it as a production thermal balance model. Isobaric stability, complete CEL/autoionization, RR/DR, free-free and signed CX energy accounting remain outside this scope.
+### M12.5f.2: Robust stationary populations and generalized metastable cooling
+
+M12.5f.1 returned 968 passing tests, but its default recovery passed only 18/20 numerical gates (80/102 represented bound stages). Explicit inverted-radiative exclusion recovered 86/102 stages (40 flagged partial networks), all eight dominant AGN metal stages, and passed 19/20 gates. Fourteen of 46 finite-density checks still failed. Both original workstation archives and the failed gates are preserved unchanged. Exclusion remains an explicit opt-in; it is not a repair of radiative atomic data.
+
+`stationary_level_populations` uses a column-oriented nonnegative event matrix. For departure rates $s_j=\sum_{i\ne j}R_{ij}$ and $P_{ij}=R_{ij}/s_j$, solve $(I-P)w=0$ and recover $p_j\propto w_j/s_j$. First remove unreachable and transient states; require a single reachable closed class. The anchored sparse jump-chain solve validates both global and per-level original physical event balance (relative tolerance $10^{-8}$, the latter with an absolute $10^{-300}$ flux guard), nonnegative populations without clipping, and normalization. A bounded positive state-elimination fallback (GTH-type, at most 1500 levels) avoids subtraction of nearly equal rates; it is explicitly reported by `return_method=True`. This does not imply all actual CHIANTI matrices will converge. The finite-density energy closure tolerance remains $10^{-7}$. The qualifier constructs independent scalar FITPACK collision rates and a row-oriented, reversed-order positive state reduction reference. If the candidate uses positive elimination, the reference shares the mathematical reduction method but not its implementation, orientation or ordering; it is not a wholly independent algorithm in that case. Reference execution does not depend on production success.
+
+The generalized metastable limit is computed analytically to first order in electron density, not by imposing a numerical population floor. For a radiative DAG, let $B_{ia}$ be the probability that a cascade from level $i$ terminates at radiative sink $a$; structurally unreachable sinks are excluded and recorded. The reduced electron collision network is $K_{ba}=\sum_i q_{ai}B_{ib}$ for $b\ne a$. Its normalized stationary sink populations $p_a^{(0)}$ give
+
+$$
+\Lambda_0=\sum_a p_a^{(0)}\sum_i q_{ai}\left(E_i-\sum_b B_{ib}E_b\right).
+$$
+
+Evaluate expected cascade radiation independently from collisional energy transfer, and reject nonconservative results. Require irreducibility over structurally reachable radiative sinks; higher-order selection among disconnected first-order classes, radiative cycles, proton collisions, pumping and complete autoionization/cascade physics remain outside scope. The separate `generalized_metastable=True` option attempts recovery only of the previous ground-radiative-path omissions; all previously represented f.1 CEL and DI/EA coefficients are retained exactly. This is not a generalized recalculation of every previously represented model, some of which may also merit a metastable audit. The model table remains low-density; direct finite-density evaluation is available after preparation. The original f and f.1 APIs remain unchanged.
+
+```python
+provider = rt.RobustChiantiCooling('./chianti')
+table = provider.prepare_table(layout, temperature_grid,
+    missing='partial', exclude_inverted_radiative=True,
+    generalized_metastable=True)
+rates = table.volume_rates(state)
+rad, coll, population, method = provider.finite_density(
+    26, 6, 22283.507485, 117.423510, return_method=True)
+print(method, table.recovery_audit, rates.missing_cel, rates.partial_cel)
+```
+
+The full qualifier requires both explicit opt-in flags and replays the archived exclusion state, preserves the 86 represented models, tests all 46 previous finite-density cases including the 14 failures, and tests independently evaluated metastable coefficients and their approach to the finite-density limit at three temperatures. It also audits S X degenerate logarithmic scaling (type 4, c=1) and S XIV duplicate collision pairs, preserving original headers and knot blocks without repair. Fe I remains missing. No real database recovery count is asserted before the workstation run. The GF2012 aggregate remains the thermal-equilibrium reference; never add overlapping modern cooling to it. RR/DR, free-free and signed CX thermal accounting remain M12.5g tasks.
+
+
+## M12.5f.2a — Independent stationary reference closure (private candidate)
+
+M12.5f.2 workstation returned 984 regression passes, 26/28 gates, 99/102 represented bound stages and 13 recovered metastable models. All 59 production calculations completed, but the independent Fe XX reference failed during positive state reduction (359 retained levels; original 375). The original reference already selected the unique reachable closed class. The exact Fe XX graph is not yet available locally. A manufactured network demonstrates that an intermediate positive effective rate can underflow to zero during linear GTH reduction. The new independent reference preserves row-oriented class selection, retains the linear reference where valid, and retries in log space using logaddexp and logsumexp, preserving absent edges as negative infinity. It reconstructs exact zeros for transient/unreachable states, validates original event fluxes, and rejects ambiguous recurrent classes. No production kernel, atomic input, or numerical tolerance is changed. Targeted Fe XX replay records graph indices and original level IDs, original-reference outcome, both population vectors and cooling coefficients; full replay retains all 28 gates and requires the same 59 finite-density cases, 39 metastable comparisons and 99 represented stages. Five new tests, 97 focused passes, 10/10 local gates. Actual Fe XX closure and 989-test full regression pending. S X, S XIV and Fe I remain omitted; GF2012 stays the separate thermal reference.
+
+```bash
+python qualification/rt/qualify_m12_5f2a_fexx.py --chianti-root ./chianti --rate-comparison "$REF" --out m12_5f2a-fexx.json
+python qualification/rt/qualify_m12_5f2a.py --chianti-root ./chianti --rate-comparison "$REF" --exclude-inverted-radiative --generalized-metastable --out m12_5f2a.json
+```
+
+
+## M12.5g — Modern thermal-loss ledger (private workstation candidate)
+
+M12.5f.2a accepted: 989 regression tests, 28/28 integrated gates, 7/7 targeted Fe XX gates. Preserve returned evidence. M12.5g adds opt-in RR and DR kinetic-energy moments, central Mao RR factors with explicit derivative fallback, Sutherland and Itoh integrated free-free factors with explicit boundary masks, and a signed CX ground-state potential-energy ledger. Total recombination overrides are explicitly omitted or diagnosed; no binding-energy double counting or additive GF2012 cooling. The accepted CEL/DI/EA kernels and scientific defaults remain unchanged. Actual continuum local qualification: 8/8; 15 new tests passed. Full 20-gate actual-data qualification and cumulative 1004-test regression remain pending. S X, S XIV and Fe I remain omitted. No modern thermal root or spectral continuum synthesis is claimed.
+
+Run `python qualification/rt/qualify_m12_5g.py --out m12_5g-local.json` for local qualification, then `python qualification/rt/qualify_m12_5g.py --chianti-root ./chianti --rate-comparison "$REF" --out m12_5g.json` for full qualification. Run `python -m pytest -q tests/test_m12_5g.py` and the full regression. Return JSON and logs even on failure.

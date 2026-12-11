@@ -1272,6 +1272,56 @@ Functions
 
 .. autofunction:: chianti_tools.rt.chianti_cooling.inventory_chianti_cooling
 
+chianti_tools.rt.cooling_compat
+-------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_compat
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.cooling_compat.CompatibleChiantiCoolingRates
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.cooling_compat.CompatibleChiantiCoolingTable
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.cooling_compat.CompatibleChiantiCooling
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_compat.prepare_bound_cooling_model
+
+chianti_tools.rt.cooling_stationary
+-----------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_stationary
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.cooling_stationary.MetastableCoolingModel
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.cooling_stationary.RobustChiantiCooling
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_stationary.stationary_level_populations
+
+.. autofunction:: chianti_tools.rt.cooling_stationary.robust_level_cooling
+
 chianti_tools.synth.regions
 ---------------------------
 

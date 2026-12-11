@@ -71,3 +71,20 @@ __all__ += ['ThermalRoot','ThermalScanResult','scan_thermal_equilibrium']
 
 from .chianti_cooling import ChiantiCooling, ChiantiCoolingTable, ChiantiCoolingRates, inventory_chianti_cooling
 __all__ += ['ChiantiCooling','ChiantiCoolingTable','ChiantiCoolingRates','inventory_chianti_cooling']
+from .cooling_compat import (CompatibleChiantiCooling, CompatibleChiantiCoolingTable,
+                             CompatibleChiantiCoolingRates, prepare_bound_cooling_model)
+__all__ += ['CompatibleChiantiCooling','CompatibleChiantiCoolingTable',
+            'CompatibleChiantiCoolingRates','prepare_bound_cooling_model']
+
+from .cooling_stationary import (stationary_level_populations, robust_level_cooling,
+                                MetastableCoolingModel, RobustChiantiCooling)
+__all__ += ['stationary_level_populations','robust_level_cooling','MetastableCoolingModel','RobustChiantiCooling']
+
+from .thermal_losses import (RecombinationThermalLosses, RecombinationThermalCoefficients,
+    rr_kinetic_moment, dr_kinetic_moment, free_free_coefficients,
+    charge_exchange_energy_rates, ChargeExchangeEnergyRates, modern_thermal_losses, ModernThermalLossRates)
+__all__ += ['RecombinationThermalLosses','RecombinationThermalCoefficients','rr_kinetic_moment',
+    'dr_kinetic_moment','free_free_coefficients','charge_exchange_energy_rates','ChargeExchangeEnergyRates',
+    'modern_thermal_losses','ModernThermalLossRates']
+from .continuum_losses import ChiantiContinuumLosses
+__all__ += ['ChiantiContinuumLosses']
