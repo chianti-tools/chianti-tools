@@ -1,0 +1,134 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CIE &amp; Photoionization Equilibrium (PIE) | chianti-tools</title>
+<meta name="description" content="Calculate collisional ionization equilibrium ion fractions from CHIANTI and compact photoionization equilibrium models and ionization correction factors.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#086c70">
+<meta name="author" content="Ashkbiz Danehkar">
+<link rel="canonical" href="https://chianti-tools.github.io/chianti-tools/ionization-equilibrium/">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="96x96" href="../assets/favicon-96x96.png">
+<link rel="shortcut icon" href="../assets/favicon.ico">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="sitemap" type="application/xml" href="../sitemap.xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="chianti-tools">
+<meta property="og:title" content="CIE &amp; Photoionization Equilibrium (PIE) | chianti-tools">
+<meta property="og:description" content="Calculate collisional ionization equilibrium ion fractions from CHIANTI and compact photoionization equilibrium models and ionization correction factors.">
+<meta property="og:url" content="https://chianti-tools.github.io/chianti-tools/ionization-equilibrium/">
+<meta property="og:image" content="https://chianti-tools.github.io/chianti-tools/assets/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="chianti-tools logo and description: CHIANTI atomic data and plasma spectroscopy">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CIE &amp; Photoionization Equilibrium (PIE) | chianti-tools">
+<meta name="twitter:description" content="Calculate collisional ionization equilibrium ion fractions from CHIANTI and compact photoionization equilibrium models and ionization correction factors.">
+<meta name="twitter:image" content="https://chianti-tools.github.io/chianti-tools/assets/social-card.png">
+<meta name="twitter:image:alt" content="chianti-tools project branding">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://chianti-tools.github.io/chianti-tools/#website",
+      "url": "https://chianti-tools.github.io/chianti-tools/",
+      "name": "chianti-tools",
+      "alternateName": "CHIANTI Tools",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://chianti-tools.github.io/chianti-tools/#software",
+      "name": "chianti-tools",
+      "alternateName": "CHIANTI Tools",
+      "url": "https://chianti-tools.github.io/chianti-tools/",
+      "codeRepository": "https://github.com/chianti-tools/chianti-tools",
+      "downloadUrl": "https://pypi.org/project/chianti-tools/",
+      "license": "https://github.com/chianti-tools/chianti-tools/blob/main/LICENSE",
+      "programmingLanguage": [
+        "Python",
+        "C++",
+        "Fortran"
+      ],
+      "runtimePlatform": "Linux, macOS, Windows",
+      "description": "Open-source toolkit for CHIANTI atomic data, plasma spectroscopy, emission-line diagnostics, ionic and elemental abundances, and ionization equilibrium.",
+      "keywords": [
+        "CHIANTI atomic database",
+        "plasma diagnostics",
+        "chemical abundance analysis",
+        "nebular spectroscopy",
+        "collisional excitation",
+        "recombination lines",
+        "ionization equilibrium"
+      ],
+      "softwareHelp": "https://chianti-tools.readthedocs.io/en/latest/",
+      "isAccessibleForFree": true,
+      "author": {
+        "@type": "Person",
+        "name": "Ashkbiz Danehkar",
+        "url": "https://github.com/danehkar"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://chianti-tools.github.io/chianti-tools/ionization-equilibrium/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://chianti-tools.github.io/chianti-tools/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Ionization",
+          "item": "https://chianti-tools.github.io/chianti-tools/ionization-equilibrium/"
+        }
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://chianti-tools.github.io/chianti-tools/ionization-equilibrium/#webpage",
+      "url": "https://chianti-tools.github.io/chianti-tools/ionization-equilibrium/",
+      "name": "CIE & Photoionization Equilibrium (PIE) | chianti-tools",
+      "description": "Calculate collisional ionization equilibrium ion fractions from CHIANTI and compact photoionization equilibrium models and ionization correction factors.",
+      "isPartOf": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/#website"
+      },
+      "about": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/#software"
+      },
+      "inLanguage": "en",
+      "breadcrumb": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/ionization-equilibrium/#breadcrumb"
+      }
+    }
+  ]
+}</script></head><body><a class="skip" href="#main">Skip to main content</a><div class="spectral-line" aria-hidden="true"></div>
+<header><div class="wrap head"><a class="brand" href="../"><img src="../assets/chianti-tools-logo.png" width="600" height="314" alt="">chianti-tools</a><nav class="nav" aria-label="Main navigation"><a href="../atomic-data/">Atomic data</a><a href="../plasma-diagnostics/">Plasma diagnostics</a><a href="../chemical-abundances/">Abundances</a><a href="../ionization-equilibrium/" aria-current="page">Ionization</a><a href="../install/">Install</a><a href="https://chianti-tools.readthedocs.io/en/latest/">Docs ↗</a><a class="github" href="https://github.com/chianti-tools/chianti-tools">GitHub ↗</a></nav><details class="mobile"><summary>Menu</summary><nav aria-label="Mobile navigation"><a href="../atomic-data/">Atomic data</a><a href="../plasma-diagnostics/">Plasma diagnostics</a><a href="../chemical-abundances/">Abundances</a><a href="../ionization-equilibrium/" aria-current="page">Ionization</a><a href="../install/">Install</a><a href="https://chianti-tools.readthedocs.io/en/latest/">Docs ↗</a><a class="github" href="https://github.com/chianti-tools/chianti-tools">GitHub ↗</a></nav></details></div></header>
+<main id="main">
+<section class="page-head"><div class="wrap"><div class="crumb"><a href="../">Home</a> / Ionization</div><div class="kicker">04 / Ionization balance</div><h1>Collisional and photoionization equilibrium</h1><p class="lead">Compute equilibrium ionic fractions for collisionally ionized and photoionized astrophysical plasmas using documented data and rate models.</p></div></section>
+
+<section class="section"><div class="wrap article-grid">
+<article class="article">
+<h2 id="cie">Collisional ionization equilibrium (CIE)</h2><p>In CIE, electron-impact ionization and recombination determine the distribution of ion stages at a given electron temperature. By default, <code>chianti_tools.cie</code> interpolates the CHIANTI <code>ioneq/chianti.ioneq</code> table. An optional fit-based adjacent-stage rate-balance method is available for experiments and comparison.</p><div class="codebox"><div class="codehead"><span>PYTHON</span><button class="copy" type="button" hidden aria-label="Copy python code">Copy</button></div><pre><code>from chianti_tools import cie
+
+fraction = cie.calc_ion_fraction(&quot;O III&quot;, 1.0e5)
+f_fit = cie.calc_ion_fraction(
+    &quot;O III&quot;, 1.0e5, method=&quot;fit&quot;,
+)</code></pre></div><p>Use the tabulated CHIANTI method as the recommended default when the equilibrium file is available. Ion labels follow spectroscopic notation: O III is O²⁺.</p>
+<h2 id="figure">Oxygen ion fractions across temperature</h2><figure class="figure"><img src="../assets/oxygen_cie_ion_fractions.png" alt="Two plots comparing oxygen O I to O IX collisional ionization equilibrium fractions from tabulated CHIANTI and fit-based methods over electron temperatures 10,000 to one billion kelvin" width="1200" height="1500" loading="lazy"><figcaption>Existing project documentation figure: CHIANTI tabulated CIE fractions (top) and rate-fit fractions (bottom). See the <a href="https://github.com/chianti-tools/chianti-tools/blob/main/examples/o_cie_ion_fractions_plot.py">plotting example</a> for regeneration with your local data.</figcaption></figure>
+<h2 id="pie">Photoionization equilibrium (PIE)</h2><p>Photoionized plasma also depends on the radiation field. The compact PIE module calculates ion fractions given electron temperature, density, stellar effective temperature and ionization parameter. It also implements an O/He-constrained two-zone ICF workflow for nebular abundance analyses.</p><div class="codebox"><div class="codehead"><span>PYTHON</span><button class="copy" type="button" hidden aria-label="Copy python code">Copy</button></div><pre><code>from chianti_tools import pie
+
+fractions = pie.calc_ion_fractions(
+    &quot;O&quot;, te=11300.0, ne=1800.0,
+    teff=103000.0, logu=-3.5,
+)
+print(fractions[&quot;O III&quot;])</code></pre></div><p>These illustrative inputs are from the user guide. For more comprehensive photoionized gas modeling see tools such as <a href="https://xstar-tools.github.io/xstar-tools/">xstar-tools</a>.</p>
+<h2 id="limits">Scope and assumptions</h2><p>These are equilibrium ion-fraction and compact diagnostic workflows, not a general non-equilibrium, multidimensional radiative-transfer or full plasma spectral modeling solver. Compare different ionization or recombination datasets with care: numerical agreement depends on the physical assumptions and inputs.</p><div class="note"><strong>Continue with the full documentation.</strong> <a href="https://chianti-tools.readthedocs.io/en/latest/">Read the user guide and API reference</a> or <a href="https://github.com/chianti-tools/chianti-tools/tree/main/examples">browse reproducible examples</a>.</div></article>
+<aside class="aside"><h2>On this page</h2><ul><li><a href="#cie">Collisional ionization equilibrium</a></li><li><a href="#figure">Oxygen ion fractions</a></li><li><a href="#pie">Photoionization equilibrium</a></li><li><a href="#limits">Scope and assumptions</a></li></ul><hr><h2>Related workflows</h2><ul><li><a href="../atomic-data/">Atomic data</a></li><li><a href="../plasma-diagnostics/">Plasma diagnostics</a></li><li><a href="../chemical-abundances/">Abundances</a></li><li><a href="../install/">Install</a></li></ul></aside>
+</div></section>
+</main>
+<footer class="footer"><div class="wrap"><div class="footer-grid"><div><a class="brand" href="../"><img src="../assets/chianti-tools-logo.png" width="600" height="314" alt="">chianti-tools</a><p>Independent open-source scientific software for astrophysical plasma spectroscopy. Uses the CHIANTI atomic database and complementary recombination data.</p></div><div><h2>Scientific workflows</h2><ul><li><a href="../atomic-data/">Atomic data</a></li><li><a href="../plasma-diagnostics/">Plasma diagnostics</a></li><li><a href="../chemical-abundances/">Abundances</a></li><li><a href="../ionization-equilibrium/">Ionization</a></li><li><a href="../install/">Install</a></li></ul></div><div><h2>Project resources</h2><ul><li><a href="https://chianti-tools.readthedocs.io/en/latest/">Documentation</a></li><li><a href="https://pypi.org/project/chianti-tools/">PyPI package</a></li><li><a href="https://github.com/chianti-tools/chianti-tools">Source code on GitHub</a></li><li><a href="https://github.com/chianti-tools/chianti-tools/issues">Report an issue</a></li><li><a href="https://www.chiantidatabase.org/">Official CHIANTI database</a></li><li><a href="https://github.com/chianti-tools/chianti-tools/blob/main/LICENSE">GPL-3.0-only license</a></li></ul></div></div><div class="foot-end">chianti-tools · Developed by <a href="https://github.com/danehkar">Ashkbiz Danehkar</a> · Cite the atomic data and methods used in your research.</div></div></footer>
+<script src="../assets/main.js" defer></script></body></html>

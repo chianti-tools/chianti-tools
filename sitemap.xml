@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://chianti-tools.github.io/chianti-tools/</loc>
+  </url>
+  <url>
+    <loc>https://chianti-tools.github.io/chianti-tools/atomic-data/</loc>
+  </url>
+  <url>
+    <loc>https://chianti-tools.github.io/chianti-tools/plasma-diagnostics/</loc>
+  </url>
+  <url>
+    <loc>https://chianti-tools.github.io/chianti-tools/chemical-abundances/</loc>
+  </url>
+  <url>
+    <loc>https://chianti-tools.github.io/chianti-tools/ionization-equilibrium/</loc>
+  </url>
+  <url>
+    <loc>https://chianti-tools.github.io/chianti-tools/install/</loc>
+  </url>
+</urlset>

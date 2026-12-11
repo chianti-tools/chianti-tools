@@ -1,0 +1,135 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Install CHIANTI Tools in Python | chianti-tools</title>
+<meta name="description" content="Install chianti-tools from PyPI, check native C++ and Fortran backends, download CHIANTI atomic data and configure recombination-line tables.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#086c70">
+<meta name="author" content="Ashkbiz Danehkar">
+<link rel="canonical" href="https://chianti-tools.github.io/chianti-tools/install/">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="96x96" href="../assets/favicon-96x96.png">
+<link rel="shortcut icon" href="../assets/favicon.ico">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="sitemap" type="application/xml" href="../sitemap.xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="chianti-tools">
+<meta property="og:title" content="Install CHIANTI Tools in Python | chianti-tools">
+<meta property="og:description" content="Install chianti-tools from PyPI, check native C++ and Fortran backends, download CHIANTI atomic data and configure recombination-line tables.">
+<meta property="og:url" content="https://chianti-tools.github.io/chianti-tools/install/">
+<meta property="og:image" content="https://chianti-tools.github.io/chianti-tools/assets/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="chianti-tools logo and description: CHIANTI atomic data and plasma spectroscopy">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Install CHIANTI Tools in Python | chianti-tools">
+<meta name="twitter:description" content="Install chianti-tools from PyPI, check native C++ and Fortran backends, download CHIANTI atomic data and configure recombination-line tables.">
+<meta name="twitter:image" content="https://chianti-tools.github.io/chianti-tools/assets/social-card.png">
+<meta name="twitter:image:alt" content="chianti-tools project branding">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://chianti-tools.github.io/chianti-tools/#website",
+      "url": "https://chianti-tools.github.io/chianti-tools/",
+      "name": "chianti-tools",
+      "alternateName": "CHIANTI Tools",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://chianti-tools.github.io/chianti-tools/#software",
+      "name": "chianti-tools",
+      "alternateName": "CHIANTI Tools",
+      "url": "https://chianti-tools.github.io/chianti-tools/",
+      "codeRepository": "https://github.com/chianti-tools/chianti-tools",
+      "downloadUrl": "https://pypi.org/project/chianti-tools/",
+      "license": "https://github.com/chianti-tools/chianti-tools/blob/main/LICENSE",
+      "programmingLanguage": [
+        "Python",
+        "C++",
+        "Fortran"
+      ],
+      "runtimePlatform": "Linux, macOS, Windows",
+      "description": "Open-source toolkit for CHIANTI atomic data, plasma spectroscopy, emission-line diagnostics, ionic and elemental abundances, and ionization equilibrium.",
+      "keywords": [
+        "CHIANTI atomic database",
+        "plasma diagnostics",
+        "chemical abundance analysis",
+        "nebular spectroscopy",
+        "collisional excitation",
+        "recombination lines",
+        "ionization equilibrium"
+      ],
+      "softwareHelp": "https://chianti-tools.readthedocs.io/en/latest/",
+      "isAccessibleForFree": true,
+      "author": {
+        "@type": "Person",
+        "name": "Ashkbiz Danehkar",
+        "url": "https://github.com/danehkar"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://chianti-tools.github.io/chianti-tools/install/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://chianti-tools.github.io/chianti-tools/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Install",
+          "item": "https://chianti-tools.github.io/chianti-tools/install/"
+        }
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://chianti-tools.github.io/chianti-tools/install/#webpage",
+      "url": "https://chianti-tools.github.io/chianti-tools/install/",
+      "name": "Install CHIANTI Tools in Python | chianti-tools",
+      "description": "Install chianti-tools from PyPI, check native C++ and Fortran backends, download CHIANTI atomic data and configure recombination-line tables.",
+      "isPartOf": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/#website"
+      },
+      "about": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/#software"
+      },
+      "inLanguage": "en",
+      "breadcrumb": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/install/#breadcrumb"
+      }
+    }
+  ]
+}</script></head><body><a class="skip" href="#main">Skip to main content</a><div class="spectral-line" aria-hidden="true"></div>
+<header><div class="wrap head"><a class="brand" href="../"><img src="../assets/chianti-tools-logo.png" width="600" height="314" alt="">chianti-tools</a><nav class="nav" aria-label="Main navigation"><a href="../atomic-data/">Atomic data</a><a href="../plasma-diagnostics/">Plasma diagnostics</a><a href="../chemical-abundances/">Abundances</a><a href="../ionization-equilibrium/">Ionization</a><a href="../install/" aria-current="page">Install</a><a href="https://chianti-tools.readthedocs.io/en/latest/">Docs ↗</a><a class="github" href="https://github.com/chianti-tools/chianti-tools">GitHub ↗</a></nav><details class="mobile"><summary>Menu</summary><nav aria-label="Mobile navigation"><a href="../atomic-data/">Atomic data</a><a href="../plasma-diagnostics/">Plasma diagnostics</a><a href="../chemical-abundances/">Abundances</a><a href="../ionization-equilibrium/">Ionization</a><a href="../install/" aria-current="page">Install</a><a href="https://chianti-tools.readthedocs.io/en/latest/">Docs ↗</a><a class="github" href="https://github.com/chianti-tools/chianti-tools">GitHub ↗</a></nav></details></div></header>
+<main id="main">
+<section class="page-head"><div class="wrap"><div class="crumb"><a href="../">Home</a> / Install</div><div class="kicker">05 / Installation</div><h1>Install chianti-tools</h1><p class="lead">Get the Python package, configure external atomic data and run your first plasma diagnostic.</p></div></section>
+
+<section class="section"><div class="wrap article-grid">
+<article class="article">
+<h2 id="pip">Install from PyPI</h2><div class="codebox"><div class="codehead"><span>TERMINAL</span><button class="copy" type="button" hidden aria-label="Copy terminal code">Copy</button></div><pre><code>python -m pip install chianti-tools
+chianti-tools doctor --json</code></pre></div><p>Python 3.9 or newer is required. Published native wheels and supported architectures are listed on <a href="https://pypi.org/project/chianti-tools/">PyPI</a>. The <code>doctor</code> command checks the C++ CEL and PIE libraries and independent Fortran CEL backend without downloading data.</p><div class="note"><strong>Conda-forge:</strong> Packaging is in preparation as of the repository revision used for this website. Use PyPI for the current public distribution; check the <a href="https://github.com/chianti-tools/chianti-tools">repository README</a> for updates.</div>
+<h2 id="data">Configure CHIANTI and recombination atomic data</h2><div class="codebox"><div class="codehead"><span>PYTHON</span><button class="copy" type="button" hidden aria-label="Copy python code">Copy</button></div><pre><code>import chianti_tools as ct
+ct.download_chianti(&quot;latest&quot;)
+ct.download_rc()</code></pre></div><p>Full CHIANTI and recombination databases are not bundled with the wheel. You can point the package to existing directories using <code>ct.set_root()</code> and <code>rc.set_rc_root()</code>. Download the optional O II recombination data with <code>ct.download_rc_oii()</code> when required.</p><p>For reproducible work, choose and record a specific database version. The <a href="../atomic-data/">atomic data page</a> explains supported file types.</p>
+<h2 id="source">Install from source</h2><div class="codebox"><div class="codehead"><span>TERMINAL</span><button class="copy" type="button" hidden aria-label="Copy terminal code">Copy</button></div><pre><code>git clone https://github.com/chianti-tools/chianti-tools.git
+cd chianti-tools
+python -m pip install .</code></pre></div><p>Source builds require GNU Make, a C++17 compiler and GNU Fortran. On Windows the native build uses MinGW-w64 UCRT64. The default native build is required; a deliberate Python-only source installation is possible with <code>CHIANTI_TOOLS_NATIVE=off</code> (compiled backends will be unavailable). Consult the <a href="https://chianti-tools.readthedocs.io/en/latest/">full installation guide</a> for platform-specific commands.</p>
+<h2 id="first">Calculate your first line emissivity</h2><div class="codebox"><div class="codehead"><span>PYTHON</span><button class="copy" type="button" hidden aria-label="Copy python code">Copy</button></div><pre><code>import chianti_tools as ct
+
+j = ct.calc_emissivity(
+    &quot;o_iii&quot;, temperature=10000.0,
+    density=5000.0, wave=&quot;5007&quot;,
+    level_num=5, pop_solver=&quot;numpy&quot;,
+)
+print(j)</code></pre></div><p>Once the data root is available, this computes the [O III] 5007 Å CEL emissivity coefficient. Continue to <a href="../plasma-diagnostics/">plasma diagnostics</a> to derive temperatures and densities from line ratios.</p><div class="note"><strong>Continue with the full documentation.</strong> <a href="https://chianti-tools.readthedocs.io/en/latest/">Read the user guide and API reference</a> or <a href="https://github.com/chianti-tools/chianti-tools/tree/main/examples">browse reproducible examples</a>.</div></article>
+<aside class="aside"><h2>On this page</h2><ul><li><a href="#pip">Install from PyPI</a></li><li><a href="#data">Configure atomic data</a></li><li><a href="#source">Install from source</a></li><li><a href="#first">First calculation</a></li></ul><hr><h2>Related workflows</h2><ul><li><a href="../atomic-data/">Atomic data</a></li><li><a href="../plasma-diagnostics/">Plasma diagnostics</a></li><li><a href="../chemical-abundances/">Abundances</a></li><li><a href="../ionization-equilibrium/">Ionization</a></li></ul></aside>
+</div></section>
+</main>
+<footer class="footer"><div class="wrap"><div class="footer-grid"><div><a class="brand" href="../"><img src="../assets/chianti-tools-logo.png" width="600" height="314" alt="">chianti-tools</a><p>Independent open-source scientific software for astrophysical plasma spectroscopy. Uses the CHIANTI atomic database and complementary recombination data.</p></div><div><h2>Scientific workflows</h2><ul><li><a href="../atomic-data/">Atomic data</a></li><li><a href="../plasma-diagnostics/">Plasma diagnostics</a></li><li><a href="../chemical-abundances/">Abundances</a></li><li><a href="../ionization-equilibrium/">Ionization</a></li><li><a href="../install/">Install</a></li></ul></div><div><h2>Project resources</h2><ul><li><a href="https://chianti-tools.readthedocs.io/en/latest/">Documentation</a></li><li><a href="https://pypi.org/project/chianti-tools/">PyPI package</a></li><li><a href="https://github.com/chianti-tools/chianti-tools">Source code on GitHub</a></li><li><a href="https://github.com/chianti-tools/chianti-tools/issues">Report an issue</a></li><li><a href="https://www.chiantidatabase.org/">Official CHIANTI database</a></li><li><a href="https://github.com/chianti-tools/chianti-tools/blob/main/LICENSE">GPL-3.0-only license</a></li></ul></div></div><div class="foot-end">chianti-tools · Developed by <a href="https://github.com/danehkar">Ashkbiz Danehkar</a> · Cite the atomic data and methods used in your research.</div></div></footer>
+<script src="../assets/main.js" defer></script></body></html>

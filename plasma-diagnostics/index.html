@@ -1,0 +1,139 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Plasma Diagnostics &amp; Emission Line Emissivities | chianti-tools</title>
+<meta name="description" content="Calculate electron temperature, electron density, critical densities and emission-line emissivities with CHIANTI atomic data and Python.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#086c70">
+<meta name="author" content="Ashkbiz Danehkar">
+<link rel="canonical" href="https://chianti-tools.github.io/chianti-tools/plasma-diagnostics/">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="96x96" href="../assets/favicon-96x96.png">
+<link rel="shortcut icon" href="../assets/favicon.ico">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="sitemap" type="application/xml" href="../sitemap.xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="chianti-tools">
+<meta property="og:title" content="Plasma Diagnostics &amp; Emission Line Emissivities | chianti-tools">
+<meta property="og:description" content="Calculate electron temperature, electron density, critical densities and emission-line emissivities with CHIANTI atomic data and Python.">
+<meta property="og:url" content="https://chianti-tools.github.io/chianti-tools/plasma-diagnostics/">
+<meta property="og:image" content="https://chianti-tools.github.io/chianti-tools/assets/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="chianti-tools logo and description: CHIANTI atomic data and plasma spectroscopy">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Plasma Diagnostics &amp; Emission Line Emissivities | chianti-tools">
+<meta name="twitter:description" content="Calculate electron temperature, electron density, critical densities and emission-line emissivities with CHIANTI atomic data and Python.">
+<meta name="twitter:image" content="https://chianti-tools.github.io/chianti-tools/assets/social-card.png">
+<meta name="twitter:image:alt" content="chianti-tools project branding">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://chianti-tools.github.io/chianti-tools/#website",
+      "url": "https://chianti-tools.github.io/chianti-tools/",
+      "name": "chianti-tools",
+      "alternateName": "CHIANTI Tools",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://chianti-tools.github.io/chianti-tools/#software",
+      "name": "chianti-tools",
+      "alternateName": "CHIANTI Tools",
+      "url": "https://chianti-tools.github.io/chianti-tools/",
+      "codeRepository": "https://github.com/chianti-tools/chianti-tools",
+      "downloadUrl": "https://pypi.org/project/chianti-tools/",
+      "license": "https://github.com/chianti-tools/chianti-tools/blob/main/LICENSE",
+      "programmingLanguage": [
+        "Python",
+        "C++",
+        "Fortran"
+      ],
+      "runtimePlatform": "Linux, macOS, Windows",
+      "description": "Open-source toolkit for CHIANTI atomic data, plasma spectroscopy, emission-line diagnostics, ionic and elemental abundances, and ionization equilibrium.",
+      "keywords": [
+        "CHIANTI atomic database",
+        "plasma diagnostics",
+        "chemical abundance analysis",
+        "nebular spectroscopy",
+        "collisional excitation",
+        "recombination lines",
+        "ionization equilibrium"
+      ],
+      "softwareHelp": "https://chianti-tools.readthedocs.io/en/latest/",
+      "isAccessibleForFree": true,
+      "author": {
+        "@type": "Person",
+        "name": "Ashkbiz Danehkar",
+        "url": "https://github.com/danehkar"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://chianti-tools.github.io/chianti-tools/plasma-diagnostics/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://chianti-tools.github.io/chianti-tools/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Plasma diagnostics",
+          "item": "https://chianti-tools.github.io/chianti-tools/plasma-diagnostics/"
+        }
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://chianti-tools.github.io/chianti-tools/plasma-diagnostics/#webpage",
+      "url": "https://chianti-tools.github.io/chianti-tools/plasma-diagnostics/",
+      "name": "Plasma Diagnostics & Emission Line Emissivities | chianti-tools",
+      "description": "Calculate electron temperature, electron density, critical densities and emission-line emissivities with CHIANTI atomic data and Python.",
+      "isPartOf": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/#website"
+      },
+      "about": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/#software"
+      },
+      "inLanguage": "en",
+      "breadcrumb": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/plasma-diagnostics/#breadcrumb"
+      }
+    }
+  ]
+}</script></head><body><a class="skip" href="#main">Skip to main content</a><div class="spectral-line" aria-hidden="true"></div>
+<header><div class="wrap head"><a class="brand" href="../"><img src="../assets/chianti-tools-logo.png" width="600" height="314" alt="">chianti-tools</a><nav class="nav" aria-label="Main navigation"><a href="../atomic-data/">Atomic data</a><a href="../plasma-diagnostics/" aria-current="page">Plasma diagnostics</a><a href="../chemical-abundances/">Abundances</a><a href="../ionization-equilibrium/">Ionization</a><a href="../install/">Install</a><a href="https://chianti-tools.readthedocs.io/en/latest/">Docs ↗</a><a class="github" href="https://github.com/chianti-tools/chianti-tools">GitHub ↗</a></nav><details class="mobile"><summary>Menu</summary><nav aria-label="Mobile navigation"><a href="../atomic-data/">Atomic data</a><a href="../plasma-diagnostics/" aria-current="page">Plasma diagnostics</a><a href="../chemical-abundances/">Abundances</a><a href="../ionization-equilibrium/">Ionization</a><a href="../install/">Install</a><a href="https://chianti-tools.readthedocs.io/en/latest/">Docs ↗</a><a class="github" href="https://github.com/chianti-tools/chianti-tools">GitHub ↗</a></nav></details></div></header>
+<main id="main">
+<section class="page-head"><div class="wrap"><div class="crumb"><a href="../">Home</a> / Plasma diagnostics</div><div class="kicker">02 / Spectroscopy</div><h1>Plasma diagnostics with CHIANTI</h1><p class="lead">Use collisionally excited and recombination emission lines to infer physical conditions in astrophysical plasmas.</p></div></section>
+
+<section class="section"><div class="wrap article-grid">
+<article class="article">
+<h2 id="cel">Collisionally excited line emissivities</h2><p>For optically thin emission, statistical equilibrium balances collisional and radiative transitions between atomic energy levels. The compact n-level solver uses CHIANTI data to calculate level populations, line emissivity coefficients and critical densities. Select a transition by wavelength or by explicit level identifiers.</p><div class="codebox"><div class="codehead"><span>PYTHON</span><button class="copy" type="button" hidden aria-label="Copy python code">Copy</button></div><pre><code>import chianti_tools as ct
+
+j5007 = ct.calc_emissivity(
+    &quot;o_iii&quot;, temperature=10000.0,
+    density=5000.0, wave=&quot;5007&quot;,
+    level_num=5, pop_solver=&quot;numpy&quot;,
+)</code></pre></div><p>This computes the [O III] 5007 Å emissivity coefficient at 10,000 K and 5,000 cm⁻³, assuming a configured CHIANTI database.</p>
+<h2 id="ratios">Electron temperature and density diagnostics</h2><p>Line ratios respond differently to temperature and density. Common nebular diagnostics in the built-in registry include the [O III] auroral-to-nebular ratio and the [S II] density-sensitive doublet. Electron temperature and density can also be solved with coupled diagnostics.</p><div class="codebox"><div class="codehead"><span>PYTHON</span><button class="copy" type="button" hidden aria-label="Copy python code">Copy</button></div><pre><code>Te = ct.calc_temperature(
+    diagnostic=&quot;[O III] 4363/(5007+4959)&quot;,
+    line_flux_ratio=0.01, density=1000.0,
+)
+ne = ct.calc_density(
+    diagnostic=&quot;[S II] 6731/6716&quot;,
+    line_flux_ratio=1.506, temperature=10000.0,
+)</code></pre></div><p>Ratios shown are illustrative. Use dereddened measured line fluxes and preserve the ratio convention. Use the documented Monte Carlo workflows for uncertainties.</p>
+<h2 id="rl">Recombination-line diagnostics</h2><p>The <code>rc</code> module interpolates supplementary recombination data for H I, He I, He II and supported heavy-element lines. He I and optical recombination-line diagnostics complement CEL temperatures and densities.</p><div class="codebox"><div class="codehead"><span>PYTHON</span><button class="copy" type="button" hidden aria-label="Copy python code">Copy</button></div><pre><code>from chianti_tools import rc
+hbeta = rc.calc_emiss_h_i_rl(
+    10000.0, 1000.0, wavelength=4861.33,
+)</code></pre></div><p>Install the recombination data before using these methods.</p>
+<h2 id="xray">UV and X-ray emission-line spectroscopy</h2><p>The toolkit can select transitions at UV, optical and X-ray wavelengths when suitable atomic data are available. Compact X-ray helpers support line and band coefficient checks and comparisons with CHIANTI and AtomDB/APEC outputs. They are not a replacement for a general spectral synthesis or fitting package.</p><p><a href="https://github.com/chianti-tools/chianti-tools/blob/main/examples/xray_helpers.py">See the X-ray helper example</a>.</p><div class="note"><strong>Continue with the full documentation.</strong> <a href="https://chianti-tools.readthedocs.io/en/latest/">Read the user guide and API reference</a> or <a href="https://github.com/chianti-tools/chianti-tools/tree/main/examples">browse reproducible examples</a>.</div></article>
+<aside class="aside"><h2>On this page</h2><ul><li><a href="#cel">Collisionally excited lines</a></li><li><a href="#ratios">Temperature and density</a></li><li><a href="#rl">Recombination lines</a></li><li><a href="#xray">UV and X-ray spectroscopy</a></li></ul><hr><h2>Related workflows</h2><ul><li><a href="../atomic-data/">Atomic data</a></li><li><a href="../chemical-abundances/">Abundances</a></li><li><a href="../ionization-equilibrium/">Ionization</a></li><li><a href="../install/">Install</a></li></ul></aside>
+</div></section>
+</main>
+<footer class="footer"><div class="wrap"><div class="footer-grid"><div><a class="brand" href="../"><img src="../assets/chianti-tools-logo.png" width="600" height="314" alt="">chianti-tools</a><p>Independent open-source scientific software for astrophysical plasma spectroscopy. Uses the CHIANTI atomic database and complementary recombination data.</p></div><div><h2>Scientific workflows</h2><ul><li><a href="../atomic-data/">Atomic data</a></li><li><a href="../plasma-diagnostics/">Plasma diagnostics</a></li><li><a href="../chemical-abundances/">Abundances</a></li><li><a href="../ionization-equilibrium/">Ionization</a></li><li><a href="../install/">Install</a></li></ul></div><div><h2>Project resources</h2><ul><li><a href="https://chianti-tools.readthedocs.io/en/latest/">Documentation</a></li><li><a href="https://pypi.org/project/chianti-tools/">PyPI package</a></li><li><a href="https://github.com/chianti-tools/chianti-tools">Source code on GitHub</a></li><li><a href="https://github.com/chianti-tools/chianti-tools/issues">Report an issue</a></li><li><a href="https://www.chiantidatabase.org/">Official CHIANTI database</a></li><li><a href="https://github.com/chianti-tools/chianti-tools/blob/main/LICENSE">GPL-3.0-only license</a></li></ul></div></div><div class="foot-end">chianti-tools · Developed by <a href="https://github.com/danehkar">Ashkbiz Danehkar</a> · Cite the atomic data and methods used in your research.</div></div></footer>
+<script src="../assets/main.js" defer></script></body></html>

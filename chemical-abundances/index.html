@@ -1,0 +1,138 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chemical Abundance Analysis of Nebulae | chianti-tools</title>
+<meta name="description" content="Derive nebular chemical abundances from collisionally excited lines and optical recombination lines, with ionization correction factors, reddening and Monte Carlo errors.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#086c70">
+<meta name="author" content="Ashkbiz Danehkar">
+<link rel="canonical" href="https://chianti-tools.github.io/chianti-tools/chemical-abundances/">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="96x96" href="../assets/favicon-96x96.png">
+<link rel="shortcut icon" href="../assets/favicon.ico">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="sitemap" type="application/xml" href="../sitemap.xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="chianti-tools">
+<meta property="og:title" content="Chemical Abundance Analysis of Nebulae | chianti-tools">
+<meta property="og:description" content="Derive nebular chemical abundances from collisionally excited lines and optical recombination lines, with ionization correction factors, reddening and Monte Carlo errors.">
+<meta property="og:url" content="https://chianti-tools.github.io/chianti-tools/chemical-abundances/">
+<meta property="og:image" content="https://chianti-tools.github.io/chianti-tools/assets/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="chianti-tools logo and description: CHIANTI atomic data and plasma spectroscopy">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Chemical Abundance Analysis of Nebulae | chianti-tools">
+<meta name="twitter:description" content="Derive nebular chemical abundances from collisionally excited lines and optical recombination lines, with ionization correction factors, reddening and Monte Carlo errors.">
+<meta name="twitter:image" content="https://chianti-tools.github.io/chianti-tools/assets/social-card.png">
+<meta name="twitter:image:alt" content="chianti-tools project branding">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://chianti-tools.github.io/chianti-tools/#website",
+      "url": "https://chianti-tools.github.io/chianti-tools/",
+      "name": "chianti-tools",
+      "alternateName": "CHIANTI Tools",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://chianti-tools.github.io/chianti-tools/#software",
+      "name": "chianti-tools",
+      "alternateName": "CHIANTI Tools",
+      "url": "https://chianti-tools.github.io/chianti-tools/",
+      "codeRepository": "https://github.com/chianti-tools/chianti-tools",
+      "downloadUrl": "https://pypi.org/project/chianti-tools/",
+      "license": "https://github.com/chianti-tools/chianti-tools/blob/main/LICENSE",
+      "programmingLanguage": [
+        "Python",
+        "C++",
+        "Fortran"
+      ],
+      "runtimePlatform": "Linux, macOS, Windows",
+      "description": "Open-source toolkit for CHIANTI atomic data, plasma spectroscopy, emission-line diagnostics, ionic and elemental abundances, and ionization equilibrium.",
+      "keywords": [
+        "CHIANTI atomic database",
+        "plasma diagnostics",
+        "chemical abundance analysis",
+        "nebular spectroscopy",
+        "collisional excitation",
+        "recombination lines",
+        "ionization equilibrium"
+      ],
+      "softwareHelp": "https://chianti-tools.readthedocs.io/en/latest/",
+      "isAccessibleForFree": true,
+      "author": {
+        "@type": "Person",
+        "name": "Ashkbiz Danehkar",
+        "url": "https://github.com/danehkar"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://chianti-tools.github.io/chianti-tools/chemical-abundances/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://chianti-tools.github.io/chianti-tools/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Abundances",
+          "item": "https://chianti-tools.github.io/chianti-tools/chemical-abundances/"
+        }
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://chianti-tools.github.io/chianti-tools/chemical-abundances/#webpage",
+      "url": "https://chianti-tools.github.io/chianti-tools/chemical-abundances/",
+      "name": "Chemical Abundance Analysis of Nebulae | chianti-tools",
+      "description": "Derive nebular chemical abundances from collisionally excited lines and optical recombination lines, with ionization correction factors, reddening and Monte Carlo errors.",
+      "isPartOf": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/#website"
+      },
+      "about": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/#software"
+      },
+      "inLanguage": "en",
+      "breadcrumb": {
+        "@id": "https://chianti-tools.github.io/chianti-tools/chemical-abundances/#breadcrumb"
+      }
+    }
+  ]
+}</script></head><body><a class="skip" href="#main">Skip to main content</a><div class="spectral-line" aria-hidden="true"></div>
+<header><div class="wrap head"><a class="brand" href="../"><img src="../assets/chianti-tools-logo.png" width="600" height="314" alt="">chianti-tools</a><nav class="nav" aria-label="Main navigation"><a href="../atomic-data/">Atomic data</a><a href="../plasma-diagnostics/">Plasma diagnostics</a><a href="../chemical-abundances/" aria-current="page">Abundances</a><a href="../ionization-equilibrium/">Ionization</a><a href="../install/">Install</a><a href="https://chianti-tools.readthedocs.io/en/latest/">Docs ↗</a><a class="github" href="https://github.com/chianti-tools/chianti-tools">GitHub ↗</a></nav><details class="mobile"><summary>Menu</summary><nav aria-label="Mobile navigation"><a href="../atomic-data/">Atomic data</a><a href="../plasma-diagnostics/">Plasma diagnostics</a><a href="../chemical-abundances/" aria-current="page">Abundances</a><a href="../ionization-equilibrium/">Ionization</a><a href="../install/">Install</a><a href="https://chianti-tools.readthedocs.io/en/latest/">Docs ↗</a><a class="github" href="https://github.com/chianti-tools/chianti-tools">GitHub ↗</a></nav></details></div></header>
+<main id="main">
+<section class="page-head"><div class="wrap"><div class="crumb"><a href="../">Home</a> / Abundances</div><div class="kicker">03 / Chemical abundances</div><h1>Chemical abundance analysis of ionized nebulae</h1><p class="lead">Calculate ionic and elemental abundances from emission-line spectra of planetary nebulae, H II regions and related ionized environments.</p></div></section>
+
+<section class="section"><div class="wrap article-grid">
+<article class="article">
+<h2 id="ionic">Ionic abundances from CELs and ORLs</h2><p>Combine emission-line intensities relative to Hβ with electron temperature, density and emissivity coefficients. CEL abundances use CHIANTI statistical equilibrium; recombination-line (RL or ORL) abundances use complementary data tables. For a consistent abundance analysis, use plasma conditions appropriate to the relevant ionization zone.</p><div class="codebox"><div class="codehead"><span>PYTHON</span><button class="copy" type="button" hidden aria-label="Copy python code">Copy</button></div><pre><code>import chianti_tools as ct
+
+opp = ct.calc_abundance(
+    &quot;o_iii&quot;, temperature=10000.0,
+    density=5000.0, line_flux=1200.0,
+    wave=&quot;5007&quot;, level_num=5,
+)</code></pre></div><p>The example follows the documentation's Hβ=100 intensity convention and estimates O²⁺/H⁺. For heavy-element ORLs, O II lines trace recombining O²⁺ and N II lines trace N²⁺. The optional O II Storey, Sochi &amp; Bastin (2017) data can be downloaded separately.</p>
+<h2 id="icfs">Elemental abundances and ionization correction factors</h2><p>Observed ions rarely represent all stages of an element. The ICF module includes classical planetary-nebula prescriptions and the Delgado-Inglada, Morisset &amp; Stasińska (2014; DMS14) scheme, as well as a compact photoionization-equilibrium-based ICF solver. Observe the applicability limits of nebular prescriptions; they need not apply to every H II region or other source.</p><div class="codebox"><div class="codehead"><span>PYTHON</span><button class="copy" type="button" hidden aria-label="Copy python code">Copy</button></div><pre><code>from chianti_tools import icf
+
+totals = icf.calc_total_abundances({
+    &quot;He+&quot;: 0.105, &quot;He++&quot;: 0.004,
+    &quot;O+&quot;: 1.2e-5, &quot;O++&quot;: 3.5e-4,
+    &quot;N+&quot;: 2.4e-6, &quot;Ne++&quot;: 7.0e-5,
+})</code></pre></div><p>Supply measured ionic abundances and select a documented ICF scheme. The toolkit also supports abundance discrepancy factors (ADFs), comparing abundances derived using ORLs and CELs.</p>
+<h2 id="reddening">Reddening and observed emission-line tables</h2><p>Estimate extinction from the Balmer decrement or radio–Hβ comparisons using documented Galactic and Magellanic Cloud law options. Parse observational line tables and normalize line metadata before forming ratios and abundance inputs.</p><div class="codebox"><div class="codehead"><span>PYTHON</span><button class="copy" type="button" hidden aria-label="Copy python code">Copy</button></div><pre><code>from chianti_tools import ext
+c_hb = ext.c_hbeta_from_balmer(
+    observed_ratio=4.0, intrinsic_ratio=2.86,
+)</code></pre></div>
+<h2 id="uncertainty">Monte Carlo error propagation</h2><p>Propagate line flux uncertainties into electron temperatures, densities, ionic abundances, ICF-corrected elemental abundances and ADFs. The package includes sample-based workflows with selectable distributions and confidence intervals and native CEL solver options. In published analyses, distinguish statistical intervals from systematic atomic-data and model uncertainties.</p><p>Explore the public <a href="https://github.com/chianti-tools/chianti-tools/blob/main/examples/pb6_mcmc_abundance_analysis.py">PB 6 Monte Carlo abundance analysis</a> and <a href="https://doi.org/10.26093/cds/vizier.22570058">associated observational tables</a>.</p><div class="note"><strong>Continue with the full documentation.</strong> <a href="https://chianti-tools.readthedocs.io/en/latest/">Read the user guide and API reference</a> or <a href="https://github.com/chianti-tools/chianti-tools/tree/main/examples">browse reproducible examples</a>.</div></article>
+<aside class="aside"><h2>On this page</h2><ul><li><a href="#ionic">Ionic abundances from CELs and ORLs</a></li><li><a href="#icfs">Elemental abundances and ICFs</a></li><li><a href="#reddening">Reddening and observational tables</a></li><li><a href="#uncertainty">Monte Carlo uncertainties</a></li></ul><hr><h2>Related workflows</h2><ul><li><a href="../atomic-data/">Atomic data</a></li><li><a href="../plasma-diagnostics/">Plasma diagnostics</a></li><li><a href="../ionization-equilibrium/">Ionization</a></li><li><a href="../install/">Install</a></li></ul></aside>
+</div></section>
+</main>
+<footer class="footer"><div class="wrap"><div class="footer-grid"><div><a class="brand" href="../"><img src="../assets/chianti-tools-logo.png" width="600" height="314" alt="">chianti-tools</a><p>Independent open-source scientific software for astrophysical plasma spectroscopy. Uses the CHIANTI atomic database and complementary recombination data.</p></div><div><h2>Scientific workflows</h2><ul><li><a href="../atomic-data/">Atomic data</a></li><li><a href="../plasma-diagnostics/">Plasma diagnostics</a></li><li><a href="../chemical-abundances/">Abundances</a></li><li><a href="../ionization-equilibrium/">Ionization</a></li><li><a href="../install/">Install</a></li></ul></div><div><h2>Project resources</h2><ul><li><a href="https://chianti-tools.readthedocs.io/en/latest/">Documentation</a></li><li><a href="https://pypi.org/project/chianti-tools/">PyPI package</a></li><li><a href="https://github.com/chianti-tools/chianti-tools">Source code on GitHub</a></li><li><a href="https://github.com/chianti-tools/chianti-tools/issues">Report an issue</a></li><li><a href="https://www.chiantidatabase.org/">Official CHIANTI database</a></li><li><a href="https://github.com/chianti-tools/chianti-tools/blob/main/LICENSE">GPL-3.0-only license</a></li></ul></div></div><div class="foot-end">chianti-tools · Developed by <a href="https://github.com/danehkar">Ashkbiz Danehkar</a> · Cite the atomic data and methods used in your research.</div></div></footer>
+<script src="../assets/main.js" defer></script></body></html>
