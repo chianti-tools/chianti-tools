@@ -869,6 +869,19 @@ Classes
    :members:
    :show-inheritance:
 
+chianti_tools.rt.legacy_rates
+-----------------------------
+
+.. automodule:: chianti_tools.rt.legacy_rates
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.legacy_rates.LegacyElectronRates
+   :members:
+   :show-inheritance:
+
 chianti_tools.rt.equilibrium
 ----------------------------
 
@@ -898,11 +911,120 @@ chianti_tools.rt.auger
 Classes
 ~~~~~~~
 
+.. autoclass:: chianti_tools.rt.auger.AugerRecord
+   :members:
+   :show-inheritance:
+
 .. autoclass:: chianti_tools.rt.auger.AugerProbabilities
    :members:
    :show-inheritance:
 
 .. autoclass:: chianti_tools.rt.auger.PhotoTransitionKernels
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.fluorescence
+-----------------------------
+
+.. automodule:: chianti_tools.rt.fluorescence
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.fluorescence.FluorescenceRecord
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.fluorescence.FluorescenceYields
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.fluorescence_lines
+-----------------------------------
+
+.. automodule:: chianti_tools.rt.fluorescence_lines
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.fluorescence_lines.FluorescenceSpectrum
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.fluorescence_lines.FluorescenceLineRates
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.fluorescence_lines.FluorescenceLineKernels
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.relaxation
+---------------------------
+
+.. automodule:: chianti_tools.rt.relaxation
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.relaxation.IonizationPotentials
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.relaxation.VacancyEnergy
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.relaxation.RelaxationEnergyRates
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.relaxation.RelaxationEnergyKernels
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.auger_energy
+-----------------------------
+
+.. automodule:: chianti_tools.rt.auger_energy
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.auger_energy.AugerEnergyChoice
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.auger_energy.AugerEnergyRates
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.auger_energy.AugerEnergyKernels
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.auger_deposition
+---------------------------------
+
+.. automodule:: chianti_tools.rt.auger_deposition
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.auger_deposition.FS10AugerPreparedRates
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.auger_deposition.AugerDepositionLedger
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.auger_deposition.FS10AugerKernels
    :members:
    :show-inheritance:
 
@@ -929,6 +1051,106 @@ Functions
 ~~~~~~~~~
 
 .. autofunction:: chianti_tools.rt.secondary.secondary_energy_partition
+
+chianti_tools.rt.coupled
+------------------------
+
+.. automodule:: chianti_tools.rt.coupled
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.coupled.PrimaryElectronBands
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.coupled.HighEnergySecondary
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.coupled.SecondaryDepositionTable
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.coupled.SecondaryFeedback
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.coupled.CoupledEquilibriumResult
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.coupled.primary_electron_thresholds
+
+.. autofunction:: chianti_tools.rt.coupled.secondary_feedback
+
+.. autofunction:: chianti_tools.rt.coupled.reaction_residual
+
+.. autofunction:: chianti_tools.rt.coupled.solve_coupled_equilibrium
+
+.. autofunction:: chianti_tools.rt.coupled.audit_auger_coverage
+
+chianti_tools.rt.fs10
+---------------------
+
+.. automodule:: chianti_tools.rt.fs10
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.fs10.FS10Deposition
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.fs10.FS10PreparedRates
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.fs10.FS10PrimaryKernels
+   :members:
+   :show-inheritance:
+
+chianti_tools.rt.cx_root
+------------------------
+
+.. automodule:: chianti_tools.rt.cx_root
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cx_root.reduced_cx_equilibrium
+
+chianti_tools.rt.cooling
+------------------------
+
+.. automodule:: chianti_tools.rt.cooling
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.cooling.IonCoolingRates
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.cooling.IonCoolingTable
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.cooling.GnatFerlandCooling
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling.inventory_thermal_data
 
 chianti_tools.synth.regions
 ---------------------------

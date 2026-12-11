@@ -1801,7 +1801,7 @@ See `qualification/rt/M12_3_STATUS.md` and `examples/rt_spectral_example.py`.
 
 CHIANTI downloads now use version-specific Zenodo records (concept DOI [10.5281/zenodo.25104155](https://doi.org/10.5281/zenodo.25104155)). The `latest` alias queries Zenodo concept record 25104155 dynamically; explicit versions and major aliases remain pinned. The default is qualified CHIANTI `11.0.2`; request `latest` explicitly to discover newer, unqualified releases. Archive size and checksum are verified against the REST API before extraction. The complete database is preserved by default (`clean=False`); `clean=True` explicitly opts into reduction. Older version aliases such as `10.1` and `6.01` remain supported.
 
-### M12.4 — Fixed-temperature combined equilibrium (v0.6.3 candidate)
+### M12.4 — Fixed-temperature combined equilibrium (v0.6.3 scoped numerical freeze)
 
 The additive native equilibrium interface solves supplied low-density rates at fixed hydrodynamic temperature and density, including charge neutrality. Electron-impact ionization and adjacent photoionization move charge q to q+1, recombination moves q to q-1, and explicitly supplied upward jumps can cross several boundaries. Charged-stage recombination must be positive. Vacuum is masked externally. The dark branch selects conventional CIE or its neutral limit. No implicit temperature solve is performed.
 
@@ -1821,4 +1821,183 @@ The comparison reader uses explicitly evaluated CHIANTI 11.0.2 reference rates, 
 
 `AugerProbabilities(...).kernels(data, layout, grid)` uses consistent Verner 1995 subshell absorption and sparse charge branching. Unknown active multi-electron shell probabilities raise by default; `missing="single"` explicitly assigns them to adjacent transitions and records all such shells. Do not add total absorption to these branch rates. `solve_equilibrium` accepts explicit charge-exchange reactions `(Z_recombining, q_recombining, Z_ionizing, q_ionizing)` and two-body coefficients in cm3/s, with damped native iteration and explicit failure on nonconvergence. `ChargeExchangeFits` reads an external CHXDAT v5.2.0 file and reports temperature validity. No out-of-range zero is implicit. `secondary_energy_partition` is an opt-in high-energy H/He diagnostic, not an energy-resolved coupled secondary solver. Supplied per-ion secondary frequencies can be passed explicitly. Primary photoelectron energy must not be counted as net heat.
 
-See `qualification/rt/M12_4_STATUS.md` for numerical and external qualification commands. The candidate does not establish production atomic-rate parity, complete Auger coverage, or self-consistent secondary feedback. Existing M11 CIE and M12.3 spectral algorithms are unchanged.
+See `qualification/rt/M12_4_STATUS.md` for numerical and external qualification commands. The initial supplied-rate candidate did not establish complete Auger coverage or self-consistent secondary feedback; subsequent M12.4g--i.7 tests qualify the explicit feedback model numerically, with incomplete atomic coverage. Existing M11 CIE and M12.3 spectral algorithms are unchanged.
+
+M12.4 candidate supports `rt.LegacyElectronRates` and provisional `rt.ChiantiElectronRates` through a common prepared rate table. Missing RR fits require an explicit supplement; raw DI clipping is reported and remains subject to the unchanged external parity gate. See `qualification/rt/M12_4_STATUS.md`.
+
+### Actual CHIANTI 11.0.2 rate-file validation
+
+The ten-element subset contains 373 rate files (plus VERSION and chianti.ioneq). Every supplied rate-file digest and all 332 consumed-file digests match the full workstation reference inventory. This is a subset check, not an assertion that the database trees are identical. The reader handles DR bibliography before the numeric terminator and detects DI record/header differences. DI scaled-energy cubic extrapolation is explicitly recorded; no extrapolation from a prepared temperature table is allowed.
+
+```python
+raw = rt.ChiantiElectronRates("chianti")
+# Candidate physical evaluation: all knots and nonnegative DI cross sections.
+full = raw.prepare_table(layout, temperatures, fit_policy="full", di_negative="clip")
+# Diagnostic compatibility with the ChiantiPy 0.16.1 workstation export.
+compat = raw.prepare_table(layout, temperatures, fit_policy="chiantipy",
+                           di_negative="signed_reference")
+# Complete only missing legacy RR from independently evaluated CHIANTI RR.
+legacy_table = legacy.prepare_table(layout, temperatures, rr_supplement=full,
+                                    missing_dr="historical_zero")
+```
+
+`fit_policy="chiantipy"` honors the header-defined DI knot count and uses the reference five-knot EA convention, even where nine EA knots are supplied. `fit_policy="full"` uses all actual knots. The signed cross-section convention is diagnostic only. Inspect `fit_diagnostics`, `di_diagnostics` and `extrapolation_diagnostics` on the provider. The reference-compatible model passes the unchanged 1% gate on the supplied temperature range 1e4–1e7 K (maximum ionization relative error 1.6622e-4; RR and DR agree to floating-point precision). The full-knot clipped model does not pass that ionization parity gate. Its maximum absolute summed ionic-fraction differences in the particular CIE, stellar and AGN cases are 0.011535, 0.004468 and 0.004390, respectively. Neither model has been established as the production physical default. The low-charge Fe difference from chianti.ioneq also occurs with the original reference; investigate total recombination (.trparams), density-dependent and other advanced prescriptions rather than adjusting the equilibrium solver to fit a table. Actual rates are prepared once and reused in cell batches; no runtime ChiantiPy is required. Broader temperature, quadrature, Auger, charge exchange and secondary coupling qualification remain open.
+
+M12.4e candidate: optional total recombination replacement (`recombination="prefer_total"`) and localized nonnegative DI interpolation (`di_interpolation="local_pchip"`). Use `ElectronRateTable.evaluate_balance()` for effective charge-balance rates. See the user guide and qualification status; existing defaults remain unchanged.
+
+
+M12.4f candidate: optional threshold-resolved `quadrature="split"` (24 nodes per interval), `temperature_scope="nonrelativistic"` (100–1e8 K engineering window), and bounded `ElectronRateTable.iter_balance()`. For the ten priority elements, 0.005 dex passes the strict numerical rate and fraction holdout gates. This is not certification of all atomic-fit validity ranges; retain the default rate behavior and explicit TR range checks. See the user guide and `qualification/rt/qualify_m12_4f.py`.
+
+### M12.4g coupled-equilibrium candidate
+
+`rt.solve_coupled_equilibrium` connects external CHXDAT reaction fits and explicitly selected primary-electron deposition to the accepted prepared rate tables and native solver. See the user guide and `examples/rt_coupled_equilibrium_example.py`. Strict CX validity is the default; explicit diagnostic zero policies and an optional reduced H/He log-root are available. The built-in high-energy partition leaves soft primary energy and shell binding/relaxation energy unresolved. No full electron cascade, Auger kinetic energy or thermal balance is certified.
+
+### M12.4h: Energy-dependent secondary-electron deposition
+
+`rt.FS10Deposition` reads the original Furlanetto & Stoever (2010, MNRAS, 404, 1869) data from `atomic/sec/` (no FS10 subdirectory). Use `FS10PrimaryKernels` with the same subshell Auger branches and photon/energy moments. The six channels are H I, He I, He II ionization, heat, excitation and Ly-alpha (a subset of excitation). The physical prescription uses actual header-derived ionized fractions, linear interpolation on printed energy nodes, ionization thresholds and a conservative energy ledger. The original C interpolation conventions remain a separate diagnostic. Low-energy local thermalization below 10.2 eV is assumed; above 9937.21 eV energy is unresolved by default or continued with constant terminal fractions on explicit request. Nearest-boundary ionization-fraction clipping is explicit; strict rejection is available. Target suppression for non-IGM composition is approximate. No Auger kinetic energy, metal secondaries, electron transport or net thermal balance is inferred.
+
+```python
+model = rt.FS10Deposition('atomic/sec')
+grid = rt.EnergyGrid.logarithmic(1., 1e5, 2048,
+    thresholds_eV=rt.primary_electron_thresholds(data, table.layout,
+                                                model.electron_edges_eV))
+branches = auger.kernels(data, table.layout, grid, missing='single')
+kernels = rt.FS10PrimaryKernels.prepare(data, branches, model)
+field = rt.PointSource(sed).thin_field(positions_pc, grid, include_energy=True)
+result = rt.solve_coupled_equilibrium(table, temperature_K, hydrogen_density_cm3,
+    abundance_per_H, branches, field, primary_bands=kernels, deposition=model,
+    charge_exchange=cx, cx_outside='zero', cx_invalid='zero', threads=8)
+```
+
+The zero and single-channel policies are explicit diagnostic approximations. Group cross sections are constant at midpoints; deposited energy per electron is approximated by a linear endpoint function integrated using photon and energy moments. Channel powers at 14 x nodes are reused in feedback. The output-size limit defaults to 256 MiB; process bounded batches and account separately for temporary arrays. The primary energy ledger includes H I, He I, He II, heat, excitation and unresolved power; Ly-alpha is reported separately but not added again. Shell binding/relaxation power remains unresolved. See `examples/rt_fs10_equilibrium_example.py` and `qualification/rt/qualify_m12_4h.py`. Original data and source files remain private/external pending redistribution permission. No change to existing defaults or native kernels.
+
+M12.4h local actual-data qualification passed 19/19 gates. The C-reference scaled absolute error is at most 4.057e-7; the 2048-base-group primary-power error relative to 4096 base groups is at most 6.688e-6 in the fixed-plasma spectral test. Complete split regression covers 826 unique tests (798 passed, 28 expected skips). Workstation qualification and external physical validation remain pending.
+
+### M12.4i.1 — KM93 Auger energy metadata
+
+`rt.AugerProbabilities("atomic/auger/table2").records[(Z,q,s)]` exposes an immutable `rt.AugerRecord` with `threshold_eV` (original Lotz vacancy threshold), `auger_energy_eV` (mean total Auger kinetic energy per vacancy, excluding the primary electron), `epsilon_milli` (signed integer), and `epsilon` (dimensionless discrepancy). `q=st-1`, and `s=1..7` is the original jj-resolved vacancy. The existing `rows` mapping and branching are unchanged. The `corrected_auger_energy_eV` property is the unclipped KM93 equation (7) diagnostic, EA − epsilon × I; 29 of 1090 records give negative values, so it is not automatically applied to physical energy budgets. Individual electron spectra remain unavailable. The original CDS ReadMe and table3 are retained privately; table3 is parsed by the subsequent M12.4i.2 reader. See `atomic/auger/README.md` and `qualification/rt/qualify_m12_4i1.py`.
+
+### M12.4i.2: KM93 fluorescence yields
+
+`rt.FluorescenceYields("atomic/auger/table3")` reads all 30-character CDS records. `records[(Z,q,s,delta,line_id)]` gives an immutable `FluorescenceRecord`; `by_vacancy[(Z,q,s)]` retains tuples in source order. The emitting charge is `q+1+delta`, not the final cascade charge. `mean_photon_number(Z,q,s)` sums original decimal photon yields, and `mean_energy_eV(Z,q,s)` sums yield times photon energy. Yields may exceed unity; do not normalize or divide by 10000. Absent vacancy keys raise `KeyError`. The 1440 fluorescence vacancies include 385 absent from table2; 35 table2 vacancies are absent from table3. No implicit zero or inner join is used. These are approximate photon energies, not precision spectroscopy or a deposited heat model.
+
+```python
+from chianti_tools import rt
+fl = rt.FluorescenceYields("atomic/auger/table3")
+print(fl.mean_photon_number(26, 0, 1))
+print(fl.mean_energy_eV(26, 0, 1))
+```
+
+### M12.4i.3: Ionic potential and fluorescence energy kernels
+
+`rt.IonizationPotentials(chianti_root)` reads the CHIANTI 11.0.2 ground-state `ip/chianti.ip` file, converting wavenumbers from cm^-1 to eV with hc/e. Initial charge is stage minus one. Missing ionization potentials raise. A transition from charge q to u requires the sum of successive ionization potentials between q and u; the adjacent and nonadjacent photo-transition cross sections are multiplied by this energy. Fluorescence uses the mean photon energy sum of KM93 table3 (yield times photon energy, without normalization), with exactly the existing Auger mapping weights (1:2 for p-shell fine structure). Both energy kernels have units eV cm^2. Verner threshold energy is contracted independently; primary kinetic power uses the accepted optional radiation energy moment. Native M12.3 contraction routines are reused, with no new native ABI or equilibrium changes.
+
+```python
+from chianti_tools import rt
+ip = rt.IonizationPotentials('./chianti')
+auger = rt.AugerProbabilities('atomic/auger/table2')
+fl = rt.FluorescenceYields('atomic/auger/table3')
+data = rt.PhotoCrossSections('atomic')
+layout = rt.IonLayout((1, 2, 6, 7, 8, 10, 12, 14, 16, 26))
+grid = rt.EnergyGrid.logarithmic(1., 1e5, 512,
+    thresholds_eV=data.thresholds(layout, model='subshell'))
+k = rt.RelaxationEnergyKernels.prepare(data, auger, fl, ip, layout, grid,
+    missing_auger='single', missing_fluorescence='partial')
+# Given a compatible PlasmaState and RadiationField:
+r = k.volume_rates(state, field, threads=8)
+print(r.ionic_potential_power, r.known_fluorescence_power)
+print(r.remaining_power, r.incomplete_events)
+```
+
+Both missing-data defaults are strict (`raise`). The explicit `single` fallback uses single ionization for missing multi-electron branching; `partial` returns only known fluorescence, without inferring that unknown yields physically vanish. Missing Auger, missing fluorescence, and union cross sections/event rates are distinct; overlap is counted once in the union. Single-electron ions have a physical zero fluorescence contribution after ionization to the bare nucleus. The `vacancies` mapping retains active keys `(Z,q,n,l,shell)`, weights and expected energies; missing fluorescence and incomplete per-vacancy remainders are `None`. The signed difference `binding - ionic potential - known fluorescence` is not Auger kinetic energy or heat. Negative differences are retained. Neither fluorescence transport nor an Auger energy prescription is implemented. The 10-element and H–Zn kernel audits and supplied-state stellar/AGN/hard/dark checks are numerical, not independent cascade validation or H–Zn equilibrium qualification. See `examples/rt_relaxation_energy_example.py` and `qualification/rt/qualify_m12_4i3.py`.
+
+
+### M12.4i.4: Explicit Auger-energy prescriptions
+
+`rt.AugerEnergyKernels.prepare(data, auger, relaxation, prescription="tabulated", invalid="raise")` selects mean kinetic energies per vacancy. The alternative `km93_corrected` uses the signed KM93 equation (7), while `energy_balance` uses the Verner threshold minus CHIANTI ionic potential and known KM93 fluorescence energies (a mixed-source approximation assuming no remaining excitation for Auger-producing vacancies). All require complete data and nonnegative candidate and residual energies. The mean multiplicity is the expectation of ejected electrons minus one. Positive energy with zero Auger multiplicity is rejected. For a one-electron ion, the candidate is zero. There is no clipping or automatic fallback; even small negative residuals are retained and rejected. `invalid="partial"` explicitly excludes rejected components from the accepted kinetic kernel, while retaining the per-vacancy signed diagnostics, rejected event rates and rejected binding power. Missing power is unknown rather than physical zero. `volume_rates` returns accepted Auger kinetic power, not heat; the residual is signed. No change to the established charge branching or FS10 deposition. Individual electron spectra and deposition remain pending.
+
+```python
+kinetic = rt.AugerEnergyKernels.prepare(
+    data, auger, kernels,
+    prescription="energy_balance", invalid="partial",
+)
+result = kinetic.volume_rates(state, field, threads=8)
+print(result.auger_power, result.rejected_events)
+```
+
+M12.4i.5: `rt.FS10AugerKernels.prepare(data, kinetic, deposition)` adds opt-in mean-energy Auger-electron deposition to the coupled FS10 equilibrium. Use the same relaxation branches and threshold-aligned photon grid. The result retains separate primary and Auger partitions and signed unresolved relaxation diagnostics. No exact cascade spectrum or automatic energy-prescription selection is implied.
+
+M12.4i.6: `rt.FluorescenceLineKernels` provides original KM93 photon and energy emissivities and conservative intrinsic line-energy bins. It uses the accepted V95 subshell mapping, preserves each emitting-ion/transition identity and reports missing fluorescence absorption events explicitly. It can be evaluated on supplied or converged local equilibrium populations. The optional `check_relaxation` verifies agreement with the known fluorescence power kernel.
+
+```python
+lines = rt.FluorescenceLineKernels.prepare(
+    data, fluorescence, layout, grid, missing='partial')
+lines.check_relaxation(relaxation)
+line_rates = lines.volume_rates(r.equilibrium.state, field, threads=8)
+spectrum = line_rates.bin_spectrum([100., 500., 1000., 2000., 10000.])
+print(line_rates.known_fluorescence_power)
+print(line_rates.missing_fluorescence_events)
+```
+
+`line_rates.records` preserves the original vacancy and emitting charge; the cell-by-line photon and energy arrays are in photons cm^-3 s^-1 and erg cm^-3 s^-1. See `examples/rt_fluorescence_lines_example.py` and the user guide. Original Table 3 data must be supplied separately in a public installation. No fluorescence escape, transfer, broadening, net thermal balance or new native ABI is implied.
+
+### M12.4i.7 integrated numerical qualification
+
+M12.4i.6 is accepted (893 workstation regression passes, 22/22 gates). The private integrated qualifier now exercises the combined fixed-temperature CIE/PIE/CX/FS10/Auger/fluorescence model, including conservation, independent reference contractions, thread/batch parity and photon-grid refinement. M12.4i.7 is workstation-accepted: 897 passed (25.50 s), 143 focused (5.23 s), 25/25 gates (110.02 s). M12.4i.8 freezes the reconstructed private numerical source baseline with the same runtime, atomic data and defaults; public release qualification is separate. See `qualification/rt/M12_SCIENCE_FREEZE.md` and `qualification/rt/M12_QUALIFIED_PROFILE.json`.
+
+
+## M12.4i.8 — Scoped numerical freeze (v0.6.3)
+
+M12.4i.7 is workstation-accepted: 897 passed (25.50 s), 143 focused (5.23 s), 25/25 gates (110.02 s). M12.4i.8 freezes the reconstructed private numerical source baseline with the same runtime, atomic data and defaults; public release qualification is separate. See `qualification/rt/M12_SCIENCE_FREEZE.md` and `qualification/rt/M12_QUALIFIED_PROFILE.json`.
+
+The modern `rt.ChiantiElectronRates` provider is recommended **explicitly** for new RT equilibrium calculations. Existing public signatures and defaults are unchanged; the legacy provider and signed-reference fits remain available for historical comparison. The machine-readable profile is available in the source tree, not a new installed runtime API.
+
+```python
+import numpy as np
+from chianti_tools import rt
+
+layout = rt.IonLayout((1, 2, 6, 7, 8, 10, 12, 14, 16, 26))
+provider = rt.ChiantiElectronRates("./chianti")
+table = provider.prepare_table(
+    layout, np.geomspace(100., 1.e8, 1201),
+    fit_policy="full", di_interpolation="local_pchip",
+    di_negative="error", recombination="prefer_total",
+    quadrature="split", ngl=24, temperature_scope="nonrelativistic",
+)
+```
+
+Use the original local radiation moments and 2048 base photon groups with the V95 and FS10 thresholds inserted; the qualification grid includes a 1 keV hard-filter boundary (4120 groups total). Use the documented `single`, `partial`, `energy_balance/partial`, `zero` CX and bounded FS10 policies only when explicitly accepting their limitations. Native/reduced CX is explicitly selected. The accepted outputs are stationary charge fractions, charge-neutral electron density, modeled electron heating and partial intrinsic fluorescence. Ionic potential, fluorescence, unresolved electron energy and the signed relaxation remainder are distinct from thermal heating. This is not a net cooling or thermal solution. The 100–1e8 K table is an engineering range, not universal atomic validity; full coupled tests cover the 13 stated cells and 41 pure CIE states.
+
+To verify the private baseline, run `python qualification/rt/verify_m12_freeze.py` from the source tree. The full scientific qualification is archived; rerun `qualify_m12_4i7.py` with the external CHIANTI database and SEDs for a fresh workstation check. No new public release is implied. M12.5/v0.6.4 will add ion-by-ion cooling and thermal balance without overwriting this frozen baseline.
+
+## M12.5a — GF2012 ion-by-ion cooling (v0.6.4 candidate)
+
+The original Gnat & Ferland (2012, ApJS 199, 20, [DOI](https://doi.org/10.1088/0067-0049/199/1/20)) tables are externally supplied under `atomic/cooling/`. All H–Zn stages (495), including bare ions, are retained. The tabulated domain is 10,000–100,000,000 K (189 printed nodes per element). Coefficients are in erg cm^3 s^-1. The last column is the original elemental CIE coefficient, exposed separately as a diagnostic and never used to weight arbitrary PIE populations.
+
+$$
+C_{Z,q}=n_e n_{{H}} A_Z f_{Z,q}\Lambda_{Z,q}(T),\qquad C=\sum_{Z,q}C_{Z,q}.
+$$
+
+```python
+from chianti_tools import rt
+cooling = rt.GnatFerlandCooling("atomic/cooling")
+# state is a supplied PlasmaState, e.g. result.equilibrium.state
+cooling_table = cooling.prepare_table(state.layout, outside="raise")
+rates = cooling_table.volume_rates(state)
+print(rates.electron_density_cm3, rates.total_power)
+print(rates.ion_power, rates.element_power)
+```
+
+`evaluate(T)` returns packed coefficients ordered by ascending ionic charge. The prepared table retains original knots inside an optional requested temperature interval; it does not silently resample across slope changes. `element_table(Z)` returns original temperatures, ion columns and the separate CIE column. `cie_coefficient(Z,T)` interpolates the last column. `source_sha256` records consumed original files. The NumPy contraction recomputes charge-neutral electron density from the supplied state. Use bounded cell batches for large simulations. No native rebuild is needed for cooling itself.
+
+The default rejects out-of-range temperatures, including the 300 K hard-field test. `outside="superwind"` explicitly reproduces the historical constant low-T and square-root high-T continuations, with `outside_temperature` marking unsupported values. This is not a low-temperature physical model. GF2012 is a Cloudy 10.00 low-density, optically thin total electron kinetic cooling model; its losses already include excitation, ionization, recombination kinetic losses and bremsstrahlung. Do not add overlapping process-resolved cooling. Mixing GF2012 and modern CHIANTI ion fractions is an approximate model, not Cloudy physical parity. No cooling from neutral collision partners, dust or molecules is asserted.
+
+`rt.inventory_thermal_data("atomic")` audits the 30 elemental files, original ReadMe, and the 101-by-101 XSTAR `atomic/compton/coheat.dat` grid. The signed Compton kernel is only preserved and structurally checked in M12.5a. No Compton heating/cooling, FS10 net thermal function, root search or transport is implemented in this milestone.
+
+```bash
+python examples/rt_gf2012_cooling_example.py --cooling-root atomic/cooling
+python qualification/rt/qualify_m12_5a.py --atomic-root atomic --out m12_5a.json
+```
+
+Original external data remain private pending redistribution review; the reader and synthetic tests require no bundled proprietary numerical data. See the dedicated atomic READMEs and `qualification/rt/M12_5_STATUS.md` for the roadmap and qualification scope.
+

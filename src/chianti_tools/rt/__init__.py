@@ -21,8 +21,38 @@ from .equilibrium import EquilibriumResult, solve_equilibrium, equilibrium_from_
 __all__ += ['EquilibriumResult','solve_equilibrium','equilibrium_from_radiation']
 from .electron_rates import ElectronRateTable, ChiantiElectronRates
 __all__ += ['ElectronRateTable','ChiantiElectronRates']
-from .auger import AugerProbabilities, PhotoTransitionKernels
-__all__ += ['AugerProbabilities','PhotoTransitionKernels']
+from .auger import AugerProbabilities, AugerRecord, PhotoTransitionKernels
+__all__ += ['AugerProbabilities','AugerRecord','PhotoTransitionKernels']
 from .charge_exchange import ChargeExchangeFits
 from .secondary import secondary_energy_partition
 __all__ += ['ChargeExchangeFits','secondary_energy_partition']
+from .legacy_rates import LegacyElectronRates
+__all__ += ['LegacyElectronRates']
+from .coupled import (PrimaryElectronBands, primary_electron_thresholds,
+                      HighEnergySecondary, SecondaryDepositionTable,
+                      SecondaryFeedback, secondary_feedback, CoupledEquilibriumResult,
+                      solve_coupled_equilibrium, audit_auger_coverage)
+__all__ += ['PrimaryElectronBands','primary_electron_thresholds','HighEnergySecondary',
+            'SecondaryDepositionTable','SecondaryFeedback','secondary_feedback',
+            'CoupledEquilibriumResult','solve_coupled_equilibrium','audit_auger_coverage']
+
+from .fs10 import FS10Deposition, FS10PrimaryKernels
+__all__ += ["FS10Deposition", "FS10PrimaryKernels"]
+
+from .fluorescence import FluorescenceRecord, FluorescenceYields
+__all__ += ['FluorescenceRecord', 'FluorescenceYields']
+
+from .relaxation import IonizationPotentials, VacancyEnergy, RelaxationEnergyKernels, RelaxationEnergyRates
+__all__ += ['IonizationPotentials','VacancyEnergy','RelaxationEnergyKernels','RelaxationEnergyRates']
+
+from .auger_energy import AugerEnergyChoice, AugerEnergyKernels, AugerEnergyRates
+__all__ += ['AugerEnergyChoice','AugerEnergyKernels','AugerEnergyRates']
+
+from .auger_deposition import FS10AugerKernels, FS10AugerPreparedRates, AugerDepositionLedger
+__all__ += ["FS10AugerKernels", "FS10AugerPreparedRates", "AugerDepositionLedger"]
+
+from .fluorescence_lines import FluorescenceLineKernels, FluorescenceLineRates, FluorescenceSpectrum
+__all__ += ['FluorescenceLineKernels','FluorescenceLineRates','FluorescenceSpectrum']
+
+from .cooling import GnatFerlandCooling, IonCoolingTable, IonCoolingRates, inventory_thermal_data
+__all__ += ['GnatFerlandCooling','IonCoolingTable','IonCoolingRates','inventory_thermal_data']
