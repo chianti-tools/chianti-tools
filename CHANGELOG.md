@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## v0.6.4 — M12.5b fixed-temperature thermal diagnostics (private candidate)
+
+- Accept M12.5a workstation evidence: 907 passed in 26.39 s, 17/17 gates, 15 focused tests. Add `ThermalDiagnostics` and `fixed_temperature_diagnostics`, primary/Auger heat, GF2012 cooling, partial net power, ideal monatomic energy and instantaneous times. Preserve all existing scientific kernels and defaults. Eight new tests; 23 combined focused/docs checks and 4/4 archived-state gates pass. Full workstation qualifier has 19 gates; expected regression 915. Full local regression interrupted; no full-suite pass asserted. No Compton or thermal roots.
+
 ## v0.6.4 — M12.5a ion-by-ion cooling foundation (private candidate)
 
 - Preserve accepted v0.6.3 M12.4i.8 and final workstation replay (897 passes in 25.75 s, 9 separate freeze/docs tests, 25/25 integrated gates). Add original GF2012 30 elemental files plus metadata and XSTAR coheat table with source hashes; exclude external data from public distributions. Add `rt.GnatFerlandCooling`, `IonCoolingTable`, `IonCoolingRates`, `inventory_thermal_data`, exact-node log-log interpolation, explicit strict/historical continuation, CIE diagnostic column, self-consistent charge sum from supplied fractions, per-ion/element/total cooling and independent all-element qualification. Ten new regression tests and 17 actual-data gates pass locally. Full local regression: 879 passed, 28 skipped, 10 existing tarfile warnings in 36.16 s; expected full workstation 907 tests. Both native language builds and 100-page LaTeX guide build pass. Source distribution audited: 623 files, no new external numeric data or private evidence. No change to existing equilibrium algorithms or native ABI. Compton inventory only, not a physical kernel; no net thermal balance, low-temperature extension or transport.

@@ -44,3 +44,15 @@ prune qualification/real_data/evidence
 recursive-exclude qualification/synth local_*
 recursive-exclude qualification *.tar.gz *.zip *.fits *.fits.gz *.npz *.npy *.h5 *.hdf5 *.rhdf *.phdf *.athdf
 recursive-exclude qualification M12_M13_ROADMAP.md parallel_roadmap_original.md blackholeweather_roadmap_original.md
+
+# Optional external atomic data; redistribution not yet established.
+include atomic/cx/README.md atomic/sec/README.md
+exclude atomic/cx/CHXDAT.txt
+recursive-exclude atomic/sec *.c *.h *.dat
+
+include atomic/auger/README.md
+exclude atomic/auger/ReadMe atomic/auger/table3
+
+# M12.5 optional external thermal data; private until redistribution review.
+include atomic/cooling/README.md atomic/compton/README.md
+exclude atomic/cooling/ReadMe atomic/cooling/datafile1*.txt atomic/compton/coheat.dat

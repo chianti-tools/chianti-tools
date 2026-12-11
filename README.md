@@ -2001,3 +2001,27 @@ python qualification/rt/qualify_m12_5a.py --atomic-root atomic --out m12_5a.json
 
 Original external data remain private pending redistribution review; the reader and synthetic tests require no bundled proprietary numerical data. See the dedicated atomic READMEs and `qualification/rt/M12_5_STATUS.md` for the roadmap and qualification scope.
 
+## M12.5b — Fixed-temperature FS10 heating and GF2012 cooling
+
+Use the converged coupled equilibrium state without changing its temperature or populations. The partial net thermal power is $L=H_{\rm primary}+H_{\rm Auger}-C_{\rm GF2012}$ (erg cm$^{-3}$ s$^{-1}$). The single-temperature ideal monatomic energy density is $u=3k_B T(n_e+n_{\rm H}\sum_Z A_Z)/2$. Heating, cooling and net times are $u/H$, $u/C$ and $u/|L|$ in seconds; zero denominators return infinity, including vacuum. These are instantaneous diagnostic times, not evolution times.
+
+```python
+from chianti_tools import rt
+# result is the converged FS10 primary + Auger coupled equilibrium result.
+gf = rt.GnatFerlandCooling("atomic/cooling")
+table = gf.prepare_table(result.equilibrium.state.layout, outside="raise")
+thermal = rt.fixed_temperature_diagnostics(result, table)
+print(thermal.primary_heat, thermal.auger_heat, thermal.total_heat)
+print(thermal.cooling.total_power, thermal.net_power)
+print(thermal.thermal_energy_density, thermal.heating_time_s)
+print(thermal.cooling_time_s, thermal.net_time_s)
+```
+
+The diagnostic requires the combined deposition ledger and rejects residuals above 1e-9, inconsistent charge or heat additivity, and nonfinite/negative heat arrays. Cooling uses the charge sum from final fractions. Unresolved electron energy, excitation, fluorescence, ionic potential energy and signed relaxation remainder are not heat. Strict GF2012 bounds remain 1e4–1e8 K; historical continuation is explicitly flagged and not physically qualified. No Compton exchange, thermal root, CX energy defect, transport or complete physical thermal balance is claimed. Do not add overlapping process-resolved cooling.
+
+The archived-state qualifier independently replays the prior AGN populations; full actual-data qualification requires CHIANTI 11.0.2 and the original SEDs.
+
+```bash
+python qualification/rt/qualify_m12_5b.py --archive-only --out m12_5b-local.json
+python qualification/rt/qualify_m12_5b.py --chianti-root ./chianti --rate-comparison "$REF" --sed-dir "$SED" --threads 8 --out m12_5b.json
+```

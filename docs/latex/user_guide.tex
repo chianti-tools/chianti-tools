@@ -5382,4 +5382,19 @@ python examples/rt_gf2012_cooling_example.py --cooling-root atomic/cooling
 python qualification/rt/qualify_m12_5a.py --atomic-root atomic --out m12_5a.json
 \end{lstlisting}
 
+\section{M12.5b: Fixed-temperature FS10 heating and GF2012 cooling}
+The partial net thermal power is
+\begin{equation}
+ L=H_{\rm primary}+H_{\rm Auger}-C_{\rm GF2012}.
+\end{equation}
+For a single-temperature ideal monatomic plasma, the instantaneous thermal energy density is $u=3k_B T(n_e+n_{\rm H}\sum_Z A_Z)/2$. Heating, cooling and net times are $u/H$, $u/C$ and $u/|L|$ in seconds; zero denominators give infinity. These are diagnostics, not evolution times.
+\begin{lstlisting}[language=Python]
+from chianti_tools import rt
+gf = rt.GnatFerlandCooling("atomic/cooling")
+table = gf.prepare_table(result.equilibrium.state.layout, outside="raise")
+thermal = rt.fixed_temperature_diagnostics(result, table)
+print(thermal.total_heat, thermal.cooling.total_power, thermal.net_power)
+print(thermal.heating_time_s, thermal.cooling_time_s, thermal.net_time_s)
+\end{lstlisting}
+The combined FS10 primary/Auger ledger and converged equilibrium are required. Charge and heat consistency are checked. Unresolved electron energy, excitation, ionic potential, fluorescence and signed relaxation remainder are excluded from heating. Strict GF2012 bounds remain $10^4$--$10^8$ K. Historical continuation is flagged, not qualified. No Compton exchange, CX energy defects, transport or thermal root is implemented here. Do not add overlapping cooling terms.
 \end{document}

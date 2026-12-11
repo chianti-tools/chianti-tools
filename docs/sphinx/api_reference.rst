@@ -1152,6 +1152,24 @@ Functions
 
 .. autofunction:: chianti_tools.rt.cooling.inventory_thermal_data
 
+chianti_tools.rt.thermal
+------------------------
+
+.. automodule:: chianti_tools.rt.thermal
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.thermal.ThermalDiagnostics
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.thermal.fixed_temperature_diagnostics
+
 chianti_tools.synth.regions
 ---------------------------
 

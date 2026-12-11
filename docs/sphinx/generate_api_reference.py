@@ -47,6 +47,7 @@ MODULE_ORDER = [
     "chianti_tools.rt.fs10",
     "chianti_tools.rt.cx_root",
     "chianti_tools.rt.cooling",
+    "chianti_tools.rt.thermal",
 
     "chianti_tools.synth.regions",
     "chianti_tools.synth.leaf",

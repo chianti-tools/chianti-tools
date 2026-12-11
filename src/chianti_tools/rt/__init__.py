@@ -56,3 +56,6 @@ __all__ += ['FluorescenceLineKernels','FluorescenceLineRates','FluorescenceSpect
 
 from .cooling import GnatFerlandCooling, IonCoolingTable, IonCoolingRates, inventory_thermal_data
 __all__ += ['GnatFerlandCooling','IonCoolingTable','IonCoolingRates','inventory_thermal_data']
+
+from .thermal import ThermalDiagnostics, fixed_temperature_diagnostics
+__all__ += ['ThermalDiagnostics', 'fixed_temperature_diagnostics']
