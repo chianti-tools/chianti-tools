@@ -72,3 +72,8 @@ numfig_format = {
     "table": "Table %s",
     "code-block": "Listing %s",
 }
+
+autodoc_type_aliases = {
+    "PlasmaState": "chianti_tools.synth.model.PlasmaState",
+}
+
