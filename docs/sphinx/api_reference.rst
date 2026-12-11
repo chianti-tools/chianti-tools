@@ -1224,6 +1224,28 @@ Functions
 
 .. autofunction:: chianti_tools.rt.thermal_equilibrium.solve_thermal_equilibrium
 
+chianti_tools.rt.thermal_scan
+-----------------------------
+
+.. automodule:: chianti_tools.rt.thermal_scan
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.thermal_scan.ThermalRoot
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.thermal_scan.ThermalScanResult
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.thermal_scan.scan_thermal_equilibrium
+
 chianti_tools.synth.regions
 ---------------------------
 

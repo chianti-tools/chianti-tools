@@ -2034,3 +2034,47 @@ Optional local Thomson and signed XSTAR `coheat.dat` exchange, with explicit ang
 ## M12.5d — Initial coupled thermal-equilibrium root
 
 The additive `rt.solve_thermal_equilibrium` API brackets one isochoric partial thermal root, re-solving the ionization network at each trial temperature. It requires strict GF2012 bounds, explicit FS10 primary/Auger and Compton models, and fixed radiation/density/composition. Only a converged normalized energy residual returns a solution; same-sign endpoints, zero powers, failed inner evaluations and iteration limits are reported explicitly. See the user guide and `examples/rt_thermal_equilibrium_example.py`. This is not an exhaustive multiple-root search, a complete physical thermal model or radiative transport. M12.5c is workstation accepted (926 passes, 21/21 gates); M12.5d full raw-data qualification remains pending.
+
+### M12.5e — Finite thermal scans and isochoric stability
+
+`rt.scan_thermal_equilibrium` accepts the same fixed single-cell inputs as
+`rt.solve_thermal_equilibrium`, with `n_temperature=81` logarithmically spaced
+samples by default. It returns ordered `ThermalRoot` objects, scan samples,
+failed evaluations, unresolved intervals and near-zero same-sign extremum
+candidate intervals. Sign changes are refined using the unchanged M12.5d
+logarithmic bracket solver; exact nondegenerate sampled zeros are retained.
+No interpolation bridges failed or degenerate samples. A finite scan cannot
+certify that all roots have been found. Tangencies are candidates only, not
+certified roots unless an exact sampled zero is obtained.
+
+For each root, the solver re-evaluates coupled equilibrium at $T\exp(\pm h)$
+for $h=10^{-3}$ and $h/2$ by default. The central slope is
+
+$$
+D_h=\frac{\mathcal L(T e^h)-\mathcal L(T e^{-h})}{T(e^h-e^{-h})}.
+$$
+
+Two nonzero slopes of the same sign with relative discrepancy at most 5%
+are classified as stable (negative) or unstable (positive). Boundary roots,
+failed perturbations and nonconverged slopes are indeterminate. This is a
+local isochoric diagnostic along instantaneous ionization equilibrium at
+fixed radiation, not time-dependent stability. Isobaric stability requires
+a separately defined pressure constraint and density-dependent recalculation;
+it is not implemented here. The strict GF2012 range remains 1e4–1e8 K.
+
+```python
+scan = rt.scan_thermal_equilibrium(
+    rate_table, 100., abundance, relaxation.branches, field,
+    cooling_table, compton_radiation, backend="xstar",
+    kernel=compton_kernel, outside="clip", n_temperature=81,
+    equilibrium_options=options,
+)
+for root in scan.roots:
+    print(root.temperature_K, root.stability, root.dnet_dT)
+print(scan.unresolved_intervals_K, scan.tangent_candidates_K)
+```
+
+M12.5d is workstation accepted (935 tests, 19/19 gates). M12.5e local
+qualification tests three manufactured roots and the actual AGN Compton-only
+root. Full CHIANTI scans and independent coupled slopes require workstation
+qualification. No existing physics kernel or default is modified.

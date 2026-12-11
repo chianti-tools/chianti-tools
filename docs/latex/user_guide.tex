@@ -5466,4 +5466,21 @@ python qualification/rt/qualify_m12_5d.py --chianti-root ./chianti --rate-compar
 \end{lstlisting}
 The restricted local qualifier checks analytic roots, failure contracts, provenance and the actual PG1211 Compton-only zero-exchange temperature against independent adaptive quadrature and a Brent root. A synthetic regression exercises the actual coupled solver with a manufactured cooling root. Full mode adds new ten-element equilibrium calculations and an independent outer Brent root with the same ionization physics, scalar original-table cooling and adaptive Compton integration, as well as simultaneous density and radiation scaling. The diagnostic bracket $10^4$--$10^6$ K is not an exhaustive search. Multiple roots, stability, missing thermal processes, cold cooling and independent physical comparisons remain future work.
 
+\subsection{M12.5e: finite thermal scans and isochoric stability}
+The additive \texttt{rt.scan\_thermal\_equilibrium} interface evaluates a finite logarithmic grid (81 temperatures by default), refines detected sign changes with the unchanged M12.5d solver, and returns roots, failed samples, unresolved intervals and candidate tangencies. Exact nondegenerate sampled zeros are retained. A finite scan does not certify root completeness. Tangencies are flagged, not automatically certified. No failed interval is bridged.
+For a root at $T$, evaluate the complete coupled equilibrium at $T\exp(\pm h)$ and $T\exp(\pm h/2)$, with $h=10^{-3}$ by default:
+\begin{equation}
+D_h=\frac{\mathcal L(Te^h)-\mathcal L(Te^{-h})}{T(e^h-e^{-h})}.
+\end{equation}
+Two nonzero slopes of the same sign agreeing within 5\% classify negative slopes as stable and positive slopes as unstable. Failed perturbations, boundary roots and inconsistent derivatives are indeterminate. This is isochoric stability along instantaneous ionization equilibrium, not time-dependent or isobaric stability. The latter requires a separate pressure constraint and density recalculation and remains deferred. The strict GF2012 domain is $10^4$--$10^8$ K. M12.5d is accepted (935 tests, 19/19 gates); M12.5e full workstation qualification remains pending.
+\begin{lstlisting}[language=Python]
+scan = rt.scan_thermal_equilibrium(
+    rate_table, 100., abundance, relaxation.branches, field,
+    cooling_table, compton_radiation, backend="xstar",
+    kernel=compton_kernel, outside="clip", n_temperature=81,
+    equilibrium_options=options)
+for root in scan.roots:
+    print(root.temperature_K, root.stability, root.dnet_dT)
+print(scan.unresolved_intervals_K, scan.tangent_candidates_K)
+\end{lstlisting}
 \end{document}

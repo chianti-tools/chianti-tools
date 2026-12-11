@@ -66,3 +66,5 @@ __all__ += ['ComptonRadiation','XstarComptonKernel','ComptonRates','compton_rate
             'ComptonThermalDiagnostics','compton_thermal_diagnostics']
 from .thermal_equilibrium import ThermalTrial, ThermalEquilibriumResult, solve_thermal_equilibrium
 __all__ += ['ThermalTrial', 'ThermalEquilibriumResult', 'solve_thermal_equilibrium']
+from .thermal_scan import ThermalRoot, ThermalScanResult, scan_thermal_equilibrium
+__all__ += ['ThermalRoot','ThermalScanResult','scan_thermal_equilibrium']

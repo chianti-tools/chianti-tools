@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## v0.6.4 — M12.5e finite thermal scans (private candidate)
+
+- Accept M12.5d workstation evidence (935 passes, 19/19 gates). Add finite logarithmic scan, detected sign-bracket refinement, exact sampled zeros, candidate tangencies, failed-interval retention and two-step isochoric stability slopes. Ten tests, 10/10 local analytic/actual Compton gates; 19 full-workstation gates prepared, expected 945 tests. No change to inherited computational kernels. Isobaric stability and verified off-grid tangential roots remain deferred.
+
 ## v0.6.4 — M12.5d initial coupled thermal root (private candidate)
 
 - Accept M12.5c workstation evidence (926 passes in 26.41 s, 34 focused, 21/21 full gates); preserve the original archive and extracted files. Add a separate single-cell isochoric `ThermalTrial`, `ThermalEquilibriumResult` and `solve_thermal_equilibrium` API. Re-solve coupled ionization at each logarithmic bisection trial with strict GF2012 bounds, explicit FS10 Auger and Compton, and normalized thermal residual at most 1e-6. No narrow-bracket-only success or fabricated temperature on failure; distinguish missing brackets, degenerate powers, failed evaluation, residual and iteration limits. Nine new tests, including a manufactured root through the actual coupled API; 7/7 restricted local gates, including the actual XSTAR AGN Compton-only root against independent scalar/adaptive Brent integration. Full workstation mode adds 12 gates (19 total); expected full regression 935. No change to previous numerical kernels, data, ABI or defaults. Multiple-root/stability, complete thermal physics, cold cooling and transport remain future work.
