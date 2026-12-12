@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## M12.5j — Final scientific qualification and private v0.6.4 freeze (candidate)
+
+M12.5i.6 is accepted: 17/17 integrated gates, 86 focused tests, 1103 full regression passes in 79.57 s, zero failures or skips and all 965 live input files verified. The returned original archive is preserved. M12.5j adds an independent staged freeze driver (`qualification/rt/qualify_m12_5j.py`) and twelve regression tests; expected complete count 1115. No production kernels, atomic data, solver defaults or existing tolerances are changed. The private candidate source and historical archive manifests pin the reconstructed input bytes; three failed historical candidates remain explicitly superseded. The large i.5 radial archive remains external.
+
+The final qualification runs preflight, native C++17/OpenMP and Fortran build, exact full regression, scientific replay, host wheel/source installation and documentation rendering. The replay uses the accepted original qualifiers; c includes b and i.1a includes f.2a/g.1/h/i.1, so those expensive children are not run again separately. Independent PIE and radial replay comparisons preserve exact masks and compare significant cooling/heating at 1e-8 and population row L1 at 1e-7, with the prior 1e-10 exported-array closure criterion unchanged. The existing physical tolerances are not relaxed. Full scientific replay requires CHIANTI 11.0.2 and original Athena++ benchmark/run data. No new Athena++ simulations are needed. Independent parent qualifiers still prepare their own atomic tables; caching is deferred to M12.5k. Stages have hash-bound receipts and can be run separately; a final PASS requires all six passing stages, verified live inputs and unchanged source/native libraries. The host distribution and documentation checks do not authorize publication or guarantee all platforms. Documentation builds existing generated assets without rerunning data-dependent examples.
+
+```bash
+BENCH="$PWD/../superwind-1d-benchmark"
+python -u qualification/rt/qualify_m12_5j.py --stage all \
+    --out-dir m12_5j-freeze --evidence-dir "$PWD" \
+    --chianti-root ./chianti --benchmark-root "$BENCH" \
+    --runs-root "$BENCH/runs" --threads 8
+```
+
+See `qualification/rt/M12_5J_FREEZE.md` for prerequisites, individual stages, reproducibility and evidence collection. A candidate preflight is not a completed scientific freeze. After workstation acceptance, clean the private tree, retaining immutable evidence externally. The agreed next development version is v0.6.5 M12.5k (fully tabulated six-process modern cooling, persistent cache, NumPy and native C++17/OpenMP, total-only optimization and GF2012 performance benchmarks). M12.6/v0.6.6 is photon-conserving radial RT1D; M12.7/v0.6.7 is coupled radial ionization and thermal RT. Modern direct physics is the reference, not forced agreement with GF2012.
+
+
 ## M12.5i.6 — Integrated cooling-comparison qualification (private)
 
 M12.5i.5 accepted on EL8: 23/23 actual-data gates, 15/15 GF2012-only gates, 77 focused tests and 1094/1094 full regression tests (79.83 s, no failures or skips); full actual-data radial qualification took 456.71 s. M12.5i.6 is an offline numerical evidence integration, not a new atomic-physics solve. The original six returned M12.5i.1–i.5 workstation archives are pinned by SHA-256 (including i.1a). The earlier i.1/i.1a regression transcripts were stale; their successful scientific gate records remain valid, and subsequent clean full regressions at i.2–i.5 provide later evidence. The newest radial archive is deliberately external to the cumulative source ZIP (approximately 78 MiB); preserve the exact original archive, not a regenerated tarball. The `workstation_final` directory contains the compact i.5 gate JSON/logs and a reference manifest for that external archive. The integrated qualifier takes the directory of all six original returned archives. They are not replaced by derived results.

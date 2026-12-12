@@ -5845,4 +5845,18 @@ Expected 17/17 gates; live-file CHIANTI rehash and the full regression
 remain workstation acceptance steps. The exhaustive historical scientific
 replay is reserved for M12.5j, followed by private-tree cleanup.
 
+
+\subsection{M12.5j: final scientific qualification and private v0.6.4 freeze}
+M12.5i.6 was accepted with 17/17 gates, 86 focused tests, 1103 full regression passes (79.57 s), and all 965 live input files verified. M12.5j is a private freeze candidate, with twelve additional integrity/replay tests (1115 expected in total). No production physics, atomic data, defaults or existing solver tolerances have changed. The source and original evidence archives are pinned by SHA-256; three historical failed candidates are retained as superseded. The large i.5 archive remains external.
+
+The staged qualification verifies the candidate, rebuilds C++17/OpenMP and Fortran, executes the full regression and final scientific replay, checks host wheel/source installation and renders the documentation. The c qualifier includes b; i.1a includes f.2a, g.1, h and i.1, so these children are not repeated separately. Independent PIE and radial replay preserve exact masks with significant cooling/heating scaled error at most $10^{-8}$ and population row L1 at most $10^{-7}$; the $10^{-10}$ exported-array closure criterion remains unchanged. Parent qualifiers still prepare their own coefficient tables; persistent caching is planned for M12.5k. Full freeze requires all passing stages, rehashed live inputs and unchanged source and native artifacts. It is not public release authorization or a complete coupled thermal/radiation hydrodynamics certification.
+\begin{lstlisting}[language=bash]
+BENCH="$PWD/../superwind-1d-benchmark"
+python -u qualification/rt/qualify_m12_5j.py --stage all \
+  --out-dir m12_5j-freeze --evidence-dir "$PWD" \
+  --chianti-root ./chianti --benchmark-root "$BENCH" \
+  --runs-root "$BENCH/runs" --threads 8
+\end{lstlisting}
+See \texttt{qualification/rt/M12\_5J\_FREEZE.md} for the individual stage commands and acceptance procedure. After M12.5j and private-tree cleanup, the agreed roadmap is M12.5k/v0.6.5 (fully tabulated six-process modern cooling, persistent cache, NumPy and native C++17/OpenMP), M12.6/v0.6.6 (photon-conserving radial RT1D) and M12.7/v0.6.7 (coupled radial ionization and thermal RT). The direct modern thermal model remains the independent reference.
+
 \end{document}
