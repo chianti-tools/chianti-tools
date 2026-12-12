@@ -1322,6 +1322,118 @@ Functions
 
 .. autofunction:: chianti_tools.rt.cooling_stationary.robust_level_cooling
 
+chianti_tools.rt.cooling_table
+------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_table
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.cooling_table.ModernCoolingNodes
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_table.assemble_modern_cooling_nodes
+
+.. autofunction:: chianti_tools.rt.cooling_table.prepare_modern_cooling_nodes
+
+chianti_tools.rt.cooling_interpolation
+--------------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_interpolation
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.cooling_interpolation.ModernCoolingInterpolation
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_interpolation.merge_modern_cooling_nodes
+
+.. autofunction:: chianti_tools.rt.cooling_interpolation.modern_cooling_guard_temperatures
+
+.. autofunction:: chianti_tools.rt.cooling_interpolation.interpolate_modern_cooling_nodes
+
+chianti_tools.rt.cooling_cache
+------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_cache
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_cache.verify_modern_cooling_atomic_sources
+
+.. autofunction:: chianti_tools.rt.cooling_cache.import_modern_cooling_evidence
+
+.. autofunction:: chianti_tools.rt.cooling_cache.save_modern_cooling_cache
+
+.. autofunction:: chianti_tools.rt.cooling_cache.load_modern_cooling_cache
+
+chianti_tools.rt.cooling_evaluation
+-----------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_evaluation
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.cooling_evaluation.ModernCoolingEvaluation
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_evaluation.evaluate_modern_cooling_table
+
+chianti_tools.rt.cooling_native
+-------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_native
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_native.native_modern_cooling_coefficients
+
+chianti_tools.rt.cooling_total
+------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_total
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.cooling_total.ModernCoolingTotal
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.cooling_total.PreparedModernCoolingTable
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_total.prepare_modern_cooling_total
+
+.. autofunction:: chianti_tools.rt.cooling_total.evaluate_modern_cooling_total
+
 chianti_tools.synth.regions
 ---------------------------
 
