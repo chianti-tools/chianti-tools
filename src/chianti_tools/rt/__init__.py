@@ -92,3 +92,16 @@ __all__ += ['ChiantiContinuumLosses']
 from .cold_cooling import (ColdAtomicCooling, ColdCoolingNodes, ColdThermalDiagnostic,
                            cold_thermal_losses, COLD_NODES)
 __all__ += ['ColdAtomicCooling','ColdCoolingNodes','ColdThermalDiagnostic','cold_thermal_losses','COLD_NODES']
+
+from .cooling_comparison import compare_cooling, read_superwind_abundance, superwind_cie_fractions
+__all__ += ['compare_cooling','read_superwind_abundance','superwind_cie_fractions']
+
+from .pie_cooling_comparison import prescribed_pie_field, compare_pie_cooling
+__all__ += ['prescribed_pie_field','compare_pie_cooling']
+
+from .superwind_state import SuperwindState, read_superwind_state, reconstruct_superwind_state
+__all__ += ['SuperwindState','read_superwind_state','reconstruct_superwind_state']
+
+from .superwind_cooling import (radial_temperature_selection, integrate_radial_power,
+    historical_radial_cooling, compare_superwind_cooling)
+__all__ += ['radial_temperature_selection','integrate_radial_power','historical_radial_cooling','compare_superwind_cooling']

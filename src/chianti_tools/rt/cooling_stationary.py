@@ -19,6 +19,8 @@ def stationary_level_populations(n,src,dst,rate,*,initial=0,return_method=False)
 
     Eliminate transient states in the unique reachable closed class. Solve
     the anchored jump-chain balance, then undo departure-rate weighting.
+    For large closed classes, first try a cycle-certified reversible log
+    solution. Otherwise retain the anchored sparse solve and its fallback.
     Validate original event fluxes; no negative solution is clipped.
     """
     raw_src,raw_dst=np.asarray(src),np.asarray(dst)
@@ -35,6 +37,19 @@ def stationary_level_populations(n,src,dst,rate,*,initial=0,return_method=False)
     else:
         s=np.asarray(a.sum(axis=0)).ravel()
         if np.any(s<=0) or not np.isfinite(s).all():raise ValueError('invalid departure rate')
+        # Large reversible networks can be nearly decomposable, so a small
+        # sparse stationarity residual alone need not certify populations.
+        # Certify reciprocal *aggregated* rates on every edge, not just a tree.
+        if len(ids)>=128:
+            candidate=_reversible_log_populations(a)
+            if candidate is not None:
+                p[ids]=candidate
+                try:
+                    _check_flux(p,src,dst,rate)
+                except ValueError:
+                    p[ids]=0.
+                else:
+                    return (p,"reversible_log") if return_method else p
         # Divide each sparse column directly, avoiding reciprocal overflow.
         jump=a.copy();jump.data/=np.repeat(s,np.diff(jump.indptr))
         # Prefer long-lived anchors, with alternatives for ill-conditioned cases.
@@ -56,6 +71,42 @@ def stationary_level_populations(n,src,dst,rate,*,initial=0,return_method=False)
             p[ids]=_positive_elimination(a.toarray());method="positive_elimination"
     _check_flux(p,src,dst,rate)
     return (p,method) if return_method else p
+
+
+def _reversible_log_populations(a):
+    """Return a cycle-certified detailed-balance candidate or None.
+
+    Input is the positive, aggregated column-oriented recurrent subgraph.
+    No division of potentially extreme rates, no floor, no clipped population.
+    The absolute log-flux mismatch is limited to 1e-12 on *every* edge;
+    this is a roundoff-scale certificate, not an assumption of reversibility
+    from reciprocal graph structure alone. Long-double accumulation reduces
+    path error where supported; the certificate is required on all platforms.
+    """
+    a=a.tocsc(copy=True);a.sum_duplicates();a.sort_indices()
+    b=a.T.tocsc();b.sort_indices()
+    if (not np.array_equal(a.indptr,b.indptr) or
+            not np.array_equal(a.indices,b.indices)):
+        return None
+    if not np.isfinite(a.data).all() or np.any(a.data<=0):
+        return None
+    delta=np.log(a.data.astype(np.longdouble))-np.log(b.data.astype(np.longdouble))
+    n=a.shape[0]; logp=np.full(n,np.nan,dtype=np.longdouble);logp[0]=0
+    queue=[0]
+    for j in queue:
+        for k in range(a.indptr[j],a.indptr[j+1]):
+            i=a.indices[k]
+            if np.isnan(logp[i]):
+                logp[i]=logp[j]+delta[k];queue.append(i)
+    if len(queue)!=n:return None
+    src=np.repeat(np.arange(n),np.diff(a.indptr))
+    if np.max(np.abs(logp[a.indices]-logp[src]-delta),initial=0)>1e-12:
+        return None
+    v=np.exp(logp-logp.max());p=np.asarray(v/v.sum(),dtype=float)
+    # If conversion to binary64 loses a positive population, defer to the
+    # historical general solver rather than certify a truncated solution.
+    if not np.isfinite(p).all() or np.any(p<=0):return None
+    return p/p.sum()
 
 
 def _positive_elimination(a):
