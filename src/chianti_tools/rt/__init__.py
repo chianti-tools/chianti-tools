@@ -118,3 +118,6 @@ from .cooling_cache import (import_modern_cooling_evidence, save_modern_cooling_
     load_modern_cooling_cache, verify_modern_cooling_atomic_sources)
 __all__ += ['import_modern_cooling_evidence', 'save_modern_cooling_cache',
             'load_modern_cooling_cache', 'verify_modern_cooling_atomic_sources']
+
+from .cooling_evaluation import ModernCoolingEvaluation, evaluate_modern_cooling_table
+__all__ += ['ModernCoolingEvaluation', 'evaluate_modern_cooling_table']

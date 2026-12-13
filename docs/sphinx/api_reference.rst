@@ -1381,6 +1381,24 @@ Functions
 
 .. autofunction:: chianti_tools.rt.cooling_cache.load_modern_cooling_cache
 
+chianti_tools.rt.cooling_evaluation
+-----------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_evaluation
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.cooling_evaluation.ModernCoolingEvaluation
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_evaluation.evaluate_modern_cooling_table
+
 chianti_tools.synth.regions
 ---------------------------
 

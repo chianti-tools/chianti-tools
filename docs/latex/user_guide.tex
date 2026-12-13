@@ -5900,4 +5900,21 @@ nodes = rt.load_modern_cooling_cache(
 \end{lstlisting}
 The actual accepted table passed eleven offline checks and bitwise interpolation replay at 2833 query temperatures. Live atomic verification and the complete 1193-test workstation regression remain pending. This cache is not a native ABI or a general generator for arbitrary grids.
 
+
+\section{v0.6.5: M12.5k.4 vectorized NumPy cooling}
+M12.5k.3 is accepted: thirteen scientific gates and 1193 regression passes. Use the unchanged 809-node guarded table with supplied ten-element plasma states. For each chunk, the charge-neutral density and process powers are
+\begin{equation}
+n_e=n_{\rm H}\sum_Z A_Z\sum_q q f_{Z,q},\qquad
+\mathcal{C}_k=n_e n_{\rm H}\sum_Z A_Z\sum_q f_{Z,q}\widetilde{\Lambda}_{Z,q,k}(T).
+\end{equation}
+The total is $\sum_k\mathcal{C}_k$. Powers are in erg cm$^{-3}$ s$^{-1}$. The unchanged policy-aware interpolator is called on at most 1024 cells by default; ionic contraction uses vectorized NumPy sums. Outputs are read-only, with static and optional dynamic masks, and provenance. Omitting dynamic masks does not change the calculation. No equilibrium, heating, finite-density or cold interpolation claim is implied.
+\begin{lstlisting}[language=Python]
+nodes = rt.load_modern_cooling_cache(
+    cache_path, chianti_root=chianti_root)
+result = rt.evaluate_modern_cooling_table(
+    nodes, plasma, chunk_size=1024)
+print(result.total_cooling, result.process_cooling)
+\end{lstlisting}
+The actual-cache offline qualifier passed ten gates, with 1766 scalar-reference comparisons and maximum relative parity error $2.5321\times10^{-15}$. The independent contraction shares the accepted interpolator and does not repeat atomic convergence. The 31 new tests and 132 focused tests passed. Live atomic rehash, ten original radial state records and full 1224-test workstation regression remain pending. The local full regression was interrupted. The native evaluator and optimized total-only path remain later milestones.
+
 \end{document}

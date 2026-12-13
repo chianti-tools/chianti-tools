@@ -1,5 +1,17 @@
 # chianti-tools
 
+## v0.6.5 — M12.5k.4 (private development candidate, 2026-12-15)
+
+M12.5k.3 accepted: 13/13 live gates, 1193 full regression passes; fully verified cache loading median 0.62241 s. The accepted 809-node table is unchanged. M12.5k.4 adds `rt.ModernCoolingEvaluation` and `rt.evaluate_modern_cooling_table`. A supplied `rt.PlasmaState` is processed in bounded chunks (default 1024), using the existing policy-aware interpolator, charge-neutral electron density and vectorized ionic contraction. Process and total cooling are in erg cm^-3 s^-1; no equilibrium solve, extrapolation, external EOS electron density or artificial zero filling. All outputs are read-only, with static masks and atomic provenance; dynamic mask output may be explicitly omitted without changing the calculation. No total-only optimization or native runtime contraction yet. Local 31 new and 132 combined focused tests passed. Actual-cache offline qualification: 10/10 gates, 1766 scalar-reference comparisons including archived CIE/PIE populations, maximum relative parity error 2.5321e-15. Full local regression interrupted after 23%; workstation target 1224 tests. Live source rehash and ten original radial records remain pending. No predecessor scientific qualifier repeated. See `qualification/rt/M12_5K4_STATUS.md` for commands, evidence and limitations.
+
+```python
+from chianti_tools import rt
+nodes = rt.load_modern_cooling_cache(cache_path, chianti_root=chianti_root)
+result = rt.evaluate_modern_cooling_table(nodes, plasma, chunk_size=1024)
+print(result.total_cooling, result.process_cooling)
+# Optional: return_dynamic_masks=False reduces output storage only.
+```
+
 ## v0.6.5 — M12.5k.3 (private development candidate, 2026-12-15)
 
 M12.5k.2 accepted: 12/12 live gates, 1164 regression passes; selected 801 base + 8 guard nodes, policy-aware log-log. M12.5k.3 adds `rt.import_modern_cooling_evidence`, `rt.save_modern_cooling_cache`, `rt.load_modern_cooling_cache` and `rt.verify_modern_cooling_atomic_sources`. The schema-1 compressed NPZ retains the exact qualified 809 × 112 × 6 binary64 coefficients and all six masks, with canonical metadata, independent pinned array hashes, 672 atomic hashes, core kernel hashes, and evidence provenance. Default loading requires live CHIANTI verification; explicit `verify=False` is offline inspection only. No silent rebuild, arbitrary table acceptance or physics changes. Atomic same-directory replacement is validated before commit. Actual accepted export round-tripped bit-for-bit locally; 11 offline gates and 2833 interpolation queries passed. 29 new and 101 combined focused tests passed; native builds successful; full local regression interrupted, workstation target 1193. Live 13-gate qualification pending. See `qualification/rt/M12_5K3_STATUS.md`.

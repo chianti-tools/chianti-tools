@@ -18,8 +18,6 @@ class ModernCoolingEvaluation:
     Process columns are CEL, DI, EA, RR, DR, ff. Static masks are ionic;
     optional dynamic masks are cell by ion (None if explicitly omitted).
     Omitting mask output does not disable policy-aware interpolation.
-    ``backend`` identifies the numerical evaluator; ``chunk_size`` is the
-    requested NumPy chunk size, unused by the fused native kernel.
     These are partial electron thermal losses, not emitted luminosity.
     """
     total_cooling: np.ndarray
@@ -36,12 +34,10 @@ class ModernCoolingEvaluation:
     layout: object
     processes: tuple
     chunk_size: int
-    backend: str = "numpy"
 
 
 def evaluate_modern_cooling_table(nodes, plasma, *, method='log_log',
-                                  chunk_size=1024, return_dynamic_masks=True,
-                                  backend="numpy", threads=1, library=None):
+                                  chunk_size=1024, return_dynamic_masks=True):
     """Evaluate supplied PlasmaState with bounded coefficient intermediates.
 
     Compute charge-neutral ne from exactly the supplied ten elements. No
@@ -53,12 +49,6 @@ def evaluate_modern_cooling_table(nodes, plasma, *, method='log_log',
     cell count; only temporary coefficient buffers are bounded by chunk_size.
     No extrapolation, heating, finite-density or cold cooling is performed.
     Loading/validating the cache is a separate one-time caller responsibility.
-    ``backend='numpy'`` remains the default. ``backend='native'`` requires
-    the additive cooling ABI in libctrt and accepts threads (1..1024;
-    serial builds require 1) and an optional explicit library path. It
-    fuses interpolation and contraction, ignoring chunk_size, with no
-    cell-by-ion-by-process coefficient buffer or silent NumPy fallback.
-    Both backends return the same units, ordering and masks.
     """
     if not isinstance(nodes, ModernCoolingNodes) or not isinstance(plasma, PlasmaState):
         raise TypeError('require ModernCoolingNodes and PlasmaState')
@@ -84,11 +74,6 @@ def evaluate_modern_cooling_table(nodes, plasma, *, method='log_log',
             or np.any(t > nodes.temperature_K[-1]) or not np.isfinite(abundance).all()
             or np.any(abundance < 0) or abundance[0] != 1):
         raise ValueError('invalid temperature or abundance')
-    if backend == "native":
-        from .cooling_native import _evaluate_native
-        return _evaluate_native(nodes,plasma,method,chunk_size,return_dynamic_masks,threads,library)
-    if backend != "numpy" or threads != 1 or library is not None:
-        raise ValueError("invalid backend or native-only options")
     a = np.repeat(abundance, np.diff(layout.offsets))
     q = np.concatenate([np.arange(z+1) for z in layout.atomic_numbers])
     ne = np.empty(n); p = np.empty((n,6)); total = np.empty(n)

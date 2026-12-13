@@ -57,6 +57,7 @@ MODULE_ORDER = [
     "chianti_tools.rt.cooling_table",
     "chianti_tools.rt.cooling_interpolation",
     "chianti_tools.rt.cooling_cache",
+    "chianti_tools.rt.cooling_evaluation",
 
     "chianti_tools.synth.regions",
     "chianti_tools.synth.leaf",
