@@ -103,3 +103,7 @@ manual build separate from automatic CEL/PIE packaging. Use
 `synth.native_synth_status()` and `backend="cpp", threads=4` for AMR map/PPV
 interfaces. No fast-math flags; do not replace the accepted physics algorithms.
 See `qualification/synth/M11_9_STATUS.md` for reference comparisons and timings.
+
+## M12.5k.5 additive native cooling ABI
+
+`make rt OPENMP=1` builds the fused six-process cooling kernel; `make rt-static OPENMP=0` builds the standalone archive. The header documents fixed warm ionic ordering, array shapes and caller-owned buffers. Supply the qualified table and binary64 guard cutoffs prepared from the accepted predicates. The C ABI does not validate atomic file identities. Do not use fast-math. See `examples/rt_native_cooling_example.cpp` for a manufactured standalone example and `qualification/rt/M12_5K5_STATUS.md` for the scientific qualification commands.

@@ -81,6 +81,27 @@ int ct_rt_cx_equilibrium(int64_t nc,int64_t nel,int64_t ns,const int32_t* z,
     int64_t nr,const int32_t* recomb,const int32_t* ionize,const double* cx,
     double tol,double damping,int32_t maxiter,double* f,double* ne,double* residual,
     int32_t* iterations,int32_t* status,int32_t threads);
+/* M12.5k.5 additive cooling ABI, fixed H He C N O Ne Mg Si S Fe layout.
+ * nt>=2; t[nt], c[nt,112,6], m/g[nt,112] uint8 masks.
+ * mc/gc[nt-1,112] contain first binary64 right-branch temperature for
+ * changed intervals; NaN denotes an unqualified transition. Unchanged
+ * intervals ignore the cutoff. Caller prepares from qualified predicates.
+ * method 0 linear, 1 log-linear, 2 log-log. No extrapolation.
+ * All buffers contiguous, nonoverlapping, caller owned, correctly sized.
+ * nc>0, ab[10], f[nc,112], p[nc,6], ne/total[nc]. Both optional
+ * dynamic mask outputs [nc,112] must be NULL or both non-NULL.
+ * Outputs invalid on any nonzero return; 3 invalid cell or policy/result.
+ * No provenance verification in C ABI; caller must verify table first.
+ */
+int ct_rt_cooling_version(void);
+int ct_rt_cooling_coefficients(int64_t nt,const double*t,const double*c,
+    const uint8_t*m,const uint8_t*g,const double*mc,const double*gc,
+    int32_t method,double x,double*out,uint8_t*mo,uint8_t*go);
+int ct_rt_cooling_evaluate(int64_t nt,const double*t,const double*c,
+    const uint8_t*m,const uint8_t*g,const double*mc,const double*gc,
+    int32_t method,int64_t nc,const double*temp,const double*nh,
+    const double*ab,const double*f,double*ne,double*p,double*total,
+    uint8_t*mo,uint8_t*go,int32_t threads);
 #ifdef __cplusplus
 }
 #endif

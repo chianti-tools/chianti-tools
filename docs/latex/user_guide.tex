@@ -5917,4 +5917,14 @@ print(result.total_cooling, result.process_cooling)
 \end{lstlisting}
 The actual-cache offline qualifier passed ten gates, with 1766 scalar-reference comparisons and maximum relative parity error $2.5321\times10^{-15}$. The independent contraction shares the accepted interpolator and does not repeat atomic convergence. The 31 new tests and 132 focused tests passed. Live atomic rehash, ten original radial state records and full 1224-test workstation regression remain pending. The local full regression was interrupted. The native evaluator and optimized total-only path remain later milestones.
 
+
+\section{v0.6.5: M12.5k.5 native C++17/OpenMP cooling}
+M12.5k.4 is accepted: thirteen scientific gates and 1224 regression passes. The native backend fuses the same guarded interpolation and ionic contraction in an independent cell loop. The additive cooling ABI is part of libctrt, with no Python dependency in the numerical kernel. Exact node coefficients are copied directly; binary64 cutoffs prepared from the accepted policy predicates avoid inconsistent rounding at Mao and Gaunt transitions. Six process accumulators avoid cell-by-ion-by-process temporary arrays. The NumPy reference remains the default; native evaluation is explicit. No total-only approximation, native file parser, or coupled thermal calculation is implied.
+\begin{lstlisting}[language=Python]
+result = rt.evaluate_modern_cooling_table(
+    nodes, plasma, backend="native", threads=8,
+    return_dynamic_masks=False)
+\end{lstlisting}
+The local native qualification passed sixteen offline gates, including all 809 exact nodes, 800 off-grid coefficient comparisons, 1766 reference states, and a separate 100000-cell comparison. Maximum coefficient parity error $1.1523\times10^{-13}$; maximum large-array contraction error $1.6599\times10^{-14}$. The tested thread counts 1, 2, 4, and 8 are bit-identical; a serial static C++ example passed. Thirty-two new tests and 164 focused tests passed. Full live source and radial checks and the 1256-test workstation regression remain pending.
+
 \end{document}

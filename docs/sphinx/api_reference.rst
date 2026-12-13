@@ -1399,6 +1399,17 @@ Functions
 
 .. autofunction:: chianti_tools.rt.cooling_evaluation.evaluate_modern_cooling_table
 
+chianti_tools.rt.cooling_native
+-------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_native
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_native.native_modern_cooling_coefficients
+
 chianti_tools.synth.regions
 ---------------------------
 

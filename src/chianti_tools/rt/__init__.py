@@ -121,3 +121,6 @@ __all__ += ['import_modern_cooling_evidence', 'save_modern_cooling_cache',
 
 from .cooling_evaluation import ModernCoolingEvaluation, evaluate_modern_cooling_table
 __all__ += ['ModernCoolingEvaluation', 'evaluate_modern_cooling_table']
+
+from .cooling_native import native_modern_cooling_coefficients
+__all__ += ["native_modern_cooling_coefficients"]

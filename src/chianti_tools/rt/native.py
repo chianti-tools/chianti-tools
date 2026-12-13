@@ -51,6 +51,11 @@ def native_rt_status(library=None):
             if lib.ct_rt_equilibrium_version()==1 and hasattr(lib,'ct_rt_equilibrium'):
                 caps.append('supplied_rate_charge_neutral_equilibrium')
                 if hasattr(lib,'ct_rt_cx_equilibrium'): caps.append('supplied_charge_exchange_network')
+        if hasattr(lib,'ct_rt_cooling_version'):
+            lib.ct_rt_cooling_version.argtypes=[]
+            lib.ct_rt_cooling_version.restype=ct.c_int
+            if lib.ct_rt_cooling_version()==1 and all(hasattr(lib,n) for n in ('ct_rt_cooling_evaluate','ct_rt_cooling_coefficients')):
+                caps.append('modern_cooling_six_process')
         return dict(available=True,abi=1,openmp=bool(omp),openmp_version=omp,
                     library_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),capabilities=caps)
     except (RuntimeError,OSError) as exc:

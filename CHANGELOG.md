@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v0.6.5 — M12.5k.4 (private development candidate, 2026-12-15)
+## v0.6.5 — M12.5k.4 (private development candidate, 2026-12-13)
 
 M12.5k.3 accepted: 13/13 live gates, 1193 full regression passes; fully verified cache loading median 0.62241 s. The accepted 809-node table is unchanged. M12.5k.4 adds `rt.ModernCoolingEvaluation` and `rt.evaluate_modern_cooling_table`. A supplied `rt.PlasmaState` is processed in bounded chunks (default 1024), using the existing policy-aware interpolator, charge-neutral electron density and vectorized ionic contraction. Process and total cooling are in erg cm^-3 s^-1; no equilibrium solve, extrapolation, external EOS electron density or artificial zero filling. All outputs are read-only, with static masks and atomic provenance; dynamic mask output may be explicitly omitted without changing the calculation. No total-only optimization or native runtime contraction yet. Local 31 new and 132 combined focused tests passed. Actual-cache offline qualification: 10/10 gates, 1766 scalar-reference comparisons including archived CIE/PIE populations, maximum relative parity error 2.5321e-15. Full local regression interrupted after 23%; workstation target 1224 tests. Live source rehash and ten original radial records remain pending. No predecessor scientific qualifier repeated. See `qualification/rt/M12_5K4_STATUS.md` for commands, evidence and limitations.
 
@@ -12,7 +12,7 @@ print(result.total_cooling, result.process_cooling)
 # Optional: return_dynamic_masks=False reduces output storage only.
 ```
 
-## v0.6.5 — M12.5k.3 (private development candidate, 2026-12-15)
+## v0.6.5 — M12.5k.3 (private development candidate, 2026-12-13)
 
 M12.5k.2 accepted: 12/12 live gates, 1164 regression passes; selected 801 base + 8 guard nodes, policy-aware log-log. M12.5k.3 adds `rt.import_modern_cooling_evidence`, `rt.save_modern_cooling_cache`, `rt.load_modern_cooling_cache` and `rt.verify_modern_cooling_atomic_sources`. The schema-1 compressed NPZ retains the exact qualified 809 × 112 × 6 binary64 coefficients and all six masks, with canonical metadata, independent pinned array hashes, 672 atomic hashes, core kernel hashes, and evidence provenance. Default loading requires live CHIANTI verification; explicit `verify=False` is offline inspection only. No silent rebuild, arbitrary table acceptance or physics changes. Atomic same-directory replacement is validated before commit. Actual accepted export round-tripped bit-for-bit locally; 11 offline gates and 2833 interpolation queries passed. 29 new and 101 combined focused tests passed; native builds successful; full local regression interrupted, workstation target 1193. Live 13-gate qualification pending. See `qualification/rt/M12_5K3_STATUS.md`.
 
@@ -23,7 +23,7 @@ rt.save_modern_cooling_cache(nodes, 'modern_cooling_chianti11.0.2_warm_801.npz')
 nodes = rt.load_modern_cooling_cache('modern_cooling_chianti11.0.2_warm_801.npz', chianti_root='/path/to/chianti11')
 ```
 
-## v0.6.5 — M12.5k.2 (private development candidate, 2026-12-15)
+## v0.6.5 — M12.5k.2 (private development candidate, 2026-12-13)
 
 M12.5k.1 is accepted according to the returned workstation results recorded in the December 15 conversation: 8/8 scientific gates, 38 focused passes, 1130 full passes without skips/failures, 446.53 s node preparation. The reported maximum ionic/process/total frozen-node replay errors are 7.2653e-14, 7.0421e-15 and 2.2980e-15. Original k.1 evidence remains an external immutable prerequisite; this reconstruction has not rerun that qualification. Earlier pending statuses below are historical.
 
@@ -31,7 +31,7 @@ M12.5k.2 adds `rt.interpolate_modern_cooling_nodes(nodes, temperature_K, method=
 
 The new qualifier `qualification/rt/qualify_m12_5k2.py` reuses original k.1 evidence, evaluates 201/401/801/1601/3201 base grids with direct guards, and compares three interpolation methods against 812 independent direct temperatures and ten frozen final radial exports. Four verified resumable blocks cover 3220 new temperatures. Off-grid direct comparison is distinct from the partly interpolated archived radial reference. The proposed numerical gates are 0.1% significant total and integrated radial cooling, 0.5% significant ionic and abundance-weighted process cooling, exact node and mask reconstruction, zero preservation and no negative coefficients or extrapolation. The smallest passing guarded table is selected; no passing candidate means no selected export. The explicit negligible-term denominator is 1e-12 of the reference channel peak (minimum 1e-300), with all-zero channels required to stay zero. No coefficient floor is applied. The 34 new tests and 72 combined focused tests pass locally (focused 1.13 s). The complete local regression reports 1136 passed, 28 skipped, zero failed in 59.25 s; the workstation target is 1164 without skips. All five native libraries built. Both LaTeX documents rendered through the accepted DVI/PS/PDF workflow. The static Sphinx API reference was regenerated; strict HTML rendering was not executed because Sphinx is unavailable in this environment. Actual CHIANTI convergence and grid selection remain pending. M12.5k.3 persistent cache and k.4–k.9 runtime/performance qualification remain planned. No changes to predecessor direct kernels and no public release authorization.
 
-## v0.6.5 — M12.5k.1 (private development candidate, 2026-12-15)
+## v0.6.5 — M12.5k.1 (private development candidate, 2026-12-13)
 
 M12.5j is accepted for v0.6.4: six stage receipts, 1115 passing tests with zero failures/skips, scientific replay 3302.42 s, warning-strict Sphinx and both LaTeX documents, host wheel and sdist installation. Publication remains unauthorized. Both documentation-only amendments preserved the unchanged native and scientific evidence. The original amended manifest is `571a4c246a521df3c7b8411b756f59e6f4db92a55e96d20d0c0e32c6127aba77`; all 1614 entries were recovered and independently hashed. The immutable v0.6.4 tree and original evidence archives are separate from this active tree. See `qualification/private/m12_5j_frozen/cleanup.json` and `M12_5K1_STATUS.md` in `qualification/rt/`.
 
@@ -47,12 +47,12 @@ print(nodes.processes)  # ('cel', 'di', 'ea', 'rr', 'dr', 'ff')
 The qualification driver checks actual CHIANTI data and six frozen abundance-weighted CIE curves at 81 nominally matching nodes (temperature rounding allowance 5e-14; no interpolation). The initial numeric target is 1e-12 with a per-row/process negligible coefficient floor. Actual-data execution remains pending; 15 new and 38 combined local focused tests passed; 1130 collected, full local regression interrupted by the execution limit with no final result. All five native libraries rebuilt locally. The NPZ produced by qualification is evidence only, not a supported cache. Off-grid interpolation, grid refinement, persistent cache loading, runtime NumPy/native contraction, performance benchmarking, radial replay and thermal API are k.2–k.9, not implemented yet. There is no finite-density, arbitrary cold interpolation, photon conservation, new Athena++ run or public release claim.
 
 
-### M12.5j second documentation-only amendment (2026-12-15)
+### M12.5j second documentation-only amendment (2026-12-13)
 
 Make the PIE effective-temperature LaTeX section a standalone article for the existing qualification driver; repair legacy literal newline escapes and three malformed verbatim commands. No changes to scientific formulas, runtime source, tests, native binaries, or qualification thresholds. Preserve the prior amended scientific/native receipts and require fresh preflight, regression, distribution and documentation qualification.
 
 
-### M12.5j documentation-only amendment (2026-12-15)
+### M12.5j documentation-only amendment (2026-12-13)
 
 The Fedora scientific replay passed all accepted parent qualifiers and the integrated live-file checks, with 1115 regression passes. Strict Sphinx rendering exposed an ambiguous `FilterSelection.source_plasma` reference. The shared Sphinx configuration explicitly resolves this constructor annotation to `chianti_tools.synth.model.PlasmaState`, not `chianti_tools.rt.state.PlasmaState`. No runtime source, physics, native code, tests, atomic data, or scientific tolerance changes. Original native/scientific receipts and their output hashes are preserved and explicitly carried forward only after validating the original source inventory, environment, and native binaries. Preflight, regression, distribution and strict documentation rendering must be rerun for the amended candidate; finalization must reverify live data. This is not a new scientific replay or a public release authorization.
 
