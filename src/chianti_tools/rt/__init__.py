@@ -108,3 +108,8 @@ __all__ += ['radial_temperature_selection','integrate_radial_power','historical_
 
 from .cooling_table import ModernCoolingNodes, prepare_modern_cooling_nodes, assemble_modern_cooling_nodes
 __all__ += ['ModernCoolingNodes', 'prepare_modern_cooling_nodes', 'assemble_modern_cooling_nodes']
+
+from .cooling_interpolation import (ModernCoolingInterpolation,
+    interpolate_modern_cooling_nodes, modern_cooling_guard_temperatures, merge_modern_cooling_nodes)
+__all__ += ['ModernCoolingInterpolation', 'interpolate_modern_cooling_nodes',
+            'modern_cooling_guard_temperatures', 'merge_modern_cooling_nodes']

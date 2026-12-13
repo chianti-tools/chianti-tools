@@ -5869,6 +5869,25 @@ nodes = rt.prepare_modern_cooling_nodes('/path/to/chianti11')
 print(nodes.coefficients.shape)  # (801, 112, 6)
 print(nodes.processes)  # ('cel','di','ea','rr','dr','ff')
 \end{lstlisting}
-The node array is float64 in erg cm$^3$ s$^{-1}$ per electron and ion, covering $10^4$--$10^8$ K for the ten accepted elements and 112 ascending-charge stages. The six-process coefficient array occupies 4,306,176 bytes (4.11 MiB). Accepted direct CEL/DI/EA, RR/DR, Mao and Sutherland kernels and policies are reused; explicit missing/partial CEL, missing moment, total override, Mao and Gaunt masks and atomic source hashes are preserved. No abundance or ion balance is built into the table. The node constructor rejects invalid grids, shapes, nonfinite/negative values and inconsistent physical zeros. The actual-data qualification compares six frozen CIE curves at 81 nominally matching nodes; it remains pending. Fifteen new tests and 38 combined focused tests passed locally; 1130 tests were collected, but full local regression was interrupted. Five native libraries rebuilt successfully. The qualification NPZ is evidence, not a reusable cache. Interpolation, cache loading, vectorized and native runtime contraction, performance and radial/thermal integration remain k.2--k.9. No cold interpolation, finite-density or hydro qualification is asserted.
+The node array is float64 in erg cm$^3$ s$^{-1}$ per electron and ion, covering $10^4$--$10^8$ K for the ten accepted elements and 112 ascending-charge stages. The six-process coefficient array occupies 4,306,176 bytes (4.11 MiB). Accepted direct CEL/DI/EA, RR/DR, Mao and Sutherland kernels and policies are reused; explicit missing/partial CEL, missing moment, total override, Mao and Gaunt masks and atomic source hashes are preserved. No abundance or ion balance is built into the table. The node constructor rejects invalid grids, shapes, nonfinite/negative values and inconsistent physical zeros. The actual-data qualification compared six frozen CIE curves at 81 nominally matching nodes and is accepted according to the workstation acceptance conversation (8/8 gates, 1130 regression passes). Fifteen new tests and 38 combined focused tests passed locally; 1130 tests were collected, but full local regression was interrupted. Five native libraries rebuilt successfully. The qualification NPZ is evidence, not a reusable cache. Interpolation, cache loading, vectorized and native runtime contraction, performance and radial/thermal integration remain k.2--k.9. No cold interpolation, finite-density or hydro qualification is asserted.
+
+
+\section{v0.6.5: M12.5k.2 interpolation accuracy and grid convergence}
+The accepted 801-node warm coefficient table remains the direct-node reference. Interpolation operates on each ionic process independently. With $w=\ln(T/T_i)/\ln(T_{i+1}/T_i)$, the log-log prescription for two positive coefficients is
+\begin{equation}
+ \widetilde\Lambda(T)=\exp[(1-w)\ln\Lambda_i+w\ln\Lambda_{i+1}].
+\end{equation}
+A zero endpoint instead uses $(1-w)\Lambda_i+w\Lambda_{i+1}$. Linear and log-linear alternatives are supported, and exact nodes are copied bit-for-bit. No artificial coefficient floor, temperature extrapolation or continuous interpolation of coverage masks is permitted. The Mao recombination-policy changes at $10^7$ and $4\times10^7$ K and the Sutherland coverage change near $1.06732\times10^4$ K require directly evaluated guard nodes. Guard temperatures are at the boundary and relative offsets $\pm10^{-10}$. In a changed-mask interval of relative width at most $3\times10^{-10}$, the affected process uses the endpoint on the correct branch; unguarded crossing queries raise an error. This narrow one-sided approximation is independently probed.
+\begin{lstlisting}[language=Python]
+# nodes is the directly prepared k.1 table.
+guards = rt.modern_cooling_guard_temperatures(nodes)
+if guards.size:
+    extra = rt.prepare_modern_cooling_nodes(
+        chianti_root, temperature_K=guards)
+    nodes = rt.merge_modern_cooling_nodes(nodes, extra)
+result = rt.interpolate_modern_cooling_nodes(
+    nodes, [1.25e4, 2.75e5, 1.35e7], method="log_log")
+\end{lstlisting}
+The qualifier compares all fifteen combinations of the three methods and 201, 401, 801, 1601 and 3201 base nodes. Eight guards, 2400 inserted refinement nodes and 812 independent direct reference temperatures are computed in four hash-bound resumable blocks. Tests include the ten final archived superwind datasets, which are not independent atomic accuracy references. Target errors are 0.1\% for significant total and integrated radial powers and 0.5\% for significant ionic and abundance-weighted process powers. Error denominators use a negligible-term scale of $10^{-12}$ of each reference channel peak (minimum $10^{-300}$), not a physical cooling floor. All-zero channels, exact nodes and masks must be preserved. Select the smallest passing guarded grid; no passing grid means no selected export. The local 34 new and 72 combined focused tests passed; actual CHIANTI convergence remains pending. No persistent runtime cache, optimized NumPy/native evaluator or hydrodynamical qualification is implied.
 
 \end{document}

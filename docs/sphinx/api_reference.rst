@@ -1342,6 +1342,28 @@ Functions
 
 .. autofunction:: chianti_tools.rt.cooling_table.prepare_modern_cooling_nodes
 
+chianti_tools.rt.cooling_interpolation
+--------------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_interpolation
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.cooling_interpolation.ModernCoolingInterpolation
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_interpolation.merge_modern_cooling_nodes
+
+.. autofunction:: chianti_tools.rt.cooling_interpolation.modern_cooling_guard_temperatures
+
+.. autofunction:: chianti_tools.rt.cooling_interpolation.interpolate_modern_cooling_nodes
+
 chianti_tools.synth.regions
 ---------------------------
 
