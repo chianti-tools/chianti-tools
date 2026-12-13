@@ -5927,4 +5927,16 @@ result = rt.evaluate_modern_cooling_table(
 \end{lstlisting}
 The local native qualification passed sixteen offline gates, including all 809 exact nodes, 800 off-grid coefficient comparisons, 1766 reference states, and a separate 100000-cell comparison. Maximum coefficient parity error $1.1523\times10^{-13}$; maximum large-array contraction error $1.6599\times10^{-14}$. The tested thread counts 1, 2, 4, and 8 are bit-identical; a serial static C++ example passed. Thirty-two new tests and 164 focused tests passed. Full live source and radial checks and the 1256-test workstation regression remain pending.
 
+
+\section{v0.6.5: M12.5k.6 exact prepared total-only cooling}
+M12.5k.5 is accepted with nineteen scientific gates and 1256 regression passes after restoration of the frozen documentation. The prepared native table owns its coefficient data and precomputes endpoint logarithms and policy metadata. The total-only kernel still interpolates each process independently and sums the six weighted contributions in the accepted order. Pre-summed interpolation is diagnostic only. The returned total power is in erg cm$^{-3}$ s$^{-1}$ and electron density in cm$^{-3}$. Static coverage masks and provenance remain available; process outputs and dynamic masks are omitted.
+\begin{lstlisting}[language=Python]
+nodes = rt.load_modern_cooling_cache(
+    cache_path, chianti_root=chianti_root)
+with rt.prepare_modern_cooling_total(nodes) as table:
+    result = table.evaluate(plasma, threads=8)
+    print(result.total_cooling, result.electron_density_cm3)
+\end{lstlisting}
+The owned native table occupies 10340728 bytes. Numerical output storage is 16 rather than 64 bytes per cell. Local qualification passed 25 offline gates and 205 focused tests, including frozen-source integrity; full regression passed 1268 tests with 28 skips. Tested native total and density outputs were bit-identical to the six-process reference. Preliminary matched eight-thread speedup was 2.35 for 100000 cells. Live atomic and radial qualification and 1296 workstation regression passes remain pending.
+
 \end{document}

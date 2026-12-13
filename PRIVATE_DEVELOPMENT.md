@@ -1,4 +1,4 @@
-# Private v0.6.5 development tree (M12.5k.5)
+# Private v0.6.5 development tree (M12.5k.6)
 
 Do not publish or redistribute this private package; it includes original privately retained atomic inputs and regression fixtures. No public release is authorized. The immutable v0.6.4 M12.5j tree is a separate archive, `chianti-tools-v0.6.4-frozen-private.tar.gz`. The freeze manifest and original acceptance marker are preserved in `qualification/private/m12_5j_frozen/`, along with the cleanup inventory of externalized paths. All 1614 files in the frozen manifest have exact original bytes; the active tree intentionally changes version metadata, documentation and the new opt-in API. Do not update the frozen manifest to certify a new version. Do not overlay v0.6.5 on v0.6.4.
 
@@ -7,3 +7,5 @@ Keep original `artifacts-v0.6.4-m12.5j-final.tar.gz`, `artifacts-v0.6.4-m12.5j.t
 See `qualification/rt/M12_5K4_STATUS.md` for current targeted qualification. M12.5k.1 is accepted according to the December 15 acceptance conversation; the original `artifacts-v0.6.5-m12.5k1.tar.gz` must be preserved separately. k.2 is accepted; k.3 is accepted; k.4 is a vectorized NumPy candidate; k.5–k.9 remain planned. Preserve the original k.2 and k.3 archives separately. The original k.1 source manifest is retained in `qualification/private/m12_5k1/accepted/`; it is not a substitute for the original scientific receipt. The frozen v0.6.4 reference and previous accepted direct kernels remain unchanged.
 
 M12.5k.4 is accepted; M12.5k.5 native evaluator candidate uses the unchanged cache and earlier direct physics. See qualification/rt/M12_5K5_STATUS.md.
+
+M12.5k.5 accepted, including its separate corrective regression archive. M12.5k.6 exact prepared total-only candidate: see `qualification/rt/M12_5K6_STATUS.md`. Preserve all original evidence archives; k.7–k.9 remain planned.

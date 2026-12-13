@@ -102,6 +102,22 @@ int ct_rt_cooling_evaluate(int64_t nt,const double*t,const double*c,
     int32_t method,int64_t nc,const double*temp,const double*nh,
     const double*ab,const double*f,double*ne,double*p,double*total,
     uint8_t*mo,uint8_t*go,int32_t threads);
+/* M12.5k.6 additive ABI. prepare owns copies of all k.5 table buffers and
+ * validates guard transitions. Caller verifies provenance, extents, and no
+ * aliasing. Destroy once after all evaluations end (NULL is safe). Concurrent
+ * read-only calls with separate outputs allowed. ne/total[nc]; no process or
+ * dynamic-mask output. Nonzero return invalidates outputs; 4 allocation error.
+ */
+int ct_rt_cooling_total_version(void);
+int ct_rt_cooling_prepare(int64_t nt,const double*t,const double*c,
+    const uint8_t*m,const uint8_t*g,const double*mc,const double*gc,
+    int32_t method,void** handle);
+/* Owned object and vector capacity bytes; excludes allocator overhead. */
+uint64_t ct_rt_cooling_prepared_bytes(const void* handle);
+void ct_rt_cooling_destroy(void* handle);
+int ct_rt_cooling_total(void* handle,int64_t nc,const double*temp,
+    const double*nh,const double*ab,const double*f,double*ne,double*total,
+    int32_t threads);
 #ifdef __cplusplus
 }
 #endif

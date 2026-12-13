@@ -1410,6 +1410,30 @@ Functions
 
 .. autofunction:: chianti_tools.rt.cooling_native.native_modern_cooling_coefficients
 
+chianti_tools.rt.cooling_total
+------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_total
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.cooling_total.ModernCoolingTotal
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.cooling_total.PreparedModernCoolingTable
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_total.prepare_modern_cooling_total
+
+.. autofunction:: chianti_tools.rt.cooling_total.evaluate_modern_cooling_total
+
 chianti_tools.synth.regions
 ---------------------------
 

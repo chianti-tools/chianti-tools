@@ -124,3 +124,8 @@ __all__ += ['ModernCoolingEvaluation', 'evaluate_modern_cooling_table']
 
 from .cooling_native import native_modern_cooling_coefficients
 __all__ += ["native_modern_cooling_coefficients"]
+
+from .cooling_total import (ModernCoolingTotal, PreparedModernCoolingTable,
+    prepare_modern_cooling_total, evaluate_modern_cooling_total)
+__all__ += ['ModernCoolingTotal','PreparedModernCoolingTable',
+            'prepare_modern_cooling_total','evaluate_modern_cooling_total']
