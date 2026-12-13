@@ -10,7 +10,6 @@ import numpy as np
 from .regions import RegionSelection, _axis, _vec
 from .readers import HydroCells
 from .readers._common import PC
-from . import model
 from .model import PlasmaState
 
 _FIELDS = ("temperature","mass_density","pressure","hydrogen_density",
@@ -134,7 +133,7 @@ class FilterSelection(RegionSelection):
     predicate: PhysicalFilter
     mask: np.ndarray
     geometry: RegionSelection | None
-    source_plasma: model.PlasmaState | None
+    source_plasma: PlasmaState | None
 
     def __post_init__(self):
         super().__post_init__()

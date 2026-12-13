@@ -6,4 +6,3 @@ sphinx-rtd-theme==3.1.0
 # Autodoc imports chianti_tools directly from src/; no native build or data
 # download is needed to import the API.
 numpy>=1.22
-scipy>=1.14.1

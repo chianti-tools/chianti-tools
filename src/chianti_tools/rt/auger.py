@@ -17,6 +17,38 @@ from .state import RadiationField, _array, _integer
 from .spectral import PhotoCrossSections, SpectralKernels, _native, _fit, _check, _threads
 
 
+@dataclass(frozen=True)
+class AugerRecord:
+    """Published KM93 table 2 energy metadata for one jj-resolved vacancy.
+
+    ``q`` is the initial ionic charge (stage minus one). ``threshold_eV``
+    is the Lotz threshold used by KM93, not the Verner cross-section edge.
+    ``auger_energy_eV`` is the mean total kinetic energy of all Auger
+    electrons per primary vacancy, excluding the primary photoelectron.
+    ``epsilon_milli`` is the signed integer in the original record.
+    These values are diagnostic metadata, not a deposited-energy model.
+    """
+    Z: int
+    q: int
+    shell: int
+    threshold_eV: float
+    auger_energy_eV: float
+    epsilon_milli: int
+
+    @property
+    def epsilon(self):
+        """Dimensionless signed discrepancy, KM93 equation (6)."""
+        return self.epsilon_milli / 1000.0
+
+    @property
+    def corrected_auger_energy_eV(self):
+        """Unclipped KM93 equation (7) diagnostic; may be negative.
+
+        Not a physical energy if negative; never used in branching or heat.
+        """
+        return self.auger_energy_eV - self.epsilon * self.threshold_eV
+
+
 class AugerProbabilities:
     """Read the fixed-width Kaastra & Mewe table; normalize rounding only.
 
@@ -24,20 +56,29 @@ class AugerProbabilities:
     For active unlisted shells with >1 bound electron, select an explicit
     ``missing='single'`` approximation or the default strict rejection.
     No probability mass beyond the remaining bound-electron count is allowed.
+    ``rows`` retains the existing normalized probability arrays. ``records``
+    exposes immutable :class:`AugerRecord` metadata under the same keys.
     """
     def __init__(self,path):
-        path=Path(path);rows={};maxerr=0.
+        path=Path(path);rows={};records={};maxerr=0.
         for line in path.read_text().splitlines():
             if not line.strip() or line.lstrip().startswith(('#','%')): continue
             if len(line)<76: raise ValueError('short Auger probability record')
             z,q,s=int(line[:2]),int(line[2:5])-1,int(line[5:7]); key=(z,q,s)
+            try:
+                threshold=float(line[7:14]);energy=float(line[14:21]);epsilon=int(line[21:25])
+            except ValueError as exc:
+                raise ValueError(f'invalid Auger energy metadata {key}') from exc
+            if not np.isfinite(threshold) or threshold<=0 or not np.isfinite(energy) or energy<0:
+                raise ValueError(f'invalid Auger energy metadata {key}')
             p=np.array([int(line[26+5*j:31+5*j]) for j in range(10)],dtype=float)
             if not 1<=z<=30 or not 0<=q<z or not 1<=s<=7 or key in rows or np.any(p<0) or np.any(p[z-q:]!=0): raise ValueError(f'invalid Auger record {key}')
             total=p.sum();err=abs(total-1e4)/1e4;maxerr=max(maxerr,err)
             if err>0.001: raise ValueError(f'Auger probability sum outside rounding tolerance: {key}')
             p/=total;p.setflags(write=False);rows[key]=p
+            records[key]=AugerRecord(z,q,s,threshold,energy,epsilon)
         if not rows: raise ValueError('no Auger probabilities')
-        self.rows=MappingProxyType(rows);self.sha256=hashlib.sha256(path.read_bytes()).hexdigest();self.max_rounding_error=maxerr
+        self.records=MappingProxyType(records);self.rows=MappingProxyType(rows);self.sha256=hashlib.sha256(path.read_bytes()).hexdigest();self.max_rounding_error=maxerr
 
     @staticmethod
     def _shells(n,l):
@@ -122,6 +163,6 @@ class PhotoTransitionKernels:
         """Combined equilibrium with these actual spectral charge branches."""
         from .equilibrium import solve_equilibrium
         if table.layout!=self.layout: raise ValueError('rate-table layout mismatch')
-        c,rr,dr=table.evaluate(temperature_K);a,j=self.rates(field,threads=threads,library=library)
-        return solve_equilibrium(self.layout,temperature_K,hydrogen_density_cm3,abundance_per_H,c,rr+dr,photoionization_s=a,
+        c,recomb=table.evaluate_balance(temperature_K);a,j=self.rates(field,threads=threads,library=library)
+        return solve_equilibrium(self.layout,temperature_K,hydrogen_density_cm3,abundance_per_H,c,recomb,photoionization_s=a,
             upward_jumps=self.upward_jumps,jump_rates_s=j if self.upward_jumps else None,threads=threads,library=library)

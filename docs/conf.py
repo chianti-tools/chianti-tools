@@ -73,7 +73,19 @@ numfig_format = {
     "code-block": "Listing %s",
 }
 
-autodoc_type_aliases = {
-    "PlasmaState": "chianti_tools.synth.model.PlasmaState",
-}
 
+# M12.5j documentation amendment: two public PlasmaState classes exist.
+# Resolve the FilterSelection constructor's synth type explicitly. Do not
+# suppress Sphinx warnings or change the runtime annotation/physics API.
+def _qualify_filter_selection_signature(app, what, name, obj, options,
+                                        signature, return_annotation):
+    if name == "chianti_tools.synth.filters.FilterSelection" and signature:
+        fixed = re.sub(r"(?<![\w.])PlasmaState\b",
+                       "chianti_tools.synth.model.PlasmaState", signature)
+        if fixed != signature:
+            return fixed, return_annotation
+    return None
+
+
+def setup(app):
+    app.connect("autodoc-process-signature", _qualify_filter_selection_signature)

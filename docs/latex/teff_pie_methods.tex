@@ -1,3 +1,10 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,amsmath,amssymb,listings}
+\usepackage[margin=1in]{geometry}
+\lstset{basicstyle=\small\ttfamily,breaklines=true}
+\begin{document}
 \section{PIE Effective-Temperature Estimators from [O III]/H$\beta$ and He II/H$\beta$}
 
 This note describes the line-ratio effective-temperature estimators used by
@@ -134,12 +141,28 @@ currently accelerates optional batched proxy-model arithmetic and the existing
 PIE adjacent-chain kernels; the high-level branch selection, weak-HeII handling,
 split-line diagnostics, and status labels remain in Python.
 
-\n\subsection*{PIE Teff benchmark profiling and local refinement (v0.3.84)}\n\nThe ApJS 257, 58 PIE Teff benchmark disables local scalar refinement by default for faster benchmark runs.  The default solver uses the cached coarse $T_{\rm eff}$ grid.  Local polishing can be enabled with\n\begin{verbatim}\npython examples/benchmark_pie_line_ratio_dm90_apjs257.py \\\n    table4.dat table6.dat table13.dat \\\n    --proxy-local-refine\n\end{verbatim}\nThe benchmark also supports coarse profiling:\n\begin{verbatim}\npython examples/benchmark_pie_line_ratio_dm90_apjs257.py \\\n    table4.dat table6.dat table13.dat \\\n    --solver auto --timing --profile-timing\n\end{verbatim}\nThe timing report lists elapsed wall time, cache/grid statistics, requested and effective backend, C++ fallback counts, and phase-level timers such as table reading, proxy-scale calibration, $T_{\rm eff}$ grid construction, and local scalar refinement.  Local refinement is skipped automatically when the coarse-grid minimum is on a $T_{\rm eff}$ bound, since these are usually capped/no-physical-solution cases.\n
+
+\subsection*{PIE Teff benchmark profiling and local refinement (v0.3.84)}
+
+The ApJS 257, 58 PIE Teff benchmark disables local scalar refinement by default for faster benchmark runs.  The default solver uses the cached coarse $T_{\rm eff}$ grid.  Local polishing can be enabled with
+\begin{verbatim}
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \\
+    table4.dat table6.dat table13.dat \\
+    --proxy-local-refine
+\end{verbatim}
+The benchmark also supports coarse profiling:
+\begin{verbatim}
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \\
+    table4.dat table6.dat table13.dat \\
+    --solver auto --timing --profile-timing
+\end{verbatim}
+The timing report lists elapsed wall time, cache/grid statistics, requested and effective backend, C++ fallback counts, and phase-level timers such as table reading, proxy-scale calibration, $T_{\rm eff}$ grid construction, and local scalar refinement.  Local refinement is skipped automatically when the coarse-grid minimum is on a $T_{\rm eff}$ bound, since these are usually capped/no-physical-solution cases.
+
 \subsection*{PIE Teff benchmark grouped grid cache and logU profiling (v0.3.85)}
 
-The ApJS 257, 58 PIE Teff benchmark now groups rows by the rounded $(T_e,n_e,\log U)$ grid key before solving rows.  This lets the joint one-zone proxy and the split-line diagnostics share the same cached coarse $T_{\rm eff}$ grid.  The default erb|--pie-cache-digits| value is now erb|3|, which is usually sufficient for this benchmark estimator and avoids rebuilding nearly identical grids.
+The ApJS 257, 58 PIE Teff benchmark now groups rows by the rounded $(T_e,n_e,\log U)$ grid key before solving rows.  This lets the joint one-zone proxy and the split-line diagnostics share the same cached coarse $T_{\rm eff}$ grid.  The default \verb|--pie-cache-digits| value is now \verb|3|, which is usually sufficient for this benchmark estimator and avoids rebuilding nearly identical grids.
 
-Use erb|--profile-by-logu| to print the rounded grid keys and diagnose which $\log U$ values are responsible for cache misses:
+Use \verb|--profile-by-logu| to print the rounded grid keys and diagnose which $\log U$ values are responsible for cache misses:
 \begin{verbatim}
 python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
     table4.dat table6.dat table13.dat \
@@ -173,7 +196,30 @@ python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
 The timing report prints \texttt{solver requested}, \texttt{solver effective},
 and C++ fallback counts, plus separate timing for the C++ and Python Teff-grid
 kernels.
-\n\subsection*{Faster interpolated PIE Teff grid (v0.3.89)}\n\nThe PIE flux-proxy Teff solver now uses a coarser default Teff grid of 40 log-spaced points instead of 120.  Accuracy is maintained by sub-grid interpolation: [O III]-only and He II-only diagnostics find residual sign changes and interpolate the crossing in $\log_{10}(T_{\rm eff})$, while the joint [O III] + He II proxy fit uses a three-point parabolic interpolation around the coarse-grid residual minimum.  Local scalar refinement remains available with \texttt{--proxy-local-refine}, but is disabled by default for faster single-object/API calculations.\n\nUse a denser grid only when needed, for example:\n\begin{verbatim}\npython examples/benchmark_pie_line_ratio_dm90_apjs257.py table4.dat table6.dat table13.dat \\\n    --proxy-grid-size 120 --proxy-local-refine\n\end{verbatim}\n\n\subsection*{PIE Teff row timing and strong-HeII early split shortcut (v0.3.90)}\n\nThe ApJS PIE Teff benchmark now includes \texttt{--profile-row-timing}, which prints per-object wall times after the main timing report. This is useful when one difficult object appears to pause the row-by-row output.\n\nFor strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first computes the split-line diagnostics \texttt{Teff\_O3} and \texttt{Teff\_HeII}. If the He II-only diagnostic reaches the configured Teff cap while the [O III]-only diagnostic is much cooler, the joint one-zone proxy fit is skipped because the two lines do not admit a common one-zone Teff below the cap. The controls are:\n\begin{verbatim}\n--profile-row-timing\n--proxy-early-split-shortcut\n--no-proxy-early-split-shortcut\n--proxy-early-split-dex 0.50\n\end{verbatim}\nThis shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.\n
+
+\subsection*{Faster interpolated PIE Teff grid (v0.3.89)}
+
+The PIE flux-proxy Teff solver now uses a coarser default Teff grid of 40 log-spaced points instead of 120.  Accuracy is maintained by sub-grid interpolation: [O III]-only and He II-only diagnostics find residual sign changes and interpolate the crossing in $\log_{10}(T_{\rm eff})$, while the joint [O III] + He II proxy fit uses a three-point parabolic interpolation around the coarse-grid residual minimum.  Local scalar refinement remains available with \texttt{--proxy-local-refine}, but is disabled by default for faster single-object/API calculations.
+
+Use a denser grid only when needed, for example:
+\begin{verbatim}
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py table4.dat table6.dat table13.dat \\
+    --proxy-grid-size 120 --proxy-local-refine
+\end{verbatim}
+
+\subsection*{PIE Teff row timing and strong-HeII early split shortcut (v0.3.90)}
+
+The ApJS PIE Teff benchmark now includes \texttt{--profile-row-timing}, which prints per-object wall times after the main timing report. This is useful when one difficult object appears to pause the row-by-row output.
+
+For strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first computes the split-line diagnostics \texttt{Teff\_O3} and \texttt{Teff\_HeII}. If the He II-only diagnostic reaches the configured Teff cap while the [O III]-only diagnostic is much cooler, the joint one-zone proxy fit is skipped because the two lines do not admit a common one-zone Teff below the cap. The controls are:
+\begin{verbatim}
+--profile-row-timing
+--proxy-early-split-shortcut
+--no-proxy-early-split-shortcut
+--proxy-early-split-dex 0.50
+\end{verbatim}
+This shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.
+
 \section{Public single-object PIE Teff API}
 
 Version 0.3.91 moves the reusable flux-proxy Teff solver into \texttt{chianti\_tools.pie}.  The ApJS benchmark script is therefore a validation/example driver: it reads the CDS tables, computes the DM90 comparison values, calibrates the proxy scale factors for that sample, formats the table, and reports timing.
@@ -214,3 +260,5 @@ Use \texttt{solver="auto"} to try the optional \texttt{ct\_pie\_backend} C++ Tef
 \subsection{v0.3.92 benchmark/API separation}
 
 The default ApJS benchmark flux-proxy path now calls the public \texttt{pie.solve\_teff\_logu\_flux\_proxy(...)} API. Reusable solver internals such as proxy scale application, log-\(T_{\rm eff}\) residual interpolation, parabolic grid-minimum interpolation, O~III-only solving, He~II-only solving, and joint flux-proxy solving live in \texttt{chianti\_tools.pie}. The benchmark script keeps only benchmark-specific tasks: reading the ApJS machine-readable tables, adopting table13 abundances for the older abundance-dependent diagnostic mode, calibrating the sample proxy scale factors, formatting rows, and reporting timing/profile information.
+
+\end{document}

@@ -136,7 +136,7 @@ def equilibrium_from_radiation(table, temperature_K, hydrogen_density_cm3,
     if assume_single_ionization is not True:
         raise ValueError('explicitly opt in to single ionization; absorption is not charge branching')
     if table.layout!=kernels.layout: raise ValueError('rate-table and spectral layout mismatch')
-    c,rr,dr=table.evaluate(temperature_K)
+    c,recomb=table.evaluate_balance(temperature_K)
     g,_=kernels.rates(field,threads=threads,library=library)
     return solve_equilibrium(table.layout,temperature_K,hydrogen_density_cm3,
-        abundance_per_H,c,rr+dr,photoionization_s=g,threads=threads,library=library)
+        abundance_per_H,c,recomb,photoionization_s=g,threads=threads,library=library)

@@ -87,3 +87,16 @@ portable-evidence/
 /candidate/
 /bhw_science_products/
 /bhw_multiline_emission.h5
+
+# External atomic datasets pending redistribution review
+/atomic/cx/CHXDAT.txt
+/atomic/sec/*.c
+/atomic/sec/*.h
+/atomic/sec/x_int_tables/
+
+/atomic/auger/ReadMe
+/atomic/auger/table3
+
+/atomic/cooling/ReadMe
+/atomic/cooling/datafile1*.txt
+/atomic/compton/coheat.dat
