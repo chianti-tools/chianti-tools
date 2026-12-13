@@ -1364,6 +1364,23 @@ Functions
 
 .. autofunction:: chianti_tools.rt.cooling_interpolation.interpolate_modern_cooling_nodes
 
+chianti_tools.rt.cooling_cache
+------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_cache
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_cache.verify_modern_cooling_atomic_sources
+
+.. autofunction:: chianti_tools.rt.cooling_cache.import_modern_cooling_evidence
+
+.. autofunction:: chianti_tools.rt.cooling_cache.save_modern_cooling_cache
+
+.. autofunction:: chianti_tools.rt.cooling_cache.load_modern_cooling_cache
+
 chianti_tools.synth.regions
 ---------------------------
 

@@ -113,3 +113,8 @@ from .cooling_interpolation import (ModernCoolingInterpolation,
     interpolate_modern_cooling_nodes, modern_cooling_guard_temperatures, merge_modern_cooling_nodes)
 __all__ += ['ModernCoolingInterpolation', 'interpolate_modern_cooling_nodes',
             'modern_cooling_guard_temperatures', 'merge_modern_cooling_nodes']
+
+from .cooling_cache import (import_modern_cooling_evidence, save_modern_cooling_cache,
+    load_modern_cooling_cache, verify_modern_cooling_atomic_sources)
+__all__ += ['import_modern_cooling_evidence', 'save_modern_cooling_cache',
+            'load_modern_cooling_cache', 'verify_modern_cooling_atomic_sources']

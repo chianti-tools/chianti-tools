@@ -1,5 +1,16 @@
 # chianti-tools
 
+## v0.6.5 — M12.5k.3 (private development candidate, 2026-12-15)
+
+M12.5k.2 accepted: 12/12 live gates, 1164 regression passes; selected 801 base + 8 guard nodes, policy-aware log-log. M12.5k.3 adds `rt.import_modern_cooling_evidence`, `rt.save_modern_cooling_cache`, `rt.load_modern_cooling_cache` and `rt.verify_modern_cooling_atomic_sources`. The schema-1 compressed NPZ retains the exact qualified 809 × 112 × 6 binary64 coefficients and all six masks, with canonical metadata, independent pinned array hashes, 672 atomic hashes, core kernel hashes, and evidence provenance. Default loading requires live CHIANTI verification; explicit `verify=False` is offline inspection only. No silent rebuild, arbitrary table acceptance or physics changes. Atomic same-directory replacement is validated before commit. Actual accepted export round-tripped bit-for-bit locally; 11 offline gates and 2833 interpolation queries passed. 29 new and 101 combined focused tests passed; native builds successful; full local regression interrupted, workstation target 1193. Live 13-gate qualification pending. See `qualification/rt/M12_5K3_STATUS.md`.
+
+```python
+from chianti_tools import rt
+nodes = rt.import_modern_cooling_evidence('artifacts-v0.6.5-m12.5k2.tar.gz')
+rt.save_modern_cooling_cache(nodes, 'modern_cooling_chianti11.0.2_warm_801.npz')
+nodes = rt.load_modern_cooling_cache('modern_cooling_chianti11.0.2_warm_801.npz', chianti_root='/path/to/chianti11')
+```
+
 ## v0.6.5 — M12.5k.2 (private development candidate, 2026-12-15)
 
 M12.5k.1 is accepted according to the returned workstation results recorded in the December 15 conversation: 8/8 scientific gates, 38 focused passes, 1130 full passes without skips/failures, 446.53 s node preparation. The reported maximum ionic/process/total frozen-node replay errors are 7.2653e-14, 7.0421e-15 and 2.2980e-15. Original k.1 evidence remains an external immutable prerequisite; this reconstruction has not rerun that qualification. Earlier pending statuses below are historical.

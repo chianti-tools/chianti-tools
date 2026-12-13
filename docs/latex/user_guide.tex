@@ -5890,4 +5890,14 @@ result = rt.interpolate_modern_cooling_nodes(
 \end{lstlisting}
 The qualifier compares all fifteen combinations of the three methods and 201, 401, 801, 1601 and 3201 base nodes. Eight guards, 2400 inserted refinement nodes and 812 independent direct reference temperatures are computed in four hash-bound resumable blocks. Tests include the ten final archived superwind datasets, which are not independent atomic accuracy references. Target errors are 0.1\% for significant total and integrated radial powers and 0.5\% for significant ionic and abundance-weighted process powers. Error denominators use a negligible-term scale of $10^{-12}$ of each reference channel peak (minimum $10^{-300}$), not a physical cooling floor. All-zero channels, exact nodes and masks must be preserved. Select the smallest passing guarded grid; no passing grid means no selected export. The local 34 new and 72 combined focused tests passed; actual CHIANTI convergence remains pending. No persistent runtime cache, optimized NumPy/native evaluator or hydrodynamical qualification is implied.
 
+\section{v0.6.5: M12.5k.3 persistent coefficient cache}
+M12.5k.2 is accepted: twelve scientific gates and 1164 regression passes. The selected warm table has 801 base nodes and eight guard nodes, with policy-aware log-log interpolation. The schema-1 compressed NPZ preserves the exact $809\times112\times6$ binary64 coefficients and masks, canonical array order, independent array hashes, 672 atomic file hashes, kernel identity and accepted evidence identity. Default loading requires live source verification; offline inspection is not scientific acceptance. Writes use a validated temporary file and atomic replacement. No direct recomputation or extrapolation is performed.
+\begin{lstlisting}[language=Python]
+nodes = rt.import_modern_cooling_evidence(evidence_archive)
+rt.save_modern_cooling_cache(nodes, cache_path)
+nodes = rt.load_modern_cooling_cache(
+    cache_path, chianti_root=chianti_root)
+\end{lstlisting}
+The actual accepted table passed eleven offline checks and bitwise interpolation replay at 2833 query temperatures. Live atomic verification and the complete 1193-test workstation regression remain pending. This cache is not a native ABI or a general generator for arbitrary grids.
+
 \end{document}
