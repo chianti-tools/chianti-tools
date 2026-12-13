@@ -1,4 +1,4 @@
-# Private v0.6.5 development tree (M12.5k.7)
+# Private v0.6.5 development tree (M12.5k.8)
 
 Do not publish or redistribute this private package; it includes original privately retained atomic inputs and regression fixtures. No public release is authorized. The immutable v0.6.4 M12.5j tree is a separate archive, `chianti-tools-v0.6.4-frozen-private.tar.gz`. The freeze manifest and original acceptance marker are preserved in `qualification/private/m12_5j_frozen/`, along with the cleanup inventory of externalized paths. All 1614 files in the frozen manifest have exact original bytes; the active tree intentionally changes version metadata, documentation and the new opt-in API. Do not update the frozen manifest to certify a new version. Do not overlay v0.6.5 on v0.6.4.
 
@@ -14,3 +14,8 @@ M12.5k.5 accepted, including its separate corrective regression archive. M12.5k.
 ## v0.6.5 — M12.5k.7 (private benchmark candidate, 2026-12-15)
 
 M12.5k.6 accepted (28/28 scientific gates, 1296 regression passes). The additive qualification benchmark compares GF2012 full and total-only NumPy adapters, modern NumPy, native six-process and prepared native total-only evaluation on identical supplied plasma states. No production cooling kernels or atomic data changed. Initialization, warmed runtime, memory, numerical parity and physical differences are recorded separately. GF2012 has no qualified native path here. Local final benchmark: 20/20 offline gates, 115 timing rows, 60 memory rows, maximum relative parity error 1.58e-14. Full local regression: 1300 passed, 28 skipped; workstation target 1328. Full live matrix and radial checks pending. See `qualification/rt/M12_5K7_STATUS.md` for commands and limitations.
+
+## v0.6.5 — M12.5k.8 (private radial replay candidate, 2026-12-15)
+
+M12.5k.7 is accepted (24/24 workstation gates, 1331 regression passes, full one-million-cell matrix). M12.5k.8 adds the actual archived Athena++ superwind radial replay qualifier, reusing the 809-node log-log coefficient cache and a single native prepared total-only handle. All five production and five smoke runs (115 paired snapshots, 235520 cells) are replayed with both strict-warm and floor-boundary policies. Same-state NumPy, native six-process, prepared serial/OpenMP and matched GF2012 comparisons retain the original hydro/ionic state, separate historical diagnostics, exact spherical volumes and explicit excluded-cell masks. Final integrated powers match accepted M12.5k.7 evidence within 3.34e-16; maximum all-time numerical error 1.52e-14. Local 17/17 offline gates and 10 new unittest cases passed; live CHIANTI identity and full workstation regression remain pending. No earlier scientific qualifier rerun or production physics changes. Athena++ is the preferred integration target; FLASH/MAIHEM is deferred, AthenaPK/AthenaK are future 3D GPU targets. See `qualification/rt/M12_5K8_STATUS.md` for commands and limitations.
+
