@@ -5859,4 +5859,16 @@ python -u qualification/rt/qualify_m12_5j.py --stage all \
 \end{lstlisting}
 See \texttt{qualification/rt/M12\_5J\_FREEZE.md} for the individual stage commands and acceptance procedure. After M12.5j and private-tree cleanup, the agreed roadmap is M12.5k/v0.6.5 (fully tabulated six-process modern cooling, persistent cache, NumPy and native C++17/OpenMP), M12.6/v0.6.6 (photon-conserving radial RT1D) and M12.7/v0.6.7 (coupled radial ionization and thermal RT). The direct modern thermal model remains the independent reference.
 
+
+\section{v0.6.5: M12.5k.1 private warm ionic coefficient table}
+The v0.6.4 M12.5j private scientific freeze is accepted: six passing stage receipts, 1115 regression passes without skips, scientific replay 3302.42 s, strict Sphinx and both LaTeX documents, and host wheel/source installation. The original source manifest contains 1614 verified entries. The unchanged v0.6.4 reference and external historical evidence remain separate from the v0.6.5 active tree. Publication remains unauthorized.
+
+\begin{lstlisting}[language=Python]
+from chianti_tools import rt
+nodes = rt.prepare_modern_cooling_nodes('/path/to/chianti11')
+print(nodes.coefficients.shape)  # (801, 112, 6)
+print(nodes.processes)  # ('cel','di','ea','rr','dr','ff')
+\end{lstlisting}
+The node array is float64 in erg cm$^3$ s$^{-1}$ per electron and ion, covering $10^4$--$10^8$ K for the ten accepted elements and 112 ascending-charge stages. The six-process coefficient array occupies 4,306,176 bytes (4.11 MiB). Accepted direct CEL/DI/EA, RR/DR, Mao and Sutherland kernels and policies are reused; explicit missing/partial CEL, missing moment, total override, Mao and Gaunt masks and atomic source hashes are preserved. No abundance or ion balance is built into the table. The node constructor rejects invalid grids, shapes, nonfinite/negative values and inconsistent physical zeros. The actual-data qualification compares six frozen CIE curves at 81 nominally matching nodes; it remains pending. Fifteen new tests and 38 combined focused tests passed locally; 1130 tests were collected, but full local regression was interrupted. Five native libraries rebuilt successfully. The qualification NPZ is evidence, not a reusable cache. Interpolation, cache loading, vectorized and native runtime contraction, performance and radial/thermal integration remain k.2--k.9. No cold interpolation, finite-density or hydro qualification is asserted.
+
 \end{document}

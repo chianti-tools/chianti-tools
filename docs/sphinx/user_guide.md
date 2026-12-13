@@ -5760,3 +5760,18 @@ python -u qualification/rt/qualify_m12_5j.py --stage all \
 
 See `qualification/rt/M12_5J_FREEZE.md` for prerequisites, individual stages, reproducibility and evidence collection. A candidate preflight is not a completed scientific freeze. After workstation acceptance, clean the private tree, retaining immutable evidence externally. The agreed next development version is v0.6.5 M12.5k (fully tabulated six-process modern cooling, persistent cache, NumPy and native C++17/OpenMP, total-only optimization and GF2012 performance benchmarks). M12.6/v0.6.6 is photon-conserving radial RT1D; M12.7/v0.6.7 is coupled radial ionization and thermal RT. Modern direct physics is the reference, not forced agreement with GF2012.
 
+## v0.6.5 — M12.5k.1 (private development candidate, 2026-12-15)
+
+M12.5j is accepted for v0.6.4: six stage receipts, 1115 passing tests with zero failures/skips, scientific replay 3302.42 s, warning-strict Sphinx and both LaTeX documents, host wheel and sdist installation. Publication remains unauthorized. Both documentation-only amendments preserved the unchanged native and scientific evidence. The original amended manifest is `571a4c246a521df3c7b8411b756f59e6f4db92a55e96d20d0c0e32c6127aba77`; all 1614 entries were recovered and independently hashed. The immutable v0.6.4 tree and original evidence archives are separate from this active tree. See `qualification/private/m12_5j_frozen/cleanup.json` and `M12_5K1_STATUS.md` in `qualification/rt/`.
+
+M12.5k.1 adds `rt.prepare_modern_cooling_nodes(chianti_root)` returning `ModernCoolingNodes`. Default grid: 801 warm log-temperature nodes (1e4–1e8 K), ten elements (H, He, C, N, O, Ne, Mg, Si, S, Fe), 112 ascending-charge stages, six processes (CEL, DI, EA, RR, DR, ff), float64 coefficients in erg cm^3 s^-1 per electron and ion. Coefficient storage is 4,306,176 bytes (4.11 MiB), excluding masks and metadata. Reuses the accepted RobustChiantiCooling partial bound-network, inverted-radiative exclusion, generalized metastable, total-recombination omission, Mao fallback and clipped Sutherland policies. All masks and raw atomic source hashes are retained; no extrapolation or invented coefficients. Node arrays are owned/read-only and reject invalid shapes, nonfinite/negative coefficients, invalid log grid and inconsistent zero/mask contracts.
+
+```python
+from chianti_tools import rt
+nodes = rt.prepare_modern_cooling_nodes('/path/to/chianti11')
+print(nodes.coefficients.shape)  # (801, 112, 6)
+print(nodes.processes)  # ('cel', 'di', 'ea', 'rr', 'dr', 'ff')
+```
+
+The qualification driver checks actual CHIANTI data and six frozen abundance-weighted CIE curves at 81 nominally matching nodes (temperature rounding allowance 5e-14; no interpolation). The initial numeric target is 1e-12 with a per-row/process negligible coefficient floor. Actual-data execution remains pending; 15 new and 38 combined local focused tests passed; 1130 collected, full local regression interrupted by the execution limit with no final result. All five native libraries rebuilt locally. The NPZ produced by qualification is evidence only, not a supported cache. Off-grid interpolation, grid refinement, persistent cache loading, runtime NumPy/native contraction, performance benchmarking, radial replay and thermal API are k.2–k.9, not implemented yet. There is no finite-density, arbitrary cold interpolation, photon conservation, new Athena++ run or public release claim.
+

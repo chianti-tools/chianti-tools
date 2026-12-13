@@ -1322,6 +1322,26 @@ Functions
 
 .. autofunction:: chianti_tools.rt.cooling_stationary.robust_level_cooling
 
+chianti_tools.rt.cooling_table
+------------------------------
+
+.. automodule:: chianti_tools.rt.cooling_table
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.cooling_table.ModernCoolingNodes
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.cooling_table.assemble_modern_cooling_nodes
+
+.. autofunction:: chianti_tools.rt.cooling_table.prepare_modern_cooling_nodes
+
 chianti_tools.synth.regions
 ---------------------------
 

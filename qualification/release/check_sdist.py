@@ -24,6 +24,9 @@ with tarfile.open(source,"r:gz") as archive:
             assert "__pycache__" not in p.parts and not name.startswith(("chianti/","rc_data/","build/","dist/","qualification/native/evidence/","qualification/m1/evidence/","qualification/m2/evidence/"))
             assert not name.startswith(("qualification/private/", "qualification/synth/evidence/", "qualification/synth/evidence_", "qualification/synth/local_", "qualification/real_data/evidence/", "qualification/real_data/results/")), name
             assert not (name.startswith("qualification/") and name.endswith((".tar.gz", ".zip", ".fits", ".fits.gz", ".npz", ".npy", ".h5", ".hdf5", ".rhdf", ".phdf", ".athdf"))), name
+            # M12 optional atomic datasets are external pending redistribution review.
+            assert name not in ("atomic/auger/ReadMe", "atomic/auger/table3", "atomic/cx/CHXDAT.txt"), name
+            assert not (name.startswith("atomic/sec/") and name != "atomic/sec/README.md"), name
             files[name]=m
     for name in ("pyproject.toml","setup.py","build_support.py","LICENSE","README.md","PKG-INFO",
                  "src/chianti_tools/cpp/Makefile","src/chianti_tools/f90/Makefile","atomic/auger/table2",

@@ -105,3 +105,6 @@ __all__ += ['SuperwindState','read_superwind_state','reconstruct_superwind_state
 from .superwind_cooling import (radial_temperature_selection, integrate_radial_power,
     historical_radial_cooling, compare_superwind_cooling)
 __all__ += ['radial_temperature_selection','integrate_radial_power','historical_radial_cooling','compare_superwind_cooling']
+
+from .cooling_table import ModernCoolingNodes, prepare_modern_cooling_nodes, assemble_modern_cooling_nodes
+__all__ += ['ModernCoolingNodes', 'prepare_modern_cooling_nodes', 'assemble_modern_cooling_nodes']
