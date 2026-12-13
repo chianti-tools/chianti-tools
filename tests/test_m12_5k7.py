@@ -78,7 +78,22 @@ def test_memory():
 
 def test_reference_integrity():
     import json
-    r=json.loads(b.REFERENCE_FILE.read_text());assert r['base_update_sha256']==b.BASE_SHA and len(r['files'])==88 and all(b.digest(b.ROOT/k)==v for k,v in r['files'].items())
+    r = json.loads(b.REFERENCE_FILE.read_text())
+    assert r['base_update_sha256'] == b.BASE_SHA and len(r['files']) == 88
+    # M12.5k.9 adds ct_rt_thermal.cpp to the native shared/static build
+    # and ct_rt_thermal.o to clean. Keep the historical reference immutable;
+    # permit only this exact, reviewed build-file transition.
+    makefile = 'src/chianti_tools/cpp/Makefile'
+    original = '8e2e4b733aecf087ba8943830f7f297585e6c2f4134140285450263486df3574'
+    thermal = '1f028b331498a842a39c4b568aa540b685a087ed9d7cba6a45f356e6b915f494'
+    assert r['files'][makefile] == original
+    mismatches = {}
+    for path, expected in r['files'].items():
+        actual = b.digest(b.ROOT / path)
+        allowed = (expected, thermal) if path == makefile else (expected,)
+        if actual not in allowed:
+            mismatches[path] = {'expected': allowed, 'actual': actual}
+    assert not mismatches, mismatches
 
 
 def test_single_cell_nonzero():

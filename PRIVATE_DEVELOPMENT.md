@@ -1,4 +1,4 @@
-# Private v0.6.5 development tree (M12.5k.9)
+# Private v0.6.5 frozen tree (accepted M12.5k)
 
 Do not publish or redistribute this private package; it includes original privately retained atomic inputs and regression fixtures. No public release is authorized. The immutable v0.6.4 M12.5j tree is a separate archive, `chianti-tools-v0.6.4-frozen-private.tar.gz`. The freeze manifest and original acceptance marker are preserved in `qualification/private/m12_5j_frozen/`, along with the cleanup inventory of externalized paths. All 1614 files in the frozen manifest have exact original bytes; the active tree intentionally changes version metadata, documentation and the new opt-in API. Do not update the frozen manifest to certify a new version. Do not overlay v0.6.5 on v0.6.4.
 
@@ -23,3 +23,29 @@ M12.5k.7 is accepted (24/24 workstation gates, 1331 regression passes, full one-
 
 M12.5k.8 is accepted (19/19 live gates, 1341 full regression passes, 14 subtests and all 115 actual snapshot pairs). M12.5k.9 adds an independent C++17 thermal ABI and move-only RAII table owner, pinned SHA-256 native 809-node bundle loader, cell and batched rates and source steps, constant supplied heating and heat capacity, adaptive backward Euler with step doubling, explicit floor energy ledger, strict warm-domain failure statuses, shared immutable table/thread-safe evaluation and standalone native example. Fixed density and ionic populations; no EOS, ionization, RT or hydro evolution. Local 18/18 offline gates and 14 new unittest tests passed; 160 sampled actual superwind states gave exact initial-rate parity, identical serial/OpenMP records, maximum energy-ledger error 1.423e-14 and max final-temperature difference 1.034e-5 versus refined steps. Stable stiff linear manufactured equilibrium tested at dt/tau=1000. Live atomic provenance and full regression pending; actual Athena++ integration and GPU port not claimed. Athena++ is the priority; FLASH deferred. See `qualification/rt/M12_5K9_STATUS.md`.
 
+# v0.6.5 — M12.5k final scientific freeze
+
+**Accepted 2026-12-15.** All nine M12.5k stages accepted; no predecessor
+scientific qualifier repeated. Final live native thermal qualification 20/20
+and corrective full regression 1355 passed, 26 subtests passed (69.81 s).
+Both the initial failed regression and the corrective logs are retained.
+The k9 fix authorizes only the exact additive thermal Makefile digest;
+all other historical reference hashes remain unchanged.
+
+The accepted 809-node log-log warm coefficient cache, prepared native total-only
+kernel and fixed-population native thermal interface are unchanged. Actual
+Athena++ radial replay: 115 paired snapshots. The thermal qualification tested
+160 diagnostic cell source steps, not coupled hydro evolution. Athena++ remains
+the primary integration target; FLASH is deferred; AthenaPK/AthenaK device
+implementation is future work.
+
+See qualification/private/M12_5K_ACCEPTANCE.json for original archive hashes,
+gates and logs. The consolidated external evidence bundle retains all eleven
+original k1–k9/corrective archives unchanged and the native coefficient bundle.
+Earlier v0.6.4 science remains frozen with its historical private acceptance
+manifest; its original large external archives are not repackaged. No public
+distribution, package release or installed binary qualification is asserted.
+
+The compact source archive uses the validated active source inventory (no
+machine-dependent binaries, CHIANTI database or raw simulation snapshots).
+The new v0.6.6 development tree is separate; never overwrite this baseline.
