@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## v0.6.5 — M12.5k.6 (private development candidate, 2026-12-13)
+
+M12.5k.5 accepted: 19/19 live gates and 1256 full regression passes after restoring the original frozen README. M12.5k.6 adds an owned native prepared table with precomputed logarithmic coefficients and interval metadata, and exact total-only evaluation. Six process contributions are still independently interpolated and accumulated in the accepted order; no pre-summed approximation is enabled. The cache schema, direct physics and six-process numerical reference are unchanged. Load and verify the accepted 809-node cache once, prepare once, and reuse the handle across supplied plasma states. Total cooling is in erg cm^-3 s^-1 and electron density in cm^-3. Static masks and provenance remain attached; dynamic masks and process outputs are omitted. Use the six-process API for those diagnostics.
+
+```python
+from chianti_tools import rt
+nodes = rt.load_modern_cooling_cache(cache_path, chianti_root=chianti_root)
+with rt.prepare_modern_cooling_total(nodes, method="log_log") as table:
+    result = table.evaluate(plasma, threads=8)
+    print(result.total_cooling, result.electron_density_cm3)
+```
+
+Local evidence: 40 new tests, 205 focused passes including frozen-source integrity, full regression 1268 passed and 28 skipped (64.80 s), and 25/25 offline actual-cache gates. Exact native total and electron density were bit-identical to the six-process reference on tested states. Matched warmed 100000-cell eight-thread median speedup 2.35x; fixed owned native table 10340728 bytes; numerical outputs 16 instead of 64 bytes per cell. The diagnostic pre-summed study reused 812 archived direct temperatures (maximum ionic total error 0.05661% versus direct); it is not a production option. Live atomic and radial checks and 1296-test workstation regression remain pending. No predecessor scientific replay or public release authorization. See `qualification/rt/M12_5K6_STATUS.md`.
+
+## v0.6.5 — M12.5k.5 (private development candidate, 2026-12-13)
+
+M12.5k.4 accepted: 13/13 live gates and 1224 full regression passes. M12.5k.5 adds an additive native cooling ABI in libctrt (C++17/OpenMP) and explicit `backend="native"`, `threads` and `library` options to `rt.evaluate_modern_cooling_table`. NumPy remains the default. The fused cell loop uses six process accumulators, retains atomic masks and charge-neutral density, preserves structural zeros and guarded interpolation, and uses no chunk-sized coefficient buffer. Native cutoffs are prepared from the exact accepted NumPy binary64 policy predicates; no direct physics or cache schema changed. Local 32 new tests and 164 focused tests passed. Actual-cache offline qualifier passed 16 gates, including 809 bit-identical nodes, 800 off-grid coefficient comparisons (maximum relative error 1.1523e-13), 1766 contraction states, 100000-cell comparison, and thread-count/serial parity. Standalone serial C++ ABI example passed. Live atomic/radial qualification and full workstation regression target of 1256 remain pending. See `qualification/rt/M12_5K5_STATUS.md` for commands and limitations. No earlier scientific replay or public release authorization.
+
+```python
+result = rt.evaluate_modern_cooling_table(
+    nodes, plasma, backend="native", threads=8,
+    return_dynamic_masks=False)
+```
+
 ## v0.6.5 — M12.5k.4 (private development candidate, 2026-12-13)
 
 M12.5k.3 accepted: 13/13 live gates, 1193 full regression passes; fully verified cache loading median 0.62241 s. The accepted 809-node table is unchanged. M12.5k.4 adds `rt.ModernCoolingEvaluation` and `rt.evaluate_modern_cooling_table`. A supplied `rt.PlasmaState` is processed in bounded chunks (default 1024), using the existing policy-aware interpolator, charge-neutral electron density and vectorized ionic contraction. Process and total cooling are in erg cm^-3 s^-1; no equilibrium solve, extrapolation, external EOS electron density or artificial zero filling. All outputs are read-only, with static masks and atomic provenance; dynamic mask output may be explicitly omitted without changing the calculation. No total-only optimization or native runtime contraction yet. Local 31 new and 132 combined focused tests passed. Actual-cache offline qualification: 10/10 gates, 1766 scalar-reference comparisons including archived CIE/PIE populations, maximum relative parity error 2.5321e-15. Full local regression interrupted after 23%; workstation target 1224 tests. Live source rehash and ten original radial records remain pending. No predecessor scientific qualifier repeated. See `qualification/rt/M12_5K4_STATUS.md` for commands, evidence and limitations.

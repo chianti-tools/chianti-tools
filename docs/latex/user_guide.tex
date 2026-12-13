@@ -5939,4 +5939,7 @@ with rt.prepare_modern_cooling_total(nodes) as table:
 \end{lstlisting}
 The owned native table occupies 10340728 bytes. Numerical output storage is 16 rather than 64 bytes per cell. Local qualification passed 25 offline gates and 205 focused tests, including frozen-source integrity; full regression passed 1268 tests with 28 skips. Tested native total and density outputs were bit-identical to the six-process reference. Preliminary matched eight-thread speedup was 2.35 for 100000 cells. Live atomic and radial qualification and 1296 workstation regression passes remain pending.
 
+\section{v0.6.5: M12.5k.7 matched cooling benchmarks}
+M12.5k.6 is accepted with 28 scientific gates and 1296 regression passes. The benchmark compares GF2012 full and total-only NumPy adapters with modern NumPy, native six-process, and prepared native total-only evaluation on identical supplied states. Initialization, warmed runtime, memory and physical differences are separate diagnostics. No production kernels changed. The local final run passed 20 offline gates and the full regression passed 1300 tests with 28 skips. Live atomic, radial and full matrix checks remain pending. See \texttt{qualification/rt/M12\_5K7\_STATUS.md} for instructions.
+
 \end{document}
