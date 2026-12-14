@@ -2633,3 +2633,19 @@ group. Species absorption, secondary deposition, time-dependent ionization,
 hydrodynamic coupling and GPU execution are not newly native-qualified.
 See `qualification/rt/M12_6G_STATUS.md` for the new qualification.
 M12.6h (actual archived superwind RT post-processing) follows acceptance.
+
+### M12.6h — Archived Athena++ superwind RT replay (candidate)
+
+M12.6g is workstation accepted (20/20 tests, 25/25 gates). M12.6h adds
+`chianti_tools.rt.superwind_rt` and the archive-specific qualifier:
+fixed archived stellar spectrum without endpoint extrapolation, actual
+2,048-shell geometry, unchanged prescribed populations, native direct
+photon/energy replay and final-profile FS10/detailed deposition. The
+five model families share an explicit post-processing illumination;
+this is not the historical source-step evolution. The new replay-only
+deposition tail guard records negligible dropped deposition power as
+unresolved, while direct absorption is unchanged. No accepted science
+kernel or prior qualification is modified or repeated. Local fallback
+uses accepted final-profile NPZ evidence; full raw HDF5 and CHIANTI
+detailed evaluation require workstation qualification. See
+`qualification/rt/M12_6H_STATUS.md`. M12.6i follows H acceptance.
