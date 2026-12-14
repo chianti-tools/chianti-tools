@@ -5923,3 +5923,32 @@ workstation (5 detailed gates plus full completion). Local receipt
 explicitly local_pass=true, pass=false. See
 `qualification/rt/M12_6E_STATUS.md` and
 `examples/rt_radial_energy.py`. Next M12.6f after full acceptance.
+
+
+## M12.6f — Energy-grid and radial-grid convergence (2026-12-15)
+
+M12.6e workstation qualification is accepted (24/24 gates and 19 focused
+tests). Its exact receipt and immutable source manifest are retained;
+no earlier science is repeated. New opt-in convergence utilities:
+`chianti_tools.rt.radial_convergence` and
+`qualification/rt/qualify_m12_6f.py`.
+
+The study uses common diagnostic energy bands, threshold-aligned
+logarithmic grids, independent pointwise continuum quadrature and an
+independent analytic optical-depth integral for affine radial ionic
+densities. Rates, energy budgets, transmitted spectra and mean photon
+energy are compared on common bands and nested diagnostic shells.
+The maximum channel-scaled error targets are 0.5% in energy and 0.1%
+in radius, with a 1e-8 global significance floor. A passing candidate
+requires two finer passing candidates. FS10 and detailed deposition
+use separately refined grouped references. The actual group count
+includes all inserted edges. Nominal 30 is a threshold-aligned base
+grid, not the historical unaligned 30-bin implementation.
+
+Scope: prescribed populations, controlled soft/hard spectra and
+affine radial profiles; no hydro convergence, ionization iteration,
+or universal grid guarantee. The accepted M12.5 cooling and M12.6a–e
+runtime implementations are unchanged. See
+`qualification/rt/M12_6F_STATUS.md` for measured results and
+workstation qualification instructions. Next M12.6g only after
+M12.6f acceptance.
