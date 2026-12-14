@@ -61,3 +61,22 @@ error 4.441e-16. Workstation acceptance pending. New opt-in module
 `chianti_tools.rt.radial_transport`; no native ABI or accepted cooling
 changes. No scattering, diffuse emission, ion evolution or energy deposition.
 See `qualification/rt/M12_6AB_STATUS.md` and roadmap. Next M12.6c.
+
+
+## M12.6c — Cell-local ionic opacity (2026-12-15)
+
+M12.6a/b workstation qualification is accepted (23/23 and 13/13 gates;
+15 focused tests); its receipts and source manifest are preserved. M12.5
+remains frozen. New M12.6c implementation and local qualification: 19/19
+focused unittest tests, 26/26 gates, 2048 shells, 112 ionic stages, maximum
+opacity discrepancy 1.932e-15 and group photon closure 3.431e-14.
+Workstation M12.6c acceptance remains pending.
+
+Use `PreparedIonicOpacity` from `chianti_tools.rt.radial_opacity` with the
+accepted Verner atomic files, a fixed ion layout and energy grid. Choose
+`align_thresholds=True` before binning the incident SED on the returned grid.
+Supply cell-local density and ionic fractions with a shared abundance vector
+using `PlasmaState`. The native OpenMP or NumPy opacity contraction feeds
+the existing photon-conserving radial march. No ionization or heating
+calculation is introduced. See `examples/rt_radial_ionic_opacity.py` and
+`qualification/rt/M12_6C_STATUS.md`. Next: M12.6d.
