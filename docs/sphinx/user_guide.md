@@ -5952,3 +5952,22 @@ runtime implementations are unchanged. See
 `qualification/rt/M12_6F_STATUS.md` for measured results and
 workstation qualification instructions. Next M12.6g only after
 M12.6f acceptance.
+
+### M12.6g — Native radial transport (candidate; workstation acceptance pending)
+
+M12.6f is accepted on the workstation (37/37 qualification gates, 20
+focused tests); its scientific convergence results are inherited unchanged.
+M12.6g adds a separate C++17 radial C ABI (`ct_rt_radial.hpp`), OpenMP
+parallelism across independent energy groups and a Python opt-in adapter
+(`chianti_tools.rt.radial_native`). Shells remain causal; photon and energy
+luminosities are marched independently using fixed group opacity.
+The accepted NumPy reference and all previous physics kernels are unchanged.
+Build with `make -f Makefile.radial rt-radial OPENMP=1` in
+`src/chianti_tools/cpp` (serial and static variants also available).
+The legacy Makefile and its targets are unchanged; rebuilding with the
+legacy `rt` target alone omits the new ABI. Full diagnostics are optional;
+reduced output contains only escape, absorbed fraction and closure per
+group. Species absorption, secondary deposition, time-dependent ionization,
+hydrodynamic coupling and GPU execution are not newly native-qualified.
+See `qualification/rt/M12_6G_STATUS.md` for the new qualification.
+M12.6h (actual archived superwind RT post-processing) follows acceptance.
