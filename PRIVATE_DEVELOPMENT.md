@@ -1,4 +1,4 @@
-# Private v0.6.5 frozen tree (accepted M12.5k)
+# Private v0.6.6 development tree (M12.6a/b candidate)
 
 Do not publish or redistribute this private package; it includes original privately retained atomic inputs and regression fixtures. No public release is authorized. The immutable v0.6.4 M12.5j tree is a separate archive, `chianti-tools-v0.6.4-frozen-private.tar.gz`. The freeze manifest and original acceptance marker are preserved in `qualification/private/m12_5j_frozen/`, along with the cleanup inventory of externalized paths. All 1614 files in the frozen manifest have exact original bytes; the active tree intentionally changes version metadata, documentation and the new opt-in API. Do not update the frozen manifest to certify a new version. Do not overlay v0.6.5 on v0.6.4.
 
@@ -49,3 +49,15 @@ distribution, package release or installed binary qualification is asserted.
 The compact source archive uses the validated active source inventory (no
 machine-dependent binaries, CHIANTI database or raw simulation snapshots).
 The new v0.6.6 development tree is separate; never overwrite this baseline.
+
+## v0.6.6 — M12.6a/b private radial RT1D candidate (2026-12-15)
+
+The M12.5k v0.6.5 scientific freeze is accepted (1355 passed, 26 subtests,
+20/20 live thermal gates). New, separate v0.6.6 development tree.
+Historical RT1D source audit 23/23 local gates; prescribed spherical opacity
+photon transport 13/13 local gates, 15/15 new unittest tests. Maximum
+incident-normalized photon closure 3.054e-14; exact-face volume relative
+error 4.441e-16. Workstation acceptance pending. New opt-in module
+`chianti_tools.rt.radial_transport`; no native ABI or accepted cooling
+changes. No scattering, diffuse emission, ion evolution or energy deposition.
+See `qualification/rt/M12_6AB_STATUS.md` and roadmap. Next M12.6c.

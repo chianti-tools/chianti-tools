@@ -2509,3 +2509,15 @@ distribution, package release or installed binary qualification is asserted.
 The compact source archive uses the validated active source inventory (no
 machine-dependent binaries, CHIANTI database or raw simulation snapshots).
 The new v0.6.6 development tree is separate; never overwrite this baseline.
+
+## v0.6.6 — M12.6a/b private radial RT1D candidate (2026-12-15)
+
+The M12.5k v0.6.5 scientific freeze is accepted (1355 passed, 26 subtests,
+20/20 live thermal gates). New, separate v0.6.6 development tree.
+Historical RT1D source audit 23/23 local gates; prescribed spherical opacity
+photon transport 13/13 local gates, 15/15 new unittest tests. Maximum
+incident-normalized photon closure 3.054e-14; exact-face volume relative
+error 4.441e-16. Workstation acceptance pending. New opt-in module
+`chianti_tools.rt.radial_transport`; no native ABI or accepted cooling
+changes. No scattering, diffuse emission, ion evolution or energy deposition.
+See `qualification/rt/M12_6AB_STATUS.md` and roadmap. Next M12.6c.

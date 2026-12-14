@@ -5848,4 +5848,14 @@ M12.5k.7 is accepted (24/24 workstation gates, 1331 regression passes, full one-
 ## v0.6.5 — M12.5k.9 (private native thermal interface candidate, 2026-12-15)
 
 M12.5k.8 is accepted (19/19 live gates, 1341 full regression passes, 14 subtests and all 115 actual snapshot pairs). M12.5k.9 adds an independent C++17 thermal ABI and move-only RAII table owner, pinned SHA-256 native 809-node bundle loader, cell and batched rates and source steps, constant supplied heating and heat capacity, adaptive backward Euler with step doubling, explicit floor energy ledger, strict warm-domain failure statuses, shared immutable table/thread-safe evaluation and standalone native example. Fixed density and ionic populations; no EOS, ionization, RT or hydro evolution. Local 18/18 offline gates and 14 new unittest tests passed; 160 sampled actual superwind states gave exact initial-rate parity, identical serial/OpenMP records, maximum energy-ledger error 1.423e-14 and max final-temperature difference 1.034e-5 versus refined steps. Stable stiff linear manufactured equilibrium tested at dt/tau=1000. Live atomic provenance and full regression pending; actual Athena++ integration and GPU port not claimed. Athena++ is the priority; FLASH deferred. See `qualification/rt/M12_5K9_STATUS.md`.
+ 
+### Prescribed-opacity radial photon transport (M12.6b)
 
+Import `SphericalShellGrid` and `transport_photons` from
+`chianti_tools.rt.radial_transport`. Supply nonnegative strictly increasing
+radial faces (cm), shell-major absorption coefficients (cm^-1), and incident
+group photon luminosities (photons/s). The result contains face luminosities,
+shell absorbed rates and optical depths, with group-wise photon closure.
+Flux at zero radius is undefined. No missing opacity fallback, energy
+deposition or ionization evolution is implied. See the standalone
+`examples/rt_radial_prescribed_opacity.py` example.
