@@ -5878,3 +5878,25 @@ using `PlasmaState`. The native OpenMP or NumPy opacity contraction feeds
 the existing photon-conserving radial march. No ionization or heating
 calculation is introduced. See `examples/rt_radial_ionic_opacity.py` and
 `qualification/rt/M12_6C_STATUS.md`. Next: M12.6d.
+
+
+## M12.6d — Species-resolved absorption and primary photoionization (2026-12-15)
+
+M12.6c workstation evidence accepted (26/26 gates, 19 tests); prior
+science unchanged. New M12.6d local result: 21/21 focused tests and
+25/25 gates. 2048 radial cells, 112 ion stages; maximum global group
+photon closure 3.453e-14 and gamma scaled error 1.057e-15. Workstation
+acceptance pending.
+
+Use `evaluate_primary_photoionization` from
+`chianti_tools.rt.radial_photoionization` with the prepared ionic
+opacity, shell grid, prescribed plasma and grouped source. It partitions
+absorbed photons by species opacity, reports integrated species rates,
+volumetric primary events and per-target gamma using exact shell-average
+direct flux including the transparent limit. Zero population does not
+force the test-particle gamma to zero. Optional group-resolved absorption
+has an allocation cap; default avoids the full species cube. No energy
+deposition, Auger/secondary branching or ion evolution yet. The new
+partition is NumPy and uses the accepted native/NumPy opacity backend.
+See `qualification/rt/M12_6D_STATUS.md` and
+`examples/rt_radial_primary_photoionization.py`. Next M12.6e.
