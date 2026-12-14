@@ -437,3 +437,26 @@ deposition, Auger/secondary branching or ion evolution yet. The new
 partition is NumPy and uses the accepted native/NumPy opacity backend.
 See `qualification/rt/M12_6D_STATUS.md` and
 `examples/rt_radial_primary_photoionization.py`. Next M12.6e.
+
+
+## M12.6e — Frequency-group energy ledger and deposition (2026-12-15)
+
+M12.6d workstation evidence accepted (25/25 gates, 21 tests).
+New opt-in `PreparedRadialEnergy` from
+`chianti_tools.rt.radial_energy` propagates photon and energy moments
+independently, partitions absorbed power by species, and uses the actual
+energy moment for primary kinetic/binding energy. Modes: primary
+(hybrid/subshell, unresolved electron and binding budgets); fs10
+(subshell primary deposition); detailed (subshell, accepted KM93,
+CHIANTI IP and FS10 primary/Auger deposition). Known fluorescence,
+ionic potential, secondary channels, excitation and signed unresolved
+budgets are distinct. Ly-alpha is a subset of excitation. Zero
+placeholders in unevaluated channels are not physical zero claims.
+No net thermal solve or diffuse transfer.
+
+19 focused tests and 19 local gates passed, 2048 shells, 112 ions.
+Full CHIANTI-backed detailed atomic adapter qualification pending
+workstation (5 detailed gates plus full completion). Local receipt
+explicitly local_pass=true, pass=false. See
+`qualification/rt/M12_6E_STATUS.md` and
+`examples/rt_radial_energy.py`. Next M12.6f after full acceptance.
