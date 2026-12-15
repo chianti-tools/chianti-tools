@@ -11,9 +11,16 @@ ROOT=Path(__file__).resolve().parents[1]
 SPEC=importlib.util.spec_from_file_location('m126j',ROOT/'qualification/rt/qualify_m12_6j.py')
 J=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(J)
 
+# Only the source-identity checks use the reconstructed immutable J view.
+# All other regression assertions remain unchanged.
+import sys
+sys.path.insert(0, str(ROOT/'qualification/rt'))
+from qualify_m12_7h import historical_j_view
+
 class TestFreeze(unittest.TestCase):
     def test_chain(self):
-        rows,receipts=J.verify_chain()
+        with historical_j_view(ROOT) as prior:
+            rows,receipts=J.verify_chain(prior)
         self.assertEqual(list(rows),['ab','c','d','e','f','g','h','i'])
         self.assertEqual(rows['i']['unchanged'],1174)
         self.assertEqual(len(rows['h']['external_members']),34)
@@ -22,7 +29,8 @@ class TestFreeze(unittest.TestCase):
         self.assertEqual(sum(x['focused_tests'] for x in rows.values()),140)
 
     def test_active_manifest(self):
-        v=J.active_manifest()
+        with historical_j_view(ROOT) as prior:
+            v=J.active_manifest(prior)
         self.assertGreater(v['entries'],1174)
         self.assertEqual(v['entries'],v['unchanged'])
         self.assertFalse(v['changed_documentation'])

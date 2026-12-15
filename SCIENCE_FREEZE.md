@@ -524,3 +524,7 @@ kernel or prior qualification is modified or repeated. Local fallback
 uses accepted final-profile NPZ evidence; full raw HDF5 and CHIANTI
 detailed evaluation require workstation qualification. See
 `qualification/rt/M12_6H_STATUS.md`. M12.6i follows H acceptance.
+
+## v0.6.7 — M12.7h private freeze candidate (2026-12-16)
+
+M12.7a–g workstation evidence accepted. M12.7h transitions version metadata, verifies immutable historical receipts and source bytes, rebuilds native libraries and executes integrated regression; no previous scientific campaign is replayed. Private freeze pending M12.7h workstation acceptance. Scope: causal radial PIE and fixed-density thermal roots, seven-element warm-prefix actual Athena++ replay, primary FS10 native fixed-temperature reduced diagnostics. No full native thermal-root orchestration, live hydrodynamic coupling or GPU qualification. Athena++ first; AthenaPK/AthenaK later. v0.6.8 optically thin BlackHoleWeather PIE pilot precedes full 3D transfer. See qualification/rt/M12_7H_FREEZE.md.

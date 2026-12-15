@@ -1,0 +1,8 @@
+# M12.7g additive build; frozen Makefile.radial stays unchanged.
+include Makefile.radial
+.PHONY: rt-pie rt-pie-static
+rt-pie:
+	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) $(SHLIB_TARGET_LDFLAGS) -o $(RT_TARGET) $(RT_RADIAL_SRC) ct_rt_pie_g.cpp $(LDFLAGS) $(OMP_FLAGS)
+rt-pie-static: rt-radial-static
+	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) -c ct_rt_pie_g.cpp -o ct_rt_pie_g.o
+	$(AR) rcs libctrt.a ct_rt_pie_g.o

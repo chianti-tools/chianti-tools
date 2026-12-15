@@ -10,7 +10,7 @@ import numpy as np
 from .state import IonLayout, PlasmaState
 from .radial_transport import SphericalShellGrid
 from .radial_native import transport_moments_native
-from .radial_branches import solve_branch_radial
+from .radial_branches_f import solve_branch_radial_f, OpacityRoundingAudit
 from .legacy_rates import LegacyElectronRates
 from .superwind_rt import normalized_error
 from .native import electron_density
@@ -48,7 +48,8 @@ def replay(prepared,source,grid,archived,provider,max_solved_shells,*,threads=1,
     # Exact original temperature nodes: no rate interpolation or flooring.
     rates=provider.prepare_table(SUPPORTED,np.unique(np.r_[TMIN,T[:n],TMAX]))
     subgrid=SphericalShellGrid(grid.faces_cm[:n+1])
-    r=solve_branch_radial(prepared,subgrid,source,T[:n],nh[:n],ab,rates,threads=1,library=library)
+    rounding=OpacityRoundingAudit(n)
+    r=solve_branch_radial_f(prepared,subgrid,source,T[:n],nh[:n],ab,rates,threads=1,library=library,rounding_audit=rounding)
     if not r.valid_plasma.all() or not np.array_equal(r.state.temperature_K,T[:n]):raise ValueError('invalid solved prefix')
     op=prepared.energy.opacity
     q,l=source.photon_rate_s,source.luminosity_erg_s
@@ -77,14 +78,26 @@ def replay(prepared,source,grid,archived,provider,max_solved_shells,*,threads=1,
                 omitted_atomic_numbers=np.array(OMITTED),abundance_per_H=ab,
                 temperature_eligible=warm,solved=solved,archived_fractions=s.fractions,pie_fractions=f,
                 archived_reduced_ne_cm3=ne_old,pie_ne_cm3=ne,heat_erg_cm3_s=heat,
-                stationarity=residual,charge_error=charge,energy_edges_eV=prepared.grid.edges_eV,
+                stationarity=residual,charge_error=charge,
+                opacity_rounded_terms=np.pad(rounding.count,(0,len(T)-n)),
+                ionic_density_rounded_terms=np.pad(rounding.density_count,(0,len(T)-n)),
+                ionic_density_rounding_log10_bound=np.pad(np.where(np.isfinite(rounding.density_log10_bound),rounding.density_log10_bound,np.nan),(0,len(T)-n),constant_values=np.nan),
+                ionic_charge_rounding_log10_bound=np.pad(np.where(np.isfinite(rounding.charge_log10_bound),rounding.charge_log10_bound,np.nan),(0,len(T)-n),constant_values=np.nan),
+                opacity_rounding_log10_bound=np.pad(np.where(np.isfinite(rounding.log10_bound),rounding.log10_bound,np.nan),(0,len(T)-n),constant_values=np.nan),energy_edges_eV=prepared.grid.edges_eV,
                 incident_Q=q,incident_L=l,archived_face_Q=base.photon.face.sum(axis=1),
                 archived_face_L=base.energy.face.sum(axis=1),composite_face_Q=hybrid.photon.face.sum(axis=1),
                 composite_face_L=hybrid.energy.face.sum(axis=1),prefix_escaped_group_Q=r.radiation.photon.escaped,
                 prefix_escaped_group_L=r.radiation.energy.escaped,
                 composite_escaped_group_Q=hybrid.photon.escaped,composite_escaped_group_L=hybrid.energy.escaped)
     ion=prepared.grid.edges_eV[:-1]>=13.6
-    row=dict(cells=len(T),eligible=int(warm.sum()),solved=n,full_domain_coupled=n==len(T),
+    def maxbound(x):return float(x.max()) if np.isfinite(x).any() else None
+    row=dict(ionic_density_rounded_terms=int(rounding.density_count.sum()),
+             ionic_density_rounding_affected_shells=int(np.sum(rounding.density_count>0)),
+             ionic_density_rounding_max_log10_bound=maxbound(rounding.density_log10_bound),
+             ionic_charge_rounding_max_log10_bound=maxbound(rounding.charge_log10_bound),
+             opacity_rounded_terms=int(rounding.count.sum()),opacity_rounding_affected_shells=int(np.sum(np.isfinite(rounding.log10_bound))),
+             opacity_rounding_max_log10_bound=maxbound(rounding.log10_bound),
+             cells=len(T),eligible=int(warm.sum()),solved=n,full_domain_coupled=n==len(T),
              solved_volume_fraction=float(grid.volumes_cm3[:n].sum()/grid.volumes_cm3.sum()),
              solved_hydrogen_mass_fraction=float((nh[:n]@grid.volumes_cm3[:n])/(nh@grid.volumes_cm3)),
              outer_solved_radius_cm=float(grid.faces_cm[n]),groups=len(q),
