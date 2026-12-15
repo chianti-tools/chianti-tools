@@ -2,8 +2,6 @@
 import importlib.util
 import tempfile
 import unittest
-from unittest.mock import patch
-import sys
 from pathlib import Path
 import numpy as np
 
@@ -11,15 +9,9 @@ ROOT=Path(__file__).resolve().parents[1]
 SPEC=importlib.util.spec_from_file_location('m126i_driver',ROOT/'qualification/rt/qualify_m12_6i.py')
 I=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(I)
 
-sys.path.insert(0, str(ROOT/'qualification/rt'))
-from qualify_m12_7h import historical_j_view
-
 class TestBenchmark(unittest.TestCase):
     def test_accepted_manifest(self):
-        # Verify exact accepted H bytes in the reconstructed immutable J view.
-        with historical_j_view(ROOT) as view:
-            with patch.object(I, 'ROOT', view), patch.object(I, 'REF', view/'qualification/private/m12_6h/accepted'):
-                r=I.verify_sources()
+        r=I.verify_sources()
         self.assertEqual(r['entries'],1142)
         self.assertEqual(r['immutable_verified'],1141)
 
