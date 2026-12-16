@@ -1,0 +1,6 @@
+# Additive H4 build; never overwrite accepted libctrt.
+include Makefile.radial
+H4_TARGET := $(SHLIB_PREFIX)ctrt_h4$(SHLIB_EXT)
+.PHONY: rt-bhw-h4
+rt-bhw-h4:
+	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) $(SHLIB_TARGET_LDFLAGS) -o $(H4_TARGET) $(RT_RADIAL_SRC) ct_rt_equilibrium_h4.cpp ct_rt_bhw_h4.cpp $(LDFLAGS) $(OMP_FLAGS)
