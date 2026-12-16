@@ -1,16 +1,18 @@
-"""M12.8b Cloudy C24 one-zone adapter. Native files, no fitted reference data.
+"""M12.8b Cloudy C25.00 / C23.01 one-zone adapter. Native files, no fitted reference data.
 
 The finite-volume continuum audit is separate from M12.8a's exact canonical
 SED identity. Cloudy outputs are never rescaled to force agreement.
 """
 import math
+import os
+import re
 from pathlib import Path
 import numpy as np
 from .reference_models import BAND_EV, SYMBOLS, Zone, moments, zone_diagnostics
 from .sed import RYD_EV, EV_ERG, C_CM_S
 
 NAMES = dict(zip(SYMBOLS, ('hydrogen helium lithium beryllium boron carbon nitrogen oxygen fluorine neon sodium magnesium aluminium silicon phosphorus sulphur chlorine argon potassium calcium scandium titanium vanadium chromium manganese iron cobalt nickel copper zinc').split()))
-# Explicit provisional C24 acceptance thresholds, never adjusted after runs.
+# Explicit provisional acceptance thresholds, never adjusted after runs.
 SPECTRAL_L1 = .01
 MOMENT_RTOL = .001
 COLUMN_RTOL = .01
@@ -21,6 +23,61 @@ CHARGE_ATOL = .001
 def require(ok, message):
     if not ok:
         raise ValueError(message)
+
+# Public stable releases; do not accept arbitrary releases or RCs.
+CLOUDY_RELEASES = ("25.00", "23.01")
+
+def validate_cloudy_version(version):
+    require(version in CLOUDY_RELEASES,
+            "real run requires a supported stable Cloudy release: 25.00 or 23.01")
+    return version
+
+def cloudy_search_path(case_root, data_root):
+    """Explicit per-process local SED search followed by immutable release data."""
+    case=Path(case_root).resolve(strict=True)
+    data=Path(data_root).resolve(strict=True)
+    require(case.is_dir() and data.is_dir() and case!=data
+            and not case.is_relative_to(data) and not data.is_relative_to(case),
+            'Cloudy case and release-data directories must be separate')
+    require((case/'shape.sed').is_file() and not (case/'shape.sed').is_symlink(),
+            'missing local canonical shape.sed')
+    require(not (data/'shape.sed').exists() and not (data/'SED'/'shape.sed').exists()
+            and not (case/'SED'/'shape.sed').exists(),
+            'ambiguous Cloudy shape.sed search')
+    parts=[str(case),str(data)]
+    require(all(os.pathsep not in p for p in parts),'unsupported separator in Cloudy path')
+    return os.pathsep.join(parts)
+
+def validate_cloudy_log(log, version):
+    """Check the actual release banner and successful termination, not a filename."""
+    validate_cloudy_version(version)
+    banners = re.findall(r"(?im)^[ \t]*Cloudy[ \t]+c?(\d+\.\d+(?:\.\d+)?)[ \t\r]*$", log)
+    require(banners == [version], "Cloudy release banner absent, ambiguous or mismatched")
+    require(re.search(r"(?i)Cloudy exited OK", log) is not None,
+            "Cloudy success marker absent")
+    # C25.00 emits this advisory for intentionally finite-support incident
+    # spectra. Preserve it in the report; never bypass the actual continuum
+    # energy/photon/attenuation checks. Only the exact observed line is exempt.
+    advisories=[]
+    for line in log.splitlines():
+        line=line.strip()
+        zero_advisory=(version=="25.00" and re.fullmatch(
+            r"[0-9]+ cells in the incident continuum have zero intensity\.  Problems\?\?\?",line) is not None)
+        if zero_advisory:
+            advisories.append(line)
+            continue
+        require(not re.search(r"(?i)PROBLEM|DISASTER|ABORT|convergence failure|failed to converge",line),
+                "Cloudy problem/convergence marker: "+line)
+        if re.search(r"(?i)warning|caution",line):
+            advisories.append(line)
+    return advisories
+
+def species_labels(case):
+    """Cloudy charge-state labels, in canonical element and charge order."""
+    return [sym + ('' if q == 0 else '+' if q == 1 else f'+{q}')
+            for sym, ab in case.abundance.items() if ab
+            for q in range(SYMBOLS.index(sym)+2)]
+
 
 def deck(case, column, resolution=.1):
     """Return deck, relative F_nu table and omitted canonical tail fractions."""
@@ -54,11 +111,17 @@ def deck(case, column, resolution=.1):
               'save continuum bins "bins.dat" units Ryd last no hash']
     for sym,a in case.abundance.items():
         if a: lines.append(f'save element {NAMES[sym]} "ion_{sym}.dat" density last no hash')
+    # SAVE ELEMENT DENSITY rounds to three significant digits in C25.
+    # Retain these exports, but request the native higher-precision species
+    # densities for the unchanged abundance and charge-closure gates.
+    lines += ['save species densities "species.dat" last no hash']
+    lines += [f'"{label}"' for label in species_labels(case)]
+    lines += ['end of species']
     shape=''.join(f'{x/RYD_EV:.17g} {y:.17g}\n' for x,y in zip(e,v))
     return '\n'.join(lines)+'\n',shape,losses
 
 def rows(path, min_cols, header=None, prefix=None):
-    """C24 tab/space numeric columns; ignore only explicit comment records."""
+    """Expected tab/space numeric columns; ignore only explicit comment records."""
     lines=Path(path).read_text().splitlines()
     if header:
         require(any(x.lstrip().startswith('#') and header.lower() in x.lower() for x in lines), f'{path}: unrecognized header')
@@ -80,16 +143,39 @@ def one(path, min_cols, header=None, prefix=None):
     require(len(a)==1,f'{path}: expected exactly one final zone')
     return a[0]
 
+def read_species(case, path):
+    """Read one absolute-density row with explicit ordered species labels."""
+    labels=species_labels(case)
+    lines=Path(path).read_text().splitlines()
+    headers=[line.strip().split() for line in lines if line.lstrip().startswith('#')]
+    require(headers == [['#depth','densities',*labels]],
+            'unexpected species density header/order: '+str(headers))
+    vals=[line.split() for line in lines if line.strip() and not line.lstrip().startswith('#')]
+    require(len(vals)==1 and len(vals[0])==len(labels)+1,
+            'expected exactly one complete species density row')
+    try: a=np.asarray(vals[0],dtype=float)
+    except ValueError as e: raise ValueError('invalid species density row') from e
+    require(np.isfinite(a).all() and np.all(a[1:]>=0),'invalid species density row')
+    # Native SAVE SPECIES densities prints six significant digits (or zero).
+    # Fail closed if a different release emits a rounded positive value.
+    require(all(x==0 or re.fullmatch(r'[0-9]\.[0-9]{4,}[eE][+-]?[0-9]+',token)
+                for x,token in zip(a[1:],vals[0][1:])),
+            'species density output lacks required precision')
+    return a
+
+
 def read_zone(case, root, column):
     root=Path(root)
-    # C24 save overview: depth, Te, Htot, hden, eden.
+    # Expected save overview: depth, Te, Htot, hden, eden.
     o=one(root/'overview.dat',5,'hden',5)
-    # C24 cooling: depth, temperature, total heating, total cooling.
+    # Expected cooling: depth, temperature, total heating, total cooling.
     c=one(root/'cooling.dat',4,'depth',4)
     r=one(root/'radius.dat',4,'dr',4)
     require(r[0]==1 and r[3]>0 and abs(r[3]*o[3]/column-1)<=COLUMN_RTOL,'actual one-zone column mismatch')
     require(abs(c[0]-o[0])<=.001*max(abs(o[0]),1) and abs(c[1]/o[1]-1)<.001,'inconsistent overview/cooling zone')
-    frac={}; closure={}
+    sp=read_species(case,root/'species.dat')
+    require(abs(sp[0]-o[0])<=.001*max(abs(o[0]),1),'species zone mismatch')
+    frac={}; closure={}; coarse_closure={}; coarse_difference={}; offset=1
     for sym,ab in case.abundance.items():
         if not ab:continue
         n=SYMBOLS.index(sym)+2
@@ -97,15 +183,21 @@ def read_zone(case, root, column):
         # iso-level/molecular fields are not included in the atomic sum.
         a=one(root/f'ion_{sym}.dat',n+1,None,n+1)
         require(abs(a[0]-o[0])<=.001*max(abs(o[0]),1),'ion zone mismatch')
-        v=a[1:]; actual=v.sum()
-        require(np.all(v>=0) and actual>0,'invalid ionic densities')
-        closure[sym]=float(actual/(ab*o[3])-1)
+        coarse=a[1:]
+        v=sp[offset:offset+n]; offset+=n; actual=v.sum()
+        require(np.all(coarse>=0) and np.all(v>=0) and actual>0,'invalid ionic densities')
+        expected=ab*o[3]
+        coarse_closure[sym]=float(coarse.sum()/expected-1)
+        coarse_difference[sym]=float(np.max(abs(v-coarse))/expected)
+        closure[sym]=float(actual/expected-1)
         require(abs(closure[sym])<=.001,'atomic abundance closure '+sym)
         frac[sym]=v/actual
-    z=Zone(o[3],o[4],o[1],c[2],c[3],frac,('Cloudy total heat/cooling; ionic fractions from absolute densities',))
+    require(offset==len(sp),'species charge-state count mismatch')
+    z=Zone(o[3],o[4],o[1],c[2],c[3],frac,('Cloudy total heat/cooling; ionic fractions from native high-precision species densities',))
     d=zone_diagnostics(case,z)
     require(abs(d['charge_residual_per_H'])<=CHARGE_ATOL,'reference charge closure')
-    return z,dict(actual_column_cm2=float(r[3]*o[3]),abundance_closure=closure,**d)
+    return z,dict(actual_column_cm2=float(r[3]*o[3]),abundance_closure=closure,coarse_element_abundance_closure=coarse_closure,
+                  coarse_element_max_stage_difference_per_element=coarse_difference,**d)
 
 def audit_continuum(case, root):
     """Compare actual native incident nuFnu and transmitted direct continuum.
@@ -155,3 +247,43 @@ def audit_continuum(case, root):
     require(l1E<=SPECTRAL_L1 and l1P<=SPECTRAL_L1 and max(errors.values())<=MOMENT_RTOL,'actual incident spectrum mismatch: '+str(report))
     require(np.max(abs(tau))<=THIN_TAU and max(exclusions.values())<=1e-8,'direct continuum not optically thin: '+str(report))
     return report
+
+
+def group_reference_spectrum(grid, sed):
+    """B-only binary64 source adapter; omit only bounded underflow groups.
+
+    No change to the canonical SED, grid, normal group moments or strict
+    GroupedSED/RadiationField invariants. Bound omitted energy and photons
+    using the maximum of enclosing tabulated samples (both interpolants
+    are monotone within each segment).
+    """
+    from .energy import GroupedSED
+    e=grid.edges_eV
+    require(e[0]==sed.energy_eV[0] and e[-1]==sed.energy_eV[-1],
+            'reference grid must cover exact SED support')
+    l=np.array([sed.ionizing_luminosity(a,b) for a,b in zip(e[:-1],e[1:])])
+    q=np.array([sed.photon_rate(a,b) for a,b in zip(e[:-1],e[1:])])
+    tiny=np.finfo(float).tiny
+    mask=(l<tiny)|(q*EV_ERG<tiny)
+    indices=[]; energy_bounds=[]; photon_bounds=[]
+    for i in np.flatnonzero(mask):
+        a,b=e[i:i+2]
+        start=max(0,int(np.searchsorted(sed.energy_eV,a,side='right'))-1)
+        stop=min(len(sed.energy_eV),int(np.searchsorted(sed.energy_eV,b,side='left'))+1)
+        peak=float(np.max(sed.luminosity_erg_s_eV[start:stop]))
+        if peak==0:
+            require(l[i]==0 and q[i]==0,'nonzero integral in empty interval')
+            continue
+        # Factor two and a normal-number floor keep the bound conservative
+        # even when the product itself rounds or underflows.
+        bound=max(tiny,2*peak*(b-a))
+        energy_bounds.append(bound)
+        photon_bounds.append(max(tiny,bound/(a*EV_ERG)))
+        indices.append(int(i))
+    ef=math.fsum(energy_bounds)/sed.bolometric_luminosity()
+    pf=math.fsum(photon_bounds)/sed.photon_rate()
+    require(max(ef,pf)<=1e-12,'nonnegligible underflow-limited source groups')
+    l[mask]=0.;q[mask]=0.
+    return GroupedSED(grid,l,q),dict(policy='binary64_underflow_only',
+        omitted_nonempty_group_indices=indices,energy_fraction_upper_bound=ef,
+        photon_fraction_upper_bound=pf)
