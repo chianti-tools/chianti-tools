@@ -27,7 +27,7 @@ docs/sphinx/_build/
 # docs/generated/
 
 # linux qualification output
-qualification/
+# qualification/
 
 # macOS native build output
 *.dylib
@@ -88,15 +88,21 @@ portable-evidence/
 /bhw_science_products/
 /bhw_multiline_emission.h5
 
-# External atomic datasets pending redistribution review
-/atomic/cx/CHXDAT.txt
-/atomic/sec/*.c
-/atomic/sec/*.h
-/atomic/sec/x_int_tables/
 
-/atomic/auger/ReadMe
-/atomic/auger/table3
 
-/atomic/cooling/ReadMe
-/atomic/cooling/datafile1*.txt
-/atomic/compton/coheat.dat
+
+# Private freeze and subsequent development evidence are stored outside the public tree.
+/frozen-references/
+/qualification/private/
+/qualification/rt/
+/ACTIVE-SHA256SUMS.json
+
+# Downloaded optional Cloudy reference data (local only)
+/cloudy_data/
+/.cloudy_download_*/
+/datapath
+/c25.00.tar.gz
+/data.tar.gz
+
+# Keep source papers outside the distribution.
+/atomic/**/*.pdf
