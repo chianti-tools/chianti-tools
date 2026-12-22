@@ -6,21 +6,6 @@ recursive-include tests *.py
 include tests/data/zenodo_25105774.json
 recursive-include src/chianti_tools/cpp *.cpp *.hpp *.sh *.md Makefile
 recursive-include src/chianti_tools/f90 *.f90 *.sh *.md Makefile
-include atomic/README.md
-include atomic/auger/table2
-include atomic/col/cfit.dat
-include atomic/col/cfit.f
-include atomic/col/cfit.txt
-include atomic/die/hdr.dat
-include atomic/die/hdr.txt
-include atomic/die/ldr.dat
-include atomic/die/ldr.txt
-include atomic/photo/verner95/table1.dat
-include atomic/photo/verner95/table1.txt
-include atomic/photo/verner96/photo.dat
-include atomic/photo/verner96/photo.txt
-include atomic/rec/ReadMe.txt
-include atomic/rec/table1.dat
 recursive-include qualification *.py *.sh *.md *.json
 prune qualification/native/evidence
 prune qualification/m1/evidence
@@ -45,14 +30,104 @@ recursive-exclude qualification/synth local_*
 recursive-exclude qualification *.tar.gz *.zip *.fits *.fits.gz *.npz *.npy *.h5 *.hdf5 *.rhdf *.phdf *.athdf
 recursive-exclude qualification M12_M13_ROADMAP.md parallel_roadmap_original.md blackholeweather_roadmap_original.md
 
-# Optional external atomic data; redistribution not yet established.
-include atomic/cx/README.md atomic/sec/README.md
-exclude atomic/cx/CHXDAT.txt
-recursive-exclude atomic/sec *.c *.h *.dat
 
+
+
+# Public source excludes private milestone campaigns and frozen evidence.
+prune qualification/rt
+prune frozen-references
+exclude ACTIVE-SHA256SUMS.json PRIVATE_DEVELOPMENT.md COMPACT_ARCHIVE_NOTES.md
+recursive-include src/chianti_tools/cpp Makefile.*
+
+# Optional external Cloudy source data, not redistributable package payload
+prune cloudy_data
+prune .cloudy_download_*
+exclude datapath
+exclude c25.00.tar.gz data.tar.gz
+
+# Explicit maintainer-supplied atomic inventory; no arbitrary data directories.
+include atomic/README.md
+include atomic/RESTORED-DATA-SHA256.json
 include atomic/auger/README.md
-exclude atomic/auger/ReadMe atomic/auger/table3
-
-# M12.5 optional external thermal data; private until redistribution review.
-include atomic/cooling/README.md atomic/compton/README.md
-exclude atomic/cooling/ReadMe atomic/cooling/datafile1*.txt atomic/compton/coheat.dat
+include atomic/auger/ReadMe
+include atomic/auger/table2
+include atomic/auger/table3
+include atomic/col/README.md
+include atomic/col/cfit.dat
+include atomic/col/cfit.f
+include atomic/col/cfit.txt
+include atomic/col/high_temperature_scaling.dat
+include atomic/compton/README.md
+include atomic/compton/coheat.dat
+include atomic/cooling/README.md
+include atomic/cooling/ReadMe
+include atomic/cooling/datafile1A.txt
+include atomic/cooling/datafile1AA.txt
+include atomic/cooling/datafile1AB.txt
+include atomic/cooling/datafile1AC.txt
+include atomic/cooling/datafile1AD.txt
+include atomic/cooling/datafile1B.txt
+include atomic/cooling/datafile1C.txt
+include atomic/cooling/datafile1D.txt
+include atomic/cooling/datafile1E.txt
+include atomic/cooling/datafile1F.txt
+include atomic/cooling/datafile1G.txt
+include atomic/cooling/datafile1H.txt
+include atomic/cooling/datafile1I.txt
+include atomic/cooling/datafile1J.txt
+include atomic/cooling/datafile1K.txt
+include atomic/cooling/datafile1L.txt
+include atomic/cooling/datafile1M.txt
+include atomic/cooling/datafile1N.txt
+include atomic/cooling/datafile1O.txt
+include atomic/cooling/datafile1P.txt
+include atomic/cooling/datafile1Q.txt
+include atomic/cooling/datafile1R.txt
+include atomic/cooling/datafile1S.txt
+include atomic/cooling/datafile1T.txt
+include atomic/cooling/datafile1U.txt
+include atomic/cooling/datafile1V.txt
+include atomic/cooling/datafile1W.txt
+include atomic/cooling/datafile1X.txt
+include atomic/cooling/datafile1Y.txt
+include atomic/cooling/datafile1Z.txt
+include atomic/cx/CHXDAT.txt
+include atomic/cx/README.md
+include atomic/die/README.md
+include atomic/die/badnell_dr_2023.dat
+include atomic/die/hdr.dat
+include atomic/die/hdr.txt
+include atomic/die/ldr.dat
+include atomic/die/ldr.txt
+include atomic/manifests/README.md
+include atomic/manifests/high_temperature_v1.json
+include atomic/photo/README.md
+include atomic/photo/verner95/README.md
+include atomic/photo/verner95/table1.dat
+include atomic/photo/verner95/table1.txt
+include atomic/photo/verner96/README.md
+include atomic/photo/verner96/photo.dat
+include atomic/photo/verner96/photo.txt
+include atomic/rec/README.md
+include atomic/rec/ReadMe.txt
+include atomic/rec/badnell_rr_2023.dat
+include atomic/rec/table1.dat
+include atomic/sec/README.md
+include atomic/sec/elec_interp.c
+include atomic/sec/elec_interp.h
+include atomic/sec/x_int_tables/README.md
+include atomic/sec/x_int_tables/log_xi_-1.0.dat
+include atomic/sec/x_int_tables/log_xi_-1.3.dat
+include atomic/sec/x_int_tables/log_xi_-1.6.dat
+include atomic/sec/x_int_tables/log_xi_-2.0.dat
+include atomic/sec/x_int_tables/log_xi_-2.3.dat
+include atomic/sec/x_int_tables/log_xi_-2.6.dat
+include atomic/sec/x_int_tables/log_xi_-3.0.dat
+include atomic/sec/x_int_tables/log_xi_-3.3.dat
+include atomic/sec/x_int_tables/log_xi_-3.6.dat
+include atomic/sec/x_int_tables/log_xi_-4.0.dat
+include atomic/sec/x_int_tables/xi_0.500.dat
+include atomic/sec/x_int_tables/xi_0.900.dat
+include atomic/sec/x_int_tables/xi_0.990.dat
+include atomic/sec/x_int_tables/xi_0.999.dat
+include atomic/sec/xray_interp.c

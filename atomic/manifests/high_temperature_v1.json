@@ -1,0 +1,57 @@
+{
+  "files": {
+    "col/cfit.dat": {
+      "bytes": 21924,
+      "origin": "existing frozen chianti-tools atomic data",
+      "rights": "existing source; no new rights determination",
+      "role": "legacy accepted inputs",
+      "sha256": "470ea3078c64159eece6a469314dde2356e2d6ccaf618f4eaecb46649d61a5cd"
+    },
+    "col/high_temperature_scaling.dat": {
+      "bytes": 5776,
+      "origin": "C25 atmdat_adfa.cpp DereRatio reference capture; member sha256 1c9966c7a88cf85c7f0e876f6898542aefa4d3f5c5195f367a253508bd284697",
+      "rights": "private research only; redistribution pending; independent derivation not established",
+      "role": "D5e6e scaling, exact numeric values",
+      "sha256": "849eff429686453c2d11a45b054781a5f9b6ae6fc924a7781e3d64501bfbfe94"
+    },
+    "die/badnell_dr_2023.dat": {
+      "bytes": 203293,
+      "origin": "user supplied C25.00 Badnell file dated 20230512; primary source https://apap-network.org/DATA_AS/",
+      "rights": "private research only; redistribution pending",
+      "role": "inventory only; not activated",
+      "sha256": "a43736b3c9fcc255c44312d3752c91304f8d6986feeeab85e32a0675d33186e9"
+    },
+    "die/hdr.dat": {
+      "bytes": 7014,
+      "origin": "existing frozen chianti-tools atomic data",
+      "rights": "existing source; no new rights determination",
+      "role": "legacy accepted inputs",
+      "sha256": "81780904ce47e46856e617c8a0e5d93aee1f7eb6613e508064d803e38a58c26d"
+    },
+    "die/ldr.dat": {
+      "bytes": 1275,
+      "origin": "existing frozen chianti-tools atomic data",
+      "rights": "existing source; no new rights determination",
+      "role": "legacy accepted inputs",
+      "sha256": "ce7e49208d5fcefed89b7433eda7eee283557b7f360bbb837c185133757c0f68"
+    },
+    "rec/badnell_rr_2023.dat": {
+      "bytes": 81028,
+      "origin": "user supplied C25.00 Badnell file dated 20230511; primary source https://apap-network.org/DATA_AS/",
+      "rights": "private research only; redistribution pending",
+      "role": "missing RR links only",
+      "sha256": "7ddd59363552f754a8995446b5338d4a02e3c7d1862100e18511fe0917d5fa7f"
+    },
+    "rec/table1.dat": {
+      "bytes": 17630,
+      "origin": "existing frozen chianti-tools atomic data",
+      "rights": "existing source; no new rights determination",
+      "role": "legacy accepted inputs",
+      "sha256": "892ed62e849d46d363d429d8892f86d8d03a15c362ca675414cc98eb9d05b90d"
+    }
+  },
+  "physics": "D5e6e classical approximate policy only; no new qualified physical links",
+  "public_distribution": false,
+  "schema": "chianti-tools.high_temperature.v1",
+  "version": "0.6.8-D5e6f-private-v1"
+}

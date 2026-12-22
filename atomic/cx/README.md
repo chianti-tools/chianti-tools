@@ -90,3 +90,13 @@ M12.4g identifies two fits with negative coefficients within their stated ranges
 The coefficients are retained unchanged. Strict evaluation rejects these values; the diagnostic zero policy records their invalidity. Reliable replacement fits are needed for cold-gas applications. No extrapolation outside the declared temperature ranges is performed.
 
 The v0.6.3 M12.4g workstation qualification passed 19/19 numerical gates and the full regression passed 815 tests. This qualifies the implementation for the tested network and explicit validity policies, not the physical completeness of the underlying data or agreement with Cloudy/XSTAR. Charge-exchange line emission and reaction-defect heating/cooling require additional modeling.
+
+## Inventory preservation (D5e.5d)
+
+Original numerical and source files, descriptions, and historical qualifications remain unchanged. This documentation update does not expand the data validity or resolve redistribution permissions.
+
+## Direct-file SHA-256 inventory
+
+```text
+b239065f0d1d974471806fd0c2b22b9164df3b2aefd6bbbbe97e8ec3f18fd69b  CHXDAT.txt
+```

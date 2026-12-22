@@ -88,7 +88,7 @@ def datapath_file() -> Path:
     """Return the small text file used to remember downloaded data roots.
 
     The file lives at ``<package>/datapath`` and stores one ``key=value`` pair
-    per line, currently ``chianti=...`` and ``rc_data=...``.
+    per line: ``chianti=...``, ``rc_data=...`` and optional ``cloudy_data=...``.
     """
 
     return package_root() / "datapath"

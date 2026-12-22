@@ -12,6 +12,9 @@ Cloudy-converted CHIANTI 9-style data.
 
 from . import atom, cel, cie, convert, cpp_backend, f90_backend, diagnostics, emissivity, ext, icf, io, obs, pie, rc, solver, xray
 from . import synth, rt
+from .cloudy_data import (download_cloudy_data, bundled_cloudy_path, get_cloudy_root, set_cloudy_root,
+                          cloudy_data_path, verify_cloudy_data, resolve_cloudy_archive,
+                          prompt_download_cloudy_if_missing)
 from .data import CHIANTI_DATABASE_URLS, CHIANTI_VERSION_ALIASES, resolve_chianti_version
 from .backend_status import compiled_backend_status
 
@@ -107,13 +110,14 @@ from .pie import (
 )
 from .obs import LineTable, read_line_table, read_cds_line_table, select_object, parse_line_label, make_line_label, classify_line, get_line_intensity, calc_line_ratio_from_table, calc_cel_ionic_abundance_from_table, calc_cel_ionic_abundances_from_table
 
-__version__ = "0.6.7"
+__version__ = "0.6.8"
 
 # Offer data downloads only in interactive sessions.  These calls never prompt
 # during non-interactive scripts/tests and can be disabled with
 # CHIANTI_TOOLS_NO_PROMPT=1.
 prompt_download_chianti_if_missing()
 prompt_download_rc_if_missing()
+prompt_download_cloudy_if_missing()
 
 __all__ = [
     "synth",
@@ -141,6 +145,14 @@ __all__ = [
     "available_ions",
     "bundled_chianti_path",
     "clean_chianti_folder",
+    "download_cloudy_data",
+    "bundled_cloudy_path",
+    "get_cloudy_root",
+    "set_cloudy_root",
+    "cloudy_data_path",
+    "verify_cloudy_data",
+    "resolve_cloudy_archive",
+    "prompt_download_cloudy_if_missing",
     "download_chianti",
     "update_chianti",
     "get_root",

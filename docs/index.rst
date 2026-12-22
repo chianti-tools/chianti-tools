@@ -10,3 +10,5 @@ chianti-tools documentation
    sphinx/validation_report
    sphinx/teff_pie_methods
    developer/conda_packaging
+   sphinx/scientific_scope
+   sphinx/development_history

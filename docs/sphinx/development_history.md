@@ -1,0 +1,55 @@
+# Development history
+
+This page is a release-oriented history, not a user workflow. Historical candidate text, exact workstation receipts, archived raw inputs and stage-specific qualification scripts are retained in the maintainer's private scientific record. The README and guide describe the current interfaces instead. Publication does not certify additional physics or redistribution rights.
+
+| Development series | Main outcome |
+|---|---|
+| 0.1–0.3 (M0–M9) | Atomic readers, diagnostics, recombination and abundance tools, native backends and portable packaging |
+| 0.4 (M10) | Simulation readers, CIE synthesis, velocity-resolved and instrumental products |
+| 0.5 (M11) | Conservative multiresolution AMR geometry, native acceleration and BlackHoleWeather CIE closure |
+| 0.6.0–0.6.2 (M12.1–3) | Atomic opacity, source SEDs, grouped energy and rate infrastructure |
+| 0.6.3 (M12.4) | Scoped fixed-temperature coupled equilibrium and energy-ledger checks |
+| 0.6.4 (M12.5a–j) | Heating/cooling and thermally coupled models |
+| 0.6.5 (M12.5k) | Process-resolved tabulation, verified cache, native evaluation |
+| 0.6.6 (M12.6) | Conservative spherical direct transfer |
+| 0.6.7 (M12.7) | Coupled radial ionization and thermal models |
+| 0.6.8 (M12.8) | Optically thin hybrid PIE+CIE BlackHoleWeather post-processing and scoped freeze |
+
+## Historical topics moved from the README and guide appendices
+
+The following development labels are retained for provenance only; they are linked to the functional chapters in the user guide.
+
+| Original label | Scientific outcome / user-guide location |
+|---|---|
+| M12.4i.7–i.8 | Integrated fixed-temperature equilibrium and scoped numerical freeze; Radiation Fields and Fixed-temperature Ionization Equilibrium |
+| M12.5a | GF2012 ion-by-ion cooling; Thermal Balance and Cooling |
+| M12.5b | FS10 heating and GF2012 cooling for supplied temperatures |
+| M12.5c | Thomson and XSTAR Compton exchange |
+| M12.5d–e | Coupled thermal-equilibrium root, scans and isochoric stability |
+| M12.5f–f.2a | Modern CHIANTI process cooling, opt-in bound-network and stationary-reference checks |
+| M12.5g–g.1 | Thermal-loss ledger and recombination thermal-moment review |
+| M12.5h | Opt-in low-temperature atomic cooling diagnostics |
+| M12.5i.1–i.1a | Same-population warm CIE comparisons and cross-platform stationary robustness |
+| M12.5i.2 | Matched-population PIE cooling |
+| M12.5i.3–i.5 | Historical Athena++ normalization/EOS audit, spherical HDF5 reconstruction and integrated radial cooling |
+| M12.5i.6–j | Integrated comparison and private scientific freeze |
+| M12.5k.1–k.2 | Prepared cooling nodes and convergence of interpolation tables |
+| M12.5k.3 | Verified persistent cooling cache |
+| M12.5k.4–k.5 | Bounded-chunk NumPy and opt-in native evaluation |
+| M12.5k.6 | Prepared native total-only evaluation |
+| M12.5k.7–k.8 | Same-state benchmark and archived radial replay |
+| M12.5k.9 | Native thermal interface on supplied fixed-density and fixed-population states |
+| M12.6a–b | Radial geometry and prescribed-opacity photon transport; Spherical Radial Radiative Transfer |
+| M12.6c | Cell-local ionic opacity |
+| M12.6d | Species-resolved absorption and primary photoionization |
+| M12.6e | Frequency-group energy ledger and deposition |
+| M12.6f–h | Energy/radial convergence, native radial transport and archived superwind replay |
+| M12.7 | Coupled radial equilibrium, branch-resolved deposition, thermal balance and independent numerical convergence |
+| M12.8a–j | Reference-model comparisons, optically thin illumination and frozen coarse-grid populations/emissivities |
+| M12.8k–l | Hybrid warm PIE/native hot CIE line and continuum products, kinematics, spatial selections, idealized observations and integrated scientific freeze |
+
+## Private v0.6.8 closure
+
+The M12.8l workstation scientific freeze (22 December 2026) passed nine integrated gates and 59 focused tests; it verified 2,048 population and 2,048 emissivity checkpoint pairs, 63 hot CIE checkpoints and 99 original line/axis PPV cubes. The private baseline is not a public release or an assertion of complete spectral coverage, complete physical equivalence or full 3D transfer. Current public code and data boundaries are described in [scientific scope](scientific_scope.md).
+
+The next planned work is geometry and conservative ray traversal for 3D transfer. It is not part of this release.

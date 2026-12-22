@@ -3,7 +3,7 @@
 `chianti-tools` reads raw CHIANTI atomic data, solves compact n-level atoms,
 computes collisionally excited line (CEL) and recombination-line (RL)
 emissivities, and provides PyNeb/pyEQUIB-style diagnostics, validation examples,
-extinction utilities, X-ray helpers, and classical ICF post-processing.
+extinction utilities, X-ray helpers, and classical ICF post-processing. It also provides numerical ionization, cooling, radial-transfer and optically thin simulation post-processing APIs.
 
 ```python
 import chianti_tools as ct
@@ -81,8 +81,6 @@ A skipped-backend install still supports pure-Python functionality such as recom
 
 Prebuilt wheels, when available, are installed as-is by pip. The skip variable affects source builds; it does not remove compiled libraries from a wheel that already contains them.
 
-
-
 For development (strict editable link tree; reinstall after native code changes or adding modules; keep the build directory):
 
 ```bash
@@ -156,6 +154,7 @@ can find them automatically.  The default locations are:
 ```text
 chianti-tools/chianti
 chianti-tools/rc_data
+chianti-tools/cloudy_data  (optional RT)
 ```
 
 Interactive imports can offer to download missing data.  Disable interactive
@@ -192,6 +191,63 @@ ct.update_chianti(version="latest")  # explicitly opt into latest
 ```
 
 In interactive sessions, the downloader asks where to place the data. The complete tree is preserved without a cleaning prompt by default. Use `clean=True` for a reduced diagnostics-only tree, or `clean=None` to ask.
+
+### 1.6 Optional Cloudy atomic data for RT/photoionization
+
+Cloudy C25.00 supplementary atomic data are only needed for the relevant
+hydrogenic RT/photoionization, recombination, cascade and continuum workflows.
+They are not required by ordinary CHIANTI CEL diagnostics or the standard
+recombination-line APIs. Install the selected C25.00 files from its versioned
+[Zenodo record](https://doi.org/10.5281/zenodo.16946071):
+
+```python
+import chianti_tools as ct
+ct.download_cloudy_data()
+```
+
+The full release archive is approximately 1 GB over the network. The installer
+verifies the Zenodo archive size/checksum, retains only the 43 selected files
+and two n=100 aliases from the accepted inventory (about 110 MB plus alias
+copies), verifies their pinned SHA-256 hashes, and deletes the temporary archive.
+It never compiles or executes Cloudy. The installed directory is
+`cloudy_data/`, alongside `chianti/` and `rc_data/`, unless you specify
+`dest=...`. The two known symlinks become regular copies for portability.
+No data are bundled or redistributed by chianti-tools.
+
+If you already possess the selected `data.tar.gz` or original
+`c25.00.tar.gz`, avoid the network transfer:
+
+```python
+ct.download_cloudy_data(archive="../data.tar.gz")
+# or configure already unpacked files:
+# ct.set_cloudy_root("/path/to/cloudy_data")
+```
+
+`get_cloudy_root()` returns the verified root or None; `cloudy_data_path(name)`
+returns a verified selected file path. For example:
+
+```python
+from chianti_tools.rt import hydrogenic_data
+rr = hydrogenic_data.read_rr(ct.cloudy_data_path("h_iso_recomb.dat"), sequence="H")
+```
+
+The root is resolved from an explicit `set_cloudy_root()`, then
+`CHIANTI_TOOLS_CLOUDY_DATA`, then `CLOUDY_DATA`, then saved
+`cloudy_data=...` in `datapath`, otherwise the conventional directory.
+Interactive imports offer the optional transfer with default No.
+`CHIANTI_TOOLS_NO_PROMPT=1` disables the offer; noninteractive jobs never
+download automatically. A nonempty incompatible directory is never overwritten.
+A command-line alternative is:
+
+```bash
+CHIANTI_TOOLS_NO_PROMPT=1 chianti-tools download-cloudy
+# or
+CHIANTI_TOOLS_NO_PROMPT=1 chianti-tools download-cloudy --archive ../data.tar.gz
+```
+
+This is a data acquisition and discovery interface, not a new scientific
+qualification. The subset is not the complete Cloudy runtime database and does
+not include accepted derived private coefficient tables, or substitute for the supplementary atomic files in `atomic/` (FS10, KM93 fluorescence or Badnell high-temperature fits). Existing RT routines still require explicit inputs and scope-specific opt-in.
 
 ## 2. Quick Start
 
@@ -530,8 +586,6 @@ Recommended solver choices are:
 - for Monte Carlo uncertainty propagation, `diag_solver="cpp_fast"` is recommended;
 - the Fortran90 backend is retained as an independent compiled validation backend.
 
-
-
 ### 3.8 Temperature diagnostics
 
 Temperature diagnostics solve for `Te` at a fixed density by matching an observed
@@ -584,7 +638,6 @@ Te = ct.calc_temperature(
     level_num=5,
 )
 ```
-
 
 Auroral recombination excitation can add a non-CEL contribution to some
 commonly used temperature lines.  `calc_temperature` can subtract the
@@ -645,7 +698,6 @@ A runnable example covering all three corrections is provided in:
 python examples/auroral_recombination_temperature_corrections.py
 ```
 
-
 ### 3.9 Density diagnostics
 
 Density diagnostics solve for `ne` at a fixed temperature. The [S II] doublet is a
@@ -684,7 +736,6 @@ ne = ct.calc_density(
     level_num=5,
 )
 ```
-
 
 ### 3.10 Line-flux-level Monte Carlo diagnostics
 
@@ -954,8 +1005,13 @@ These helpers are part of `chianti_tools.diagnostics`, but lightweight wrappers
 are also available in `chianti_tools.icf` so future ICF workflows can call the
 same implementation without duplicating the EC calculation.
 
-## 4. Recombination Lines: RLs
+### Compiled Monte Carlo diagnostic entry points
 
+The public Python API uses `error_method="mc"`.  When `diag_solver="cpp_fast"` is selected, the optional C++ backend uses `ct_solve_temperature_mc` and `ct_solve_density_mc` internally.  When `diag_solver="f90_fast"` is selected, the optional Fortran90 backend uses `ct_f90_solve_temperature_mc` and `ct_f90_solve_density_mc` internally.
+
+In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.
+
+## 4. Recombination Lines: RLs
 
 ### 4.0 RL atomic-data source names and references
 
@@ -1382,6 +1438,55 @@ The MC mode precomputes the ORL emissivity grid once per ion and reuses it for
 all samples, so it is much faster than recomputing the emissivity grid for every
 sample.
 
+### O II and N II optical recombination-line sources
+
+``chianti-tools`` can use the larger AtomNeb/rc2atomneb recombination-line data families for O II and N II optical recombination-line work.  The O II Storey, Sochi & Bastin (2017) data are optional because the full CDS ``OIIlines_ABC`` file is large; download it explicitly with:
+
+```python
+import chianti_tools as ct
+ct.download_rc_oii()
+```
+
+Then select the source explicitly when computing ORL emissivities or abundances:
+
+```python
+from chianti_tools import rc
+
+abund_o2_orl = rc.calc_abund_o_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=4649.13,
+    line_flux=1.20,
+    o_ii_source="SSB17",
+)
+
+abund_n2_orl = rc.calc_abund_n_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=5679.56,
+    line_flux=0.35,
+    n_ii_source="FSL13",
+)
+```
+
+By default, the SSB17 O II implementation reads the compact ``rc_o_iii_SSB17/OIIlines_ABC_ORL_b`` Case-B optical cache for speed.  This cache is built from the full ``OIIlines_ABC`` table by ``download_rc_oii()`` or ``build_o_ii_ssb17_orl_b_cache()``.  Use ``o_ii_source="SSB17_full"`` to force the full table.  The interpolation follows the AtomNeb/proEQUIB temperature/density-grid workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
+
+### AtomNeb-compatible N II/O II ORL readers
+
+For direct comparisons with AtomNeb-py, `chianti-tools` provides AtomNeb-style reader wrappers for the FSL13 N II and SSB17 O II recombination datasets:
+
+```python
+from chianti_tools import rc
+
+oii = rc.read_aeff_o_ii_ssb17(
+    None, "o", "iii", "B", [5320.0, 5330.0], wavelength=True
+)
+nii = rc.read_aeff_n_ii_fsl13(
+    None, "n", "iii", [4400.0, 7100.0], wavelength=True
+)
+```
+
+These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, and `trans`, while the lower-level `read_o_ii_ssb17_data()` and `read_n_ii_fsl13_data()` functions return the full internal `chianti-tools` records.
 
 ## 5. Ionic and Elemental Abundances
 
@@ -1457,7 +1562,6 @@ abund_o3 = ct.calc_abundance(
     pop_solver="cpp_fast",
 )
 ```
-
 
 For abundances, backend selection belongs to `pop_solver`, not `diag_solver`.  `diag_solver` is reserved for diagnostic inversions such as `calc_temperature`, `calc_density`, and `calc_cross_temden`.  The abundance solver names are:
 
@@ -1543,7 +1647,6 @@ Table: Classical ICF formulas implemented in `chianti_tools.icf`.
 | Ar | CEL | Ar++, Ar3+, Ar4+ | `Ar/H = (Ar++ + Ar3+ + Ar4+) × [1 − (N+/N)_CEL]^-1` | KB94 / D21 A11 |
 | Ar | CEL | Ar++ | `Ar/H = 1.87 × Ar++` | KB94 |
 | Cl | CEL | Cl++ | `Cl/H = Cl++ × (S/S++)_CEL` | Liu+00 / WL07 Table 13 |
-
 
 The table follows the style of Wang & Liu (2007, their Table 13) and the
 Danehkar (2021) Appendix A summary.  The CEL formulas are the classical
@@ -1963,7 +2066,6 @@ f_oiii = pie.calc_ion_fractions(
 
 Ion labels are normalized before parsing.  For example, `"O III"`, `"o iii"`, `"o_iii"`, `"O-III"`, `"OIII"`, and `"o3"` all refer to the same spectroscopic stage, and the same conventions apply to other ion stages such as `"O I"`/`"o1"` through `"O IX"`/`"o9"`.
 
-
 The line-ratio helper `pie.calc_teff_emis(...)` is the appropriate PIE inverse solver for Dopita--Meatheringham-like comparisons, because it fits the nebular observables directly: `[O III] 5007/Hbeta` and `He II 4686/Hbeta`.  It combines CHIANTI [O III] CEL emissivities, H I and He II recombination emissivities, assumed `O/H` and `He/H`, and one-zone blackbody PIE ion fractions.  This function is intentionally separate from the O/He ionic-fraction diagnostics below.  The ionic-fraction diagnostics fit `O++/(O+ + O++)` and `He++/(He+ + He++)`; they are useful physical consistency checks, but they are not calibrated to reproduce the DM90 EC--Teff scale.  The line-ratio solver now also reports abundance feasibility diagnostics: `f_o2_required`, `f_he2_required`, `o_h_min_required`, `he_h_min_required`, and `line_ratio_feasible_from_abundances`.  If a required fraction is larger than unity, the adopted abundance and emissivity set cannot reproduce that line/Hbeta ratio even if all of the element were in the emitting ion.  For example, a very large He II 4686/Hbeta ratio can require a larger `He/H`, a different SED/geometry, or a more complex nebular model before a physical PIE solution exists.  For high-excitation nebulae with very large He II 4686/Hbeta, the adopted He/H abundance strongly controls whether the line-ratio inverse problem is physically feasible.  The solver reports the minimum He/H required by the observed He II/Hbeta ratio before solving for Teff and logU.
 
 ```python
@@ -2110,7 +2212,6 @@ temperature, fraction = cie.get_ion_fraction_grid("O III")
 table = cie.read_ioneq()
 ```
 
-
 By default, `calc_ion_fraction(..., method="chianti")` interpolates the
 tabulated CHIANTI ion-equilibrium file.  An optional fit-based method is also
 available:
@@ -2167,7 +2268,6 @@ panel uses the tabulated CHIANTI `chianti.ioneq` fractions and the bottom panel
 uses the fit-based rate-balance method.
 ```
 
-
 A command-line example is also included:
 
 ```bash
@@ -2177,6 +2277,310 @@ python examples/cie_ion_fraction.py --root /path/to/chianti "O III" 1e5
 python examples/cie_ion_fraction.py --method fit "O III" 1e5
 ```
 
+### ORL abundance Monte Carlo
+
+```bash
+python examples/orl_abundance_monte_carlo.py
+```
+
+This synthetic example is the recombination-line counterpart of `cel_abundance_monte_carlo.py`. It samples Te, ne, Hβ, and recombination-line intensity uncertainties, then propagates them through the generic `rc.calc_abund_rl(...)` dispatcher for He+, He++, C++, C3+, N2+, N3+, and O++.  The example is intended as a compact API demonstration before the larger PB 6 ORL abundance benchmark.  O++ uses O II recombination lines and defaults to SSB17; N2+ uses N II recombination lines and defaults to FSL13. Alternative O II/N II sources can be selected with `--o-ii-source` and `--n-ii-source`.
+
+```bash
+python examples/orl_abundance_monte_carlo.py --sample-distribution uniform --ci 90 --list-sources
+```
+
+### PB 6 ORL ionic-abundance benchmark
+
+`examples/pb6_mcmc_orl_ionic_abundances.py` is the real-data ORL counterpart of `pb6_mcmc_cel_ionic_abundances.py`. It reads the PB 6 dereddened line intensities from Danehkar (2021) `table4.dat` and compares line-by-line ORL ionic abundances with `table12.dat`. By default, `--condition-mode table10` uses the paper-style PB 6 ORL assumptions, Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3, for both He and heavy-element recombination lines. Use `--condition-mode table7-table8` to test the table7/table8 ORL diagnostic Te/ne values.
+
+```bash
+python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat table6.dat table8.dat \
+    --nsample 10000 --sample-distribution uniform --ci 90 \
+    --condition-mode table10
+```
+
+The ORL and CEL benchmarks are intentionally kept separate. The combined `pb6_mcmc_abundance_analysis.py` example combines their retained samples to compute ADFs, ICFs, and total elemental abundances.
+
+### General ORL ionic-abundance dispatch and source selection
+
+The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels.  For heavy-element ORLs, the label names the recombining ion abundance: `O++` is measured from O II lines, `N2+` from N II lines, `C++` from C II lines, `C3+` from C III lines, and `N3+` from N III lines.  Helium aliases are also supported: `He+` uses He I lines and `He++` uses He II lines.
+
+```python
+from chianti_tools import rc
+
+he1 = rc.calc_abund_rl("He+", 10000.0, 5000.0, 4471.50, line_flux=2.10)
+he2 = rc.calc_abund_rl("He++", 10000.0, 5000.0, 4686.0, line_flux=0.40)
+c2  = rc.calc_abund_rl("C++", 10000.0, 5000.0, 6151.43, line_flux=0.028)
+c3  = rc.calc_abund_rl("C3+", 10000.0, 5000.0, 4647.42, line_flux=0.030)
+n3  = rc.calc_abund_rl("N3+", 10000.0, 5000.0, 4640.64, line_flux=0.040)
+o2  = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4649.13, line_flux=1.20)
+n2  = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 5679.56, line_flux=0.35)
+```
+
+The default heavy-element ORL sources are chosen for the best current optical workflow: O II uses Storey, Sochi & Bastin (2017; `SSB17`) and N II uses Fang, Storey & Liu (2013; `FSL13`).  Older AtomNeb/pyEQUIB-style collection data remain available explicitly:
+
+```python
+o2_old = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4613.68, line_flux=0.009, source="collection")
+n2_old = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 4442.02, line_flux=0.010, source="collection")
+```
+
+To inspect supported sources, use:
+
+```python
+rc.available_rl_sources("O++")
+rc.available_rl_sources("N2+")
+rc.available_rl_sources()
+```
+
+### AtomNeb/proEQUIB O II/N II ORL abundance benchmark
+
+For abundance-level validation, `examples/benchmark_atomneb_oii_nii_orl_abundances.py` compares the chianti-tools O II SSB17 and N II FSL13 ORL abundance helpers against AtomNeb-py FITS data evaluated with the embedded proEQUIB-compatible Python helper.  The default benchmark uses O II 4649.13 Å with `I(λ)=1.20` and N II 5679.56 Å with `I(λ)=0.35`, both on the usual `Hβ=100` intensity scale, at `T_e=10000 K` and `n_e=5000 cm^-3`.
+
+Run it with the AtomNeb-py directory that contains `atomic-data-rc`, or set one of the supported environment variables:
+
+```bash
+python examples/benchmark_atomneb_oii_nii_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
+# or
+ATOMNEB_BASE_DIR=/path/to/AtomNeb-py/atomneb python examples/benchmark_atomneb_oii_nii_orl_abundances.py
+```
+
+The reference side reads `rc_o_iii_SSB17_orl_case_b.fits` and `rc_n_iii_FSL13.fits` with AtomNeb-py, then evaluates the attached proEQUIB-style `recomb_o_ii_new` and `recomb_n_ii_new` equations.  The chianti-tools side calls:
+
+```python
+from chianti_tools import rc
+
+abund_o2_orl = rc.calc_abund_o_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=4649.13,
+    line_flux=1.20,
+    o_ii_source="SSB17",
+)
+
+abund_n2_orl = rc.calc_abund_n_ii_rl(
+    temperature=10000.0,
+    density=5000.0,
+    wavelength=5679.56,
+    line_flux=0.35,
+    n_ii_source="FSL13",
+)
+```
+
+Use `--rtol`, `--atol`, or `--no-check` to control the comparison check.  This benchmark complements `benchmark_atomneb_oii_nii.py`: the older example validates reader wavelength/count compatibility, while the abundance benchmark validates the full emissivity-to-abundance calculation.
+
+### Scalar CEL abundance-solver benchmark
+
+`examples/benchmark_abundance_solvers.py` compares the reference NumPy scalar CEL abundance path with the optional C++ and Fortran scalar abundance backends using `pop_solver="cpp"` and `pop_solver="f90"`. Build the optional libraries first with `make` in `src/chianti_tools/cpp` and `src/chianti_tools/f90`. The Fortran backend now builds with `-ffree-line-length-none` by default.
+
+A second timing example exercises the same abundance calculation in Monte Carlo mode:
+
+```bash
+python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
+```
+
+This example calls `ct.calc_abundance(..., error_method="mc")` with `pop_solver="numpy"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"`.  The abundance API does not use `diag_solver`; `diag_solver` is reserved for diagnostic inversions such as `calc_temperature`, `calc_density`, and `calc_cross_temden`.  For abundance work, `pop_solver="cpp"` and `pop_solver="f90"` select the scalar compiled abundance backends, while `pop_solver="cpp_fast"` and `pop_solver="f90_fast"` select dedicated compiled abundance-Monte-Carlo loop backends.  The C++ fast path also provides `ct_solve_abundance_mc_summary`, a summary-only backend used when `keep_samples=False`.
+
+### Abundance Monte Carlo solver benchmark update
+
+`examples/benchmark_abundance_monte_carlo_solvers.py` keeps samples by default so `numpy`, `cpp`, `f90`, `cpp_fast`, and `f90_fast` can be compared by both summary values and sample arrays. Use `--summary-only` to test the optimized production path where samples are not returned. In v0.2.25/v0.2.26, the compiled fast abundance MC loops precompute collision-transition metadata and line-emissivity coefficients outside the sample loop. The `--summary-only` mode tests the no-sample-return path; timings can remain similar to the default keep-samples mode because the per-sample level-population solve dominates.
+
+The ORL Monte Carlo examples preload H I and source-specific ORL recombination data once before the sample loops, and use vectorized NumPy interpolation for supported cached ORL sources. This avoids repeated `rc_data` file reads for every Monte Carlo draw.
+
+The combined PB 6 post-processing example keeps the ionic-abundance benchmarks separate but combines their retained MC samples for ADFs, ICFs, and total abundances:
+
+```bash
+python examples/pb6_mcmc_abundance_analysis.py \
+    table4.dat table6.dat table11.dat table12.dat table13.dat table6.dat table8.dat \
+    --nsample 10000 --sample-distribution uniform --ci 90
+```
+
+The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N2+) comparison, and reports KB94-style adf(O) and adf(N) when `table13.dat` is supplied.
+
+Note for the ApJS 257, 58 PIE benchmark: objects with He II 4686/Hbeta = 0 are included by default, but the default benchmark does not report a single `PIE_Teff`/`logU` for those rows. [O III] 5007/Hbeta alone provides only one detected constraint for the two PIE unknowns Teff and logU, so their default status is `zero_HeII_degenerate`. The `--zero-heii-mode upper-limit` and `--zero-heii-mode fixed-logu` options are available only as conditional diagnostics.
+
+### PIE Teff/logU estimators from [O III]/Hbeta and He II/Hbeta
+
+The benchmark script `examples/benchmark_pie_line_ratio_dm90_apjs257.py` keeps the flux-ratio Teff estimator separate from the abundance-dependent PIE diagnostic. The default benchmark reports a one-zone, flux-proxy PIE estimate using only `[O III] 5007/Hbeta` and `He II 4686/Hbeta` as estimator inputs. Table13 ionic abundances and ionic fractions are not used in the default `PIE_Teff` estimate.
+
+For rows with usable He II, the table reports three temperature constraints:
+
+- `PIE_Teff`: the joint one-zone proxy solution using both [O III] and He II.
+- `Teff_O3`: the one-zone solution using [O III] alone.
+- `Teff_HeII`: the one-zone solution using He II alone.
+
+A single `logU` column is printed because `Teff_O3` and `Teff_HeII` use the same flux-closure ionization parameter as the joint one-zone proxy. Two-zone diagnostic columns, such as `logU_high` and `weight_high`, are no longer printed by default. Use `--show-twozone-details` when explicitly inspecting optional two-zone fallback rows.
+
+A detailed derivation and method description is available in `docs/teff_pie_methods.md` and `docs/latex/teff_pie_methods.tex`.
+
+### PIE Teff benchmark cache and timing
+
+The ApJS 257, 58 Teff benchmark supports a lightweight Python cache for repeated one-zone PIE proxy evaluations of the O++ and He++ proxy fractions. The cache is local to one script execution and does not change the estimator equations.
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat --timing
+```
+
+The timing report lists elapsed wall time, scalar cache statistics, grid-cache statistics, the requested and effective backend, C++ fallback counts, and phase-level timers when profiling is enabled. Use `--no-pie-eval-cache` to disable the scalar cache for validation, and use `--pie-cache-digits` to control the log-space rounding used in the cache key.
+
+### PIE Teff solver backend selection
+
+The ApJS 257, 58 Teff benchmark accepts `--solver python`, `--solver cpp`, or `--solver auto` for the flux-proxy PIE Teff/logU evaluations. The default `auto` option tries the optional C++ Teff-grid backend first and falls back to the reference Python/NumPy path if the library is unavailable. Use `--solver python` to force the reference implementation, or `--solver cpp` to require the optional `libctpie.so` backend built from `src/chianti_tools/cpp/ct_pie_backend.cpp`. Use `--pie-cpp-lib /path/to/libctpie.so` to select a specific shared library.
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat --solver auto --timing
+```
+
+The timing report prints `solver requested`, `solver effective`, and the C++ fallback count. Python still owns branch selection, weak-HeII handling, split-line diagnostics, and status labels; the optional backend accelerates the compiled kernels used where available.
+
+### PIE Teff benchmark profiling and local refinement
+
+The PIE Teff benchmark disables local scalar refinement by default for faster benchmark and single-object API runs. The default solver uses a coarse Teff grid with interpolation. Enable local polishing only when needed:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --proxy-local-refine
+```
+
+The benchmark also supports coarse profiling:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --solver auto --timing --profile-timing
+```
+
+Local refinement is skipped automatically when the coarse-grid minimum is on a Teff bound, since these are usually capped or no-physical-solution cases.
+
+### PIE Teff benchmark grid handling and logU profiling
+
+The benchmark builds Teff grids lazily by default. This matches the API/single-object workflow: only the grid needed for the current `(Te, ne, logU)` is constructed, and split-line diagnostics reuse that same grid. Use `--prebuild-pie-grids` only for whole-benchmark profiling.
+
+Use `--profile-by-logu` to print the rounded grid keys and see which `logU` values are responsible for cache misses:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --solver auto --timing --profile-timing --profile-by-logu
+```
+
+### PIE Teff C++ Teff-grid kernel
+
+The flux-proxy Teff benchmark and the public API can use an optional C++ backend for the O/He Teff-grid adjacent-chain kernel when `solver="cpp"` or `solver="auto"` is selected. Python still reads atomic data and evaluates the blackbody photoionization rate arrays, but the full Teff grid of O++ and He++ PIE fractions is normalized in one batched call to `ctpie_eval_ohe_teff_grid_many`. The pure-Python path remains available with `solver="python"` and is the fallback used when the optional `libctpie.so` is unavailable.
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat --solver auto --timing --profile-timing
+```
+
+### Faster interpolated PIE Teff grid
+
+The PIE flux-proxy Teff solver uses a coarse default Teff grid of 40 log-spaced points. Accuracy is maintained by sub-grid interpolation: [O III]-only and He II-only diagnostics find residual sign changes and interpolate the crossing in `log10(Teff)`, while the joint [O III] + He II proxy fit uses a three-point parabolic interpolation around the coarse-grid residual minimum. Local scalar refinement remains available with `--proxy-local-refine`, but is disabled by default.
+
+Use a denser grid only when needed:
+
+```bash
+python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
+    table4.dat table6.dat table13.dat \
+    --proxy-grid-size 120 --proxy-local-refine
+```
+
+### PIE Teff row timing and strong-HeII early split shortcut
+
+The ApJS PIE Teff benchmark includes `--profile-row-timing`, which prints per-object wall times after the main timing report. This is useful when one difficult object appears to pause row-by-row output.
+
+For strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first computes the split-line diagnostics `Teff_O3` and `Teff_HeII`. If the He II-only diagnostic reaches the configured Teff cap while the [O III]-only diagnostic is much cooler, the joint one-zone proxy fit is skipped because the two lines do not admit a common one-zone Teff below the cap. The controls are:
+
+```bash
+--profile-row-timing
+--proxy-early-split-shortcut
+--no-proxy-early-split-shortcut
+--proxy-early-split-dex 0.50
+```
+
+This shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.
+
+### Hybrid PIE Teff from ionic abundances
+
+For objects with measured `O+`, `O++`, `He+`, and `He++`, use either the direct helper `pie.calc_teff_hybrid(...)` or the unified dispatcher `pie.calc_teff(..., method="hybrid")`. The helper can work without observed [O III], He II, or Hbeta fluxes: it predicts [O III] 5007/Hbeta and, when `he_plusplus` is supplied, He II 4686/Hbeta from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails and the full O/He ionic constraints are available, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
+
+The minimal emission-only call requires `o_plusplus`, `te`, and `ne`. In that mode the routine predicts [O III] 5007/Hbeta and calls `calc_teff_emis` in its OIII-only branch. If `he_plusplus` is also supplied, the routine predicts both [O III] 5007/Hbeta and He II 4686/Hbeta. The two-zone ionic fallback is attempted only when `o_plus`, `o_plusplus`, `he_plus`, and `he_plusplus` are all available.
+
+The final hybrid Teff uses the complete ionic two-zone constraint only when both low- and high-ionization constraints are available. In that case, it summarizes the `Teff_O3_low` and `Teff_HeII_high` estimates. If the ionic fallback is incomplete, the final Teff instead uses the initial split-line summary from `Teff_O3` and `Teff_HeII`, and the status is labeled `hybrid_twozone_ionic_logu_incomplete_split_summary`. This avoids promoting a one-sided value such as `Teff_O3_low` when only one zone is constrained.
+
+```python
+from chianti_tools import pie
+
+res = pie.calc_teff(
+    method="hybrid",
+    te=14220.0,
+    ne=1800.0,
+    o_plus=4.92764e-5,
+    o_plusplus=1.45255e-4,
+    he_plus=4.571410e-2,
+    he_plusplus=1.028380e-1,
+    solver="auto",
+)
+print(res.teff, res.logu_low, res.logu_high)
+```
+
+For an emission-only estimate from O++ alone, omit `o_plus`, `he_plus`, and `he_plusplus`:
+
+```python
+res_o3 = pie.calc_teff_hybrid(
+    te=11300.0,
+    ne=1800.0,
+    o_plusplus=1.45255e-4,
+    solver="auto",
+)
+print(res_o3.teff, res_o3.status)
+```
+
+If He++ is also available, the helper predicts both [O III] and He II fluxes but still skips the two-zone fallback unless `o_plus` and `he_plus` are supplied:
+
+```python
+res_o3_he2 = pie.calc_teff_hybrid(
+    te=11300.0,
+    ne=1800.0,
+    o_plusplus=1.45255e-4,
+    he_plusplus=1.028380e-1,
+    solver="auto",
+)
+print(res_o3_he2.teff, res_o3_he2.status)
+```
+
+### Hybrid PIE Teff examples
+
+The single-object example `examples/pie_hybrid_teff_pb6.py` calls `pie.calc_teff_hybrid()` for PB 6 using O+/H+, O++/H+, He+/H+, and He++/H+. The routine predicts [O III] 5007/Hbeta and He II 4686/Hbeta from ionic abundances and emissivities at the adopted Te and Ne, then falls back to ionic two-zone logU constraints when the one-zone flux-proxy estimate fails.
+
+```bash
+python examples/pie_hybrid_teff_pb6.py
+```
+
+For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, `table6.dat`, and `table13.dat`. It uses table4 only to print the empirical DM90 comparison Teff, table6 for CEL physical conditions, and table13 for CEL O+/O++ plus ORL He+/He++ abundances. It selects objects with He++ detections and the required O/He ionic abundances, and prints `DM90_Teff`, `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
+
+```bash
+python examples/benchmark_pie_hybrid_teff_apjs257.py \
+    table4.dat table6.dat table13.dat
+```
+
+The companion all-object example `examples/benchmark_pie_hybrid_teff_all_apjs257.py` runs the same hybrid diagnostic for every object/component with a usable CEL O++ abundance. If He++ is unavailable, it predicts only [O III] 5007/Hbeta from O++/H+, Te, and Ne and uses the OIII-only branch of `pie.calc_teff_hybrid()`. If He++ is available, it also predicts He II 4686/Hbeta; if O+, He+, and He++ are all available, the optional two-zone ionic fallback may be used after a failed one-zone emission estimate.
+
+```bash
+python examples/benchmark_pie_hybrid_teff_all_apjs257.py \
+    table4.dat table6.dat table13.dat
+python examples/benchmark_pie_hybrid_teff_all_apjs257.py \
+    table4.dat table6.dat table13.dat --require-hepp
+```
+
+The companion two-zone-column all-object example `examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py` prints CEL O+/H, CEL O++/H, ORL He+/H, and ORL He++/H explicitly for all objects/components with a usable CEL O++ abundance. Rows with missing He++ follow the OIII-only branch, while rows with the full O+/O++/He+/He++ set can additionally attempt the two-zone ionic logU fallback and report any available `logU_low`, `logU_high`, and `weight_high` diagnostics.
+
+```bash
+python examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py \
+    table4.dat table6.dat table13.dat
+```
 
 ## 6. Reddening and Extinction
 
@@ -2579,7 +2983,7 @@ These helpers are used by `examples/benchmark_atomdb.py` to compare CHIANTI line
 
 ## 8. Synthetic Emission from 3D Simulations
 
-### BlackHoleWeather multiresolution export (M11.1, v0.5.0)
+### BlackHoleWeather multiresolution export
 
 The schema-v2 HDF5 `members` export (including files with a `.rhdf`
 extension) is distinct from native Parthenon restart output. The reader
@@ -2635,7 +3039,7 @@ milestones. The accepted M10 uniform-grid science baseline is unchanged.
 The existing M10 projection algorithms are not qualified for this
 multiresolution dataset.
 
-### Unified SMR/AMR cells (M11.2, v0.5.1)
+### Unified SMR/AMR cells
 
 Every simulation reader now exposes a shared `HydroCells.mesh`
 (`synth.MeshInfo`). It retains per-cell refinement levels, grid IDs and
@@ -2696,7 +3100,7 @@ See `qualification/synth/M11_2_STATUS.md` for
 real uniform superwind and synthetic mixed-level evidence, limits and
 workstation instructions.
 
-### Global AMR leaf-cell geometry and conservation (M11.3, v0.5.2)
+### Global AMR leaf-cell geometry and conservation
 
 Use `synth.validate_leaf_geometry(cells)` for a full Cartesian,
 dyadically refined snapshot or an iterator of chunks. It checks the
@@ -2747,7 +3151,7 @@ conservative multiresolution projection.
 See `qualification/synth/M11_3_STATUS.md` for the workstation command
 and the full-size synthetic 11-level benchmark.
 
-### Simulation readers and physical plasma state (M10.1–M10.2)
+### Simulation readers and physical plasma state
 
 The synthesis interface reads Athena++ ATHDF, AthenaK VTK and AthenaPK PHDF
 snapshots. Athena++/AthenaPK require the optional synthesis dependencies
@@ -2784,7 +3188,7 @@ unless `bounds="clip"` is explicitly requested. The composition-derived
 molecular weight need not equal `plasma.hydro_mu`; the original pressure
 and temperature are not overwritten.
 
-### CIE volumetric line emissivity (M10.3)
+### CIE volumetric line emissivity
 
 ```python
 model = synth.cie_model(plasma)
@@ -2803,7 +3207,7 @@ not a convergence guarantee. Use atomic-file wavelengths in Angstrom:
 wavelength and transition are returned; `max_delta` controls the tolerance.
 No continuum or recombination cascades are included in this synthesis.
 
-### Emission maps and luminosities (M10.4)
+### Emission maps and luminosities
 
 ```python
 L = synth.luminosity(line)                  # erg s^-1
@@ -2857,7 +3261,7 @@ plt.show()
 
 The optional Matplotlib example is `examples/synth_emission_map.py`.
 Qualification scripts and their evidence are in `qualification/synth/`.
-### Velocity-resolved synthetic observations (M10.5)
+### Velocity-resolved synthetic observations
 
 ```python
 velocity_edges = np.linspace(-1000, 1000, 101)  # km/s
@@ -2899,7 +3303,6 @@ PYTHONPATH="$PWD/src" python examples/synth_superwind_maps.py \
   qualification/synth/evidence_m10_4/projection_maps --out superwind_maps.png
 ```
 
-
 For clearer PV diagrams, the plotting examples default to the inferno
 colormap and a three-decade log range relative to the displayed PV peak.
 Fainter values are masked only for display. The velocity axis automatically
@@ -2914,7 +3317,7 @@ PYTHONPATH="$PWD/src" python examples/plot_synth_velocity.py OIII.npz \
   --plot-vmax 150 --decades 3 --out OIII-pv.png
 ```
 
-### Advanced viewing geometry and IFU diagnostics (M10.6)
+### Advanced viewing geometry and IFU diagnostics
 
 ```python
 view = synth.ViewingGeometry(inclination_deg=45, azimuth_deg=30,
@@ -2982,7 +3385,7 @@ Use --cmap gray_r --decades 2 for grayscale, or --no-contour to
 omit the reference. The sky crop and contrast only affect display.
 No smoothing/interpolation of the sky data is performed.
 
-### Instrumental response and detector sampling (M10.7)
+### Instrumental response and detector sampling
 
 Generate a thermal-only PPV cube before applying a new instrumental LSF.
 Do not include the same LSF twice.
@@ -3038,7 +3441,7 @@ PYTHONPATH="$PWD/src" python examples/synth_instrument.py OIII_view45.npz \
   --out OIII_instrument
 ```
 
-### FITS/WCS synthetic observations (M10.8)
+### FITS/WCS synthetic observations
 
 Install the optional synthesis dependencies (including Astropy), or install
 Astropy in the existing source-testing environment. Export an intrinsic
@@ -3098,7 +3501,7 @@ cosmological redshift, noise covariance, or AMR rasterization is implied.
 Astropy validation covers WCS including -TAB; external viewers may have
 limited tabular-axis support and are not yet qualified.
 
-### Spatial region selection (M10.9)
+### Spatial region selection
 
 Select a region of a Cartesian MHD snapshot without changing the parent grid,
 its temperature, density, velocity, or volume. Use physical pc (default) or cm.
@@ -3188,7 +3591,7 @@ Physical plasma filtering and exhaustive region-aware scientific validation
 are separate M10.10 and M10.11 milestones. The current projection restrictions
 (complete nonoverlapping uniform Cartesian parent lattice) remain unchanged.
 
-### Physical plasma filtering (M10.10)
+### Physical plasma filtering
 
 A physical filter selects original cell-averaged fields, without changing
 temperature, density, velocity, composition, ion fraction, pressure, intrinsic
@@ -3282,8 +3685,7 @@ MPLBACKEND=Agg PYTHONPATH="$PWD/src" python examples/synth_filters.py \
 Use `examples/synth_filter_phases.py` for a geometry and temperature phase
 slice without CHIANTI data.
 
-
-### M10.11 — Region-aware scientific validation
+### Region-aware scientific validation
 
 For intrinsic emissivity $\epsilon_i$ and cell volume $V_i$, geometric
 weight $w_i$ and physical mask $m_i\in\{0,1\}$, the selected luminosity is
@@ -3311,7 +3713,7 @@ and local evidence. The plotting example is
 examples/plot_region_validation.py. Full real-data acceptance requires
 the complete CHIANTI database.
 
-### Conservative multiresolution projection (M11.4, v0.5.3)
+### Conservative multiresolution projection
 
 For a qualified Cartesian leaf partition, let cell i have intrinsic
 volume emissivity $\epsilon_i$, widths $\Delta x_i,\Delta y_i,\Delta z_i$,
@@ -3364,7 +3766,7 @@ separate developments. The existing uniform-grid `synth.project` is unchanged.
 See `qualification/synth/M11_4_STATUS.md` and
 `examples/synth_amr_projection.py`. 
 
-### Chunk-based and out-of-core processing (M11.5, v0.5.4)
+### Chunk-based and out-of-core processing
 
 `synth.iter_snapshot` yields aligned chunks of native active cells.
 BHW uses HDF5 row reads; Athena++ and AthenaPK use one yt native
@@ -3418,7 +3820,7 @@ No implicit extrapolation is performed. Per-chunk CIE grids are not yet
 shared, so different chunk sizes can lead to different interpolation
 errors. See `qualification/synth/M11_5_STATUS.md`.
 
-### Multiresolution PV, PPV and IFU synthesis (M11.6, v0.5.5)
+### Multiresolution PV, PPV and IFU synthesis
 
 The axis-aligned native-leaf PPV projector reuses the M11.4 exact
 rectangular overlap. For pixel p and velocity channel k, with LOS
@@ -3494,7 +3896,7 @@ The BHW example uses a mass-weighted kinematic proxy, not an emission
 line; extreme-temperature CIE policies are introduced in M11.7 below;
 large-scale atomic-grid optimization remains M11.8. See
 `examples/synth_amr_ppv.py` and `qualification/synth/M11_6_STATUS.md`.
-### Multiphase plasma filtering and temperature support (M11.7, v0.5.6)
+### Multiphase plasma filtering and temperature support
 
 `MultiphaseCIE` is an opt-in evaluator for native leaf chunks. The legacy
 `plasma_state` and `cie_model` numerical algorithms and defaults are unchanged.
@@ -3584,7 +3986,7 @@ fixed lattice below provides reusable, chunk-independent atomic grids.
 See `qualification/synth/M11_7_STATUS.md` and `qualify_multiphase.py` for the
 independent raw-data audit and sampled direct-emissivity qualification.
 
-### Multi-line CIE caching and optimization (M11.8, v0.5.7)
+### Multi-line CIE caching and optimization
 
 `MultiLineCIE` is an opt-in streaming evaluator. It does not change the
 accepted `plasma_state`, `cie_model` or `MultiphaseCIE` algorithms. Each
@@ -3752,9 +4154,7 @@ chunk sizes. `--samples-only` is only preliminary validation. Full physical
 CIE validity, new atomic level-count convergence, calibrated instruments,
 relativistic emission, PIE/NEI and oblique AMR footprints remain out of scope.
 
-
-
-### Native AMR synthesis acceleration and publication figures (M11.9, v0.5.8)
+### Native AMR synthesis acceleration and publication figures
 
 The existing CIE and multi-line cache physics is unchanged. The optional C++
 backend accelerates exact rectangular leaf/pixel footprint enumeration and
@@ -3844,7 +4244,7 @@ thread count. `profile_synth_pipeline.py` separately times raw snapshot
 read/validation, existing atomic-cache evaluation, and projection/summary.
 Synthetic and small HDF5 fixture results are not a real-BHW speed claim.
 
-### M11.10 (v0.5.9): emissivity-weighted phase diagrams and kinematics
+### emissivity-weighted phase diagrams and kinematics
 
 Replay the accepted M11.8 multi-line HDF5 store without recomputing atomic populations. `synth.phase_kinematics` accumulates source and rectangular-aperture phase budgets, temperature–density, temperature–pressure and radius–radial-velocity histograms, and projected shell/phase moments. Volume, mass and each calculated line contribution are separate weights. `synth.write_kinematics_npz` saves full-precision arrays, edges, weight names and provenance without pickle; the standalone plotter needs only this NPZ.
 
@@ -3878,8 +4278,7 @@ Weight indices 0/1 denote volume/mass, 2+ denote stored lines. Ratio indices ref
 
 M11.9 is accepted: all 61 native and 3 pipeline gates passed on the workstation, with 593 passed/8 skipped regressions. Real thermal PPV (128² × 50) was 65.88 s Python, 127.33 s native one thread, 33.56 s eight threads. Warm full CIE pipeline was 39.29 s Python and 36.16 s native eight threads. Do not extrapolate synthetic speedups. The GNU Make synth target is phony and rebuilds when invoked; explicitly select OPENMP=1 for a thread sweep. Live stage/chunk progress is available in the native qualifier and pipeline profiler. Matplotlib colormap updates use `with_extremes` when available.
 
-
-### M11.11 (v0.5.10): BlackHoleWeather scientific closure
+### BlackHoleWeather scientific closure
 
 The accepted M11.10 actual workstation qualification has 56/56 gates and 605 passed/8 skipped. The new closure pipeline keeps the accepted atomic, cache, and native deposition algorithms unchanged. The accepted closure does **not** qualify new atomic physics, all possible AMR grids, or all BHW snapshots. It tests the supplied 88.82 Myr snapshot, CHIANTI 11.0.2 and the five accepted transitions under the original Asplund 2021 abundance choice, explicit export composition mismatch and masked temperature support. Fresh replay tests per-cell calculated powers and selection against the original shared store, including source native identities and atomic-file hashes.
 
@@ -3918,21 +4317,13 @@ MPLBACKEND=Agg python examples/plot_synth_science_validation.py \
 
 The local synthetic closure passes 101 non-FITS gates and the local regression passes 586 tests (36 skipped, no failures). The actual workstation result is 614 passed and 8 skipped (19.11 s); all 121 real-data and FITS gates passed. M12 PIE/RT development begins at v0.6.0; M13 NEI remains a future series.
 
-### M12.1 — Atomic data and native RT foundation (v0.6.0)
+## 9. Radiation Fields and Fixed-temperature Ionization Equilibrium
 
-The corrected v0.5.10 release is the frozen CIE reference. M12 develops a
-standalone C++17/OpenMP RT library, with post-processing of existing
-simulation snapshots as the first application. M12.1 provides an explicit
-atomic-data coverage audit, charge-state layout and supplied plasma/radiation
-interfaces, and a native ABI. It **does not yet solve RT, PIE or thermal
-balance**. Existing CIE and nebular PIE functions are unchanged.
+The chianti_tools.rt interfaces use explicit energy groups, atomic providers and ionic layouts. Numerical convergence is not independent physical validation.
 
-```bash
-export PYTHONPATH="$PWD/src"
-make -C src/chianti_tools/cpp rt OPENMP=1
-python examples/rt_state_example.py
-python qualification/rt/audit_m12_1.py --out m12_1_audit.json
-```
+### Atomic data and native RT foundation
+
+The native radiation foundation defines atomic-data coverage, charge-state layouts, supplied plasma and radiation interfaces and an optional C++17/OpenMP ABI. Ionization, thermal and transfer methods use these explicit interfaces.
 
 ```python
 from chianti_tools import rt
@@ -3962,14 +4353,6 @@ $$
 n_e=n_H\sum_Z A_Z\sum_{q=0}^{Z}qf_{Z,q}.
 $$
 
-The audit flags missing exact rates without substitution: for the ten
-priority elements, 20 RR transitions are missing (Si, S, Fe). Verner total
-and subshell fits also have potentially large transition discrepancies.
-The optional `--chianti-root` records rate-file coverage and compares
-legacy-fit CIE fractions at CHIANTI table nodes; it does not independently
-calculate all CHIANTI rates. The production rate-selection policy remains
-open. See `qualification/rt/M12_1_STATUS.md` for the audit and limitations.
-
 The opt-in library is not yet bundled as a qualified runtime binary in
 portable wheels. To link it from standalone C++ (no Athena or Python):
 
@@ -3980,710 +4363,7 @@ c++ -std=c++17 -I src/chianti_tools/cpp examples/rt_native_example.cpp \
 /tmp/ct_rt_example
 ```
 
-## 9. Validation and Benchmarks
-
-Long benchmark interpretation is kept in `docs/validation_report.md`.  The user
-guide only lists how to run each optional example.
-
-### 9.1 ChiantiPy benchmark
-
-Requires ChiantiPy and a full uncleaned CHIANTI tree:
-
-```bash
-export XUVTOP=/path/to/full/CHIANTI_11.0.2_database
-python examples/benchmark_chiantipy.py
-```
-
-### 9.2 PyNeb benchmark
-
-The PyNeb benchmark compares selected ionic quantities and emissivity-style outputs against PyNeb using the configured atomic data. It is useful for checking conventions and for identifying differences caused by using different collision strengths or transition probabilities.
-
-```bash
-export XUVTOP=/path/to/CHIANTI_database
-python examples/benchmark_pyneb.py
-```
-
-### 9.3 pyEQUIB benchmark
-
-The pyEQUIB benchmark is intended for AtomNeb-style validation. Point the example at the pyEQUIB AtomNeb data directory so that the comparison uses the same external files expected by that package.
-
-```bash
-python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
-```
-
-### 9.4 AtomDB/APEC benchmark
-
-The AtomDB/APEC benchmark is optional and requires a local AtomDB/PyAtomDB installation. It compares CHIANTI line-only X-ray coefficients with APEC/CIE line-list or band-integrated products without making AtomDB a core dependency.
-
-```bash
-export ATOMDB=/path/to/atomdb
-python examples/benchmark_atomdb.py
-```
-
-### 9.5 XSTAR wavelength benchmark
-
-The XSTAR benchmark uses bundled CSV line lists to check wavelength and transition identification for selected O VII and O VIII lines. It is not an absolute emissivity benchmark because the XSTAR output used here is model-context dependent rather than a local coefficient table.
-
-```bash
-python examples/benchmark_xstar.py
-```
-
-### 9.6 Cloudy line-ratio benchmark
-
-The Cloudy benchmark compares robust line ratios, such as [O III] ratios and H alpha/H beta, against bundled Cloudy output tables. Differences should be interpreted in the context of Cloudy's model physics and the CHIANTI version embedded in the Cloudy run.
-
-```bash
-python examples/benchmark_cloudy.py
-```
-
-### 9.7 Validation caveats: atomic-data differences
-
-External packages use different atomic databases and physical assumptions.
-Benchmarks validate line-ratio scale, wavelength matching, unit conventions, and
-bookkeeping; exact equality is not always expected.
-
-## 10. Observational Line Tables
-
-The first observation-table workflow supports real CDS/VizieR emission-line lists such as `table4.dat` from Danehkar (2021, ApJS, 257, 58).  The reader keeps the original observational information, but it also adds analysis-friendly fields such as CHIANTI-style ion names, compact line labels, line classifications, and blend flags.  The output is a lightweight `LineTable`, which behaves like a list of dictionaries and therefore does not require pandas.
-
-### 10.1 Reading a CDS/VizieR line table
-
-Use `read_line_table(..., format="cds")` for the pipe-delimited `table4.dat` file.  The parser normalizes columns such as `F(lambda)`, `I(lambda)`, wavelength, ion label, multiplet, lower/upper terms, and statistical weights.
-
-```python
-import chianti_tools as ct
-
-tab = ct.read_line_table("table4.dat", format="cds", readme="ReadMe")
-print(len(tab))
-print(tab.object_names[:5])
-```
-
-Each row contains original columns and derived columns.  For example, `[O III] 5006.84` is converted into `ion="o_iii"`, `line_label="O3_5007A"`, and `line_kind="CEL"`.  Hydrogen rows such as `H 4` are treated as H I lines and become labels such as `H1_4861A`.
-
-### 10.2 Selecting one object
-
-Large CDS tables often contain many nebulae or several apertures for the same nebula.  Use `select_object(...)` to work on one object before computing ratios or abundances.
-
-```python
-pb6 = ct.select_object(tab, name="PB 6")
-# or
-pb6 = ct.select_object(tab, png="PNG278.8+04.9")
-```
-
-The selected table remains a `LineTable`, so it can be passed directly to the line-intensity and line-ratio helpers.
-
-### 10.3 Compact line labels
-
-Compact labels make observational tables easier to connect to existing CHIANTI-style calculations.  The label parser is intentionally simple and covers common optical and infrared line notation.
-
-```python
-ct.parse_line_label("O3_5007A")
-ct.parse_line_label("Ne3_15.5um")
-ct.make_line_label("[N II]", 6583.50)
-ct.make_line_label("H 4", 4861.33)
-```
-
-The parser returns the element, ion stage, CHIANTI-style ion name, wavelength, and unit.  The generated labels are useful when extracting intensities or writing compact ratio expressions.
-
-### 10.4 Line intensities and ratios from tables
-
-The helper `get_line_intensity(...)` extracts one line from a selected object using either a compact label or an ion plus wavelength.  By default it uses the dereddened intensity column and ignores rows marked as blended-only entries.
-
-```python
-I5007 = ct.get_line_intensity(pb6, "O3_5007A")
-I4363 = ct.get_line_intensity(pb6, ion="o_iii", wavelength=4363)
-```
-
-Line ratios can then be computed directly from the table.  Wavelength-only expressions require an `ion=` argument, while compact label expressions already encode the ion.
-
-```python
-ratio_o3 = ct.calc_line_ratio_from_table(
-    pb6,
-    ion="o_iii",
-    wave_ratio="4363/(5007+4959)",
-    value_col="intensity_dered",
-)
-
-ratio_o3_label = ct.calc_line_ratio_from_table(
-    pb6,
-    ratio="O3_4363A/(O3_5007A+O3_4959A)",
-)
-```
-
-The resulting ratios can be passed to the existing diagnostic functions, for example `ct.calc_temperature(...)` or `ct.calc_density(...)`.  This keeps the first observation-table implementation lightweight while connecting it to the mature CEL solver and diagnostic API.
-
-### 10.5 Blend handling
-
-The CDS table marks blended rows with `*`.  The reader records these rows with `is_blend=True` and stores `blend_parent_index` when the blend belongs to the previous measured line.  This prevents blank blended components from being accidentally treated as independent measurements.
-
-```python
-for row in pb6:
-    if row["is_blend"]:
-        print(row["line_label"], "is blended with row", row["blend_parent_index"])
-```
-
-Future abundance-table helpers can use these blend flags to combine or skip blended features consistently.
-
-## 11. Examples
-
-### 11.1 Basic examples
-
-These examples cover data setup, root discovery, direct CHIANTI readers, AtomNeb-compatible collision data, and simple wavelength discovery. They are good first checks after installing the package or changing the local CHIANTI data path.
-
-```bash
-python examples/download_data.py
-python examples/roots_and_available_data.py
-python examples/read_o3.py
-python examples/atomneb_compatible_omij.py
-python examples/cel_wavelengths.py
-```
-
-### 11.2 Diagnostic and abundance examples
-
-These scripts demonstrate the common CEL analysis path: compute line diagnostics, use named diagnostic definitions, and convert observed line intensities into ionic abundances. They are the closest examples to a small PyNeb-style nebular-analysis workflow.
-
-```bash
-python examples/diagnostics_o3.py
-python examples/equib_like_diagnostics.py
-python examples/temperature_density_abundance_examples.py
-python examples/builtin_diagnostics.py
-python examples/diagnostic_monte_carlo.py
-python examples/benchmark_diagnostic_monte_carlo.py
-python examples/benchmark_cross_temden_monte_carlo.py
-```
-
-### 11.3 Recombination-line examples
-
-The recombination examples show the H I, He I, He II, and heavy-element RL APIs, including vectorized calls and generic dispatchers. They are also useful for checking that `rc_data` has been installed and discovered correctly.
-
-```bash
-python examples/simple_recombination.py
-python examples/equib_like_recombination.py
-python examples/vectorized_recombination.py
-python examples/generic_recombination_dispatch.py
-python examples/h_i_recombination.py
-python examples/h_i_series_recombination.py
-python examples/he_i_wavelength_linenum.py
-python examples/he_wavelength_sources.py
-```
-
-### 11.4 Extinction examples
-
-These examples combine reddening corrections with abundance post-processing. Use them as templates for dereddening observed line intensities before computing ionic and elemental abundances.  `extinction_law_values.py` prints numerical `f(lambda)` and `X(lambda)` tables at common nebular wavelengths for quick validation and comparison.
-
-```bash
-python examples/reddening_extinction.py
-python examples/extinction_law_values.py
-python examples/ic4997_mcmc_balmer_extinction.py tablea1.dat table3.dat --nsample 10000 --ci 90
-python examples/ic4997_iterative_balmer_extinction.py tablea1.dat --nsample 10000 --ci 90
-python examples/ic4997_iterative_balmer_extinction.py tablea1.dat \
-    --nsample 10000 --ci 90 \
-    --temp-recombination-correction liu2000 \
-    --recombination-temperature 7400 \
-    --recombination-abundance 9.938e-5
-python examples/pn_icf_abundance_workflow.py
-```
-
-For the IC 4997 iterative Balmer-extinction benchmark, the first command uses
-uncorrected `Te([N II])`, while the second command applies the Liu et al.
-auroral recombination correction to [N II] 5755 using fixed ORL inputs. To
-reproduce the Danehkar & Parthasarathy (2022) low-ionization-zone solution with
-`Ne([O II])` close to `3.0e4 cm^-3`, use CHIANTI 7.1.4-style [O II] atomic data.
-Later CHIANTI versions can give different [O II] diagnostic curves and may not
-reproduce the published [O II] intersection.
-
-
-### 11.5 Plotting examples
-
-The plotting examples require the optional plotting dependency.  They are useful for visually checking common diagnostics and for comparing extinction-law shapes.
-
-```
-
-The final `c(Hbeta)` confidence interval uses the Balmer flux percentage-error
-column. For the IC 4997 reader this is `flux_obs_err_percent`; if the printed
-uncertainty is `-0.00000 +0.00000`, check that `--balmer-err-col` points to a
-nonzero error column.
-bash
-python examples/diagnostic_grid_plot.py
-python examples/ic4997_cross_diagnostic_plot.py tablea1.dat --c-hbeta 0.65
-python examples/extinction_law_plot.py
-```
-
-`diagnostic_grid_plot.py` builds diagnostic grids and produces contour plots for common line ratios. `ic4997_cross_diagnostic_plot.py` defaults to a fast [N II]--[Cl III] grid-contour overlay; the [O II] version is useful for CHIANTI-7 validation but is not used as a bundled documentation image because later CHIANTI versions can move the [O II] curve. `extinction_law_plot.py` plots selected available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `ext.redlaw_x(...)`.
-
-### 11.6 Benchmark examples
-
-Benchmark examples are optional QA scripts for users who have the corresponding external packages or data installed. They are not required for normal `chianti-tools` calculations, but they help validate units, wavelength matching, and expected atomic-data differences.
-
-```bash
-python examples/benchmark_pyneb.py
-python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
-python examples/benchmark_atomdb.py
-python examples/benchmark_xstar.py
-python examples/benchmark_cloudy.py
-```
-
-## 12. API Reference Summary
-
-### 12.1 chianti_tools top-level CEL API
-
-The top-level namespace exposes the user-facing CEL reader, solver, diagnostic, wavelength-matching, and grid helpers. Very low-level parser and container utilities are intentionally kept internal or module-scoped so the public namespace remains focused on analysis workflows.
-
-```text
-read_elj, read_aij, read_omij
-calc_populations, calc_crit_density, calc_emissivity
-calc_temperature, calc_density, calc_abundance, print_ionic
-get_wavelengths, get_energies, match_wavelength, match_wave_ratio
-list_diagnostics, get_diagnostic, list_lines, get_line
-calc_cross_temden, calc_emissivity_grid, calc_ratio_grid
-```
-
-### 12.2 chianti_tools.rc
-
-The `rc` module contains recombination-data readers, emissivity and abundance calculators, and wavelength/energy discovery utilities for supported recombination ions. Most user scripts should call these high-level functions rather than reading the raw rc tables directly.
-
-```text
-H I, He I, He II, and heavy-element recombination emissivities and abundances;
-RL wavelength and energy helpers; generic calc_emiss_rl/calc_abund_rl dispatchers.
-```
-
-Common wavelength/energy helper names include `get_h_i_wavelengths`, `available_h_i_wavelengths`, `get_h_i_energies`, `available_h_i_energies`, `get_he_i_wavelengths`, `available_he_i_wavelengths`, `get_he_i_energies`, `available_he_i_energies`, `get_he_ii_wavelengths`, `available_he_ii_wavelengths`, `get_he_ii_energies`, `available_he_ii_energies`, `get_rl_wavelengths`, `available_rl_wavelengths`, `get_rl_energies`, and `available_rl_energies`. The `available_*` forms are aliases of the corresponding `get_*` forms.
-
-### 12.3 chianti_tools.obs
-
-The `obs` module contains lightweight observational emission-line-table helpers.  They are designed to read real CDS/VizieR line lists, normalize columns, parse line labels, select objects, and compute line ratios before calling the existing diagnostic and abundance functions.
-
-```text
-LineTable, read_line_table, read_cds_line_table, select_object
-parse_line_label, make_line_label, classify_line
-get_line_intensity, calc_line_ratio_from_table
-```
-
-### 12.4 chianti_tools.ext
-
-The `ext` module groups reddening laws, `c(Hbeta)` estimators, and dereddening helpers. The API distinguishes relative H beta-normalized intensities from absolute observed fluxes because the correction formula differs by a factor of `1 + f(lambda)`.
-
-```text
-Extinction laws, c(Hβ) from Balmer decrement, c(Hβ) from radio/Hβ, and
-relative/absolute dereddening helpers.
-```
-
-`ext.c_hbeta_from_radio(...)` is an alias for `ext.c_hbeta_from_radio_hbeta(...)`. `ext.deredden_intensity(...)` is an alias-style convenience wrapper around `ext.apply_extinction_correction(...)`, whose `relative=True` mode is for Hβ-normalized line intensities and whose `relative=False` mode is for absolute observed fluxes. Use `ext.list_ext_laws()` to list the supported public extinction-law names. `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC` are the public laws; duplicate `IRAF_*` aliases are intentionally omitted from the public API. The public `SMC` and `LMC` curves are the smooth chianti-tools SMC/LMC-style curves, not the jagged pyEQUIB/IRAF tabulated SMC/LMC variants.
-
-### 12.5 chianti_tools.icf
-
-The `icf` module performs classical PN ionization-correction post-processing after ionic abundances have been measured. It returns structured result objects so scripts can report both the corrected abundance and the selected ICF branch.
-
-```text
-Classical PN ICF helpers, total elemental abundances, abundance ratios, and ADFs.
-```
-
-### 12.6 chianti_tools.xray
-
-The `xray` module provides lightweight utilities for line-window selection, band integration, CHIANTI line coefficients, optional AtomDB/APEC comparisons, and volume-emissivity scaling. These helpers are designed for post-processing and validation rather than replacing a full X-ray plasma-code backend.
-
-```text
-X-ray wavelength/energy conversion, line-window masks, band parsing, band sums,
-binned-spectrum integration, CHIANTI and AtomDB/APEC volume-emissivity scaling,
-transition matching, and coronal direct-excitation fallback helpers.
-```
-
-## Appendix A. Package Layers and Design Notes
-
-The main guide is organized around workflows, but the package layers are useful when navigating the source tree or deciding where to add new functionality.
-
-| Layer | Role |
-|---|---|
-| `chianti_tools.io` | read CHIANTI `.elvlc`, `.wgfa`, `.scups`, and `.splups` files |
-| `chianti_tools.atom` | level, transition, and collision containers |
-| `chianti_tools.solver` | compact n-level statistical-equilibrium solver |
-| `chianti_tools.emissivity` | CEL emissivity utilities |
-| `chianti_tools.diagnostics` | temperature, density, abundance, `print_ionic`, wavelength matching, built-in diagnostics, grids |
-| `chianti_tools.xray` | X-ray line, band, AtomDB/APEC, and coronal-fallback helper layer |
-| `chianti_tools.convert` | optional converter wrappers such as `chianti2atomneb` |
-| `chianti_tools.rc` | recombination-data readers and RL emissivities/abundances |
-| `chianti_tools.ext` | reddening laws, Balmer/radio extinction estimates, and dereddening helpers |
-| `chianti_tools.icf` | classical PN ICFs, total abundances, ratios, and ADF helpers |
-
-The package intentionally keeps heavy optional comparisons in `examples/` and `docs/validation/`.  ChiantiPy, PyNeb, pyEQUIB, AtomDB/PyAtomDB, XSTAR, and Cloudy are not required by the core package.  Their benchmark examples validate units, line matching, and physical scale against external tools while keeping the installed package lightweight.
-
-## Appendix B. Full versus Minimal Data Philosophy
-
-`chianti-tools` only needs a compact subset of CHIANTI files for the current CEL calculations: level files, radiative transition files, and collision-strength files such as `.elvlc`, `.wgfa`, `.scups`, and `.splups`.  A cleaned/minimal database is therefore enough for most `chianti-tools` CEL examples and diagnostics.
-
-Some external tools need a full uncleaned CHIANTI database.  In particular, `examples/benchmark_chiantipy.py` requires a full ChiantiPy-compatible database through `XUVTOP`, including auxiliary files such as ionization-potential and abundance tables.  Do not point ChiantiPy at a cleaned/minimal `chianti-tools` database unless those extra files are still present.
-
-The saved `datapath` file is used only to remember local CHIANTI and `rc_data` roots for convenience.  Examples should not normally call `ct.set_root(...)` or `rc.set_rc_root(...)` unless the user intentionally wants to override the saved data paths for that Python process.
-
-
-
-### Compiled Monte Carlo diagnostic entry points
-
-The public Python API uses `error_method="mc"`.  When `diag_solver="cpp_fast"` is selected, the optional C++ backend uses `ct_solve_temperature_mc` and `ct_solve_density_mc` internally.  When `diag_solver="f90_fast"` is selected, the optional Fortran90 backend uses `ct_f90_solve_temperature_mc` and `ct_f90_solve_density_mc` internally.
-
-
-In v0.2.05, coupled cross Te--ne Monte Carlo diagnostics use compiled backend loops when `diag_solver="cpp"`, `diag_solver="cpp_fast"`, `diag_solver="f90"`, or `diag_solver="f90_fast"` is selected.  The C++ symbol is `ct_solve_cross_temden_mc`; the Fortran90 symbol is `ct_f90_solve_cross_temden_mc`.  The pure-Python `diag_solver="equib"` path remains the reference/debug implementation.
-
-### O II and N II optical recombination-line sources
-
-``chianti-tools`` can use the larger AtomNeb/rc2atomneb recombination-line data families for O II and N II optical recombination-line work.  The O II Storey, Sochi & Bastin (2017) data are optional because the full CDS ``OIIlines_ABC`` file is large; download it explicitly with:
-
-```python
-import chianti_tools as ct
-ct.download_rc_oii()
-```
-
-Then select the source explicitly when computing ORL emissivities or abundances:
-
-```python
-from chianti_tools import rc
-
-abund_o2_orl = rc.calc_abund_o_ii_rl(
-    temperature=10000.0,
-    density=5000.0,
-    wavelength=4649.13,
-    line_flux=1.20,
-    o_ii_source="SSB17",
-)
-
-abund_n2_orl = rc.calc_abund_n_ii_rl(
-    temperature=10000.0,
-    density=5000.0,
-    wavelength=5679.56,
-    line_flux=0.35,
-    n_ii_source="FSL13",
-)
-```
-
-By default, the SSB17 O II implementation reads the compact ``rc_o_iii_SSB17/OIIlines_ABC_ORL_b`` Case-B optical cache for speed.  This cache is built from the full ``OIIlines_ABC`` table by ``download_rc_oii()`` or ``build_o_ii_ssb17_orl_b_cache()``.  Use ``o_ii_source="SSB17_full"`` to force the full table.  The interpolation follows the AtomNeb/proEQUIB temperature/density-grid workflow.  The FSL13 N II implementation reads ``rc_n_iii_FSL13/table3.dat``--``table6.dat`` directly.
-
-
-### ORL abundance Monte Carlo
-
-```bash
-python examples/orl_abundance_monte_carlo.py
-```
-
-This synthetic example is the recombination-line counterpart of `cel_abundance_monte_carlo.py`. It samples Te, ne, Hβ, and recombination-line intensity uncertainties, then propagates them through the generic `rc.calc_abund_rl(...)` dispatcher for He+, He++, C++, C3+, N2+, N3+, and O++.  The example is intended as a compact API demonstration before the larger PB 6 ORL abundance benchmark.  O++ uses O II recombination lines and defaults to SSB17; N2+ uses N II recombination lines and defaults to FSL13. Alternative O II/N II sources can be selected with `--o-ii-source` and `--n-ii-source`.
-
-```bash
-python examples/orl_abundance_monte_carlo.py --sample-distribution uniform --ci 90 --list-sources
-```
-
-
-### PB 6 ORL ionic-abundance benchmark
-
-`examples/pb6_mcmc_orl_ionic_abundances.py` is the real-data ORL counterpart of `pb6_mcmc_cel_ionic_abundances.py`. It reads the PB 6 dereddened line intensities from Danehkar (2021) `table4.dat` and compares line-by-line ORL ionic abundances with `table12.dat`. By default, `--condition-mode table10` uses the paper-style PB 6 ORL assumptions, Te(He I)=5580+/-1110 K and Ne([S II])=1800+/-400 cm^-3, for both He and heavy-element recombination lines. Use `--condition-mode table7-table8` to test the table7/table8 ORL diagnostic Te/ne values.
-
-```bash
-python examples/pb6_mcmc_orl_ionic_abundances.py table4.dat table12.dat table6.dat table8.dat \
-    --nsample 10000 --sample-distribution uniform --ci 90 \
-    --condition-mode table10
-```
-
-The ORL and CEL benchmarks are intentionally kept separate. The combined `pb6_mcmc_abundance_analysis.py` example combines their retained samples to compute ADFs, ICFs, and total elemental abundances.
-
-### General ORL ionic-abundance dispatch and source selection
-
-The generic recombination-line dispatcher accepts both spectroscopic line labels and ionic-abundance labels.  For heavy-element ORLs, the label names the recombining ion abundance: `O++` is measured from O II lines, `N2+` from N II lines, `C++` from C II lines, `C3+` from C III lines, and `N3+` from N III lines.  Helium aliases are also supported: `He+` uses He I lines and `He++` uses He II lines.
-
-```python
-from chianti_tools import rc
-
-he1 = rc.calc_abund_rl("He+", 10000.0, 5000.0, 4471.50, line_flux=2.10)
-he2 = rc.calc_abund_rl("He++", 10000.0, 5000.0, 4686.0, line_flux=0.40)
-c2  = rc.calc_abund_rl("C++", 10000.0, 5000.0, 6151.43, line_flux=0.028)
-c3  = rc.calc_abund_rl("C3+", 10000.0, 5000.0, 4647.42, line_flux=0.030)
-n3  = rc.calc_abund_rl("N3+", 10000.0, 5000.0, 4640.64, line_flux=0.040)
-o2  = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4649.13, line_flux=1.20)
-n2  = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 5679.56, line_flux=0.35)
-```
-
-The default heavy-element ORL sources are chosen for the best current optical workflow: O II uses Storey, Sochi & Bastin (2017; `SSB17`) and N II uses Fang, Storey & Liu (2013; `FSL13`).  Older AtomNeb/pyEQUIB-style collection data remain available explicitly:
-
-```python
-o2_old = rc.calc_abund_rl("O++", 10000.0, 5000.0, 4613.68, line_flux=0.009, source="collection")
-n2_old = rc.calc_abund_rl("N2+", 10000.0, 5000.0, 4442.02, line_flux=0.010, source="collection")
-```
-
-To inspect supported sources, use:
-
-```python
-rc.available_rl_sources("O++")
-rc.available_rl_sources("N2+")
-rc.available_rl_sources()
-```
-
-### AtomNeb-compatible N II/O II ORL readers
-
-For direct comparisons with AtomNeb-py, `chianti-tools` provides AtomNeb-style reader wrappers for the FSL13 N II and SSB17 O II recombination datasets:
-
-```python
-from chianti_tools import rc
-
-oii = rc.read_aeff_o_ii_ssb17(
-    None, "o", "iii", "B", [5320.0, 5330.0], wavelength=True
-)
-nii = rc.read_aeff_n_ii_fsl13(
-    None, "n", "iii", [4400.0, 7100.0], wavelength=True
-)
-```
-
-These wrappers return dictionaries with AtomNeb-like keys such as `wavelength`, `aeff`, `lower_term`, `upper_term`, `tr`, and `trans`, while the lower-level `read_o_ii_ssb17_data()` and `read_n_ii_fsl13_data()` functions return the full internal `chianti-tools` records.
-
-### AtomNeb/proEQUIB O II/N II ORL abundance benchmark
-
-For abundance-level validation, `examples/benchmark_atomneb_oii_nii_orl_abundances.py` compares the chianti-tools O II SSB17 and N II FSL13 ORL abundance helpers against AtomNeb-py FITS data evaluated with the embedded proEQUIB-compatible Python helper.  The default benchmark uses O II 4649.13 Å with `I(λ)=1.20` and N II 5679.56 Å with `I(λ)=0.35`, both on the usual `Hβ=100` intensity scale, at `T_e=10000 K` and `n_e=5000 cm^-3`.
-
-Run it with the AtomNeb-py directory that contains `atomic-data-rc`, or set one of the supported environment variables:
-
-```bash
-python examples/benchmark_atomneb_oii_nii_orl_abundances.py --base-dir /path/to/AtomNeb-py/atomneb
-# or
-ATOMNEB_BASE_DIR=/path/to/AtomNeb-py/atomneb python examples/benchmark_atomneb_oii_nii_orl_abundances.py
-```
-
-The reference side reads `rc_o_iii_SSB17_orl_case_b.fits` and `rc_n_iii_FSL13.fits` with AtomNeb-py, then evaluates the attached proEQUIB-style `recomb_o_ii_new` and `recomb_n_ii_new` equations.  The chianti-tools side calls:
-
-```python
-from chianti_tools import rc
-
-abund_o2_orl = rc.calc_abund_o_ii_rl(
-    temperature=10000.0,
-    density=5000.0,
-    wavelength=4649.13,
-    line_flux=1.20,
-    o_ii_source="SSB17",
-)
-
-abund_n2_orl = rc.calc_abund_n_ii_rl(
-    temperature=10000.0,
-    density=5000.0,
-    wavelength=5679.56,
-    line_flux=0.35,
-    n_ii_source="FSL13",
-)
-```
-
-Use `--rtol`, `--atol`, or `--no-check` to control the comparison check.  This benchmark complements `benchmark_atomneb_oii_nii.py`: the older example validates reader wavelength/count compatibility, while the abundance benchmark validates the full emissivity-to-abundance calculation.
-
-### Scalar CEL abundance-solver benchmark
-
-`examples/benchmark_abundance_solvers.py` compares the reference NumPy scalar CEL abundance path with the optional C++ and Fortran scalar abundance backends using `pop_solver="cpp"` and `pop_solver="f90"`. Build the optional libraries first with `make` in `src/chianti_tools/cpp` and `src/chianti_tools/f90`. The Fortran backend now builds with `-ffree-line-length-none` by default.
-
-A second timing example exercises the same abundance calculation in Monte Carlo mode:
-
-```bash
-python examples/benchmark_abundance_monte_carlo_solvers.py --nsample 1000
-```
-
-This example calls `ct.calc_abundance(..., error_method="mc")` with `pop_solver="numpy"`, `"cpp"`, `"f90"`, `"cpp_fast"`, and `"f90_fast"`.  The abundance API does not use `diag_solver`; `diag_solver` is reserved for diagnostic inversions such as `calc_temperature`, `calc_density`, and `calc_cross_temden`.  For abundance work, `pop_solver="cpp"` and `pop_solver="f90"` select the scalar compiled abundance backends, while `pop_solver="cpp_fast"` and `pop_solver="f90_fast"` select dedicated compiled abundance-Monte-Carlo loop backends.  The C++ fast path also provides `ct_solve_abundance_mc_summary`, a summary-only backend used when `keep_samples=False`.
-
-
-### Abundance Monte Carlo solver benchmark update
-
-`examples/benchmark_abundance_monte_carlo_solvers.py` keeps samples by default so `numpy`, `cpp`, `f90`, `cpp_fast`, and `f90_fast` can be compared by both summary values and sample arrays. Use `--summary-only` to test the optimized production path where samples are not returned. In v0.2.25/v0.2.26, the compiled fast abundance MC loops precompute collision-transition metadata and line-emissivity coefficients outside the sample loop. The `--summary-only` mode tests the no-sample-return path; timings can remain similar to the default keep-samples mode because the per-sample level-population solve dominates.
-
-The ORL Monte Carlo examples preload H I and source-specific ORL recombination data once before the sample loops, and use vectorized NumPy interpolation for supported cached ORL sources. This avoids repeated `rc_data` file reads for every Monte Carlo draw.
-
-The combined PB 6 post-processing example keeps the ionic-abundance benchmarks separate but combines their retained MC samples for ADFs, ICFs, and total abundances:
-
-```bash
-python examples/pb6_mcmc_abundance_analysis.py \
-    table4.dat table6.dat table11.dat table12.dat table13.dat table6.dat table8.dat \
-    --nsample 10000 --sample-distribution uniform --ci 90
-```
-
-The combined script also infers CEL N2+ from N+ with N2+/N+ = O2+/O+ for the PB 6 adf(N2+) comparison, and reports KB94-style adf(O) and adf(N) when `table13.dat` is supplied.
-
-Note for the ApJS 257, 58 PIE benchmark: objects with He II 4686/Hbeta = 0 are included by default, but the default benchmark does not report a single `PIE_Teff`/`logU` for those rows. [O III] 5007/Hbeta alone provides only one detected constraint for the two PIE unknowns Teff and logU, so their default status is `zero_HeII_degenerate`. The `--zero-heii-mode upper-limit` and `--zero-heii-mode fixed-logu` options are available only as conditional diagnostics.
-
-### PIE Teff/logU estimators from [O III]/Hbeta and He II/Hbeta
-
-The benchmark script `examples/benchmark_pie_line_ratio_dm90_apjs257.py` keeps the flux-ratio Teff estimator separate from the abundance-dependent PIE diagnostic. The default benchmark reports a one-zone, flux-proxy PIE estimate using only `[O III] 5007/Hbeta` and `He II 4686/Hbeta` as estimator inputs. Table13 ionic abundances and ionic fractions are not used in the default `PIE_Teff` estimate.
-
-For rows with usable He II, the table reports three temperature constraints:
-
-- `PIE_Teff`: the joint one-zone proxy solution using both [O III] and He II.
-- `Teff_O3`: the one-zone solution using [O III] alone.
-- `Teff_HeII`: the one-zone solution using He II alone.
-
-A single `logU` column is printed because `Teff_O3` and `Teff_HeII` use the same flux-closure ionization parameter as the joint one-zone proxy. Two-zone diagnostic columns, such as `logU_high` and `weight_high`, are no longer printed by default. Use `--show-twozone-details` when explicitly inspecting optional two-zone fallback rows.
-
-A detailed derivation and method description is available in `docs/teff_pie_methods.md` and `docs/latex/teff_pie_methods.tex`.
-
-### PIE Teff benchmark cache and timing
-
-The ApJS 257, 58 Teff benchmark supports a lightweight Python cache for repeated one-zone PIE proxy evaluations of the O++ and He++ proxy fractions. The cache is local to one script execution and does not change the estimator equations.
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat --timing
-```
-
-The timing report lists elapsed wall time, scalar cache statistics, grid-cache statistics, the requested and effective backend, C++ fallback counts, and phase-level timers when profiling is enabled. Use `--no-pie-eval-cache` to disable the scalar cache for validation, and use `--pie-cache-digits` to control the log-space rounding used in the cache key.
-
-### PIE Teff solver backend selection
-
-The ApJS 257, 58 Teff benchmark accepts `--solver python`, `--solver cpp`, or `--solver auto` for the flux-proxy PIE Teff/logU evaluations. The default `auto` option tries the optional C++ Teff-grid backend first and falls back to the reference Python/NumPy path if the library is unavailable. Use `--solver python` to force the reference implementation, or `--solver cpp` to require the optional `libctpie.so` backend built from `src/chianti_tools/cpp/ct_pie_backend.cpp`. Use `--pie-cpp-lib /path/to/libctpie.so` to select a specific shared library.
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat --solver auto --timing
-```
-
-The timing report prints `solver requested`, `solver effective`, and the C++ fallback count. Python still owns branch selection, weak-HeII handling, split-line diagnostics, and status labels; the optional backend accelerates the compiled kernels used where available.
-
-### PIE Teff benchmark profiling and local refinement
-
-The PIE Teff benchmark disables local scalar refinement by default for faster benchmark and single-object API runs. The default solver uses a coarse Teff grid with interpolation. Enable local polishing only when needed:
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat \
-    --proxy-local-refine
-```
-
-The benchmark also supports coarse profiling:
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat \
-    --solver auto --timing --profile-timing
-```
-
-Local refinement is skipped automatically when the coarse-grid minimum is on a Teff bound, since these are usually capped or no-physical-solution cases.
-
-### PIE Teff benchmark grid handling and logU profiling
-
-The benchmark builds Teff grids lazily by default. This matches the API/single-object workflow: only the grid needed for the current `(Te, ne, logU)` is constructed, and split-line diagnostics reuse that same grid. Use `--prebuild-pie-grids` only for whole-benchmark profiling.
-
-Use `--profile-by-logu` to print the rounded grid keys and see which `logU` values are responsible for cache misses:
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat \
-    --solver auto --timing --profile-timing --profile-by-logu
-```
-
-### PIE Teff C++ Teff-grid kernel
-
-The flux-proxy Teff benchmark and the public API can use an optional C++ backend for the O/He Teff-grid adjacent-chain kernel when `solver="cpp"` or `solver="auto"` is selected. Python still reads atomic data and evaluates the blackbody photoionization rate arrays, but the full Teff grid of O++ and He++ PIE fractions is normalized in one batched call to `ctpie_eval_ohe_teff_grid_many`. The pure-Python path remains available with `solver="python"` and is the fallback used when the optional `libctpie.so` is unavailable.
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat --solver auto --timing --profile-timing
-```
-
-### Faster interpolated PIE Teff grid
-
-The PIE flux-proxy Teff solver uses a coarse default Teff grid of 40 log-spaced points. Accuracy is maintained by sub-grid interpolation: [O III]-only and He II-only diagnostics find residual sign changes and interpolate the crossing in `log10(Teff)`, while the joint [O III] + He II proxy fit uses a three-point parabolic interpolation around the coarse-grid residual minimum. Local scalar refinement remains available with `--proxy-local-refine`, but is disabled by default.
-
-Use a denser grid only when needed:
-
-```bash
-python examples/benchmark_pie_line_ratio_dm90_apjs257.py \
-    table4.dat table6.dat table13.dat \
-    --proxy-grid-size 120 --proxy-local-refine
-```
-
-### PIE Teff row timing and strong-HeII early split shortcut
-
-The ApJS PIE Teff benchmark includes `--profile-row-timing`, which prints per-object wall times after the main timing report. This is useful when one difficult object appears to pause row-by-row output.
-
-For strong-HeII/modest-[O III] rows, such as M 3-30, the default benchmark first computes the split-line diagnostics `Teff_O3` and `Teff_HeII`. If the He II-only diagnostic reaches the configured Teff cap while the [O III]-only diagnostic is much cooler, the joint one-zone proxy fit is skipped because the two lines do not admit a common one-zone Teff below the cap. The controls are:
-
-```bash
---profile-row-timing
---proxy-early-split-shortcut
---no-proxy-early-split-shortcut
---proxy-early-split-dex 0.50
-```
-
-This shortcut does not change ordinary OIII-only rows or HeII rows with compatible split-line diagnostics.
-
-### Hybrid PIE Teff from ionic abundances
-
-For objects with measured `O+`, `O++`, `He+`, and `He++`, use either the direct helper `pie.calc_teff_hybrid(...)` or the unified dispatcher `pie.calc_teff(..., method="hybrid")`. The helper can work without observed [O III], He II, or Hbeta fluxes: it predicts [O III] 5007/Hbeta and, when `he_plusplus` is supplied, He II 4686/Hbeta from the ionic abundances and emissivities, then calls `calc_teff_emis`. If the one-zone emission-line proxy fails and the full O/He ionic constraints are available, it uses the O/He two-zone machinery also used by `calc_icfs` to estimate `logU_low` and `logU_high` and returns a constrained hybrid Teff diagnostic.
-
-The minimal emission-only call requires `o_plusplus`, `te`, and `ne`. In that mode the routine predicts [O III] 5007/Hbeta and calls `calc_teff_emis` in its OIII-only branch. If `he_plusplus` is also supplied, the routine predicts both [O III] 5007/Hbeta and He II 4686/Hbeta. The two-zone ionic fallback is attempted only when `o_plus`, `o_plusplus`, `he_plus`, and `he_plusplus` are all available.
-
-The final hybrid Teff uses the complete ionic two-zone constraint only when both low- and high-ionization constraints are available. In that case, it summarizes the `Teff_O3_low` and `Teff_HeII_high` estimates. If the ionic fallback is incomplete, the final Teff instead uses the initial split-line summary from `Teff_O3` and `Teff_HeII`, and the status is labeled `hybrid_twozone_ionic_logu_incomplete_split_summary`. This avoids promoting a one-sided value such as `Teff_O3_low` when only one zone is constrained.
-
-```python
-from chianti_tools import pie
-
-res = pie.calc_teff(
-    method="hybrid",
-    te=14220.0,
-    ne=1800.0,
-    o_plus=4.92764e-5,
-    o_plusplus=1.45255e-4,
-    he_plus=4.571410e-2,
-    he_plusplus=1.028380e-1,
-    solver="auto",
-)
-print(res.teff, res.logu_low, res.logu_high)
-```
-
-For an emission-only estimate from O++ alone, omit `o_plus`, `he_plus`, and `he_plusplus`:
-
-```python
-res_o3 = pie.calc_teff_hybrid(
-    te=11300.0,
-    ne=1800.0,
-    o_plusplus=1.45255e-4,
-    solver="auto",
-)
-print(res_o3.teff, res_o3.status)
-```
-
-If He++ is also available, the helper predicts both [O III] and He II fluxes but still skips the two-zone fallback unless `o_plus` and `he_plus` are supplied:
-
-```python
-res_o3_he2 = pie.calc_teff_hybrid(
-    te=11300.0,
-    ne=1800.0,
-    o_plusplus=1.45255e-4,
-    he_plusplus=1.028380e-1,
-    solver="auto",
-)
-print(res_o3_he2.teff, res_o3_he2.status)
-```
-
-### Hybrid PIE Teff examples
-
-The single-object example `examples/pie_hybrid_teff_pb6.py` calls `pie.calc_teff_hybrid()` for PB 6 using O+/H+, O++/H+, He+/H+, and He++/H+. The routine predicts [O III] 5007/Hbeta and He II 4686/Hbeta from ionic abundances and emissivities at the adopted Te and Ne, then falls back to ionic two-zone logU constraints when the one-zone flux-proxy estimate fails.
-
-```bash
-python examples/pie_hybrid_teff_pb6.py
-```
-
-For a sample run, `examples/benchmark_pie_hybrid_teff_apjs257.py` reads Danehkar (2021, ApJS, 257, 58) `table4.dat`, `table6.dat`, and `table13.dat`. It uses table4 only to print the empirical DM90 comparison Teff, table6 for CEL physical conditions, and table13 for CEL O+/O++ plus ORL He+/He++ abundances. It selects objects with He++ detections and the required O/He ionic abundances, and prints `DM90_Teff`, `Teff`, `logU_low`, `logU_high`, `weight_high`, `Teff_O3`, `Teff_HeII`, `Teff_O3_low`, and `Teff_HeII_high`.
-
-```bash
-python examples/benchmark_pie_hybrid_teff_apjs257.py \
-    table4.dat table6.dat table13.dat
-```
-
-The companion all-object example `examples/benchmark_pie_hybrid_teff_all_apjs257.py` runs the same hybrid diagnostic for every object/component with a usable CEL O++ abundance. If He++ is unavailable, it predicts only [O III] 5007/Hbeta from O++/H+, Te, and Ne and uses the OIII-only branch of `pie.calc_teff_hybrid()`. If He++ is available, it also predicts He II 4686/Hbeta; if O+, He+, and He++ are all available, the optional two-zone ionic fallback may be used after a failed one-zone emission estimate.
-
-```bash
-python examples/benchmark_pie_hybrid_teff_all_apjs257.py \
-    table4.dat table6.dat table13.dat
-python examples/benchmark_pie_hybrid_teff_all_apjs257.py \
-    table4.dat table6.dat table13.dat --require-hepp
-```
-
-The companion two-zone-column all-object example `examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py` prints CEL O+/H, CEL O++/H, ORL He+/H, and ORL He++/H explicitly for all objects/components with a usable CEL O++ abundance. Rows with missing He++ follow the OIII-only branch, while rows with the full O+/O++/He+/He++ set can additionally attempt the two-zone ionic logU fallback and report any available `logU_low`, `logU_high`, and `weight_high` diagnostics.
-
-```bash
-python examples/benchmark_pie_hybrid_teff_all_two_zone_apjs257.py \
-    table4.dat table6.dat table13.dat
-```
-
-
-### M12.2 — SEDs and radiation sources (v0.6.1)
+### SEDs and radiation sources
 
 `rt.SED` stores strictly increasing photon energy (eV) and absolute differential
 luminosity (erg/s/eV). It reads Starburst99 `spectrum1` (stellar by default;
@@ -4718,7 +4398,6 @@ outside support raise. Normalization returns a new spectrum: `scale`,
 `bolometric`, `ionizing_luminosity`, or `photon_rate`; zero normalization bands
 cannot be rescaled. Group boundaries may be supplied directly or generated
 logarithmically, with explicitly inserted thresholds.
-
 
 For a relative spectrum with a leading sample count, use the explicit shape
 reader. The `nu_nuFnu` format means Hz and frequency times flux density
@@ -4755,22 +4434,17 @@ Integrals are analytical for the selected piecewise interpolant. Groups
 conserve both quantities over the requested band, not necessarily the entire
 SED. Empty groups have zero rates and undefined (NaN) mean photon energy.
 Group mean energy does not determine exact ion-specific rates. Threshold-aware
-atomic quadrature and native cross-section kernels are described in M12.3 below.
-The point source returns the M12.1 `RadiationField` convention using
+atomic quadrature and native cross-section kernels are described below.
+The point source returns the `RadiationField` convention using
 $Q_g/(4\pi r^2)$; singular source positions raise rather than silently soften.
 Thin $U=Q_{\rm H}/(4\pi r^2n_{\rm H}c)$ and $\xi=L_{1-1000\,\rm Ryd}/(n_{\rm H}r^2)$
 use explicit hydrogen density; thresholds and xi band are configurable.
 These are not attenuated radiation, equilibrium solutions, or native transport.
 Python handles source preparation once per source; per-cell spectral RT and
-atomic rates are introduced in M12.3; transport remains future work. For large snapshots use bounded
+atomic rates and spherical radial transport use the explicit group interface. For large snapshots use bounded
 chunks rather than constructing an all-cell radiation array.
 
-Run `examples/rt_sed_example.py` or `qualification/rt/qualify_m12_2.py --sed-dir /path/to/sed`.
-Actual astrophysical spectra remain private qualification references; the public
-package contains synthetic tests. Missing CHIANTI rate coverage remains open
-for M12.3–M12.4; no legacy SED-dependent PIE tables are production atomic data.
-
-### M12.3 — Native opacity and spectral rates (v0.6.2)
+### Native opacity and spectral rates
 
 The optional `libctrt` C++17/OpenMP backend now evaluates the ground-state
 photoabsorption fits of Verner & Yakovlev (1995, A&AS, 109, 125) and Verner et al.
@@ -4858,31 +4532,11 @@ recombination files and the `ip/` directory. Existing cleaned databases are not
 restored by this change alone. To inventory or restore from an externally
 extracted, complete database of exactly the same VERSION:
 
-```bash
-python qualification/rt/restore_chianti_rates.py --chianti-root ./chianti \
-    --out chianti_rate_inventory.json
-python qualification/rt/restore_chianti_rates.py --chianti-root ./chianti \
-    --source-root /path/to/full/chianti --out restore_plan.json
-python qualification/rt/restore_chianti_rates.py --chianti-root ./chianti \
-    --source-root /path/to/full/chianti --apply --out restored_rates.json
-```
-
-The restore operation copies only missing files; it checks version and existing
-bytes before any copy and refuses conflicts. Full ChiantiPy comparisons require
-an uncleaned external database, not merely the restored subset. The optional
-`qualification/rt/compare_chianti_rates.py` evaluates available DI+EA/RR/DR
-rates using external ChiantiPy and records failures/unsupported entries rather
-than converting them to zeros. The modern rate diagnostics remain unqualified
-locally because the full CHIANTI database and ChiantiPy are unavailable. No
-modern coefficient is silently substituted into the frozen CIE or PIE solver.
-See `qualification/rt/M12_3_STATUS.md` and `examples/rt_spectral_example.py`.
-
-
 ### CHIANTI Zenodo download migration
 
 CHIANTI downloads now use version-specific Zenodo records (concept DOI [10.5281/zenodo.25104155](https://doi.org/10.5281/zenodo.25104155)). The `latest` alias queries Zenodo concept record 25104155 dynamically; explicit versions and major aliases remain pinned. The default is qualified CHIANTI `11.0.2`; request `latest` explicitly to discover newer, unqualified releases. Archive size and checksum are verified against the REST API before extraction. The complete database is preserved by default (`clean=False`); `clean=True` explicitly opts into reduction. Older version aliases such as `10.1` and `6.01` remain supported.
 
-### M12.4 — Fixed-temperature combined equilibrium (v0.6.3 candidate)
+### Fixed-temperature combined equilibrium
 
 The additive native equilibrium interface solves supplied low-density rates at fixed hydrodynamic temperature and density, including charge neutrality. Electron-impact ionization and adjacent photoionization move charge q to q+1, recombination moves q to q-1, and explicitly supplied upward jumps can cross several boundaries. Charged-stage recombination must be positive. Vacuum is masked externally. The dark branch selects conventional CIE or its neutral limit. No implicit temperature solve is performed.
 
@@ -4902,9 +4556,7 @@ The comparison reader uses explicitly evaluated CHIANTI 11.0.2 reference rates, 
 
 `AugerProbabilities(...).kernels(data, layout, grid)` uses consistent Verner 1995 subshell absorption and sparse charge branching. Unknown active multi-electron shell probabilities raise by default; `missing="single"` explicitly assigns them to adjacent transitions and records all such shells. Do not add total absorption to these branch rates. `solve_equilibrium` accepts explicit charge-exchange reactions `(Z_recombining, q_recombining, Z_ionizing, q_ionizing)` and two-body coefficients in cm3/s, with damped native iteration and explicit failure on nonconvergence. `ChargeExchangeFits` reads an external CHXDAT v5.2.0 file and reports temperature validity. No out-of-range zero is implicit. `secondary_energy_partition` is an opt-in high-energy H/He diagnostic, not an energy-resolved coupled secondary solver. Supplied per-ion secondary frequencies can be passed explicitly. Primary photoelectron energy must not be counted as net heat.
 
-See `qualification/rt/M12_4_STATUS.md` for numerical and external qualification commands. The candidate does not establish production atomic-rate parity, complete Auger coverage, or self-consistent secondary feedback. Existing M11 CIE and M12.3 spectral algorithms are unchanged.
-
-### M12.4 electron-rate provider comparison
+### Electron-rate provider comparison
 
 Prepare a source-independent `ElectronRateTable` once per temperature grid and reuse it for all cells. Both `LegacyElectronRates` and `ChiantiElectronRates` use the same bounded interpolation and native equilibrium solver. CHIANTI 11.0.2 is the intended production default after raw-fit parity qualification; no implicit provider selection or unqualified raw-rate acceptance is added here.
 
@@ -4916,8 +4568,6 @@ legacy_table = legacy.prepare_table(layout, temperatures, rr_supplement=rates)
 ```
 
 The optional `rr_supplement` fills only missing exact RR stages from a named evaluated `ElectronRateTable` (not the already available legacy fits). The resulting provenance records the four source hashes, missing fits and supplement identity. This hybrid is not a fully independent legacy database. Historical missing DR fits raise by default; `missing_dr="historical_zero"` explicitly reproduces their omission. The old fit-based CIE solver is unchanged; these fits are not newly validated over an extended temperature range.
-
-The provisional raw DI reader now defaults to nonnegative spline evaluation (`di_negative="clip"`) and reports negative samples and integrated DI changes in `di_diagnostics`. The `signed_reference` option is for parity diagnosis only; `error` retains strict rejection. The physical parity gate remains unchanged at 1% above 1e-80 cm3/s. See `qualification/rt/qualify_m12_4_rates.py --di-negative clip` and `qualification/rt/compare_m12_4_providers.py`. The latter compares CIE, stellar and AGN equilibrium using identical spectral fields and measures prepared-table lookup separately from preparation and solve time. No source-dependent coefficients are cached. Independent supplementary RR data, modern DR validation, broader temperature coverage and self-consistent secondary feedback remain unfinished.
 
 ### Actual CHIANTI 11.0.2 rate-file validation
 
@@ -4937,7 +4587,7 @@ legacy_table = legacy.prepare_table(layout, temperatures, rr_supplement=full,
 
 `fit_policy="chiantipy"` honors the header-defined DI knot count and uses the reference five-knot EA convention, even where nine EA knots are supplied. `fit_policy="full"` uses all actual knots. The signed cross-section convention is diagnostic only. Inspect `fit_diagnostics`, `di_diagnostics` and `extrapolation_diagnostics` on the provider. The reference-compatible model passes the unchanged 1% gate on the supplied temperature range 1e4–1e7 K (maximum ionization relative error 1.6622e-4; RR and DR agree to floating-point precision). The full-knot clipped model does not pass that ionization parity gate. Its maximum absolute summed ionic-fraction differences in the particular CIE, stellar and AGN cases are 0.011535, 0.004468 and 0.004390, respectively. Neither model has been established as the production physical default. The low-charge Fe difference from chianti.ioneq also occurs with the original reference; investigate total recombination (.trparams), density-dependent and other advanced prescriptions rather than adjusting the equilibrium solver to fit a table. Actual rates are prepared once and reused in cell batches; no runtime ChiantiPy is required. Broader temperature, quadrature, Auger, charge exchange and secondary coupling qualification remain open.
 
-### M12.4e — Total recombination and nonnegative DI interpolation
+### Total recombination and nonnegative DI interpolation
 
 CHIANTI 11.0.2 `.trparams` files contain tabulated total recombination coefficients (cm³ s⁻¹) for the recombining ion. Select `recombination="prefer_total"` to replace RR+DR for ions with a TR file. The reader uses log-log linear interpolation with exact node recovery and rejects temperatures outside the table; this is a documented chianti-tools interpolation choice, not a claim of exact IDL parity. `recombination="rr_dr"` remains the backwards-compatible default. Separate RR/DR arrays are retained for diagnostics; do not add TR to them. `ElectronRateTable.evaluate_balance(T)` returns `(C, effective_recombination)` and must be used for charge-balance calculations. `evaluate(T)` still returns `(C, RR, DR)`. The radiation and Auger equilibrium wrappers use the effective rate automatically.
 
@@ -4955,11 +4605,7 @@ C, alpha = table.evaluate_balance(temperature_K)
 
 On the supplied ten-element data, six TR tables (S III, Fe II–VI) span 10–1e9 K in the files; this tabulated range is not a physical validity certification. The local repair affects only S II scaled interval 0–0.05. At 1e4–1e7 K, the maximum Fe charge-state L1 discrepancy against chianti.ioneq drops from 0.81006 to 0.01150 with TR. Global PCHIP worsens agreement for O and Ne; retain the localized repair as the recommended candidate. The raw fit parity gate for the old signed reference remains unchanged. No original database files are modified. Thermal balance, coupled CX/secondary qualification and high-temperature quadrature/validity qualification remain pending.
 
-See `qualification/rt/qualify_m12_4e.py` and `compare_m12_4_providers.py` for the independent CIE and supplied-radiation comparisons. TR selection changes the physical model, so a difference from the RR+DR-only ChiantiPy reference is not itself a numerical failure.
-
-### M12.4f — Extended temperatures and electron-rate convergence
-
-M12.4e workstation acceptance: 792 tests passed in 20.69 s; 17/17 gates. Retain the physical candidate (`full`, `local_pchip`, `error`, `prefer_total`) and all historical/default options. M12.4f adds an optional shell-threshold-resolved Maxwellian quadrature. The `laguerre` rule retains its previous behavior and is the compatibility default; `quadrature="split"` integrates each subshell separately in excess energy $x=(E-I_s)/(k_{\rm B}T)$, using Gauss–Legendre quadrature on intervals split at transformed spline knots, thermal breakpoints and a cutoff $x=80$. `ngl` denotes the order **per interval**, not the total number of samples. The split rule requires `local_pchip` or `pchip` and `di_negative="error"`. It is not a new atomic cross section or relativistic rate model. The special H-/He-like sequence expressions remain unchanged, including their own high-energy behavior.
+### Extended temperatures and electron-rate convergence
 
 For each subshell, the nonrelativistic rate is
 
@@ -4992,17 +4638,14 @@ for cell_slice, C, alpha in table.iter_balance(temperature_K, batch_size=8192):
 
 The rate table contains 1201 nodes at 0.005 dex over 100–1e8 K. The rate arrays and temperature nodes occupy 4,313,992 bytes (about 4.11 MiB) for 112 packed stages, including the optional total-recombination override. `iter_balance()` yields each contiguous cell slice and its two effective coefficient arrays; consume rather than accumulate the batches. It does not allocate full cell-by-stage arrays. It still expects the temperature vector in memory. Original `evaluate` and `evaluate_balance` remain available; the interpolation is unchanged.
 
-M12.4f numerical gates: 14/14 on the supplied actual CHIANTI 11.0.2 ten-element subset (373 matching supplied rate-file hashes and 338 consumed file hashes). The reference is direct fit evaluation with split 48 on 141 nodes over 100–1e9 K; split 24 agrees to 2.14e-14 on rates above 1e-80 cm3/s. Six adaptive DI integrations (including S II, Si IV, Fe XIII, Fe XXVI) and tail/order checks agree within 1e-8. Laguerre 20/40/80/128 maximum relative errors are 0.9482%, 0.4163%, 0.2189%, 0.1477%. The dense independent temperature holdout grid has 2401 nodes (0.0025 dex) over 100–1e8 K, with a separate off-grid split-48 check. The strict interpolation gates are maximum relative error below 1% for reference rates above 1e-80 cm3/s, subfloor absolute rate bound 1.01e-80 cm3/s, maximum per-element fraction L1 below 0.005, and charge residual below 2e-10 for representable states. The tested grid spacings 0.10/0.05/0.02/0.01 dex fail at least one criterion. The 0.005 dex grid passes with maximum rate error 0.28032%, maximum CIE L1 1.162e-4, and stellar/AGN L1 7.022e-5/4.969e-5 (240 off-grid cells per SED, illustrative optically thin states). The 0.01 dex grid fails the strict rate threshold, despite much smaller fraction error. No error tolerance was relaxed to certify that grid.
 
 The extreme cold dark-CIE states exposed a native relative-charge representability limit. The qualifier uses independent log-domain recurrence for all 2401 CIE nodes and checks the native result where the reference and candidate electron fractions per H are at least 1e-280. 57 reference cells are excluded from the native relative check (35 computed zero electron fractions, maximum excluded electron fraction 3.56e-281); this cutoff is conservative and applies only to qualification, never to the rates, densities or solver. No artificial seed/floor is introduced. Native charge neutrality below that numerical limit remains unresolved. Native irradiated equilibrium is checked on all 240 selected points for each of the two SEDs. The maximum relative charge error on the selected 0.005 dex case is below 3.69e-12.
 
-The published `chianti.ioneq` table is a separate physical diagnostic over 1e4–1e8 K. The maximum L1 discrepancy is 0.12917 (Ne); Fe is 0.02356. Numerical quadrature and interpolation accuracy do not imply agreement with advanced/density-dependent ionization models or certify all fit validity ranges. The native solver and accepted M11/M12.3 kernels are unchanged. The production default remains unchanged pending workstation review and remaining M12.4g CX, secondary feedback and physical-model decisions. No independent modern RR/DR supplement has been added.
+The published `chianti.ioneq` table is a separate physical diagnostic over 1e4–1e8 K. The maximum L1 discrepancy is 0.12917 (Ne); Fe is 0.02356. Numerical quadrature and interpolation accuracy do not imply agreement with advanced/density-dependent ionization models or certify all fit validity ranges. These comparisons do not change the native solver or the production default. Reference comparisons are not independent validation of all atomic rates.
 
-Run `qualification/rt/qualify_m12_4f.py --chianti-root ./chianti --rate-comparison qualification/private/m12_3/workstation/chianti_rate_comparison.json --sed-dir qualification/private/sed_reference --threads 8 --out m12_4f.json`. Omit `--allow-subset` with the full workstation tree; use it only for the supplied matching ten-element subset. The qualifier records failed coarser-grid candidates, source checksums, timing, physical scope and numerical limits. Local 47 focused tests pass. A label error in the earlier M12.4e no-TR global-PCHIP case was corrected (previously selected local PCHIP); the corrected M12.4e gate suite passes 17/17 without changing the accepted original evidence.
+### Coupled charge exchange and primary-electron feedback
 
-### M12.4g: Coupled charge exchange and primary-electron feedback
-
-Use the accepted M12.4f rate-table configuration. The modern CHIANTI and historical electron-rate providers share the same effective-recombination interface. The new fixed-temperature driver `rt.solve_coupled_equilibrium` adds a self-consistent outer feedback iteration around the existing native solver; no native kernel or M11 CIE algorithm has changed. Its result includes the equilibrium state, recomputed network stationarity and feedback-rate residuals, per-reaction CX event rates, validity masks, and an explicit primary-electron energy ledger. No temperature evolution or attenuation is solved here.
+Use the recommended explicit electron-rate configuration. The modern CHIANTI and historical electron-rate providers share the same effective-recombination interface. The new fixed-temperature driver `rt.solve_coupled_equilibrium` adds a self-consistent outer feedback iteration around the existing native solver; no native kernel or M11 CIE algorithm has changed. Its result includes the equilibrium state, recomputed network stationarity and feedback-rate residuals, per-reaction CX event rates, validity masks, and an explicit primary-electron energy ledger. No temperature evolution or attenuation is solved here.
 
 The external historical `CHXDAT.txt` reader implements the Athena++ superwind fit conventions for 204 fit segments and 171 distinct reactions. The four-section segment counts are 86/96/14/8. Fits are evaluated only in their declared log-temperature intervals; shared boundaries choose the later interval. `cx_outside='raise'` and `cx_invalid='raise'` are the strict defaults. The explicit diagnostic choices `'zero'` disable out-of-range or invalid fits separately and return masks, not assertions of physical zero. Two actual fits become negative inside their declared ranges: Mg II ionization by H II below 1569.522 K and Fe IV recombination by H I below 803.900 K. Missing reactions are not inferred. The dataset remains external pending redistribution review.
 
@@ -5016,7 +4659,7 @@ Secondary ionization frequencies are derived from the available ionization energ
 
 ```python
 from chianti_tools import rt
-# table: accepted M12.4f prepared rate table
+# table: prepared electron-rate table
 # sed: an existing rt.SED; temperatures/densities/abundances per cell batch
 cx = rt.ChargeExchangeFits('external_atomic/CHXDAT.txt')
 data = rt.PhotoCrossSections('atomic')
@@ -5038,9 +4681,7 @@ result = rt.solve_coupled_equilibrium(
 print(result.stationarity_residual, result.secondary.unresolved_power)
 ```
 
-See `examples/rt_coupled_equilibrium_example.py` and `qualification/rt/qualify_m12_4g.py`. The qualifier uses the actual historical CHXDAT file and CHIANTI 11.0.2 ten-element rate table, same illustrative abundance vector as previous milestones, dark CIE, Starburst99 and normalized PG 1211+143 irradiation, a hard-filtered field and stiff weak-field diagnostic cases. These are fixed-temperature local tests, not radiation transport or Cloudy/XSTAR physical validation. Large illustrative distances in the weak-field cases merely set dilution factors. The accepted M12.4f workstation evidence (801 regression tests, 14/14 gates, full 2605-file inventory) is preserved unchanged. M12.4g remains a limited physics candidate: the published low-energy cascade, complete Auger energy/branching, independent modern CX replacements, cold and relativistic limits and external physical comparisons remain outstanding.
-
-### M12.4h: Energy-dependent secondary-electron deposition
+### Energy-dependent secondary-electron deposition
 
 `rt.FS10Deposition` reads the original Furlanetto & Stoever (2010, MNRAS, 404, 1869) data from `atomic/sec/` (no FS10 subdirectory). Use `FS10PrimaryKernels` with the same subshell Auger branches and photon/energy moments. The six channels are H I, He I, He II ionization, heat, excitation and Ly-alpha (a subset of excitation). The physical prescription uses actual header-derived ionized fractions, linear interpolation on printed energy nodes, ionization thresholds and a conservative energy ledger. The original C interpolation conventions remain a separate diagnostic. Low-energy local thermalization below 10.2 eV is assumed; above 9937.21 eV energy is unresolved by default or continued with constant terminal fractions on explicit request. Nearest-boundary ionization-fraction clipping is explicit; strict rejection is available. Target suppression for non-IGM composition is approximate. No Auger kinetic energy, metal secondaries, electron transport or net thermal balance is inferred.
 
@@ -5057,15 +4698,13 @@ result = rt.solve_coupled_equilibrium(table, temperature_K, hydrogen_density_cm3
     charge_exchange=cx, cx_outside='zero', cx_invalid='zero', threads=8)
 ```
 
-The zero and single-channel policies are explicit diagnostic approximations. Group cross sections are constant at midpoints; deposited energy per electron is approximated by a linear endpoint function integrated using photon and energy moments. Channel powers at 14 x nodes are reused in feedback. The output-size limit defaults to 256 MiB; process bounded batches and account separately for temporary arrays. The primary energy ledger includes H I, He I, He II, heat, excitation and unresolved power; Ly-alpha is reported separately but not added again. Shell binding/relaxation power remains unresolved. See `examples/rt_fs10_equilibrium_example.py` and `qualification/rt/qualify_m12_4h.py`. Original data and source files remain private/external pending redistribution permission. No change to existing defaults or native kernels.
+### KM93 Auger energy metadata
 
-M12.4h local actual-data qualification passed 19/19 gates. The C-reference scaled absolute error is at most 4.057e-7; the 2048-base-group primary-power error relative to 4096 base groups is at most 6.688e-6 in the fixed-plasma spectral test. Complete split regression covers 826 unique tests (798 passed, 28 expected skips). Workstation qualification and external physical validation remain pending.
+The KM93 electron-distribution table provides charge branching, mean Auger kinetic energy and signed discrepancy metadata. Keep original Lotz thresholds distinct from Verner thresholds. The signed remainder is not heat.
 
-### M12.4i.1 — KM93 Auger energy metadata
+### KM93 fluorescence yields
 
-`rt.AugerProbabilities("atomic/auger/table2").records[(Z,q,s)]` exposes an immutable `rt.AugerRecord` with `threshold_eV` (original Lotz vacancy threshold), `auger_energy_eV` (mean total Auger kinetic energy per vacancy, excluding the primary electron), `epsilon_milli` (signed integer), and `epsilon` (dimensionless discrepancy). `q=st-1`, and `s=1..7` is the original jj-resolved vacancy. The existing `rows` mapping and branching are unchanged. The `corrected_auger_energy_eV` property is the unclipped KM93 equation (7) diagnostic, EA − epsilon × I; 29 of 1090 records give negative values, so it is not automatically applied to physical energy budgets. Individual electron spectra remain unavailable. The original CDS ReadMe and table3 are retained privately; table3 is parsed by the subsequent M12.4i.2 reader. See `atomic/auger/README.md` and `qualification/rt/qualify_m12_4i1.py`.
-
-### M12.4i.2: KM93 fluorescence yields
+Table 3 is an external input; obtain it separately under the appropriate data terms.
 
 `rt.FluorescenceYields("atomic/auger/table3")` reads all 30-character CDS records. `records[(Z,q,s,delta,line_id)]` gives an immutable `FluorescenceRecord`; `by_vacancy[(Z,q,s)]` retains tuples in source order. The emitting charge is `q+1+delta`, not the final cascade charge. `mean_photon_number(Z,q,s)` sums original decimal photon yields, and `mean_energy_eV(Z,q,s)` sums yield times photon energy. Yields may exceed unity; do not normalize or divide by 10000. Absent vacancy keys raise `KeyError`. The 1440 fluorescence vacancies include 385 absent from table2; 35 table2 vacancies are absent from table3. No implicit zero or inner join is used. These are approximate photon energies, not precision spectroscopy or a deposited heat model.
 
@@ -5076,9 +4715,9 @@ print(fl.mean_photon_number(26, 0, 1))
 print(fl.mean_energy_eV(26, 0, 1))
 ```
 
-### M12.4i.3: Ionic potential and fluorescence energy kernels
+### Ionic potential and fluorescence energy kernels
 
-`rt.IonizationPotentials(chianti_root)` reads the CHIANTI 11.0.2 ground-state `ip/chianti.ip` file, converting wavenumbers from cm^-1 to eV with hc/e. Initial charge is stage minus one. Missing ionization potentials raise. A transition from charge q to u requires the sum of successive ionization potentials between q and u; the adjacent and nonadjacent photo-transition cross sections are multiplied by this energy. Fluorescence uses the mean photon energy sum of KM93 table3 (yield times photon energy, without normalization), with exactly the existing Auger mapping weights (1:2 for p-shell fine structure). Both energy kernels have units eV cm^2. Verner threshold energy is contracted independently; primary kinetic power uses the accepted optional radiation energy moment. Native M12.3 contraction routines are reused, with no new native ABI or equilibrium changes.
+`rt.IonizationPotentials(chianti_root)` reads the CHIANTI 11.0.2 ground-state `ip/chianti.ip` file, converting wavenumbers from cm^-1 to eV with hc/e. Initial charge is stage minus one. Missing ionization potentials raise. A transition from charge q to u requires the sum of successive ionization potentials between q and u; the adjacent and nonadjacent photo-transition cross sections are multiplied by this energy. Fluorescence uses the mean photon energy sum of KM93 table3 (yield times photon energy, without normalization), with exactly the existing Auger mapping weights (1:2 for p-shell fine structure). Both energy kernels have units eV cm^2. Verner threshold energy is contracted independently; primary kinetic power uses the accepted optional radiation energy moment. Native contraction routines are reused, with no new native ABI or equilibrium changes.
 
 ```python
 from chianti_tools import rt
@@ -5097,10 +4736,7 @@ print(r.ionic_potential_power, r.known_fluorescence_power)
 print(r.remaining_power, r.incomplete_events)
 ```
 
-Both missing-data defaults are strict (`raise`). The explicit `single` fallback uses single ionization for missing multi-electron branching; `partial` returns only known fluorescence, without inferring that unknown yields physically vanish. Missing Auger, missing fluorescence, and union cross sections/event rates are distinct; overlap is counted once in the union. Single-electron ions have a physical zero fluorescence contribution after ionization to the bare nucleus. The `vacancies` mapping retains active keys `(Z,q,n,l,shell)`, weights and expected energies; missing fluorescence and incomplete per-vacancy remainders are `None`. The signed difference `binding - ionic potential - known fluorescence` is not Auger kinetic energy or heat. Negative differences are retained. Neither fluorescence transport nor an Auger energy prescription is implemented. The 10-element and H–Zn kernel audits and supplied-state stellar/AGN/hard/dark checks are numerical, not independent cascade validation or H–Zn equilibrium qualification. See `examples/rt_relaxation_energy_example.py` and `qualification/rt/qualify_m12_4i3.py`.
-
-
-### M12.4i.4: Explicit Auger-energy prescriptions
+### Explicit Auger-energy prescriptions
 
 `rt.AugerEnergyKernels.prepare(data, auger, relaxation, prescription="tabulated", invalid="raise")` selects mean kinetic energies per vacancy. The alternative `km93_corrected` uses the signed KM93 equation (7), while `energy_balance` uses the Verner threshold minus CHIANTI ionic potential and known KM93 fluorescence energies (a mixed-source approximation assuming no remaining excitation for Auger-producing vacancies). All require complete data and nonnegative candidate and residual energies. The mean multiplicity is the expectation of ejected electrons minus one. Positive energy with zero Auger multiplicity is rejected. For a one-electron ion, the candidate is zero. There is no clipping or automatic fallback; even small negative residuals are retained and rejected. `invalid="partial"` explicitly excludes rejected components from the accepted kinetic kernel, while retaining the per-vacancy signed diagnostics, rejected event rates and rejected binding power. Missing power is unknown rather than physical zero. `volume_rates` returns accepted Auger kinetic power, not heat; the residual is signed. No change to the established charge branching or FS10 deposition. Individual electron spectra and deposition remain pending.
 
@@ -5113,9 +4749,9 @@ result = kinetic.volume_rates(state, field, threads=8)
 print(result.auger_power, result.rejected_events)
 ```
 
-### M12.4i.5: Mean-energy Auger-electron FS10 deposition
+### Mean-energy Auger-electron FS10 deposition
 
-The opt-in `rt.FS10AugerKernels` interface couples accepted M12.4i.4 kinetic power to the M12.4h FS10 model. For each accepted original fine-structure vacancy, define the expected Auger multiplicity $N_A=\sum_j (j-1)P_j$ and mean energy $K_A=E_A/N_A$ when $E_A>0$. The mean-electron approximation deposits $N_A D_c(K_A,x)$ eV per absorption in channel $c$, where $D_c$ is the FS10 deposited energy per electron. The mean multiplicity is not an integer event count; the unknown true electron spectrum is not reconstructed. Evaluate each component before applying its statistical weight, then contract with the photon-group cross section and local ion densities. The kinetic energies are independent of incident photon energy once a vacancy is formed. Rejected or missing components do not enter deposition; signed atomic discrepancies and rejected absorption event/binding budgets are preserved. FS10 boundary and reference-mixture assumptions remain unchanged.
+The opt-in `rt.FS10AugerKernels` interface couples explicit Auger kinetic power to the FS10 model. For each accepted original fine-structure vacancy, define the expected Auger multiplicity $N_A=\sum_j (j-1)P_j$ and mean energy $K_A=E_A/N_A$ when $E_A>0$. The mean-electron approximation deposits $N_A D_c(K_A,x)$ eV per absorption in channel $c$, where $D_c$ is the FS10 deposited energy per electron. The mean multiplicity is not an integer event count; the unknown true electron spectrum is not reconstructed. Evaluate each component before applying its statistical weight, then contract with the photon-group cross section and local ion densities. The kinetic energies are independent of incident photon energy once a vacancy is formed. Rejected or missing components do not enter deposition; signed atomic discrepancies and rejected absorption event/binding budgets are preserved. FS10 boundary and reference-mixture assumptions remain unchanged.
 
 ```python
 # Construct relaxation kernels with the FS10 photon thresholds inserted.
@@ -5139,9 +4775,9 @@ print(r.auger_deposition.remaining_power)
 
 Primary and Auger per-ion powers at the 14 FS10 ionization nodes are prepared separately, added before applying target-availability suppression and iterated self-consistently. `secondary` returns combined electron deposition, while `auger_deposition` retains both separate final-state partitions and the original relaxation ledger. The `band_power_erg_cm3_s` of the combined result contains both accepted kinetic powers. The existing `unresolved_shell_binding_power` field excludes accepted Auger power for this opt-in model, but still contains ionic potential and known fluorescence energy; the signed residual after those are removed is `auger_deposition.remaining_power`. The full photon ledger is primary plus Auger kinetic power plus ionic potential plus known fluorescence plus signed residual. Ly-alpha remains a subset of excitation. The output-byte limit covers the two prepared rate arrays and one combined array, not all temporary memory or RSS. No default changes, physical cascade reconstruction, transport or net thermal balance are claimed. The existing primary-only interface remains unchanged.
 
-### M12.4i.6: Intrinsic fluorescence-line photon and energy emissivities
+### Intrinsic fluorescence-line photon and energy emissivities
 
-`rt.FluorescenceLineKernels` exposes the original Kaastra & Mewe (1993; KM93, A&AS 97, 443) Table 3 fluorescence records using the same Verner & Yakovlev (1995; V95) subshell cross sections, threshold-aligned photon groups and statistical fine-structure weights as the M12.4i.3 relaxation-energy ledger. For initial ionic charge $q$, original vacancy $v$, and V95 subshell $s$, the cell-local vacancy-production rate and emitted line powers are
+`rt.FluorescenceLineKernels` exposes the original Kaastra & Mewe (1993; KM93, A&AS 97, 443) Table 3 fluorescence records using the same Verner & Yakovlev (1995; V95) subshell cross sections, threshold-aligned photon groups and statistical fine-structure weights as the vacancy-relaxation energy ledger. For initial ionic charge $q$, original vacancy $v$, and V95 subshell $s$, the cell-local vacancy-production rate and emitted line powers are
 
 $$
 R_{Z,q,v}=n_{Z,q}\sum_{s,g}w_{s,v}\sigma_{Z,q,s}(\bar E_g)\Phi_g,\qquad
@@ -5157,7 +4793,7 @@ fluorescence = rt.FluorescenceYields('atomic/auger/table3')
 # data, layout, grid and field are the existing V95/FS10 inputs.
 lines = rt.FluorescenceLineKernels.prepare(
     data, fluorescence, layout, grid, missing='partial')
-# Optional check against the accepted M12.4i.3 relaxation kernel:
+# Optional check against the relaxation kernel:
 lines.check_relaxation(relaxation)
 # r is the previously solved coupled equilibrium result.
 line_rates = lines.volume_rates(r.equilibrium.state, field, threads=8)
@@ -5190,49 +4826,15 @@ The lower edge of each bin is inclusive and the last upper edge is included. Pho
 
 The kernel stores one group cross section per active known vacancy rather than per fluorescence line. Existing native OpenMP contractions are reused without ABI or default changes. The `max_kernel_bytes` guard covers the retained cross-section arrays, not all temporary copies or total RSS. `max_output_bytes` limits cell-local work/output arrays; slice the supplied state and radiation field into bounded batches for large meshes. The spectrum guard covers two output grids and four loss vectors. Full H--Zn *kernel* qualification does not extend the coupled ten-element equilibrium scope.
 
-```bash
-# Supplied-state example, no raw CHIANTI rates needed:
-SED=qualification/private/sed_reference
-python examples/rt_fluorescence_lines_example.py \
-    --sed "$SED/pg1211_spectrum.dat" --threads 8 \
-    --out-prefix fluorescence_supplied
-# Use a converged fixed-temperature coupled state instead:
-python examples/rt_fluorescence_lines_example.py \
-    --state equilibrium --chianti-root ./chianti \
-    --sed "$SED/pg1211_spectrum.dat" --threads 8 \
-    --prescription energy_balance --out-prefix fluorescence_equilibrium
-```
+The optional output prefix produces a CSV line table, binned NPZ spectrum and JSON provenance. Fluorescence Table 3 must be obtained separately under appropriate data terms.
 
-The optional output prefix produces a CSV line table, binned NPZ spectrum and JSON provenance. The private full qualifier checks raw-table line contractions, known-power closure, coverage, spectral-bin budgets, thread and batch parity, group convergence, source hashes and agreement with the accepted relaxation ledger and coupled states. A restricted `--atomic-only` mode checks the original KM93/V95 tables and supplied-state SEDs without raw CHIANTI; it is not full workstation qualification. Table 3 and other external atomic data remain private pending redistribution review.
+### Recommended explicit electron-rate configuration
 
-## M12.4i.7 — integrated fixed-temperature equilibrium qualification
-
-M12.4i.6 is workstation-accepted (893 tests, 22/22 gates). The additive private qualifier `qualification/rt/qualify_m12_4i7.py` uses the same ten-element modern CHIANTI table (100–1e8 K, 1201 nodes, full/local PCHIP/strict negative/prefer total/split-24), V95 branches, KM93 energy-balance/partial prescription, FS10 deposition and explicit CX zero policies as the accepted implementation. It checks 41 dark no-CX CIE states against the adjacent log recurrence and 13 coupled dark, stellar, AGN and hard-filtered states. It recomputes dense per-element balance, contracts raw V95 absorbed energy and raw Table3 lines, checks branch-event and complete energy budgets, replays the accepted four reference states, compares native/reduced CX, and tests single-cell/batch and thread parity. A factor-ten increase in density and both radiation moments must leave fractions unchanged and scale volumetric modeled heat by 100, within declared numerical tolerances. A 4096-base-group coupled reference checks the 2048-group candidate in representative stellar, AGN and hard fields. These are numerical model checks, not independent atomic physics.
-
-The photon-energy ledger contains the separately partitioned primary/Auger kinetic energy, ionic potential, known fluorescence and **signed** relaxation remainder. Missing coverage and rejected components remain unresolved; the remainder is not net heat. Dark CIE without CX is distinct from dark coupled equilibrium with CX. No new solver API, atomic data, native code, default changes, thermal balance or transfer.
-
-```bash
-export PYTHONPATH="$PWD/src"
-REF="$PWD/qualification/private/m12_3/workstation/chianti_rate_comparison.json"
-SED="$PWD/qualification/private/sed_reference"
-python qualification/rt/qualify_m12_4i7.py --chianti-root ./chianti \
-    --rate-comparison "$REF" --sed-dir "$SED" --threads 8 \
-    --out m12_4i7.json
-```
-
-The full qualifier requires the original database and accepted private M12.4i.6 evidence. It reports 25 gates, including explicit not-run diagnostics on errors; no local subset is labeled full acceptance. M12.4i.7 is workstation-accepted: 897 passed (25.50 s), 143 focused (5.23 s), 25/25 gates (110.02 s). M12.4i.8 freezes the reconstructed private numerical source baseline with the same runtime, atomic data and defaults; public release qualification is separate. See `qualification/rt/M12_SCIENCE_FREEZE.md` and `qualification/rt/M12_QUALIFIED_PROFILE.json`. Cloudy/XSTAR physical validation and M12.5 thermal balance remain future work.
-
-
-## M12.4i.8 — Scoped numerical freeze (v0.6.3)
-
-M12.4i.7 is workstation-accepted: 897 passed (25.50 s), 143 focused (5.23 s), 25/25 gates (110.02 s). M12.4i.8 freezes the reconstructed private numerical source baseline with the same runtime, atomic data and defaults; public release qualification is separate. See `qualification/rt/M12_SCIENCE_FREEZE.md` and `qualification/rt/M12_QUALIFIED_PROFILE.json`.
-
-The modern `rt.ChiantiElectronRates` provider is recommended **explicitly** for new RT equilibrium calculations. Existing public signatures and defaults are unchanged; the legacy provider and signed-reference fits remain available for historical comparison. The machine-readable profile is available in the source tree, not a new installed runtime API.
+The modern CHIANTI provider is recommended explicitly for new RT equilibrium calculations. Existing public signatures and defaults are unchanged. This ten-element nonrelativistic profile is a scoped reference configuration.
 
 ```python
 import numpy as np
 from chianti_tools import rt
-
 layout = rt.IonLayout((1, 2, 6, 7, 8, 10, 12, 14, 16, 26))
 provider = rt.ChiantiElectronRates("./chianti")
 table = provider.prepare_table(
@@ -5243,11 +4845,15 @@ table = provider.prepare_table(
 )
 ```
 
-Use the original local radiation moments and 2048 base photon groups with the V95 and FS10 thresholds inserted; the qualification grid includes a 1 keV hard-filter boundary (4120 groups total). Use the documented `single`, `partial`, `energy_balance/partial`, `zero` CX and bounded FS10 policies only when explicitly accepting their limitations. Native/reduced CX is explicitly selected. The accepted outputs are stationary charge fractions, charge-neutral electron density, modeled electron heating and partial intrinsic fluorescence. Ionic potential, fluorescence, unresolved electron energy and the signed relaxation remainder are distinct from thermal heating. This is not a net cooling or thermal solution. The 100–1e8 K table is an engineering range, not universal atomic validity; full coupled tests cover the 13 stated cells and 41 pure CIE states.
+Keep primary/Auger kinetic energy, ionic potential, known fluorescence and signed relaxation remainder separate. Missing coverage remains unresolved; the remainder is not net heat. Dark CIE without charge exchange differs from dark coupled equilibrium with charge exchange.
 
-To verify the private baseline, run `python qualification/rt/verify_m12_freeze.py` from the source tree. The full scientific qualification is archived; rerun `qualify_m12_4i7.py` with the external CHIANTI database and SEDs for a fresh workstation check. No new public release is implied. M12.5/v0.6.4 will add ion-by-ion cooling and thermal balance without overwriting this frozen baseline.
+## 10. Thermal Balance and Cooling
 
-## M12.5a — GF2012 ion-by-ion cooling (v0.6.4 candidate)
+Heating and cooling are evaluated for explicitly supplied states or with a coupled thermal root. GF2012 and modern CHIANTI have different physical models and coverage; numerical agreement is not physical identity.
+
+### GF2012 ion-by-ion cooling
+
+The original GF2012 tables, KM93 fluorescence, FS10 and XSTAR-derived Compton files are restored in the supplementary atomic inventory (atomic/). Their source terms, restricted scope and opt-in requirements remain unchanged; redistribution clearance remains pending.
 
 The original Gnat & Ferland (2012, ApJS 199, 20, [DOI](https://doi.org/10.1088/0067-0049/199/1/20)) tables are externally supplied under `atomic/cooling/`. All H–Zn stages (495), including bare ions, are retained. The tabulated domain is 10,000–100,000,000 K (189 printed nodes per element). Coefficients are in erg cm^3 s^-1. The last column is the original elemental CIE coefficient, exposed separately as a diagnostic and never used to weight arbitrary PIE populations.
 
@@ -5269,16 +4875,9 @@ print(rates.ion_power, rates.element_power)
 
 The default rejects out-of-range temperatures, including the 300 K hard-field test. `outside="superwind"` explicitly reproduces the historical constant low-T and square-root high-T continuations, with `outside_temperature` marking unsupported values. This is not a low-temperature physical model. GF2012 is a Cloudy 10.00 low-density, optically thin total electron kinetic cooling model; its losses already include excitation, ionization, recombination kinetic losses and bremsstrahlung. Do not add overlapping process-resolved cooling. Mixing GF2012 and modern CHIANTI ion fractions is an approximate model, not Cloudy physical parity. No cooling from neutral collision partners, dust or molecules is asserted.
 
-`rt.inventory_thermal_data("atomic")` audits the 30 elemental files, original ReadMe, and the 101-by-101 XSTAR `atomic/compton/coheat.dat` grid. The signed Compton kernel is only preserved and structurally checked in M12.5a. No Compton heating/cooling, FS10 net thermal function, root search or transport is implemented in this milestone.
+The thermal inventory audits the restored GF2012 files and the optional XSTAR Compton grid under the supplied atomic root. Use the explicit Compton and thermal interfaces in the following sections.
 
-```bash
-python examples/rt_gf2012_cooling_example.py --cooling-root atomic/cooling
-python qualification/rt/qualify_m12_5a.py --atomic-root atomic --out m12_5a.json
-```
-
-Original external data remain private pending redistribution review; the reader and synthetic tests require no bundled proprietary numerical data. See the dedicated atomic READMEs and `qualification/rt/M12_5_STATUS.md` for the roadmap and qualification scope.
-
-## M12.5b — Fixed-temperature FS10 heating and GF2012 cooling
+### Fixed-temperature FS10 heating and GF2012 cooling
 
 Use the converged coupled equilibrium state without changing its temperature or populations. The partial net thermal power is $L=H_{\rm primary}+H_{\rm Auger}-C_{\rm GF2012}$ (erg cm$^{-3}$ s$^{-1}$). The single-temperature ideal monatomic energy density is $u=3k_B T(n_e+n_{\rm H}\sum_Z A_Z)/2$. Heating, cooling and net times are $u/H$, $u/C$ and $u/|L|$ in seconds; zero denominators return infinity, including vacuum. These are instantaneous diagnostic times, not evolution times.
 
@@ -5298,12 +4897,7 @@ The diagnostic requires the combined deposition ledger and rejects residuals abo
 
 The archived-state qualifier independently replays the prior AGN populations; full actual-data qualification requires CHIANTI 11.0.2 and the original SEDs.
 
-```bash
-python qualification/rt/qualify_m12_5b.py --archive-only --out m12_5b-local.json
-python qualification/rt/qualify_m12_5b.py --chianti-root ./chianti --rate-comparison "$REF" --sed-dir "$SED" --threads 8 --out m12_5b.json
-```
-
-## M12.5c — Thomson and XSTAR Compton exchange
+### Thomson and XSTAR Compton exchange
 
 The Compton radiation input contains positive photon energies and nonnegative cell-major angular energy weights $W_i=\int_i 4\pi J_E\,dE$ (erg cm$^{-2}$ s$^{-1}$). These are $c$ times local radiation energy density, not a net vector flux; a single freely streaming radial beam is the special case where the scalar equals its flux. For a prescribed SED and radius, integrate the represented spectral interpolant; do not restrict the Compton integral automatically to the photoionization band.
 
@@ -5344,19 +4938,12 @@ $$
 L=H_{\rm primary}+H_{\rm Auger}+H_C-C_{\rm GF2012}-C_C.
 $$
 
-The wrapper preserves the original M12.5b result in `base`, adds only Compton exchange, and recomputes instantaneous thermal times from the same thermal energy. Existing APIs and defaults are unchanged. GF2012 strict bounds still apply; no thermal root, Comptonization, radiative transfer, complete thermal physics, or relativistic plasma-equilibrium qualification is provided.
+The wrapper preserves the fixed-temperature result in `base`, adds only Compton exchange, and recomputes instantaneous thermal times from the same thermal energy. Existing APIs and defaults are unchanged. GF2012 strict bounds still apply; no thermal root, Comptonization, radiative transfer, complete thermal physics, or relativistic plasma-equilibrium qualification is provided.
 
 The historical superwind calculation clips both axes, uses trapezoidal integration on the original SED samples, and interpolates precomputed positive and negative powers in log temperature. Its net agrees on identical nodes with the signed contraction. The new quadrature instead integrates the declared SED interpolant. These are distinct numerical models; the sparse AGN SED produces significant quadrature differences. Do not interpret the historical comparison as full Athena++ hydro or XSTAR executable parity.
 
-```bash
-python examples/rt_compton_example.py --backend xstar --sed "$SED/pg1211_spectrum.dat" --outside clip
-python qualification/rt/qualify_m12_5c.py --out m12_5c-local.json
-python qualification/rt/qualify_m12_5c.py --chianti-root ./chianti --rate-comparison "$REF" --sed-dir "$SED" --threads 8 --out m12_5c.json
-```
 
-The local mode checks the original table, SEDs and archived states, independent interpolation and spectral quadrature, Thomson/KN limits, grouped approximation, historical net contraction, scaling and ledger. Full mode additionally replays M12.5b and executes the new wrapper on a newly converged AGN state. External data and private evidence remain excluded from distributions.
-
-## M12.5d — Initial coupled thermal-equilibrium root solver
+### Initial coupled thermal-equilibrium root solver
 
 `rt.solve_thermal_equilibrium` is a single-cell, isochoric, bracketed **partial** thermal-equilibrium solver. Hydrogen density, elemental abundances and the two representations of the local radiation field are fixed. The caller is responsible for their physical consistency: the photoionization field can use the threshold-aligned 1 eV–100 keV grid while the Compton representation covers the broader SED. At each trial temperature the complete coupled ionization solver is called again, including explicit primary/Auger FS10 deposition and selected CX policies. Prepared atomic tables and kernels are reused; no interpolated ionization states or temperature-dependent radiation transport are assumed.
 
@@ -5391,21 +4978,13 @@ if solution.converged:
 
 Here `bands` is the prepared `FS10AugerKernels`, not just the primary kernel. Explicit `outside="clip"` is for the original PG1211 SED coverage; use `raise` with an appropriately supported Compton spectrum otherwise. `ThermalEquilibriumResult.history` contains each successful `ThermalTrial` (temperature in K, heating/cooling/net in erg cm$^{-3}$ s$^{-1}$, normalized residual or `None` at zero total power). Failed inner evaluations report `evaluation_failed` and `failed_temperature_K`; invalid configuration raises. `no_bracket` means endpoint signs agree and does not exclude interior roots. `degenerate` flags a zero-power evaluation, not a unique temperature. `residual_not_met` and `max_iterations` are nonconverged statuses. Only a converged result returns a solution temperature and full plasma/thermal ledger. Multiple-root enumeration, stability, low-temperature extension, missing process accounting, and external physical comparison remain future milestones. No change to existing fixed-temperature defaults.
 
-```bash
-python examples/rt_thermal_equilibrium_example.py --chianti-root ./chianti --sed "$SED/pg1211_spectrum.dat" --outside clip --threads 8 --out thermal_equilibrium.json
-python qualification/rt/qualify_m12_5d.py --out m12_5d-local.json
-python qualification/rt/qualify_m12_5d.py --chianti-root ./chianti --rate-comparison "$REF" --sed-dir "$SED" --threads 8 --out m12_5d.json
-```
-
-Local qualification checks analytic roots, nonconvergence contracts, provenance and the actual PG1211 XSTAR Compton-only zero-exchange temperature against adaptive quadrature and a Brent root. A separate synthetic regression uses the actual coupled solver with a manufactured cooling root. Full mode adds new CHIANTI 11.0.2 ionization/thermal roots at fixed density and radiation, an independent outer Brent calculation (same ionization physics but scalar original-table cooling and adaptive Compton exchange), and density/radiation similarity. The numerical tests do not establish complete physical thermal balance. The 1e4–1e6 K diagnostic bracket is not an exhaustive root survey.
-
-### M12.5e — Finite thermal scans and isochoric stability
+### Finite thermal scans and isochoric stability
 
 `rt.scan_thermal_equilibrium` accepts the same fixed single-cell inputs as
 `rt.solve_thermal_equilibrium`, with `n_temperature=81` logarithmically spaced
 samples by default. It returns ordered `ThermalRoot` objects, scan samples,
 failed evaluations, unresolved intervals and near-zero same-sign extremum
-candidate intervals. Sign changes are refined using the unchanged M12.5d
+candidate intervals. Sign changes are refined using the coupled thermal
 logarithmic bracket solver; exact nondegenerate sampled zeros are retained.
 No interpolation bridges failed or degenerate samples. A finite scan cannot
 certify that all roots have been found. Tangencies are candidates only, not
@@ -5438,14 +5017,9 @@ for root in scan.roots:
 print(scan.unresolved_intervals_K, scan.tangent_candidates_K)
 ```
 
-M12.5d is workstation accepted (935 tests, 19/19 gates). M12.5e local
-qualification tests three manufactured roots and the actual AGN Compton-only
-root. Full CHIANTI scans and independent coupled slopes require workstation
-qualification. No existing physics kernel or default is modified.
+### Modern CHIANTI process-resolved electron cooling (partial)
 
-### M12.5f — Modern CHIANTI process-resolved electron cooling (partial)
-
-`rt.ChiantiCooling` is an independent opt-in CHIANTI 11.0.2 provider for electron-impact excitation cooling, direct ionization (DI), and excitation-autoionization (EA). It does not replace or augment the aggregate GF2012 cooling table. The latter already contains overlapping processes. M12.5g will address RR/DR, free-free and CX thermal accounting. Do not use this partial modern ledger as a complete thermal equilibrium model.
+`rt.ChiantiCooling` is an independent opt-in CHIANTI 11.0.2 provider for electron-impact excitation cooling, direct ionization (DI), and excitation-autoionization (EA). It does not replace or augment the aggregate GF2012 cooling table. The latter already contains overlapping processes. This excitation/DI/EA subset alone is not a complete thermal equilibrium model. See the process-resolved thermal-loss ledger below for the separately tracked RR/DR, free-free and CX terms.
 
 For level fractions $p_l$, excitation/de-excitation rate coefficients $q_{lu},q_{ul}$ (cm³ s⁻¹) and internally consistent level energy differences $\Delta E_{ul}$ (erg), the net electron energy loss coefficient is
 
@@ -5455,7 +5029,7 @@ $$
 
 At stationary electron-only collisional-radiative equilibrium this equals $\sum_{u>l}p_u A_{ul}\Delta E_{ul}/n_e$. The low-density ground-state limit is $\sum_u q_{0u}\Delta E_{u0}$, with an explicit radiative relaxation path requirement. The solver uses all represented radiative transitions, including theoretical negative-wavelength lines and zero-wavelength two-photon decays (count the total decay energy once). It uses the same level energy differences for detailed balance and energy closure. There is no external pumping, proton excitation, trapping or collisional coupling to other charge states. Known autoionization files, nonpositive radiative level identifiers, collision-connected levels at/above the ionization threshold, inverted energy order and unsupported or missing CEL records are rejected in strict mode; the explicit `missing="partial"` mode omits the affected stage and retains its reason. These omissions are unknown cooling, not physical zero. The dedicated strict SCUPS reader validates each record and does not confuse negative type-6 log-strength knots with record terminators; independent mathematical descaling uses cubic splines, the six Burgess–Tully inverse scalings, endpoint hold outside stored scaled knots and nonnegative clipping for non-logarithmic strengths. This is not a claim of full ChiantiPy executable parity or complete bound-state coverage.
 
-The DI/EA split reuses the accepted M12.4f raw-rate prescription (full knots, local PCHIP, strict nonnegative DI, split-24 quadrature, nonrelativistic temperature window 100–1e8 K). For the initial ground-state threshold approximation,
+The DI/EA split reuses the explicit raw-rate prescription (full knots, local PCHIP, strict nonnegative DI, split-24 quadrature, nonrelativistic temperature window 100–1e8 K). For the initial ground-state threshold approximation,
 
 $$
 \Lambda_{\rm DI}=C_{\rm DI}\chi,\qquad \Lambda_{\rm EA}\simeq C_{\rm EA}\chi.
@@ -5483,11 +5057,8 @@ print(table.source_sha256)
 
 Use `density_mode="fixed_density", electron_density_cm3=ne` for an explicitly prepared positive density. Sparse stationary populations are checked for normalization, nonnegativity, stationarity and collisional/radiative energy closure. Low-density preparation is blocked over ground transitions; finite-density solves can be expensive. `line_power` includes two-photon excitation cooling and must not be counted again in a subsequent continuum ledger. The provider is restricted to CHIANTI 11.0.2 and H–Zn layouts. Strict missing DI/EA inputs always raise even with partial CEL enabled. Inventory and coverage are separate: file presence is not proof of valid model completeness.
 
-Qualification: 13 new synthetic tests and 8/8 restricted numerical gates; full workstation mode checks the full 2605-file rate inventory, actual CEL coverage and source hashes, DI+EA parity, independent scalar and dense level calculations, temperature holdouts, and an archived M12.5e AGN state plus same-rate CIE diagnostics compared separately with GF2012. Use `--require-complete-cel` to make any omitted CEL stage fail qualification. No actual full CHIANTI data were available locally; actual coverage, physical validity, full thermal roots with the modern model and complete cooling physics remain pending. M12.5e workstation accepted (945 tests, 19/19 gates).
+### Opt-in CHIANTI bound-network compatibility
 
-### M12.5f.1: Opt-in CHIANTI bound-network compatibility
-
-The M12.5f workstation run passed 958 regressions and 20/20 restricted gates, but represented only 23 of 102 bound CEL stages. 55 stages failed the original energy-order check and 17 failed the autoionization-model check. This is not a missing-luminosity estimate. `CompatibleChiantiCooling` first prepares the original `ChiantiCooling` table, preserving every represented stage and all DI/EA coefficients exactly, then attempts recovery only for omitted stages. The original class and GF2012 thermal APIs remain unchanged.
 
 Recovery reads the CHIANTI modern fixed-width ELVLC layout, checks the original reader against those fields, and uses a consistent observed-with-theoretical-fallback energy map. If bound spontaneous transitions would run uphill, a complete theoretical map may be selected only if bound membership is unchanged and the radiative inversions disappear. Collision pairs are oriented by the selected energies (the SCUPS fit energy remains unchanged); a spontaneous A coefficient is never reversed. Bound levels below the ground-state ionization threshold are retained unless explicitly identified as autoionizing. All incident/exiting excluded channels are recorded; no excluded excitation is added to CEL or EA. This is a restricted electron-only bound submodel, not a full coupled autoionization/cascade solution. An explicit `exclude_inverted_radiative=True` option drops residual inverted radiative records only in partial mode, and is not recommended as a default physical model. Invalid/duplicate SCUPS records remain rejected with offending headers; metastable ground-excitation traps remain invalid in ground-state low-density mode. Fixed-density evaluation is available as before.
 
@@ -5500,10 +5071,8 @@ print(rates.missing_cel)    # omitted stages
 print(rates.partial_cel)    # represented but incomplete extracted networks
 ```
 
-Use `qualification/rt/qualify_m12_5f1.py` to replay the baseline and audit the pinned CHIANTI database. The actual coverage gate requires a net gain and representation of all eight dominant metal stages in the archived AGN state; partial masks remain explicit. Numerical gates check the original 23-stage replay, identical DI/EA and preserved coefficients, independent ground-coefficient sums, sparse population/energy references including large Fe models, sampled table holdouts and PIE/CIE contraction. Local synthetic tests do not establish actual recovered coverage. Do not add this partial ledger to GF2012 or use it as a production thermal balance model. Isobaric stability, complete CEL/autoionization, RR/DR, free-free and signed CX energy accounting remain outside this scope.
-### M12.5f.2: Robust stationary populations and generalized metastable cooling
+### Robust stationary populations and generalized metastable cooling
 
-M12.5f.1 returned 968 passing tests, but its default recovery passed only 18/20 numerical gates (80/102 represented bound stages). Explicit inverted-radiative exclusion recovered 86/102 stages (40 flagged partial networks), all eight dominant AGN metal stages, and passed 19/20 gates. Fourteen of 46 finite-density checks still failed. Both original workstation archives and the failed gates are preserved unchanged. Exclusion remains an explicit opt-in; it is not a repair of radiative atomic data.
 
 `stationary_level_populations` uses a column-oriented nonnegative event matrix. For departure rates $s_j=\sum_{i\ne j}R_{ij}$ and $P_{ij}=R_{ij}/s_j$, solve $(I-P)w=0$ and recover $p_j\propto w_j/s_j$. First remove unreachable and transient states; require a single reachable closed class. The anchored sparse jump-chain solve validates both global and per-level original physical event balance (relative tolerance $10^{-8}$, the latter with an absolute $10^{-300}$ flux guard), nonnegative populations without clipping, and normalization. A bounded positive state-elimination fallback (GTH-type, at most 1500 levels) avoids subtraction of nearly equal rates; it is explicitly reported by `return_method=True`. This does not imply all actual CHIANTI matrices will converge. The finite-density energy closure tolerance remains $10^{-7}$. The qualifier constructs independent scalar FITPACK collision rates and a row-oriented, reversed-order positive state reduction reference. If the candidate uses positive elimination, the reference shares the mathematical reduction method but not its implementation, orientation or ordering; it is not a wholly independent algorithm in that case. Reference execution does not depend on production success.
 
@@ -5526,33 +5095,8 @@ rad, coll, population, method = provider.finite_density(
 print(method, table.recovery_audit, rates.missing_cel, rates.partial_cel)
 ```
 
-The full qualifier requires both explicit opt-in flags and replays the archived exclusion state, preserves the 86 represented models, tests all 46 previous finite-density cases including the 14 failures, and tests independently evaluated metastable coefficients and their approach to the finite-density limit at three temperatures. It also audits S X degenerate logarithmic scaling (type 4, c=1) and S XIV duplicate collision pairs, preserving original headers and knot blocks without repair. Fe I remains missing. No real database recovery count is asserted before the workstation run. The GF2012 aggregate remains the thermal-equilibrium reference; never add overlapping modern cooling to it. RR/DR, free-free and signed CX thermal accounting remain M12.5g tasks.
 
-
-## M12.5f.2a — Independent stationary reference closure (private candidate)
-
-M12.5f.2 workstation returned 984 regression passes, 26/28 gates, 99/102 represented bound stages and 13 recovered metastable models. All 59 production calculations completed, but the independent Fe XX reference failed during positive state reduction (359 retained levels; original 375). The original reference already selected the unique reachable closed class. The exact Fe XX graph is not yet available locally. A manufactured network demonstrates that an intermediate positive effective rate can underflow to zero during linear GTH reduction. The new independent reference preserves row-oriented class selection, retains the linear reference where valid, and retries in log space using logaddexp and logsumexp, preserving absent edges as negative infinity. It reconstructs exact zeros for transient/unreachable states, validates original event fluxes, and rejects ambiguous recurrent classes. No production kernel, atomic input, or numerical tolerance is changed. Targeted Fe XX replay records graph indices and original level IDs, original-reference outcome, both population vectors and cooling coefficients; full replay retains all 28 gates and requires the same 59 finite-density cases, 39 metastable comparisons and 99 represented stages. Five new tests, 97 focused passes, 10/10 local gates. Actual Fe XX closure and 989-test full regression pending. S X, S XIV and Fe I remain omitted; GF2012 stays the separate thermal reference.
-
-```bash
-python qualification/rt/qualify_m12_5f2a_fexx.py --chianti-root ./chianti --rate-comparison "$REF" --out m12_5f2a-fexx.json
-python qualification/rt/qualify_m12_5f2a.py --chianti-root ./chianti --rate-comparison "$REF" --exclude-inverted-radiative --generalized-metastable --out m12_5f2a.json
-```
-
-
-## M12.5g — Modern thermal-loss ledger (private workstation candidate)
-
-M12.5f.2a accepted: 989 regression tests, 28/28 integrated gates, 7/7 targeted Fe XX gates. Preserve returned evidence. M12.5g adds opt-in RR and DR kinetic-energy moments, central Mao RR factors with explicit derivative fallback, Sutherland and Itoh integrated free-free factors with explicit boundary masks, and a signed CX ground-state potential-energy ledger. Total recombination overrides are explicitly omitted or diagnosed; no binding-energy double counting or additive GF2012 cooling. The accepted CEL/DI/EA kernels and scientific defaults remain unchanged. Actual continuum local qualification: 8/8; 15 new tests passed. Full 20-gate actual-data qualification and cumulative 1004-test regression remain pending. S X, S XIV and Fe I remain omitted. No modern thermal root or spectral continuum synthesis is claimed.
-
-Run `python qualification/rt/qualify_m12_5g.py --out m12_5g-local.json` for local qualification, then `python qualification/rt/qualify_m12_5g.py --chianti-root ./chianti --rate-comparison "$REF" --out m12_5g.json` for full qualification. Run `python -m pytest -q tests/test_m12_5g.py` and the full regression. Return JSON and logs even on failure.
-
-## M12.5g.1 — Recombination thermal-moment reference closure (private candidate)
-
-The M12.5g workstation returned 1004 regression passes (39.79 s), 112 focused passes (13.66 s), 8/8 local and 19/20 integrated gates (195.35 s). Only `derivative_moments` failed, at 2.560725704301162e-4 against 1e-6. The archived actual thermal powers and original failed qualification are preserved. The production thermal and continuum kernels are unchanged. The original fixed-step (h=1e-4) derivative is retained for diagnostic replay; the new reference evaluates the raw RR/DR fit in 70-digit Decimal arithmetic and compares five-point derivatives at h=1e-8 and 5e-9. Independent DR resonance sums, independent rate evaluations, reference convergence and all 194 fit/3686 temperature cases are required. Per-ion/process/fit/temperature localization and a binary64 step sweep are recorded. The 1e-6 scaled moment tolerance and 1e-300 scale guard are unchanged; convergence and resonance sum errors must be below 1e-8, and rate error below 1e-8 with a 1e-280 rate guard. Parsing shares the qualified raw fit reader; numerical evaluation is independent. A manufactured DR resonance at E/T=600 reproduces a 2.55e-4 old-reference discrepancy, not proof of the actual failing ion. The high-precision reference agrees with production at binary64 output precision. The full qualifier additionally requires all 74 per-ion Mao records to exactly match the central parameters and replays all archived process powers within 1e-10. Seven new regression tests; 119 combined focused tests passed in 21.00 s; 8/8 actual-continuum gates. Expected full regression 1011. Actual full-data reference closure remains pending. GF2012 stays separate and accepted; no new thermal root or low-temperature extrapolation. M12.5h follows successful actual-data qualification.
-
-Run `python qualification/rt/qualify_m12_5g1_recombination.py --chianti-root ./chianti --out m12_5g1-recombination.json` before `python qualification/rt/qualify_m12_5g1.py --chianti-root ./chianti --rate-comparison "$REF" --out m12_5g1.json`. The original qualifier remains available for reproduction. Local mode: `python qualification/rt/qualify_m12_5g1.py --out m12_5g1-local.json`.
-## M12.5h — Opt-in low-temperature atomic cooling diagnostics (private candidate)
-
-M12.5g.1 is accepted: 1011 regression passes (38.82 s), 119 focused passes (13.46 s), 8/8 local and 20/20 integrated gates (191.95 s), all 3686 RR/DR reference rows. Mg XII type-1 DR at 20000 K caused the old fixed-step scaled discrepancy 2.560725704301162e-4; corrected discrepancy is zero at binary64 output precision. The worst corrected discrepancy is 1.4104720575656123e-11 (Si XIV DR). All archived thermal powers replay exactly. Preserve both M12.5g and M12.5g.1 evidence.
+### Opt-in low-temperature atomic cooling diagnostics
 
 The cold diagnostic extends numerical evaluation to 100–10000 K without asserting physical low-temperature fit validity. `ColdAtomicCooling` prepares the existing bound-network selection at the warm boundary and evaluates direct cold nodes, with per-node missing/partial CEL masks, SCUPS endpoint-continuation record counts, and explicit errors. The independent direct 10000 K boundary replay must agree within 1e-10 before copying the exact warm coefficients. No interpolation across cold nodes or omissions. A cold metastable failure masks that node only. DI/EA use the accepted split-24 threshold approximation. Existing warm thermal and continuum APIs retain their default 10000–1e8 K range; `temperature_scope="cold_diagnostic"` explicitly permits 100–1e8 K numerical evaluation. Formulas and default choices are unchanged. No GF2012 extrapolation, neutral-particle excitation, molecular or dust cooling, or modern thermal root is added.
 
@@ -5579,411 +5123,444 @@ print(result.mao_used, result.gaunt_outside, result.scups_outside)
 print(result.fit_validity_unverified)
 ```
 
-Mao selection respects the existing declared Z-scaled temperature range; the derivative fallback remains a fitted-rate approximation. Sutherland bounds are strict by default; clipping is explicit and masked. At 100 K, 83/102 charged stages are outside the Gaunt table and only 3/102 are in the Mao fit range (before TR omissions). At 10000 K the counts are 1/102 and 74/102. All six TR overrides remain unresolved for thermal moments. CX is a signed ground-state potential-energy ledger, not automatically heat. Pass `cx=rt.ChargeExchangeFits("atomic/cx/CHXDAT.txt"), ip=rt.IonizationPotentials("./chianti"), cx_outside="zero", cx_invalid="zero"` explicitly for the CX diagnostic. The `zero` policies mask disabled reactions. Cold states at different temperatures must be evaluated separately so a bad fit cannot hide another node. The base low-density electron cooling is distinct from finite-density line diagnostics. 
+Mao selection respects the existing declared Z-scaled temperature range; the derivative fallback remains a fitted-rate approximation. Sutherland bounds are strict by default; clipping is explicit and masked. At 100 K, 83/102 charged stages are outside the Gaunt table and only 3/102 are in the Mao fit range (before TR omissions). At 10000 K the counts are 1/102 and 74/102. All six TR overrides remain unresolved for thermal moments. CX is a signed ground-state potential-energy ledger, not automatically heat. Pass `cx=rt.ChargeExchangeFits("atomic/cx/CHXDAT.txt"), ip=rt.IonizationPotentials("./chianti"), cx_outside="zero", cx_invalid="zero"` explicitly for the CX diagnostic. The `zero` policies mask disabled reactions. Cold states at different temperatures must be evaluated separately so a bad fit cannot hide another node. The base low-density electron cooling is distinct from finite-density line diagnostics.
 
 Actual-data qualification targets: complete ten-node ledger and masks, 99/102 represented and 43 partial warm boundary, independent ground and metastable reference records (344 and 52 attempted at 100, 300, 1000, 10000 K), 1940 RR/DR comparisons against the 70-digit reference, 10 priority infrared transition energy-gap matches within 3% (upper energy <=3000 K relative to ground), 30 finite-density comparisons at ne=1 cm^-3, dark log-recurrence CIE and prescribed mixed states, four hard-filtered AGN replays and four fixed-temperature stellar states. Energy-gap matches are candidates, not spectroscopic reidentifications. Unresolved cold metastable cases are recorded as omitted, not counted as successful comparisons. All source inventories and warm results remain explicit. Local: 11 new tests, 130 focused passes in 17.84 s, 9/9 local gates. Full actual-data target 25/25 and 1022 regression passes; pending. Manufactured full-path run completed all 25 gates, 17 passed and 8 failed due to the artificial model/actual-data targets; no real atomic or irradiated-state conclusion follows. No changes to the native ABI, equilibrium solver, or old CEL/DI/EA kernels.
 
-```bash
-python -m pytest -q tests/test_m12_5h.py
-python qualification/rt/qualify_m12_5h.py --out m12_5h-local.json
-python qualification/rt/qualify_m12_5h.py --chianti-root ./chianti \
-    --rate-comparison "$REF" --out m12_5h.json
-```
 
-Return the full JSON and logs even when gates fail. GF2012 remains the accepted thermal-root reference. M12.5i will compare modern cooling with independent references before the integrated freeze.
-
-
-## M12.5i.1 — Same-population warm CIE cooling curves (private candidate)
-
-M12.5h accepted: 1022 tests, 25/25 full gates, 130 focused tests and 9/9 local gates. The original workstation evidence is archived unchanged. M12.5i.1 adds `rt.compare_cooling`, `rt.read_superwind_abundance` and `rt.superwind_cie_fractions`. Compare GF2012 and the partial modern CEL/DI/EA/RR/DR/free-free coefficient per electron and H nucleus on the identical packed charge fractions and composition. Published GF2012 CIE columns for ten or thirty elements are separate references; the mixed ten-stage-network plus published extra-element reference is also explicitly distinguished. The archived superwind CIE tables are interpolated linearly in log temperature, reversing bound-electron order to charge order. No extrapolation. The modern CIE population option uses the accepted full split-24 rate provider and total-recombination replacement. The modern ledger remains low-density, TR moments omitted, Mao with derivative fallback and Sutherland clipping recorded; no CX heat, no new thermal roots. The 81-node 1e4–1e8 K comparison uses ISM, GASS10 and Gnat compositions. Local reference-only results and manufactured tests do not qualify the actual modern curves. The example `examples/rt_compare_cooling_curves.py` writes CSV, JSON, PNG, EPS and PDF. Full workstation qualifier `qualification/rt/qualify_m12_5i1.py` requires the original CHIANTI database. Athena++ snapshot replay and cold curves are deferred. Preserve the simulation archive separately and clean the private tree only after M12.5j.
-
-## M12.5i.1a — Cross-platform stationary-population robustness (private candidate)
-
-M12.5i.1 passed 13/13 actual-data CIE comparison gates on CHIANTI 11.0.2 (469.83 s); the warm thermal replay error was 1.577e-15. Preserve the original returned archive and regression/portability transcripts under `qualification/private/m12_5/m12_5i1/workstation_final/`. On EL8 (GLIBC 2.28, Python 3.14.6, NumPy 2.4.6, SciPy 1.18.0, MKL 2025), imported RT and Fortran shared libraries initially required GLIBC 2.29. Local rebuilds resolved those failures; building the optional synthesis backend produced 25/25 synthesis passes. After rebuilding Fortran, the regression was 1018 passed, one failed, nine skipped; the synthesis build addresses those skips. The remaining 996-level manufactured reversible network selected `sparse_jump` and had maximum relative population error 1.5116494833655736e-8, exceeding the unchanged 1e-10 test tolerance.
-
-`rt.stationary_level_populations` now tries `reversible_log` on a unique reachable closed class with at least 128 levels. Aggregate duplicate positive rates, require reciprocal edge structure, propagate relative log populations along a spanning tree, and certify the absolute log detailed-balance mismatch on every edge (<=1e-12). Use extended precision where available and normalize by subtracting the maximum log population. Reject a candidate if any positive population becomes unrepresentable in binary64 or the original event-flux checks fail. No population floor, clipping, rate adjustment or relaxed regression tolerance. Nonreversible networks and small classes retain the existing sparse jump-chain solver and bounded positive-elimination fallback. The certificate is numerical, not proof of exact reversibility. This is a stationary-solver change, not a change to any cooling formula, atomic file, native ABI or equilibrium kernel.
-
-Ten new tests cover the original stiff network, permutations, duplicate edges, nonreversible and inconsistent cycles, one-way rates, transient/unreachable nodes, subnormal rates, small-class behavior and unrepresentable populations. Local manufactured qualification is 10/10, with maximum relative error 2.215363478830196e-16 for the 996-level case. The full actual-data replay (18 gates) reruns M12.5f.2a (28 gates), M12.5g.1 (20), M12.5h (25), M12.5i.1 (13), and compares finite/metastable coefficients, thermal ledgers, masks and six CIE curves to the archived results. Actual CHIANTI and corrected EL8 replay remain pending; the full regression target is 1038 tests. The cooling-curve legend is now opaque for EPS compatibility.
-
-```bash
-export PYTHONPATH="$PWD/src"
-export OMP_NUM_THREADS=8 OMP_DYNAMIC=FALSE
-REF="$PWD/qualification/private/m12_3/workstation/chianti_rate_comparison.json"
-python -m pytest -q tests/test_m12_5f2.py tests/test_m12_5f2a.py tests/test_m12_5i1a.py tests/test_m12_5i1.py tests/test_docs_math.py
-python qualification/rt/qualify_m12_5i1a.py --out m12_5i1a-local.json
-python qualification/rt/qualify_m12_5i1a.py --chianti-root ./chianti \
-    --rate-comparison "$REF" --out m12_5i1a.json --replay-dir m12_5i1a-replay
-python -m pytest -q -o addopts='' -o faulthandler_timeout=60
-```
-
-No native rebuild is required for this Python-only overlay on the workstation whose native libraries have already been rebuilt. Portable overlays exclude shared libraries and objects. Keep all earlier evidence and original inputs; no private-tree cleanup until M12.5j.
-
-
-## M12.5i.2 — Matched-population PIE cooling (private candidate)
-
-M12.5i.1a passed 42 focused tests, 10/10 manufactured gates and 18/18 actual-data replay gates (3676.313 s). The final full regression was reported successful by the user; the returned archive contains an older failed regression log, preserved without alteration. See `qualification/private/m12_5/m12_5i1a/workstation_final/REGRESSION_NOTE.md`. Reserve exhaustive predecessor replays for M12.5j.
+### Matched-population PIE cooling
 
 `rt.prescribed_pie_field` and `rt.compare_pie_cooling` compare GF2012 and modern partial electron cooling on identical stationary ionic populations, composition and prescribed temperature. Five 41-node curves (10^4–10^8 K, nH=100 cm^-3, superwind ISM abundances): dark without CX, dark with CX, 1 Myr Starburst99 at 10 pc, PG1211+143 at 1000 pc, and PG1211+143 at 1 Mpc with photons below 1 keV removed without renormalization. An additional AGN anchor uses the historical composition and exact archived temperature 22283.507485 K. One shared warm cooling table and 1201-node electron-rate table are prepared for all cases. No thermal root or transport is solved.
 
 GF2012 published CIE columns are contextual references only. The modern ledger contains CEL, DI, EA, RR, DR and free-free; retain missing/partial CEL, total-recombination omissions, Mao fallback and Sutherland boundary masks. Photon absorption is separated into primary electron, Auger electron, ionic potential, known fluorescence and signed relaxation remainder. FS10 heat, secondary ionization, excitation and unresolved energy are separate; Ly-alpha is a subset of excitation. Charge-exchange potential energy is not heat. Compton is excluded. Partial net heating is primary plus Auger heat minus cooling, not a complete thermal balance.
 
-Twelve new tests pass locally; 11/11 local gates use original GF2012, SED, Verner, KM93 and FS10 files with a manufactured electron model. The historical GF2012 AGN power is independently recovered to 8.81e-16 relative error. Full actual-CHIANTI curves and 26 targeted gates require workstation verification. No predecessor qualification is executed by this qualifier. Regression target: 1050 tests. No native rebuild required on a configured workstation.
 
-```bash
-export PYTHONPATH="$PWD/src"
-export OMP_NUM_THREADS=8 OMP_DYNAMIC=FALSE
-REF="$PWD/qualification/private/m12_3/workstation/chianti_rate_comparison.json"
-python -m pytest -q tests/test_m12_5i2.py tests/test_docs_math.py
-python qualification/rt/qualify_m12_5i2.py --out m12_5i2-local.json
-python qualification/rt/qualify_m12_5i2.py --chianti-root ./chianti \
-    --rate-comparison "$REF" --out m12_5i2.json --out-dir m12_5i2-curves \
-    --threads 8 --batch-size 4
-python -m pytest -q -o addopts='' -o faulthandler_timeout=60
-```
+The example `examples/rt_compare_pie_cooling.py` writes numerical JSON/CSV and PNG/EPS/PDF curves, with progress after each temperature batch. Preserve original evidence and external Athena++ simulation archives.
 
-The example `examples/rt_compare_pie_cooling.py` writes numerical JSON/CSV and PNG/EPS/PDF curves, with progress after each temperature batch. Preserve original evidence and external Athena++ simulation archives. M12.5i.3 proceeds to the Athena++ EOS and cooling normalization audit after acceptance. Cleanup of the private tree remains deferred until M12.5j.
-
-## M12.5i.3 — Historical Athena++ normalization and EOS audit (private)
-
-M12.5i.2 is accepted: 33 focused tests, 11/11 local gates, 26/26 actual-data gates, and 1050/1050 full regression tests (59.05 s, no skips); targeted PIE qualification 817.09 s. The returned evidence is preserved verbatim in `qualification/private/m12_5/m12_5i2/workstation_final/`.
-
-The source-specific reference module `chianti_tools.rt.superwind_audit` and `qualification/rt/qualify_m12_5i3.py` independently reconstruct the original May 20 Athena++ spherical benchmark diagnostics. The source SHA-256 is `ee98f2c6742b4a293188aad94f49a005f3ea2b909afcaa57667def97d34b8816`. Verify the exact benchmark source, atomic tables, fixed stellar SED, run manifests and input hashes. All 115 paired primitive/UOV snapshots (230 HDF5 files, 235520 radial cell states) have passed 17/17 historical audit gates locally. Record SHA-256 of each HDF5 file. Fifteen new manufactured tests and 48/48 combined focused tests pass. Full regression target: 1065 tests. No native rebuild or actual-CHIANTI calculation is required by this qualifier. This is a deliberately narrow, uniform spherical 1D hydrodynamical reference reader; general snapshot ingestion belongs to M12.5i.4.
+### Historical Athena++ normalization and EOS audit
 
 Use pc, Myr, Msun, with rho unit 6.768109984e-23 g cm^-3, velocity unit 97779.222168 cm s^-1, pressure unit 6.470838545e-13 erg cm^-3. Temperature is T = mu m_p P/(k_B rho). Fixed CIE EOS: mu=0.61 and ne=rho/(1.16 m_p). NEI: reverse primitive scalar bound-electron ordering, normalize by element, sum charge contributions of the ten evolved elements; sum nuclei over all 30 abundance entries. Apply mu=1/[X_H(nuclei/H+ne/H)] and its input bounds. Distinguish fixed EOS electrons from ionic charge-balance electrons. GF2012 CIE interpolates a pre-summed aggregate; NEI interpolates each ionic coefficient on printed nodes and uses published elemental CIE columns for the 20 unevolved elements. Preserve both historical and actual printed-knot aggregate interpolations: historical uniform first log interval produces up to 43.81% local difference in active CIE cells. Reconstructed cooling coefficient maximum error is 7.127e-7; cooling power 6.448e-7; electron density 1.452e-7. Spherical shell volumes use exact radial faces, and wedge volumes use original input angles rather than rounded HDF5 angular coordinates. Full-sphere power is a symmetry extrapolation, not emitted spectral luminosity.
 
 At the strict 1e4 K cooling cutoff, float32 outputs cannot resolve the exact active branch within relative 1e-6. Record this explicit uncertainty mask and verify active coefficients conditionally. No cutoff mismatches outside the band. Final NEI-only diagnostic cooling is 9.980112e42 erg/s; 99.98356% comes from cutoff-ambiguous cells. The original cooling update caps energy loss at 0.1 of available energy above the floor and can repair internal energy. Stored diagnostic cooling does not measure actual applied loss.
 
-**Known historical RT source discrepancy:** `LocalPhotoheatingRateCgs()` applies `RTRadiationFieldFactor()*RTPhotoheatingScale()`, but the NEI branch of `ApplyPhotoheating()` omits both factors before the heating cap (0.01 of internal energy in the benchmark). Original run source and snapshots remain unmodified. At the final RT state the stored attenuated diagnostic integrates to 1.020008e42 erg/s, whereas the unattenuated source request evaluated on the same state is 4.226128e46 erg/s (41432.3 times greater). Neither is a measured applied source-step energy. Historical fixed stellar spectrum quadrature gives 9.233306e41 erg/s over 1–100000 eV and 3.881286e41 erg/s above 13.605693 eV, including endpoint extension above the original spectrum's 136.25 eV upper edge. The stored heating diagnostic is 1.1047 times the configured-band luminosity. These data do not qualify photon or energy conservation. Keep the RT model as a historical plasma/attenuation reference, not a self-consistent heating benchmark. An independently versioned Athena++ correction and rerun are needed before any coupled heating validation; do not overwrite historical evidence. M12.6/v0.6.5 photon-conserving transport is a separate development task (roadmap milestone M12.6).
+**Known historical RT source discrepancy:** `LocalPhotoheatingRateCgs()` applies `RTRadiationFieldFactor()*RTPhotoheatingScale()`, but the NEI branch of `ApplyPhotoheating()` omits both factors before the heating cap (0.01 of internal energy in the benchmark). Original run source and snapshots remain unmodified. At the final RT state the stored attenuated diagnostic integrates to 1.020008e42 erg/s, whereas the unattenuated source request evaluated on the same state is 4.226128e46 erg/s (41432.3 times greater). Neither is a measured applied source-step energy. Historical fixed stellar spectrum quadrature gives 9.233306e41 erg/s over 1–100000 eV and 3.881286e41 erg/s above 13.605693 eV, including endpoint extension above the original spectrum's 136.25 eV upper edge. The stored heating diagnostic is 1.1047 times the configured-band luminosity. These data do not qualify photon or energy conservation. Keep the RT model as a historical plasma/attenuation reference, not a self-consistent heating benchmark. An independently versioned Athena++ correction and rerun are needed before any coupled heating validation; do not overwrite historical evidence. Radial photon-conserving transport is a distinct numerical model.
 
 Run the targeted audit with the separately preserved benchmark and runs directories (NumPy and h5py required). No expensive historical CHIANTI replay:
 
-```bash
-export PYTHONPATH="$PWD/src"
-BENCH="../superwind-1d-benchmark"
-RUNS="$BENCH/runs"
-OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  python -u qualification/rt/qualify_m12_5i3.py \
-  --benchmark-root "$BENCH" --runs-root "$RUNS" \
-  --out m12_5i3.json --out-dir m12_5i3-audit
-python -m pytest -q -o addopts='' tests/test_m12_5i3.py \
-  tests/test_m12_5i2.py tests/test_m12_5i1a.py tests/test_m12_5i1.py tests/test_docs_math.py
-```
+### Spherical HDF5 plasma-state reconstruction
 
-Expected 17/17 audit gates and 48 focused tests. Local evidence is under `qualification/private/m12_5/m12_5i3/local/`. The separate audit-results archive includes per-cell final CSV and integrated time history; do not duplicate large simulation HDF5 files in the software tree. Next: M12.5i.4 (snapshot reconstruction), i.5 (matched radial cooling), i.6 (integrated comparison), j (exhaustive freeze), private-tree cleanup, M12.6 photon-conserving radial RT1D. Full suite on the workstation and documentation rendering remain independent delivery checks.
+The warm mask covers 10000–1e8 K inclusive; cold_range covers 100–10000 K excluding the upper endpoint; outside is its disjoint complement with warm. The cold_exact_node mask additionally requires exact agreement with the previously qualified cold diagnostic nodes (warm has precedence at 10000 K). Cold range membership does not authorize interpolation or extrapolation. Preserve the separate relative 1e-6 historical floor ambiguity band, even for adiabatic states; for historical cooling-enabled statistics only, exclude adiabatic states. No actual cold-node evaluation is performed here. Explicitly handle the floor ambiguity rather than silently substitute a temperature.
 
-
-
-## M12.5i.4 — Spherical HDF5 plasma-state reconstruction (private)
-
-M12.5i.3 accepted: 17/17 actual-data gates and 1065 tests passed (79.69 s). Preserve returned evidence verbatim. M12.5i.4 introduces `rt.SuperwindState`, `rt.read_superwind_state(prim_file, uov_file, input_file, abundance_file)` and `rt.reconstruct_superwind_state(snapshot, config, abundance)`. This is a source-specific reader for the audited uniform spherical 1D benchmark, not a generic Athena++ reader. NEI fractions use primitive passive scalars in reversed bound-electron order, checked against normalized UOV fractions; CIE uses archived UOV fractions (not a fresh ionization solve). Retain all 30 original abundances, historical EOS electron density and ten-element ionic charge-balanced electron density separately. Modern `PlasmaState` uses the actual hydro temperature, ten-element abundances and normalized charge-order populations. No clipping or extrapolation. Radial faces are the stored HDF5 faces, full sphere volumes are exact for those faces, input wedge angles use original input precision. Arrays are read-only. `snapshot.select(mask)` returns a nonempty selected `PlasmaState`. `snapshot.integrals(wedge=True)` computes instantaneous mass, ideal-gas thermal energy and kinetic energy, not an applied source budget. Stored RT fields are diagnostics, not a reconstructed spectral radiation field.
-
-The warm mask covers 10000–1e8 K inclusive; cold_range covers 100–10000 K excluding the upper endpoint; outside is its disjoint complement with warm. The cold_exact_node mask additionally requires exact agreement with the previously qualified cold diagnostic nodes (warm has precedence at 10000 K). Cold range membership does not authorize interpolation or extrapolation. Preserve the separate relative 1e-6 historical floor ambiguity band, even for adiabatic states; for historical cooling-enabled statistics only, exclude adiabatic states. No actual cold-node evaluation is performed here. M12.5i.5 must explicitly handle the floor ambiguity rather than silently substitute a temperature.
-
-All 115 snapshot pairs (230 original hashes), 235520 cells, 14/14 targeted gates passed locally. Warm 101432, cold_range 134088, outside 0, cold_exact_node 0, floor_ambiguous 145454 (all models); no atomic database needed. Thirteen new regression tests and 61 combined focused tests pass. Full regression target 1078 tests. All final-state NPZ exports and state inventory are reproducible from external snapshots. Do not duplicate HDF5 in software updates. Preserve M12.5i.3 RT and applied-energy limitations. Do not repeat previous expensive qualifications for this incremental milestone.
-
-```bash
-export PYTHONPATH="$PWD/src"
-BENCH="$PWD/../superwind-1d-benchmark"
-RUNS="$BENCH/runs"
-OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  python -u qualification/rt/qualify_m12_5i4.py \
-  --benchmark-root "$BENCH" --runs-root "$RUNS" \
-  --out m12_5i4.json --out-dir m12_5i4-states
-```
-
-Expected 14/14 gates. Next M12.5i.5 matched-state radial cooling, M12.5i.6 integrated qualification, M12.5j exhaustive freeze and private tree cleanup.
-
-## M12.5i.5 — Matched-state radial cooling and integrated powers (private)
-
-M12.5i.4 accepted on EL8: 14/14 actual-data gates, 61 focused tests and 1078/1078 full regression tests (79.08 s, no skips). Preserve `artifacts-v0.6.4-m12.5i4.tar.gz` verbatim under `qualification/private/m12_5/m12_5i4/workstation_final/`; extracted final-state NPZ arrays remain external rather than duplicated in the source tree.
+### Matched-state radial cooling and integrated powers
 
 New APIs: `rt.radial_temperature_selection(snapshot, policy)`, `rt.integrate_radial_power(power, volume, evaluated)`, `rt.historical_radial_cooling(snapshot, historical, config)` and `rt.compare_superwind_cooling(snapshot, gf, historical, config, modern=None)`. The input is the accepted `SuperwindState`; `gf` is the original `GnatFerlandCooling`, `historical` is `superwind_audit.HistoricalCooling`, and optional `modern` is a tuple of the shared low-density warm `RobustChiantiCooling` prepared table, `RecombinationThermalLosses` provider, and `ChiantiContinuumLosses` provider. The example `examples/rt_compare_superwind_cooling.py` shows the complete workflow. No new equilibrium or RT solve is performed. Historical CIE retains the aggregate uniform-log interpolation, fixed historical electrons, all 30 elements and conditional active branch within the float32 floor uncertainty; the historical printed-knot counterfactual only changes that interpolation. Historical NEI already uses printed knots, priority ionic populations and 20 published CIE extras. Stored and reconstructed historical powers are retained on the full domain and on each selected subset; they are not actual applied source-step energies.
 
 For the matched comparison, both prescriptions use the same ten-element ionic populations, abundance per H, and charge-consistent electron density. The GF2012 coefficient is $\Lambda_{\mathrm{GF}}=\sum_{Z,q} A_Z f_{Z,q}\Lambda_{Z,q}$; the partial modern coefficient includes CEL, DI, EA, RR, DR and electron-ion free-free only. Both volumetric powers are $\mathcal{C}=n_en_{\mathrm H}\Lambda$. Do not add GF2012 to the modern ledger. Published ten- and thirty-element CIE columns and the hybrid matched ten plus published extra-element GF2012 are contextual comparisons, not modern PIE contributions. Compare coefficient ratios even if the electron density vanishes; no division by a zero volumetric power. Do not infer CX thermal loss, complete heating or spectral luminosity. Preserve all previously qualified CEL omissions/partial networks, TR thermal-moment omissions, Mao and Sutherland masks.
 
-Two explicit policies: `strict_warm` evaluates the supplied temperature in $10^4\le T\le10^8$ K, and `floor_boundary` also evaluates every floor-ambiguous state within relative $10^{-6}$ of $10^4$ K at exactly $10^4$ K, including ambiguous warm states. Only the evaluation temperature changes; the original hydro state is never mutated. No clipping of other temperatures, cold interpolation, or extrapolation. Unevaluated cell arrays are IEEE NaN, not physical zero. Integrate only evaluated contributions $L_k(<r_{i+1/2})=\sum_{j\le i,\,j\ \mathrm{evaluated}} \mathcal C_{k,j}V_j$, using exact full-sphere shell volumes. The cumulative sum can remain constant through a missing cell; it is only an evaluated-subset sum. Always report cell, volume and mass coverage. Zero of an empty sum does not imply physical zero. The adiabatic model may have hypothetical post-processed cooling while its stored cooling remains disabled. Do not interpret any integrated power as applied energy or emitted spectral luminosity. M12.5i.3 RT heating and CIE interpolation caveats remain in force.
+Two explicit policies: `strict_warm` evaluates the supplied temperature in $10^4\le T\le10^8$ K, and `floor_boundary` also evaluates every floor-ambiguous state within relative $10^{-6}$ of $10^4$ K at exactly $10^4$ K, including ambiguous warm states. Only the evaluation temperature changes; the original hydro state is never mutated. No clipping of other temperatures, cold interpolation, or extrapolation. Unevaluated cell arrays are IEEE NaN, not physical zero. Integrate only evaluated contributions $L_k(<r_{i+1/2})=\sum_{j\le i,\,j\ \mathrm{evaluated}} \mathcal C_{k,j}V_j$, using exact full-sphere shell volumes. The cumulative sum can remain constant through a missing cell; it is only an evaluated-subset sum. Always report cell, volume and mass coverage. Zero of an empty sum does not imply physical zero. The adiabatic model may have hypothetical post-processed cooling while its stored cooling remains disabled. Do not interpret any integrated power as applied energy or emitted spectral luminosity. Historical RT heating and CIE interpolation caveats remain in force.
 
-Actual local GF2012 qualification: 15/15 gates, all 115 paired snapshots (235520 radial cell states), strict warm 101432 states, floor boundary 229386 states, 145454 temperature substitutions (largest 0.0087764 K). The 6134 remaining excluded states occur in five intermediate production NEI snapshots (one cell each) and three final smoke snapshots (2043 each); all five final production states have full boundary coverage. Sixteen manufactured regression tests and 77 combined focused tests pass; full regression target 1094. Local independent ionic GF2012 power error 8.0281e-15, historical integrated parity 3.9213e-16, printed-knot direct error 7.1041e-15, cumulative integral error 4.0792e-15. Full CHIANTI curves require workstation qualification, not inferred from historical CIE or PIE population-weighted curves. One shared CEL/DI/EA table uses the accepted 801-node warm base grid plus the exact AGN anchor (802 unique nodes; separately rounded decade subgrid knots are not reinserted); direct RR/DR and Gaunt factors are calculated at the union of both policies' exact temperatures once per snapshot. Do not solve a new ionization balance or rerun expensive historical qualifiers. The full qualifier adds eight gates for atomic inventories, actual source hashes, modern API and integrated contractions, coverage masks and a single exact historical AGN thermal anchor. It does not rerun four earlier milestones.
+### Process-resolved losses and matched-population comparisons
+
+Keep CEL, direct ionization, excitation-autoionization, radiative and dielectronic recombination and free-free losses separate. Recombination thermal moments must use the appropriate electron kinetic-energy convention; total recombination radiation is not equivalent to electron kinetic-energy loss. Compare CIE and PIE cooling at the same temperature, density, composition and populations. Report missing channels and excluded cells separately. Stationary reference and native/NumPy parity are numerical checks.
+
+### Tabulated cooling, caching and runtime evaluation
+
+```python
+from chianti_tools import rt
+nodes = rt.prepare_modern_cooling_nodes("/path/to/chianti")
+print(nodes.coefficients.shape)
+print(nodes.processes)
+```
+
+The warm reference uses ten elements, 112 stages, six cooling processes and 801 original log-temperature nodes (10^4–10^8 K); the guarded reference table has 809 nodes. It is a low-density model. Tables retain process masks, structural zeros and source fingerprints. Use `rt.interpolate_modern_cooling_table`, `rt.save_modern_cooling_cache`, `rt.load_modern_cooling_cache` and `rt.verify_modern_cooling_atomic_sources`. Loading verifies live atomic sources by default; offline inspection is not source verification. Do not extrapolate or replace unsupported channels with physical zero.
+
+`rt.evaluate_modern_cooling_table` evaluates a supplied `rt.PlasmaState` in bounded chunks. NumPy is the default; the opt-in native backend uses C++17/OpenMP. Prepared native total-only evaluation retains all six interpolations. The native thermal interface advances temperature with fixed populations, density, supplied heating and heat capacity, rather than a coupled hydro/ionization solve.
+
+### Matched-state radial cooling comparisons
+
+The spherical superwind comparison reconstructs exact cell volumes from radial faces and preserves the input hydro and ionic state. Strict warm support and floor-boundary diagnostics remain separate. Integrate volumetric power only over valid cells and report excluded masks.
+
+## 11. Spherical Radial Radiative Transfer
+
+### Prescribed-opacity photon transport
+
+Import `SphericalShellGrid` and `transport_photons` from `chianti_tools.rt.radial_transport`. Supply nonnegative absorption coefficients (cm^-1), increasing radial faces (cm) and incident grouped photon luminosities (photons/s). Results include face luminosities, shell absorption, optical depths and photon closure. Flux at zero radius is undefined. See `examples/rt_radial_prescribed_opacity.py`.
+
+### Cell-local ionic opacity
+
+`PreparedIonicOpacity` in `chianti_tools.rt.radial_opacity` combines Verner cross sections, a fixed ion layout, energy grid and local populations. Choose `align_thresholds=True` before binning the incident SED. `PlasmaState` supplies ionic fractions, densities and abundances. NumPy or opt-in native opacity contraction feeds the conservative photon march. See `examples/rt_radial_ionic_opacity.py`.
+
+### Species-resolved absorption and primary photoionization
+
+`evaluate_primary_photoionization` in `chianti_tools.rt.radial_photoionization` partitions absorption by species opacity, returning integrated species rates, volumetric primary events and per-target rates from shell-average direct flux, including the transparent limit. Group-resolved absorption has an allocation cap. Zero population does not force a test-particle rate to zero. See `examples/rt_radial_primary_photoionization.py`.
+
+### Frequency-group energy ledger and deposition
+
+`PreparedRadialEnergy` in `chianti_tools.rt.radial_energy` propagates photon and energy moments independently, partitions absorbed power and uses actual energy moments for primary kinetic/binding energy. Primary, FS10 and detailed modes retain fluorescence, ionic potential, secondary channels, excitation and signed unresolved budgets separately. Ly-alpha is a subset of excitation. Unevaluated channels are not physical zero. Detailed modes require separately supplied atomic data. See `examples/rt_radial_energy.py`.
+
+### Energy and radial-grid convergence
+
+Use `chianti_tools.rt.radial_convergence` to compare threshold-aligned grids on common energy bands and nested spatial grids. Compare transmitted spectra, rates, mean photon energies and budgets. The prescribed-population reference used 0.5% energy and 0.1% radius targets with a significance floor and two finer passing grids. This is not a universal resolution guarantee.
+
+### Native radial transport and coupled equilibrium
+
+The opt-in C++17 radial ABI and `chianti_tools.rt.radial_native` parallelize energy groups with OpenMP; shells remain causal.
 
 ```bash
-export PYTHONPATH="$PWD/src"
-BENCH="$PWD/../superwind-1d-benchmark"
-RUNS="$BENCH/runs"
-REF="$PWD/qualification/private/m12_3/workstation/chianti_rate_comparison.json"
-OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  python -u qualification/rt/qualify_m12_5i5.py \
-  --benchmark-root "$BENCH" --runs-root "$RUNS" \
-  --out m12_5i5-local.json --out-dir m12_5i5-gf-reference
-OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=8 \
-  python -u qualification/rt/qualify_m12_5i5.py \
-  --benchmark-root "$BENCH" --runs-root "$RUNS" \
-  --chianti-root ./chianti --rate-comparison "$REF" \
-  --out m12_5i5.json --out-dir m12_5i5-radial
+make -C src/chianti_tools/cpp -f Makefile.radial rt-radial OPENMP=1
 ```
 
-Expected 15/15 local GF2012 gates and 23/23 full radial cooling gates. Use `--no-plots` for rapid numerical qualification without figures; default generates PNG, EPS and PDF. The example has `--final-only` for exploratory final states, not formal all-time qualification. All-time integrated JSON and CSV retain individual process, elemental and ionic budgets (CSV contains total/process columns); final radial CSV for production and smoke, production NPZ arrays with ionic/process powers and masks, cumulative power and coverage plots. The prefix `full_` in radial CSV denotes original full-domain historical diagnostics; `power_` denotes evaluated-subset volumetric powers (erg cm^-3 s^-1), `coefficient_` denotes coefficients (erg cm^3 s^-1), `cumulative_` denotes cumulative evaluated power (erg/s), except explicit coverage columns. IEEE NaN denotes unevaluated radial cells. The separate local numerical-results archive holds generated arrays and figures, not the source ZIP. Keep original HDF5 separate. The reference archive contains the returned M12.5i.4 evidence once, verbatim. Next M12.5i.6 integrated cooling comparison, M12.5j exhaustive freeze and private-tree cleanup, M12.6 photon-conserving radial transfer. Full regression and actual modern data gates are workstation acceptance steps.
+The `radial_coupled`, `radial_multielement`, `radial_branches`, `radial_thermal` and `radial_pie_native` modules provide scoped coupled radial ionization and thermal models. These are one-dimensional direct-radiation models, not 3D or diffuse transfer. `superwind_rt` supports archived spherical post-processing with prescribed populations and explicit illumination; it is not historical source-step evolution.
 
-## M12.5i.6 — Integrated cooling-comparison qualification (private)
+## 12. Optically Thin Hybrid PIE+CIE Simulation Post-processing
 
-M12.5i.5 accepted on EL8: 23/23 actual-data gates, 15/15 GF2012-only gates, 77 focused tests and 1094/1094 full regression tests (79.83 s, no failures or skips); full actual-data radial qualification took 456.71 s. M12.5i.6 is an offline numerical evidence integration, not a new atomic-physics solve. The original six returned M12.5i.1–i.5 workstation archives are pinned by SHA-256 (including i.1a). The earlier i.1/i.1a regression transcripts were stale; their successful scientific gate records remain valid, and subsequent clean full regressions at i.2–i.5 provide later evidence. The newest radial archive is deliberately external to the cumulative source ZIP (approximately 78 MiB); preserve the exact original archive, not a regenerated tarball. The `workstation_final` directory contains the compact i.5 gate JSON/logs and a reference manifest for that external archive. The integrated qualifier takes the directory of all six original returned archives. They are not replaced by derived results.
+The BlackHoleWeather workflow is a fixed-temperature research pilot combining an unattenuated central AGN field, conservative uniform coarse-grid warm PIE, native hot CIE and separate residual H/He diagnostics. No attenuated 3D PIE or hydrodynamics is solved.
 
-The integrated qualifier checks 17 gates: predecessor and archive integrity, latest full regression evidence, identical recorded CHIANTI inventory (672 files), identical GF2012 inventory (30 tables) and abundance data, 230 snapshot hashes and ten input hashes, CIE/PIE ionic/element/process contraction, common-grid dark CIE parity, atomic omission/partial masks, radial JSON identity, all-time state and historical-power parity, 230 policy-history contractions and CSV records, radial atomic masks, coverage, ten final NPZ/CSV profiles with independent volume contraction and matching i.4 states, high-temperature diagnostic replay, and completion. Optional actual-file rehashing (`--benchmark-root`, `--runs-root`, `--chianti-root`) requires no coefficient or equilibrium calculation. Missing or changed input archives fail closed. The acceptance tolerance for this offline exported-array consistency check is relative $10^{-10}$, with exact zero and NaN-mask agreement; it does not relax any solver tolerances. Local result: 17/17 gates, 53 benchmark source/data files, 230 actual HDF5 files and ten actual inputs rehashed; the 672 CHIANTI hashes agree between the earlier actual-data ledgers, but the full database was not available for live-file rehashing locally. Maximum relative errors: CIE/PIE ledger contraction 6.327e-16, dark CIE common-grid replay 1.5635e-14, history ledger contraction 6.0500e-14, final radial NPZ/CSV and volume contraction 1.6905e-11; history CSV and prior state/power parity exactly zero. Nine new tests, 86 combined focused tests passed, 1103 total collected. No production kernels changed.
+| Task | Module under `chianti_tools.rt` |
+|---|---|
+| Snapshot preparation and conservative coarsening | `bhw_prepare`, `bhw_coarsen` |
+| Optically thin illumination | `bhw_illumination`, `bhw_illumination_portable` |
+| Coarse-grid populations and emission | `bhw_uniform_population`, `bhw_pie_emission`, `bhw_pie_maps` |
+| Native hot CIE and hybrid assembly | `bhw_hot_cie`, `bhw_hybrid_emission`, `bhw_hybrid_refresh` |
+| Selected lines and differential free-free | `bhw_synthetic_spectrum`, `bhw_differential_spectrum` |
+| Velocity profiles, cubes and moments | `bhw_velocity_profiles`, `bhw_ppv` |
+| Grid-aligned volumes and full-depth windows | `bhw_spatial_selection` |
+| Ideal Gaussian spatial and spectral responses | `bhw_observations` |
 
-At $10^8$ K the ISM dark case has modern/GF2012=1.203874; modern electron-ion free-free alone is 1.177419 times the entire GF2012 coefficient, and 97.8025% of the modern ledger. H and He contribute 93.6391% of the signed total excess. Per-ion GF2012 total vs modern free-free (erg cm3/s): H II 1.3700e-23 vs 1.63898149e-23; He III 5.6200e-23 vs 6.81347100e-23. This identifies fully stripped H and He as the principal source of the high-temperature difference in this composition, but GF2012 has no separate process-level continuum export here. Dividing the GF2012 total by the modern free-free prefactor yields a total-equivalent Gaunt factor, not a measured GF2012 Gaunt factor. Do not claim a specific historical continuum formula error. The final NEI and NEI+PIE integrated cooling deficits are mainly oxygen and neon contributions; the final RT deficit is mainly oxygen and hydrogen. Signed differences are relative to the entire matched GF2012 cooling, not individual element ratios. The final CIE agreement hides cancellation, especially carbon (+7.016 percentage points), hydrogen (-3.680) and sulfur (-2.892). All five production final states have complete floor-boundary coverage; across all snapshots 101432 strict and 229386 boundary states are evaluated, with 6134 unevaluated states. The M12.5i.3 cutoff, CIE interpolation, RT heating and wedge precision limitations remain in force. These are partial low-density electron thermal losses, not emitted spectral luminosities or applied capped source energies. No photon conservation or new thermal root is asserted.
+The reference used a 64^3 coarse grid, 259,244 solved warm PIE rows and 2,900 excluded rows; 304,575 native hot CIE cells are separate. The 105,334-cell residual H/He inventory is diagnostic, not a complete hot solution. Selected 33 lines and three Cartesian sight lines retain Newtonian and finite-window limits. Strict contributions, conditional ceilings and residual diagnostics must remain separate. Unsupported channels remain unavailable, not physical zero. Differential electron-ion free-free is not a complete continuum. Selections are coarse-grid aligned, projected windows full-depth, and ideal Gaussian PSF/LSF are not telescope calibrations. No full absorption, shielding, self-consistent 3D transfer, complete spectrum or production activation is claimed.
+
+Private checkpoint files and original workstation campaigns are not shipped. The restored supplementary atomic-data inventory is included in this maintainer candidate with its original bytes and source-specific terms; review redistribution rights before public release. Explicit provider APIs and existing validity policies remain unchanged.
+
+## 13. Validation and Benchmarks
+
+Long benchmark interpretation is kept in `docs/validation_report.md`.  The user
+guide only lists how to run each optional example.
+
+### 13.1 ChiantiPy benchmark
+
+Requires ChiantiPy and a full uncleaned CHIANTI tree:
 
 ```bash
-# EVIDENCE must contain the six original artifacts-v0.6.4-m12.5i*.tar.gz files.
-EVIDENCE="$PWD"
-BENCH="$PWD/../superwind-1d-benchmark"
-OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  python -u qualification/rt/qualify_m12_5i6.py \
-  --evidence-dir "$EVIDENCE" --benchmark-root "$BENCH" \
-  --runs-root "$BENCH/runs" --chianti-root ./chianti \
-  --out m12_5i6.json --out-dir m12_5i6-integrated
+export XUVTOP=/path/to/full/CHIANTI_11.0.2_database
+python examples/benchmark_chiantipy.py
 ```
 
-Expected 17/17 integrated-evidence gates. Optional `--no-plots` skips only figure generation. Outputs: JSON acceptance record (observed and expected archive hashes, gates, metrics, verified live-file counts, final element/ion differences, high-temperature diagnostic), final comparison and ionic-difference CSV files, consolidated CIE and PIE coefficient/ratio figures, radial evolution ratios and elemental difference figures in PNG/EPS/PDF. Preserve original archives separately; the expensive historical scientific replays are deferred to M12.5j. M12.5i.6 does not claim to rerun the preceding 111 gates. Full regression and live CHIANTI hash verification remain workstation acceptance steps.
+### 13.2 PyNeb benchmark
 
-## M12.5j — Final scientific qualification and private v0.6.4 freeze (candidate)
-
-M12.5i.6 is accepted: 17/17 integrated gates, 86 focused tests, 1103 full regression passes in 79.57 s, zero failures or skips and all 965 live input files verified. The returned original archive is preserved. M12.5j adds an independent staged freeze driver (`qualification/rt/qualify_m12_5j.py`) and twelve regression tests; expected complete count 1115. No production kernels, atomic data, solver defaults or existing tolerances are changed. The private candidate source and historical archive manifests pin the reconstructed input bytes; three failed historical candidates remain explicitly superseded. The large i.5 radial archive remains external.
-
-The final qualification runs preflight, native C++17/OpenMP and Fortran build, exact full regression, scientific replay, host wheel/source installation and documentation rendering. The replay uses the accepted original qualifiers; c includes b and i.1a includes f.2a/g.1/h/i.1, so those expensive children are not run again separately. Independent PIE and radial replay comparisons preserve exact masks and compare significant cooling/heating at 1e-8 and population row L1 at 1e-7, with the prior 1e-10 exported-array closure criterion unchanged. The existing physical tolerances are not relaxed. Full scientific replay requires CHIANTI 11.0.2 and original Athena++ benchmark/run data. No new Athena++ simulations are needed. Independent parent qualifiers still prepare their own atomic tables; caching is deferred to M12.5k. Stages have hash-bound receipts and can be run separately; a final PASS requires all six passing stages, verified live inputs and unchanged source/native libraries. The host distribution and documentation checks do not authorize publication or guarantee all platforms. Documentation builds existing generated assets without rerunning data-dependent examples.
+The PyNeb benchmark compares selected ionic quantities and emissivity-style outputs against PyNeb using the configured atomic data. It is useful for checking conventions and for identifying differences caused by using different collision strengths or transition probabilities.
 
 ```bash
-BENCH="$PWD/../superwind-1d-benchmark"
-python -u qualification/rt/qualify_m12_5j.py --stage all \
-    --out-dir m12_5j-freeze --evidence-dir "$PWD" \
-    --chianti-root ./chianti --benchmark-root "$BENCH" \
-    --runs-root "$BENCH/runs" --threads 8
+export XUVTOP=/path/to/CHIANTI_database
+python examples/benchmark_pyneb.py
 ```
 
-See `qualification/rt/M12_5J_FREEZE.md` for prerequisites, individual stages, reproducibility and evidence collection. A candidate preflight is not a completed scientific freeze. After workstation acceptance, clean the private tree, retaining immutable evidence externally. The agreed next development version is v0.6.5 M12.5k (fully tabulated six-process modern cooling, persistent cache, NumPy and native C++17/OpenMP, total-only optimization and GF2012 performance benchmarks). M12.6/v0.6.6 is photon-conserving radial RT1D; M12.7/v0.6.7 is coupled radial ionization and thermal RT. Modern direct physics is the reference, not forced agreement with GF2012.
+### 13.3 pyEQUIB benchmark
 
-## v0.6.5 — M12.5k.1 (private development candidate, 2026-12-15)
+The pyEQUIB benchmark is intended for AtomNeb-style validation. Point the example at the pyEQUIB AtomNeb data directory so that the comparison uses the same external files expected by that package.
 
-M12.5j is accepted for v0.6.4: six stage receipts, 1115 passing tests with zero failures/skips, scientific replay 3302.42 s, warning-strict Sphinx and both LaTeX documents, host wheel and sdist installation. Publication remains unauthorized. Both documentation-only amendments preserved the unchanged native and scientific evidence. The original amended manifest is `571a4c246a521df3c7b8411b756f59e6f4db92a55e96d20d0c0e32c6127aba77`; all 1614 entries were recovered and independently hashed. The immutable v0.6.4 tree and original evidence archives are separate from this active tree. See `qualification/private/m12_5j_frozen/cleanup.json` and `M12_5K1_STATUS.md` in `qualification/rt/`.
+```bash
+python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
+```
 
-M12.5k.1 adds `rt.prepare_modern_cooling_nodes(chianti_root)` returning `ModernCoolingNodes`. Default grid: 801 warm log-temperature nodes (1e4–1e8 K), ten elements (H, He, C, N, O, Ne, Mg, Si, S, Fe), 112 ascending-charge stages, six processes (CEL, DI, EA, RR, DR, ff), float64 coefficients in erg cm^3 s^-1 per electron and ion. Coefficient storage is 4,306,176 bytes (4.11 MiB), excluding masks and metadata. Reuses the accepted RobustChiantiCooling partial bound-network, inverted-radiative exclusion, generalized metastable, total-recombination omission, Mao fallback and clipped Sutherland policies. All masks and raw atomic source hashes are retained; no extrapolation or invented coefficients. Node arrays are owned/read-only and reject invalid shapes, nonfinite/negative coefficients, invalid log grid and inconsistent zero/mask contracts.
+### 13.4 AtomDB/APEC benchmark
+
+The AtomDB/APEC benchmark is optional and requires a local AtomDB/PyAtomDB installation. It compares CHIANTI line-only X-ray coefficients with APEC/CIE line-list or band-integrated products without making AtomDB a core dependency.
+
+```bash
+export ATOMDB=/path/to/atomdb
+python examples/benchmark_atomdb.py
+```
+
+### 13.5 XSTAR wavelength benchmark
+
+The XSTAR benchmark uses bundled CSV line lists to check wavelength and transition identification for selected O VII and O VIII lines. It is not an absolute emissivity benchmark because the XSTAR output used here is model-context dependent rather than a local coefficient table.
+
+```bash
+python examples/benchmark_xstar.py
+```
+
+### 13.6 Cloudy line-ratio benchmark
+
+The Cloudy benchmark compares robust line ratios, such as [O III] ratios and H alpha/H beta, against bundled Cloudy output tables. Differences should be interpreted in the context of Cloudy's model physics and the CHIANTI version embedded in the Cloudy run.
+
+```bash
+python examples/benchmark_cloudy.py
+```
+
+### 13.7 Validation caveats: atomic-data differences
+
+External packages use different atomic databases and physical assumptions.
+Benchmarks validate line-ratio scale, wavelength matching, unit conventions, and
+bookkeeping; exact equality is not always expected.
+
+## 14. Observational Line Tables
+
+The first observation-table workflow supports real CDS/VizieR emission-line lists such as `table4.dat` from Danehkar (2021, ApJS, 257, 58).  The reader keeps the original observational information, but it also adds analysis-friendly fields such as CHIANTI-style ion names, compact line labels, line classifications, and blend flags.  The output is a lightweight `LineTable`, which behaves like a list of dictionaries and therefore does not require pandas.
+
+### 14.1 Reading a CDS/VizieR line table
+
+Use `read_line_table(..., format="cds")` for the pipe-delimited `table4.dat` file.  The parser normalizes columns such as `F(lambda)`, `I(lambda)`, wavelength, ion label, multiplet, lower/upper terms, and statistical weights.
 
 ```python
-from chianti_tools import rt
-nodes = rt.prepare_modern_cooling_nodes('/path/to/chianti11')
-print(nodes.coefficients.shape)  # (801, 112, 6)
-print(nodes.processes)  # ('cel', 'di', 'ea', 'rr', 'dr', 'ff')
+import chianti_tools as ct
+
+tab = ct.read_line_table("table4.dat", format="cds", readme="ReadMe")
+print(len(tab))
+print(tab.object_names[:5])
 ```
 
-The qualification driver checks actual CHIANTI data and six frozen abundance-weighted CIE curves at 81 nominally matching nodes (temperature rounding allowance 5e-14; no interpolation). The initial numeric target is 1e-12 with a per-row/process negligible coefficient floor. Actual-data execution remains pending; 15 new and 38 combined local focused tests passed; 1130 collected, full local regression interrupted by the execution limit with no final result. All five native libraries rebuilt locally. The NPZ produced by qualification is evidence only, not a supported cache. Off-grid interpolation, grid refinement, persistent cache loading, runtime NumPy/native contraction, performance benchmarking, radial replay and thermal API are k.2–k.9, not implemented yet. There is no finite-density, arbitrary cold interpolation, photon conservation, new Athena++ run or public release claim.
+Each row contains original columns and derived columns.  For example, `[O III] 5006.84` is converted into `ion="o_iii"`, `line_label="O3_5007A"`, and `line_kind="CEL"`.  Hydrogen rows such as `H 4` are treated as H I lines and become labels such as `H1_4861A`.
 
+### 14.2 Selecting one object
 
-## v0.6.5 — M12.5k.2 (private development candidate, 2026-12-15)
-
-M12.5k.1 is accepted according to the returned workstation results recorded in the December 15 conversation: 8/8 scientific gates, 38 focused passes, 1130 full passes without skips/failures, 446.53 s node preparation. The reported maximum ionic/process/total frozen-node replay errors are 7.2653e-14, 7.0421e-15 and 2.2980e-15. Original k.1 evidence remains an external immutable prerequisite; this reconstruction has not rerun that qualification. Earlier pending statuses below are historical.
-
-M12.5k.2 adds `rt.interpolate_modern_cooling_nodes(nodes, temperature_K, method="log_log")`, `rt.modern_cooling_guard_temperatures(nodes)`, and `rt.merge_modern_cooling_nodes(*tables)`. The immutable result retains all six processes, the original 112-stage layout, units, atomic hashes and static/dynamic masks. Linear-linear, log-linear and log-log are selectable; exact nodes copy bit-for-bit, two positive endpoints use logarithmic coefficients for log-log, and zero endpoints fall back to log-linear without an artificial coefficient floor. Extrapolation is rejected. Direct guard nodes bracket the H/He Mao and Fe XXVII Sutherland coverage boundaries; in a narrow interval with changed masks, use the correct policy branch's endpoint, not a blend. Wider unguarded cross-policy queries raise. See `qualification/rt/M12_5K2_STATUS.md` for guard preparation, merge and usage.
-
-The new qualifier `qualification/rt/qualify_m12_5k2.py` reuses original k.1 evidence, evaluates 201/401/801/1601/3201 base grids with direct guards, and compares three interpolation methods against 812 independent direct temperatures and ten frozen final radial exports. Four verified resumable blocks cover 3220 new temperatures. Off-grid direct comparison is distinct from the partly interpolated archived radial reference. The proposed numerical gates are 0.1% significant total and integrated radial cooling, 0.5% significant ionic and abundance-weighted process cooling, exact node and mask reconstruction, zero preservation and no negative coefficients or extrapolation. The smallest passing guarded table is selected; no passing candidate means no selected export. The explicit negligible-term denominator is 1e-12 of the reference channel peak (minimum 1e-300), with all-zero channels required to stay zero. No coefficient floor is applied. The 34 new tests and 72 combined focused tests pass locally (focused 1.13 s). The complete local regression reports 1136 passed, 28 skipped, zero failed in 59.25 s; the workstation target is 1164 without skips. All five native libraries built. Both LaTeX documents rendered through the accepted DVI/PS/PDF workflow. The static Sphinx API reference was regenerated; strict HTML rendering was not executed because Sphinx is unavailable in this environment. Actual CHIANTI convergence and grid selection remain pending. M12.5k.3 persistent cache and k.4–k.9 runtime/performance qualification remain planned. No changes to predecessor direct kernels and no public release authorization.
-
-## v0.6.5 — M12.5k.3 (private development candidate, 2026-12-15)
-
-M12.5k.2 accepted: 12/12 live gates, 1164 regression passes; selected 801 base + 8 guard nodes, policy-aware log-log. M12.5k.3 adds `rt.import_modern_cooling_evidence`, `rt.save_modern_cooling_cache`, `rt.load_modern_cooling_cache` and `rt.verify_modern_cooling_atomic_sources`. The schema-1 compressed NPZ retains the exact qualified 809 × 112 × 6 binary64 coefficients and all six masks, with canonical metadata, independent pinned array hashes, 672 atomic hashes, core kernel hashes, and evidence provenance. Default loading requires live CHIANTI verification; explicit `verify=False` is offline inspection only. No silent rebuild, arbitrary table acceptance or physics changes. Atomic same-directory replacement is validated before commit. Actual accepted export round-tripped bit-for-bit locally; 11 offline gates and 2833 interpolation queries passed. 29 new and 101 combined focused tests passed; native builds successful; full local regression interrupted, workstation target 1193. Live 13-gate qualification pending. See `qualification/rt/M12_5K3_STATUS.md`.
+Large CDS tables often contain many nebulae or several apertures for the same nebula.  Use `select_object(...)` to work on one object before computing ratios or abundances.
 
 ```python
-from chianti_tools import rt
-nodes = rt.import_modern_cooling_evidence('artifacts-v0.6.5-m12.5k2.tar.gz')
-rt.save_modern_cooling_cache(nodes, 'modern_cooling_chianti11.0.2_warm_801.npz')
-nodes = rt.load_modern_cooling_cache('modern_cooling_chianti11.0.2_warm_801.npz', chianti_root='/path/to/chianti11')
+pb6 = ct.select_object(tab, name="PB 6")
+# or
+pb6 = ct.select_object(tab, png="PNG278.8+04.9")
 ```
 
-## v0.6.5 — M12.5k.4 (private development candidate, 2026-12-15)
+The selected table remains a `LineTable`, so it can be passed directly to the line-intensity and line-ratio helpers.
 
-M12.5k.3 accepted: 13/13 live gates, 1193 full regression passes; fully verified cache loading median 0.62241 s. The accepted 809-node table is unchanged. M12.5k.4 adds `rt.ModernCoolingEvaluation` and `rt.evaluate_modern_cooling_table`. A supplied `rt.PlasmaState` is processed in bounded chunks (default 1024), using the existing policy-aware interpolator, charge-neutral electron density and vectorized ionic contraction. Process and total cooling are in erg cm^-3 s^-1; no equilibrium solve, extrapolation, external EOS electron density or artificial zero filling. All outputs are read-only, with static masks and atomic provenance; dynamic mask output may be explicitly omitted without changing the calculation. No total-only optimization or native runtime contraction yet. Local 31 new and 132 combined focused tests passed. Actual-cache offline qualification: 10/10 gates, 1766 scalar-reference comparisons including archived CIE/PIE populations, maximum relative parity error 2.5321e-15. Full local regression interrupted after 23%; workstation target 1224 tests. Live source rehash and ten original radial records remain pending. No predecessor scientific qualifier repeated. See `qualification/rt/M12_5K4_STATUS.md` for commands, evidence and limitations.
+### 14.3 Compact line labels
+
+Compact labels make observational tables easier to connect to existing CHIANTI-style calculations.  The label parser is intentionally simple and covers common optical and infrared line notation.
 
 ```python
-from chianti_tools import rt
-nodes = rt.load_modern_cooling_cache(cache_path, chianti_root=chianti_root)
-result = rt.evaluate_modern_cooling_table(nodes, plasma, chunk_size=1024)
-print(result.total_cooling, result.process_cooling)
-# Optional: return_dynamic_masks=False reduces output storage only.
+ct.parse_line_label("O3_5007A")
+ct.parse_line_label("Ne3_15.5um")
+ct.make_line_label("[N II]", 6583.50)
+ct.make_line_label("H 4", 4861.33)
 ```
 
+The parser returns the element, ion stage, CHIANTI-style ion name, wavelength, and unit.  The generated labels are useful when extracting intensities or writing compact ratio expressions.
 
+### 14.4 Line intensities and ratios from tables
 
-## v0.6.5 — M12.5k.5 (private development candidate, 2026-12-15)
-
-M12.5k.4 accepted: 13/13 live gates and 1224 full regression passes. M12.5k.5 adds an additive native cooling ABI in libctrt (C++17/OpenMP) and explicit `backend="native"`, `threads` and `library` options to `rt.evaluate_modern_cooling_table`. NumPy remains the default. The fused cell loop uses six process accumulators, retains atomic masks and charge-neutral density, preserves structural zeros and guarded interpolation, and uses no chunk-sized coefficient buffer. Native cutoffs are prepared from the exact accepted NumPy binary64 policy predicates; no direct physics or cache schema changed. Local 32 new tests and 164 focused tests passed. Actual-cache offline qualifier passed 16 gates, including 809 bit-identical nodes, 800 off-grid coefficient comparisons (maximum relative error 1.1523e-13), 1766 contraction states, 100000-cell comparison, and thread-count/serial parity. Standalone serial C++ ABI example passed. Live atomic/radial qualification and full workstation regression target of 1256 remain pending. See `qualification/rt/M12_5K5_STATUS.md` for commands and limitations. No earlier scientific replay or public release authorization.
+The helper `get_line_intensity(...)` extracts one line from a selected object using either a compact label or an ion plus wavelength.  By default it uses the dereddened intensity column and ignores rows marked as blended-only entries.
 
 ```python
-result = rt.evaluate_modern_cooling_table(
-    nodes, plasma, backend="native", threads=8,
-    return_dynamic_masks=False)
+I5007 = ct.get_line_intensity(pb6, "O3_5007A")
+I4363 = ct.get_line_intensity(pb6, ion="o_iii", wavelength=4363)
 ```
 
-
-
-## v0.6.5 — M12.5k.6 (private development candidate, 2026-12-15)
-
-M12.5k.5 accepted: 19/19 live gates and 1256 full regression passes after restoring the original frozen README. M12.5k.6 adds an owned native prepared table with precomputed logarithmic coefficients and interval metadata, and exact total-only evaluation. Six process contributions are still independently interpolated and accumulated in the accepted order; no pre-summed approximation is enabled. The cache schema, direct physics and six-process numerical reference are unchanged. Load and verify the accepted 809-node cache once, prepare once, and reuse the handle across supplied plasma states. Total cooling is in erg cm^-3 s^-1 and electron density in cm^-3. Static masks and provenance remain attached; dynamic masks and process outputs are omitted. Use the six-process API for those diagnostics.
+Line ratios can then be computed directly from the table.  Wavelength-only expressions require an `ion=` argument, while compact label expressions already encode the ion.
 
 ```python
-from chianti_tools import rt
-nodes = rt.load_modern_cooling_cache(cache_path, chianti_root=chianti_root)
-with rt.prepare_modern_cooling_total(nodes, method="log_log") as table:
-    result = table.evaluate(plasma, threads=8)
-    print(result.total_cooling, result.electron_density_cm3)
+ratio_o3 = ct.calc_line_ratio_from_table(
+    pb6,
+    ion="o_iii",
+    wave_ratio="4363/(5007+4959)",
+    value_col="intensity_dered",
+)
+
+ratio_o3_label = ct.calc_line_ratio_from_table(
+    pb6,
+    ratio="O3_4363A/(O3_5007A+O3_4959A)",
+)
 ```
 
-Local evidence: 40 new tests, 205 focused passes including frozen-source integrity, full regression 1268 passed and 28 skipped (64.80 s), and 25/25 offline actual-cache gates. Exact native total and electron density were bit-identical to the six-process reference on tested states. Matched warmed 100000-cell eight-thread median speedup 2.35x; fixed owned native table 10340728 bytes; numerical outputs 16 instead of 64 bytes per cell. The diagnostic pre-summed study reused 812 archived direct temperatures (maximum ionic total error 0.05661% versus direct); it is not a production option. Live atomic and radial checks and 1296-test workstation regression remain pending. No predecessor scientific replay or public release authorization. See `qualification/rt/M12_5K6_STATUS.md`.
+The resulting ratios can be passed to the existing diagnostic functions, for example `ct.calc_temperature(...)` or `ct.calc_density(...)`.  This keeps the first observation-table implementation lightweight while connecting it to the mature CEL solver and diagnostic API.
 
+### 14.5 Blend handling
 
+The CDS table marks blended rows with `*`.  The reader records these rows with `is_blend=True` and stores `blend_parent_index` when the blend belongs to the previous measured line.  This prevents blank blended components from being accidentally treated as independent measurements.
 
-## v0.6.5 — M12.5k.7 (private benchmark candidate, 2026-12-15)
+```python
+for row in pb6:
+    if row["is_blend"]:
+        print(row["line_label"], "is blended with row", row["blend_parent_index"])
+```
 
-M12.5k.6 accepted (28/28 scientific gates, 1296 regression passes). The additive qualification benchmark compares GF2012 full and total-only NumPy adapters, modern NumPy, native six-process and prepared native total-only evaluation on identical supplied plasma states. No production cooling kernels or atomic data changed. Initialization, warmed runtime, memory, numerical parity and physical differences are recorded separately. GF2012 has no qualified native path here. Local final benchmark: 20/20 offline gates, 115 timing rows, 60 memory rows, maximum relative parity error 1.58e-14. Full local regression: 1300 passed, 28 skipped; workstation target 1328. Full live matrix and radial checks pending. See `qualification/rt/M12_5K7_STATUS.md` for commands and limitations.
+Future abundance-table helpers can use these blend flags to combine or skip blended features consistently.
 
-## v0.6.5 — M12.5k.8 (private radial replay candidate, 2026-12-15)
+## 15. Examples
 
-M12.5k.7 is accepted (24/24 workstation gates, 1331 regression passes, full one-million-cell matrix). M12.5k.8 adds the actual archived Athena++ superwind radial replay qualifier, reusing the 809-node log-log coefficient cache and a single native prepared total-only handle. All five production and five smoke runs (115 paired snapshots, 235520 cells) are replayed with both strict-warm and floor-boundary policies. Same-state NumPy, native six-process, prepared serial/OpenMP and matched GF2012 comparisons retain the original hydro/ionic state, separate historical diagnostics, exact spherical volumes and explicit excluded-cell masks. Final integrated powers match accepted M12.5k.7 evidence within 3.34e-16; maximum all-time numerical error 1.52e-14. Local 17/17 offline gates and 10 new unittest cases passed; live CHIANTI identity and full workstation regression remain pending. No earlier scientific qualifier rerun or production physics changes. Athena++ is the preferred integration target; FLASH/MAIHEM is deferred, AthenaPK/AthenaK are future 3D GPU targets. See `qualification/rt/M12_5K8_STATUS.md` for commands and limitations.
+### 15.1 Basic examples
 
-## v0.6.5 — M12.5k.9 (private native thermal interface candidate, 2026-12-15)
+These examples cover data setup, root discovery, direct CHIANTI readers, AtomNeb-compatible collision data, and simple wavelength discovery. They are good first checks after installing the package or changing the local CHIANTI data path.
 
-M12.5k.8 is accepted (19/19 live gates, 1341 full regression passes, 14 subtests and all 115 actual snapshot pairs). M12.5k.9 adds an independent C++17 thermal ABI and move-only RAII table owner, pinned SHA-256 native 809-node bundle loader, cell and batched rates and source steps, constant supplied heating and heat capacity, adaptive backward Euler with step doubling, explicit floor energy ledger, strict warm-domain failure statuses, shared immutable table/thread-safe evaluation and standalone native example. Fixed density and ionic populations; no EOS, ionization, RT or hydro evolution. Local 18/18 offline gates and 14 new unittest tests passed; 160 sampled actual superwind states gave exact initial-rate parity, identical serial/OpenMP records, maximum energy-ledger error 1.423e-14 and max final-temperature difference 1.034e-5 versus refined steps. Stable stiff linear manufactured equilibrium tested at dt/tau=1000. Live atomic provenance and full regression pending; actual Athena++ integration and GPU port not claimed. Athena++ is the priority; FLASH deferred. See `qualification/rt/M12_5K9_STATUS.md`.
- 
-### Prescribed-opacity radial photon transport (M12.6b)
+```bash
+python examples/download_data.py
+python examples/roots_and_available_data.py
+python examples/read_o3.py
+python examples/atomneb_compatible_omij.py
+python examples/cel_wavelengths.py
+```
 
-Import `SphericalShellGrid` and `transport_photons` from
-`chianti_tools.rt.radial_transport`. Supply nonnegative strictly increasing
-radial faces (cm), shell-major absorption coefficients (cm^-1), and incident
-group photon luminosities (photons/s). The result contains face luminosities,
-shell absorbed rates and optical depths, with group-wise photon closure.
-Flux at zero radius is undefined. No missing opacity fallback, energy
-deposition or ionization evolution is implied. See the standalone
-`examples/rt_radial_prescribed_opacity.py` example.
+### 15.2 Diagnostic and abundance examples
 
+These scripts demonstrate the common CEL analysis path: compute line diagnostics, use named diagnostic definitions, and convert observed line intensities into ionic abundances. They are the closest examples to a small PyNeb-style nebular-analysis workflow.
 
-## M12.6c — Cell-local ionic opacity (2026-12-15)
+```bash
+python examples/diagnostics_o3.py
+python examples/equib_like_diagnostics.py
+python examples/temperature_density_abundance_examples.py
+python examples/builtin_diagnostics.py
+python examples/diagnostic_monte_carlo.py
+python examples/benchmark_diagnostic_monte_carlo.py
+python examples/benchmark_cross_temden_monte_carlo.py
+```
 
-M12.6a/b workstation qualification is accepted (23/23 and 13/13 gates;
-15 focused tests); its receipts and source manifest are preserved. M12.5
-remains frozen. New M12.6c implementation and local qualification: 19/19
-focused unittest tests, 26/26 gates, 2048 shells, 112 ionic stages, maximum
-opacity discrepancy 1.932e-15 and group photon closure 3.431e-14.
-Workstation M12.6c acceptance remains pending.
+### 15.3 Recombination-line examples
 
-Use `PreparedIonicOpacity` from `chianti_tools.rt.radial_opacity` with the
-accepted Verner atomic files, a fixed ion layout and energy grid. Choose
-`align_thresholds=True` before binning the incident SED on the returned grid.
-Supply cell-local density and ionic fractions with a shared abundance vector
-using `PlasmaState`. The native OpenMP or NumPy opacity contraction feeds
-the existing photon-conserving radial march. No ionization or heating
-calculation is introduced. See `examples/rt_radial_ionic_opacity.py` and
-`qualification/rt/M12_6C_STATUS.md`. Next: M12.6d.
+The recombination examples show the H I, He I, He II, and heavy-element RL APIs, including vectorized calls and generic dispatchers. They are also useful for checking that `rc_data` has been installed and discovered correctly.
 
+```bash
+python examples/simple_recombination.py
+python examples/equib_like_recombination.py
+python examples/vectorized_recombination.py
+python examples/generic_recombination_dispatch.py
+python examples/h_i_recombination.py
+python examples/h_i_series_recombination.py
+python examples/he_i_wavelength_linenum.py
+python examples/he_wavelength_sources.py
+```
 
-## M12.6d — Species-resolved absorption and primary photoionization (2026-12-15)
+### 15.4 Extinction examples
 
-M12.6c workstation evidence accepted (26/26 gates, 19 tests); prior
-science unchanged. New M12.6d local result: 21/21 focused tests and
-25/25 gates. 2048 radial cells, 112 ion stages; maximum global group
-photon closure 3.453e-14 and gamma scaled error 1.057e-15. Workstation
-acceptance pending.
+These examples combine reddening corrections with abundance post-processing. Use them as templates for dereddening observed line intensities before computing ionic and elemental abundances.  `extinction_law_values.py` prints numerical `f(lambda)` and `X(lambda)` tables at common nebular wavelengths for quick validation and comparison.
 
-Use `evaluate_primary_photoionization` from
-`chianti_tools.rt.radial_photoionization` with the prepared ionic
-opacity, shell grid, prescribed plasma and grouped source. It partitions
-absorbed photons by species opacity, reports integrated species rates,
-volumetric primary events and per-target gamma using exact shell-average
-direct flux including the transparent limit. Zero population does not
-force the test-particle gamma to zero. Optional group-resolved absorption
-has an allocation cap; default avoids the full species cube. No energy
-deposition, Auger/secondary branching or ion evolution yet. The new
-partition is NumPy and uses the accepted native/NumPy opacity backend.
-See `qualification/rt/M12_6D_STATUS.md` and
-`examples/rt_radial_primary_photoionization.py`. Next M12.6e.
+```bash
+python examples/reddening_extinction.py
+python examples/extinction_law_values.py
+python examples/ic4997_mcmc_balmer_extinction.py tablea1.dat table3.dat --nsample 10000 --ci 90
+python examples/ic4997_iterative_balmer_extinction.py tablea1.dat --nsample 10000 --ci 90
+python examples/ic4997_iterative_balmer_extinction.py tablea1.dat \
+    --nsample 10000 --ci 90 \
+    --temp-recombination-correction liu2000 \
+    --recombination-temperature 7400 \
+    --recombination-abundance 9.938e-5
+python examples/pn_icf_abundance_workflow.py
+```
 
+For the IC 4997 iterative Balmer-extinction benchmark, the first command uses
+uncorrected `Te([N II])`, while the second command applies the Liu et al.
+auroral recombination correction to [N II] 5755 using fixed ORL inputs. To
+reproduce the Danehkar & Parthasarathy (2022) low-ionization-zone solution with
+`Ne([O II])` close to `3.0e4 cm^-3`, use CHIANTI 7.1.4-style [O II] atomic data.
+Later CHIANTI versions can give different [O II] diagnostic curves and may not
+reproduce the published [O II] intersection.
 
-## M12.6e — Frequency-group energy ledger and deposition (2026-12-15)
+### 15.5 Plotting examples
 
-M12.6d workstation evidence accepted (25/25 gates, 21 tests).
-New opt-in `PreparedRadialEnergy` from
-`chianti_tools.rt.radial_energy` propagates photon and energy moments
-independently, partitions absorbed power by species, and uses the actual
-energy moment for primary kinetic/binding energy. Modes: primary
-(hybrid/subshell, unresolved electron and binding budgets); fs10
-(subshell primary deposition); detailed (subshell, accepted KM93,
-CHIANTI IP and FS10 primary/Auger deposition). Known fluorescence,
-ionic potential, secondary channels, excitation and signed unresolved
-budgets are distinct. Ly-alpha is a subset of excitation. Zero
-placeholders in unevaluated channels are not physical zero claims.
-No net thermal solve or diffuse transfer.
+The plotting examples require the optional plotting dependency.  They are useful for visually checking common diagnostics and for comparing extinction-law shapes.
 
-19 focused tests and 19 local gates passed, 2048 shells, 112 ions.
-Full CHIANTI-backed detailed atomic adapter qualification pending
-workstation (5 detailed gates plus full completion). Local receipt
-explicitly local_pass=true, pass=false. See
-`qualification/rt/M12_6E_STATUS.md` and
-`examples/rt_radial_energy.py`. Next M12.6f after full acceptance.
+```
 
+The final `c(Hbeta)` confidence interval uses the Balmer flux percentage-error
+column. For the IC 4997 reader this is `flux_obs_err_percent`; if the printed
+uncertainty is `-0.00000 +0.00000`, check that `--balmer-err-col` points to a
+nonzero error column.
+bash
+python examples/diagnostic_grid_plot.py
+python examples/ic4997_cross_diagnostic_plot.py tablea1.dat --c-hbeta 0.65
+python examples/extinction_law_plot.py
+```
 
-## M12.6f — Energy-grid and radial-grid convergence (2026-12-15)
+`diagnostic_grid_plot.py` builds diagnostic grids and produces contour plots for common line ratios. `ic4997_cross_diagnostic_plot.py` defaults to a fast [N II]--[Cl III] grid-contour overlay; the [O II] version is useful for CHIANTI-7 validation but is not used as a bundled documentation image because later CHIANTI versions can move the [O II] curve. `extinction_law_plot.py` plots selected available extinction laws in the form `X(lambda) = A(lambda) / E(B-V)` using `ext.redlaw_x(...)`.
 
-M12.6e workstation qualification is accepted (24/24 gates and 19 focused
-tests). Its exact receipt and immutable source manifest are retained;
-no earlier science is repeated. New opt-in convergence utilities:
-`chianti_tools.rt.radial_convergence` and
-`qualification/rt/qualify_m12_6f.py`.
+### 15.6 Benchmark examples
 
-The study uses common diagnostic energy bands, threshold-aligned
-logarithmic grids, independent pointwise continuum quadrature and an
-independent analytic optical-depth integral for affine radial ionic
-densities. Rates, energy budgets, transmitted spectra and mean photon
-energy are compared on common bands and nested diagnostic shells.
-The maximum channel-scaled error targets are 0.5% in energy and 0.1%
-in radius, with a 1e-8 global significance floor. A passing candidate
-requires two finer passing candidates. FS10 and detailed deposition
-use separately refined grouped references. The actual group count
-includes all inserted edges. Nominal 30 is a threshold-aligned base
-grid, not the historical unaligned 30-bin implementation.
+Benchmark examples are optional QA scripts for users who have the corresponding external packages or data installed. They are not required for normal `chianti-tools` calculations, but they help validate units, wavelength matching, and expected atomic-data differences.
 
-Scope: prescribed populations, controlled soft/hard spectra and
-affine radial profiles; no hydro convergence, ionization iteration,
-or universal grid guarantee. The accepted M12.5 cooling and M12.6a–e
-runtime implementations are unchanged. See
-`qualification/rt/M12_6F_STATUS.md` for measured results and
-workstation qualification instructions. Next M12.6g only after
-M12.6f acceptance.
+```bash
+python examples/benchmark_pyneb.py
+python examples/benchmark_pyequib.py --base-dir /path/to/pyEQUIB/externals/atomneb
+python examples/benchmark_atomdb.py
+python examples/benchmark_xstar.py
+python examples/benchmark_cloudy.py
+```
 
-### M12.6g — Native radial transport (candidate; workstation acceptance pending)
+## 16. API Reference Summary
 
-M12.6f is accepted on the workstation (37/37 qualification gates, 20
-focused tests); its scientific convergence results are inherited unchanged.
-M12.6g adds a separate C++17 radial C ABI (`ct_rt_radial.hpp`), OpenMP
-parallelism across independent energy groups and a Python opt-in adapter
-(`chianti_tools.rt.radial_native`). Shells remain causal; photon and energy
-luminosities are marched independently using fixed group opacity.
-The accepted NumPy reference and all previous physics kernels are unchanged.
-Build with `make -f Makefile.radial rt-radial OPENMP=1` in
-`src/chianti_tools/cpp` (serial and static variants also available).
-The legacy Makefile and its targets are unchanged; rebuilding with the
-legacy `rt` target alone omits the new ABI. Full diagnostics are optional;
-reduced output contains only escape, absorbed fraction and closure per
-group. Species absorption, secondary deposition, time-dependent ionization,
-hydrodynamic coupling and GPU execution are not newly native-qualified.
-See `qualification/rt/M12_6G_STATUS.md` for the new qualification.
-M12.6h (actual archived superwind RT post-processing) follows acceptance.
+### 16.1 chianti_tools top-level CEL API
 
-### M12.6h — Archived Athena++ superwind RT replay (candidate)
+The top-level namespace exposes the user-facing CEL reader, solver, diagnostic, wavelength-matching, and grid helpers. Very low-level parser and container utilities are intentionally kept internal or module-scoped so the public namespace remains focused on analysis workflows.
 
-M12.6g is workstation accepted (20/20 tests, 25/25 gates). M12.6h adds
-`chianti_tools.rt.superwind_rt` and the archive-specific qualifier:
-fixed archived stellar spectrum without endpoint extrapolation, actual
-2,048-shell geometry, unchanged prescribed populations, native direct
-photon/energy replay and final-profile FS10/detailed deposition. The
-five model families share an explicit post-processing illumination;
-this is not the historical source-step evolution. The new replay-only
-deposition tail guard records negligible dropped deposition power as
-unresolved, while direct absorption is unchanged. No accepted science
-kernel or prior qualification is modified or repeated. Local fallback
-uses accepted final-profile NPZ evidence; full raw HDF5 and CHIANTI
-detailed evaluation require workstation qualification. See
-`qualification/rt/M12_6H_STATUS.md`. M12.6i follows H acceptance.
+```text
+read_elj, read_aij, read_omij
+calc_populations, calc_crit_density, calc_emissivity
+calc_temperature, calc_density, calc_abundance, print_ionic
+get_wavelengths, get_energies, match_wavelength, match_wave_ratio
+list_diagnostics, get_diagnostic, list_lines, get_line
+calc_cross_temden, calc_emissivity_grid, calc_ratio_grid
+```
+
+### 16.2 chianti_tools.rc
+
+The `rc` module contains recombination-data readers, emissivity and abundance calculators, and wavelength/energy discovery utilities for supported recombination ions. Most user scripts should call these high-level functions rather than reading the raw rc tables directly.
+
+```text
+H I, He I, He II, and heavy-element recombination emissivities and abundances;
+RL wavelength and energy helpers; generic calc_emiss_rl/calc_abund_rl dispatchers.
+```
+
+Common wavelength/energy helper names include `get_h_i_wavelengths`, `available_h_i_wavelengths`, `get_h_i_energies`, `available_h_i_energies`, `get_he_i_wavelengths`, `available_he_i_wavelengths`, `get_he_i_energies`, `available_he_i_energies`, `get_he_ii_wavelengths`, `available_he_ii_wavelengths`, `get_he_ii_energies`, `available_he_ii_energies`, `get_rl_wavelengths`, `available_rl_wavelengths`, `get_rl_energies`, and `available_rl_energies`. The `available_*` forms are aliases of the corresponding `get_*` forms.
+
+### 16.3 chianti_tools.obs
+
+The `obs` module contains lightweight observational emission-line-table helpers.  They are designed to read real CDS/VizieR line lists, normalize columns, parse line labels, select objects, and compute line ratios before calling the existing diagnostic and abundance functions.
+
+```text
+LineTable, read_line_table, read_cds_line_table, select_object
+parse_line_label, make_line_label, classify_line
+get_line_intensity, calc_line_ratio_from_table
+```
+
+### 16.4 chianti_tools.ext
+
+The `ext` module groups reddening laws, `c(Hbeta)` estimators, and dereddening helpers. The API distinguishes relative H beta-normalized intensities from absolute observed fluxes because the correction formula differs by a factor of `1 + f(lambda)`.
+
+```text
+Extinction laws, c(Hβ) from Balmer decrement, c(Hβ) from radio/Hβ, and
+relative/absolute dereddening helpers.
+```
+
+`ext.c_hbeta_from_radio(...)` is an alias for `ext.c_hbeta_from_radio_hbeta(...)`. `ext.deredden_intensity(...)` is an alias-style convenience wrapper around `ext.apply_extinction_correction(...)`, whose `relative=True` mode is for Hβ-normalized line intensities and whose `relative=False` mode is for absolute observed fluxes. Use `ext.list_ext_laws()` to list the supported public extinction-law names. `GAL`, `GAL2`, `CCM`, `JBK`, `FM`, `SMC`, and `LMC` are the public laws; duplicate `IRAF_*` aliases are intentionally omitted from the public API. The public `SMC` and `LMC` curves are the smooth chianti-tools SMC/LMC-style curves, not the jagged pyEQUIB/IRAF tabulated SMC/LMC variants.
+
+### 16.5 chianti_tools.icf
+
+The `icf` module performs classical PN ionization-correction post-processing after ionic abundances have been measured. It returns structured result objects so scripts can report both the corrected abundance and the selected ICF branch.
+
+```text
+Classical PN ICF helpers, total elemental abundances, abundance ratios, and ADFs.
+```
+
+### 16.6 chianti_tools.xray
+
+The `xray` module provides lightweight utilities for line-window selection, band integration, CHIANTI line coefficients, optional AtomDB/APEC comparisons, and volume-emissivity scaling. These helpers are designed for post-processing and validation rather than replacing a full X-ray plasma-code backend.
+
+```text
+X-ray wavelength/energy conversion, line-window masks, band parsing, band sums,
+binned-spectrum integration, CHIANTI and AtomDB/APEC volume-emissivity scaling,
+transition matching, and coronal direct-excitation fallback helpers.
+```
+
+## Appendix A. Package Layers and Design Notes
+
+The main guide is organized around workflows, but the package layers are useful when navigating the source tree or deciding where to add new functionality.
+
+| Layer | Role |
+|---|---|
+| `chianti_tools.io` | read CHIANTI `.elvlc`, `.wgfa`, `.scups`, and `.splups` files |
+| `chianti_tools.atom` | level, transition, and collision containers |
+| `chianti_tools.solver` | compact n-level statistical-equilibrium solver |
+| `chianti_tools.emissivity` | CEL emissivity utilities |
+| `chianti_tools.diagnostics` | temperature, density, abundance, `print_ionic`, wavelength matching, built-in diagnostics, grids |
+| `chianti_tools.xray` | X-ray line, band, AtomDB/APEC, and coronal-fallback helper layer |
+| `chianti_tools.convert` | optional converter wrappers such as `chianti2atomneb` |
+| `chianti_tools.rc` | recombination-data readers and RL emissivities/abundances |
+| `chianti_tools.ext` | reddening laws, Balmer/radio extinction estimates, and dereddening helpers |
+| `chianti_tools.icf` | classical PN ICFs, total abundances, ratios, and ADF helpers |
+
+The package intentionally keeps heavy optional comparisons in `examples/` and `docs/validation/`.  ChiantiPy, PyNeb, pyEQUIB, AtomDB/PyAtomDB, XSTAR, and Cloudy are not required by the core package.  Their benchmark examples validate units, line matching, and physical scale against external tools while keeping the installed package lightweight.
+
+## Appendix B. Full versus Minimal Data Philosophy
+
+`chianti-tools` only needs a compact subset of CHIANTI files for the current CEL calculations: level files, radiative transition files, and collision-strength files such as `.elvlc`, `.wgfa`, `.scups`, and `.splups`.  A cleaned/minimal database is therefore enough for most `chianti-tools` CEL examples and diagnostics.
+
+Some external tools need a full uncleaned CHIANTI database.  In particular, `examples/benchmark_chiantipy.py` requires a full ChiantiPy-compatible database through `XUVTOP`, including auxiliary files such as ionization-potential and abundance tables.  Do not point ChiantiPy at a cleaned/minimal `chianti-tools` database unless those extra files are still present.
+
+The saved `datapath` file is used only to remember local CHIANTI and `rc_data` roots for convenience.  Examples should not normally call `ct.set_root(...)` or `rc.set_rc_root(...)` unless the user intentionally wants to override the saved data paths for that Python process.

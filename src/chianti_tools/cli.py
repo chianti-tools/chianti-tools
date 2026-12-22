@@ -40,9 +40,18 @@ def doctor(argv=None) -> int:
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["download-cloudy"]:
+        from .cloudy_data import download_cloudy_data
+        parser = argparse.ArgumentParser(prog="chianti-tools download-cloudy",
+            description="Install selected Cloudy C25.00 supplementary RT/photoionization data.")
+        parser.add_argument("--dest", help="Local data directory (default: cloudy_data)")
+        parser.add_argument("--archive", help="Use a local C25.00 archive or selected data.tar.gz instead of Zenodo")
+        args = parser.parse_args(argv[1:])
+        download_cloudy_data(dest=args.dest, archive=args.archive)
+        return 0
     if argv[:1] == ["doctor"]:
         return doctor(argv[1:])
-    ap = argparse.ArgumentParser(description="Inspect raw CHIANTI atomic data.", epilog="Use chianti-tools doctor [--json] to validate native libraries.")
+    ap = argparse.ArgumentParser(description="Inspect raw CHIANTI atomic data.", epilog="Use chianti-tools doctor [--json] to validate native libraries; chianti-tools download-cloudy for supplementary RT atomic data.")
     ap.add_argument("chianti_root", help="Path to CHIANTI data root")
     ap.add_argument("--atom", help="Element symbol, e.g. o")
     ap.add_argument("--ion", help="Ion stage, e.g. iii or 3")

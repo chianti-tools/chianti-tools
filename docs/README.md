@@ -49,12 +49,15 @@ outputs before building HTML.
 
 ## LaTeX/PDF build
 
+The canonical guide is `docs/user_guide.md`; keep `docs/sphinx/user_guide.md` byte-identical. After editing the guide, run `python docs/build_latex_guide.py` (Pandoc required) to regenerate LaTeX.
+
 The LaTeX guide includes generated text outputs and EPS figures. Regenerate the
 outputs first when needed:
 
 ```bash
 PYTHONPATH=src python docs/generate_doc_outputs.py
 cd docs/latex
+latex user_guide.tex
 latex user_guide.tex
 dvips user_guide.dvi
 ps2pdf user_guide.ps

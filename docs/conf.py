@@ -39,7 +39,7 @@ source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 # available to image and literalinclude directives, but are not documents.
 exclude_patterns = [
     "_build", "sphinx/_build", "sphinx/index.rst", "sphinx/user_guide_.md",
-    "README.md", "user_guide.md", "user_guide_.md", "teff_pie_methods.md",
+    "README.md", "development_history.md", "scientific_scope.md", "user_guide.md", "user_guide_.md", "teff_pie_methods.md",
     "validation_report.md", "generated", "generated/**", "latex", "latex/**",
     "validation", "validation/**", "Thumbs.db", ".DS_Store",
 ]

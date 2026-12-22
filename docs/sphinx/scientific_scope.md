@@ -1,0 +1,18 @@
+# Scientific scope and external data
+
+## Current numerical capabilities
+
+- CEL/RL diagnostics and CIE synthesis retain the established public APIs.
+- Fixed-temperature coupled ionization and thermal pathways are opt-in; the modern provider uses explicit atomic provenance, masks and validity policy. GF2012 and modern CHIANTI cooling are physically different approximations.
+- Radial transfer is spherical and direct. Keep photon and energy ledgers, primary and Auger budgets, known fluorescence, secondary channels and signed unresolved energy separate. No diffuse 3D transfer is implied.
+- The optically thin BlackHoleWeather reference combines fixed-temperature unattenuated warm PIE (259,244 solved of 262,144 coarse rows) and native hot CIE (304,575 cells). The residual H/He inventory (105,334 cells) is diagnostic. The 33 selected lines and 99 line/axis products have Newtonian and finite-window limits. Strict support, approximate ceilings and residual budgets must remain separate. Differential electron-ion free-free is not a complete spectrum. Grid-aligned selections and ideal Gaussian instrumental response are not a calibrated observing pipeline.
+
+## Data and release boundaries
+
+The private numerical qualification is not a new public package-wide or five-platform release qualification. Raw reference checkpoints, private workstation artifacts, qualification scripts are excluded. The maintainer-supplied supplementary atomic files are restored in this source candidate. The public source includes the numerical kernels and reusable public tests; certain research paths need external input data acquired under appropriate terms. Unavailable data must be reported as missing, not treated as zero. Do not infer physical agreement with Cloudy/XSTAR or complete optical/X-ray coverage from numerical accounting.
+
+CHIANTI and recombination data are obtained separately. See the atomic-data inventory (repository path: atomic/README.md). The original KM93 fluorescence, FS10, charge-exchange, GF2012 cooling, XSTAR-derived Compton and high-temperature fit/capture files are restored in atomic/. The high-temperature manifest is unchanged; its model remains explicit opt-in, and its rights status remains unchanged. No automatic substitution or new third-party licensing determination is implied. Redistribution clearance is still required before public publication of this candidate.
+
+No shielding, adaptive 3D radiative-transfer solve, complete absorption spectrum, scattering, radiation pressure, or production activation is certified.
+
+The optional Cloudy C25.00 selected-file downloader uses the pinned Zenodo release and verifies the accepted source-file byte identities. It does not bundle the files, regenerate coefficients, or qualify additional physics. See the user guide for installation and discovery.

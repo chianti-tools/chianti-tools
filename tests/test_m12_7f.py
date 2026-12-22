@@ -30,6 +30,11 @@ class TestSuperwindPIE(unittest.TestCase):
         r=LegacyElectronRates(ROOT/'atomic');assert not any(r.coverage(SUPPORTED).values())
         assert set(z for z,q in r.coverage(FULL)['RR'])==set(OMITTED)
     def test_prefix_and_mask(self):
+        # This integration path verifies the exact original FS10 table hashes.
+        # The public archive intentionally does not redistribute those tables.
+        # If any tables were staged, let the loader reject partial or invalid data.
+        if not any((ROOT/'atomic/sec/x_int_tables').glob('*.dat')):
+            self.skipTest("External original FS10 tables not staged in atomic/sec/x_int_tables")
         s=state((2e6,3e6,9e3,5e4));g=SphericalShellGrid(np.linspace(1e18,1.04e18,5))
         p=PreparedBranchRadial(ROOT/'atomic',PreparedRadialEnergy(ROOT/'atomic',SUPPORTED,EnergyGrid.logarithmic(13.6,100.,8),mode='fs10'),allow_missing_auger_single=True)
         q=np.full(len(p.grid.edges_eV)-1,1e43);edges=p.grid.edges_eV;src=GroupedSED(p.grid,q*np.sqrt(edges[:-1]*edges[1:])*EV_ERG,q)

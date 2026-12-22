@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check distribution archive boundaries and frozen baseline bytes."""
 import hashlib
+import json
 from pathlib import Path, PurePosixPath
 import sys
 import tarfile
@@ -21,28 +22,39 @@ with tarfile.open(source,"r:gz") as archive:
             name=m.name[len(root):]
             assert name not in files
             assert not name.endswith((".so",".dll",".dylib",".o",".mod",".pyc",".whl",".pyd")) and ".so." not in name
-            assert "__pycache__" not in p.parts and not name.startswith(("chianti/","rc_data/","build/","dist/","qualification/native/evidence/","qualification/m1/evidence/","qualification/m2/evidence/"))
-            assert not name.startswith(("qualification/private/", "qualification/synth/evidence/", "qualification/synth/evidence_", "qualification/synth/local_", "qualification/real_data/evidence/", "qualification/real_data/results/")), name
+            assert name != "datapath" and "__pycache__" not in p.parts and not name.startswith(("chianti/","rc_data/","cloudy_data/",".cloudy_download_","build/","dist/","qualification/native/evidence/","qualification/m1/evidence/","qualification/m2/evidence/"))
+            assert not name.startswith(("qualification/rt/", "frozen-references/", "qualification/private/", "qualification/synth/evidence/", "qualification/synth/evidence_", "qualification/synth/local_", "qualification/real_data/evidence/", "qualification/real_data/results/")), name
             assert not (name.startswith("qualification/") and name.endswith((".tar.gz", ".zip", ".fits", ".fits.gz", ".npz", ".npy", ".h5", ".hdf5", ".rhdf", ".phdf", ".athdf"))), name
-            # M12 optional atomic datasets are external pending redistribution review.
-            assert name not in ("atomic/auger/ReadMe", "atomic/auger/table3", "atomic/cx/CHXDAT.txt"), name
-            assert not (name.startswith("atomic/sec/") and name != "atomic/sec/README.md"), name
             files[name]=m
     for name in ("pyproject.toml","setup.py","build_support.py","LICENSE","README.md","PKG-INFO",
                  "src/chianti_tools/cpp/Makefile","src/chianti_tools/f90/Makefile","atomic/auger/table2",
                  "qualification/baseline/scientific-baseline-full.json"):
         assert name in files,name
+    # The restored archive includes the exact 56 data/provenance files.
+    # This is an integrity requirement, not redistribution clearance.
+    path = "atomic/RESTORED-DATA-SHA256.json"
+    assert path in files
+    inventory_bytes = archive.extractfile(files[path]).read()
+    assert hashlib.sha256(inventory_bytes).hexdigest() == "6cdcaf762477b8ef707e82d004d4223e7ac991be12643c1d120f77ffa575dd0c"
+    inventory = json.loads(inventory_bytes)
+    assert inventory["restored_count"] == len(inventory["files"]) == 56
+    for rel, identity in inventory["files"].items():
+        name = "atomic/" + rel
+        assert name in files, name
+        raw = archive.extractfile(files[name]).read()
+        assert len(raw) == identity["bytes"] and hashlib.sha256(raw).hexdigest() == identity["sha256"], name
+    assert not any(name.startswith("atomic/") and name.endswith(".pdf") for name in files)
     # M12.1 source/ABI is opt-in, but header and implementation must ship.
     if tuple(int(x) for x in version.split('.')[:2]) >= (0,6):
         for name in ("src/chianti_tools/cpp/ct_rt_backend.hpp", "src/chianti_tools/cpp/ct_rt_backend.cpp",
                      "src/chianti_tools/rt/__init__.py", "src/chianti_tools/rt/state.py",
                      "src/chianti_tools/rt/atomic.py", "src/chianti_tools/rt/native.py",
-                     "examples/rt_native_example.cpp", "qualification/rt/M11_BASELINE_SHA256.json"):
+                     "examples/rt_native_example.cpp"):
             assert name in files,name
     if tuple(int(x) for x in version.split('.')[:3]) >= (0,6,2):
         for name in ("src/chianti_tools/cpp/ct_rt_spectral.cpp", "src/chianti_tools/rt/spectral.py",
-                     "src/chianti_tools/rt/chianti_rates.py", "qualification/rt/M11_APPROVED_MAINTENANCE.json",
-                     "qualification/rt/qualify_m12_3.py", "examples/rt_spectral_native_example.cpp"):
+                     "src/chianti_tools/rt/chianti_rates.py",
+                     "examples/rt_spectral_native_example.cpp"):
             assert name in files,name
     metadata=BytesParser().parsebytes(archive.extractfile(files["PKG-INFO"]).read())
     assert metadata["Version"]==version and metadata["License-Expression"]=="GPL-3.0-only"

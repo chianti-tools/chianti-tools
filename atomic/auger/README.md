@@ -1,6 +1,6 @@
 # Kaastra & Mewe (1993) Auger and fluorescence data
 
-Kaastra, J. S., & Mewe, R. (1993), *X-ray emission from thin plasmas. I. Multiple Auger ionisation and fluorescence processes for Be to Zn*, A&AS **97**, 443–482. ADS bibcode `1993A&AS...97..443K`; CDS catalogue `J/A+AS/97/443` ([catalogue](https://cdsarc.cds.unistra.fr/viz-bin/cat/J/A+AS/97/443)). The original CDS `ReadMe`, `table2` and `table3` supplied by the user are preserved unchanged. The supplementary inputs (`ReadMe`, `table3`) are kept private pending redistribution review; table2 remains the existing frozen package input.
+Kaastra, J. S., & Mewe, R. (1993), *X-ray emission from thin plasmas. I. Multiple Auger ionisation and fluorescence processes for Be to Zn*, A&AS **97**, 443–482. ADS bibcode `1993A&AS...97..443K`; CDS catalogue `J/A+AS/97/443` ([catalogue](https://cdsarc.cds.unistra.fr/viz-bin/cat/J/A+AS/97/443)). The original CDS `ReadMe`, `table2` and `table3` supplied by the user are preserved unchanged. The supplementary inputs (`ReadMe`, `table3`) are restored from the maintainer archive; redistribution review remains pending. Table2 remains the existing frozen package input.
 
 ## Table 2 (electron distribution)
 
@@ -26,12 +26,12 @@ The KM93 equations (5)–(7) specify ideal closure I = EA + Ephotons + Eion, dis
 
 ## Reproducibility
 
-Run `python qualification/rt/qualify_m12_4i1.py --out m12_4i1.json` with `PYTHONPATH=src` from package root. No CHIANTI data or native library required for this metadata audit. The SHA-256 manifest below records the supplied original bytes.
+In the private development archive, run `python qualification/rt/qualify_m12_4i1.py --out m12_4i1.json` with `PYTHONPATH=src` from package root. No CHIANTI data or native library required for this metadata audit. The SHA-256 manifest below records the supplied original bytes.
 cc286e99e37f919b8096b74cae5cf5a4fb22f698c8efb37bcaae36765de64185  atomic/auger/ReadMe
 80a7898f8e66c96434b21743ef9add26cc50c61d58e2b47d559ed3adfd8ed913  atomic/auger/table2
 5cede26e567ea6434fb4a13a023c169654d31b3132394b7ede20c55a8410c3c2  atomic/auger/table3
 
-Run `python qualification/rt/qualify_m12_4i2.py --out m12_4i2.json` for the nine-gate fluorescence audit.
+In the private development archive, run `python qualification/rt/qualify_m12_4i2.py --out m12_4i2.json` for the nine-gate fluorescence audit.
 
 ## M12.4i.3 energy kernels
 
@@ -56,3 +56,16 @@ M12.4i.5 evaluates the FS10 energy deposition for each accepted mean Auger elect
 ### M12.4i.6 — Line-resolved fluorescence
 
 `rt.FluorescenceLineKernels` evaluates the original Table 3 expected photon yields with the accepted Verner95 group cross sections and the same KM93 statistical fine-structure mapping as the relaxation-energy ledger. The result preserves initial vacancy `(Z,q,s)`, Auger-before-emission count `delta`, transition ID and emitting charge `q+1+delta`. Approximate energies are retained, not replaced by modern line lists. Line photon emissivities and integrated energy emissivities are reported separately; no unknown vacancy emission is filled with zero. The explicit partial policy reports missing absorption events. Identical energies are merged only when depositing into spectral bins, with independent photon/energy budgets and explicit out-of-band losses. No data bytes, cascade probabilities, or redistribution policy have changed.
+
+## Inventory preservation (D5e.5d)
+
+Original numerical and source files, descriptions, and historical qualifications remain unchanged. This documentation update does not expand the data validity or resolve redistribution permissions.
+
+## Direct-file SHA-256 inventory
+
+```text
+b7bfe01a69ed8e628fdbc2a1751698c15614bed1be29f2f1b8b1894b82fe888f  1993A&AS...97..443K.pdf
+cc286e99e37f919b8096b74cae5cf5a4fb22f698c8efb37bcaae36765de64185  ReadMe
+80a7898f8e66c96434b21743ef9add26cc50c61d58e2b47d559ed3adfd8ed913  table2
+5cede26e567ea6434fb4a13a023c169654d31b3132394b7ede20c55a8410c3c2  table3
+```

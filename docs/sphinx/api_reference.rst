@@ -208,6 +208,38 @@ Functions
 
 .. autofunction:: chianti_tools.rc.available_rl_sources
 
+chianti_tools.cloudy_data
+-------------------------
+
+.. automodule:: chianti_tools.cloudy_data
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.cloudy_data.CloudyArchive
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.cloudy_data.resolve_cloudy_archive
+
+.. autofunction:: chianti_tools.cloudy_data.bundled_cloudy_path
+
+.. autofunction:: chianti_tools.cloudy_data.verify_cloudy_data
+
+.. autofunction:: chianti_tools.cloudy_data.get_cloudy_root
+
+.. autofunction:: chianti_tools.cloudy_data.set_cloudy_root
+
+.. autofunction:: chianti_tools.cloudy_data.cloudy_data_path
+
+.. autofunction:: chianti_tools.cloudy_data.download_cloudy_data
+
+.. autofunction:: chianti_tools.cloudy_data.prompt_download_cloudy_if_missing
+
 chianti_tools.ext
 -----------------
 

@@ -11,7 +11,7 @@ The XSTAR source/routine and normalization will be audited in M12.5c.
 M12.5a checks only grid structure and SHA-256 provenance, not physical kernel
 accuracy, sign convention in a heating equation, scattering or extrapolation.
 See XSTAR documentation https://heasarc.gsfc.nasa.gov/docs/software/xstar/xstar.html .
-Original numerical file is private pending redistribution review.
+Original numerical file is restored; redistribution review remains pending.
 
 ## M12.5c evaluation
 
@@ -36,4 +36,14 @@ reports the excluded luminosity fraction. No photon redistribution, scattering
 transport, or relativistic plasma equilibrium is asserted. The table is
 unchanged (SHA-256
 `899c3289e47a11e875caf41a44bb42e9685d1ed2ca78fc585c920520585949f2`)
-and remains private. Do not redistribute until permission is established.
+and is restored for maintainer use. Do not redistribute until permission is established.
+
+## Inventory preservation (D5e.5d)
+
+Original numerical and source files, descriptions, and historical qualifications remain unchanged. This documentation update does not expand the data validity or resolve redistribution permissions.
+
+## Direct-file SHA-256 inventory
+
+```text
+899c3289e47a11e875caf41a44bb42e9685d1ed2ca78fc585c920520585949f2  coheat.dat
+```

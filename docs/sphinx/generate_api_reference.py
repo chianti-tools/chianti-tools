@@ -14,6 +14,7 @@ MODULE_ORDER = [
     "chianti_tools",
     "chianti_tools.cel",
     "chianti_tools.rc",
+    "chianti_tools.cloudy_data",
     "chianti_tools.ext",
     "chianti_tools.cie",
     "chianti_tools.diagnostics",

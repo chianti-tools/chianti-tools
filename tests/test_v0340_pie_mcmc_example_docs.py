@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,8 +31,8 @@ def test_docs_rename_icf_subsection_and_document_pie_mc_workflow():
 
 def test_latex_icf_subsection_and_listing_typo_fixed():
     text = (ROOT / "docs" / "latex" / "user_guide.tex").read_text(encoding="utf-8")
-    assert r"\subsection{Ionization correction factors}" in text
-    assert r"\subsection{Classical ICFs}" not in text
+    assert re.search(r"\\subsection\{Ionization\s+correction\s+factors\}", text)
+    assert not re.search(r"\\subsection\{Classical\s+ICFs\}", text)
     assert r"\texttt" in text
     assert "\t exttt" not in text
     assert "\nexttt" not in text

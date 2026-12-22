@@ -1,598 +1,38 @@
-# CHANGELOG
+# Changelog
 
-## v0.6.5 — M12.5k.9 (private native thermal interface candidate, 2026-12-13)
+## 0.6.8 — public-source preparation (2026-12-23)
 
-M12.5k.8 is accepted (19/19 live gates, 1341 full regression passes, 14 subtests and all 115 actual snapshot pairs). M12.5k.9 adds an independent C++17 thermal ABI and move-only RAII table owner, pinned SHA-256 native 809-node bundle loader, cell and batched rates and source steps, constant supplied heating and heat capacity, adaptive backward Euler with step doubling, explicit floor energy ledger, strict warm-domain failure statuses, shared immutable table/thread-safe evaluation and standalone native example. Fixed density and ionic populations; no EOS, ionization, RT or hydro evolution. Local 18/18 offline gates and 14 new unittest tests passed; 160 sampled actual superwind states gave exact initial-rate parity, identical serial/OpenMP records, maximum energy-ledger error 1.423e-14 and max final-temperature difference 1.034e-5 versus refined steps. Stable stiff linear manufactured equilibrium tested at dt/tau=1000. Live atomic provenance and full regression pending; actual Athena++ integration and GPU port not claimed. Athena++ is the priority; FLASH deferred. See `qualification/rt/M12_5K9_STATUS.md`.
+- Optically thin hybrid BlackHoleWeather PIE+CIE research pathways, including selected-line spectra, PPV maps, spatial selections and idealized responses.
+- Reorganized user guide and README around functionality; private research qualification campaigns and redistribution-restricted atomic inputs remain external.
+- Optional version-pinned Zenodo Cloudy C25.00 supplementary atomic-data installation and path discovery (selected files only, no bundled third-party data).
+- Restored 56 original supplementary atomic-data/provenance files from the maintainer archive, verified byte identities, retained numerical restrictions and pending data rights review.
+- The private numerical baseline is frozen; public installation and distribution qualification is a separate activity.
 
-## v0.6.5 — M12.5k.8 (private radial replay candidate, 2026-12-13)
+## 0.6.7
+- Scoped coupled radial ionization, branch-resolved deposition and thermal equilibrium.
 
-M12.5k.7 is accepted (24/24 workstation gates, 1331 regression passes, full one-million-cell matrix). M12.5k.8 adds the actual archived Athena++ superwind radial replay qualifier, reusing the 809-node log-log coefficient cache and a single native prepared total-only handle. All five production and five smoke runs (115 paired snapshots, 235520 cells) are replayed with both strict-warm and floor-boundary policies. Same-state NumPy, native six-process, prepared serial/OpenMP and matched GF2012 comparisons retain the original hydro/ionic state, separate historical diagnostics, exact spherical volumes and explicit excluded-cell masks. Final integrated powers match accepted M12.5k.7 evidence within 3.34e-16; maximum all-time numerical error 1.52e-14. Local 17/17 offline gates and 10 new unittest cases passed; live CHIANTI identity and full workstation regression remain pending. No earlier scientific qualifier rerun or production physics changes. Athena++ is the preferred integration target; FLASH/MAIHEM is deferred, AthenaPK/AthenaK are future 3D GPU targets. See `qualification/rt/M12_5K8_STATUS.md` for commands and limitations.
+## 0.6.6
+- Conservative radial photon/energy transport, opacity, species absorption, convergence and optional native implementation.
 
-## v0.6.5 — M12.5k.7 (private benchmark candidate, 2026-12-13)
+## 0.6.5
+- Tabulated process-resolved cooling, verified cache and optional native evaluation.
 
-M12.5k.6 accepted (28/28 scientific gates, 1296 regression passes). The additive qualification benchmark compares GF2012 full and total-only NumPy adapters, modern NumPy, native six-process and prepared native total-only evaluation on identical supplied plasma states. No production cooling kernels or atomic data changed. Initialization, warmed runtime, memory, numerical parity and physical differences are recorded separately. GF2012 has no qualified native path here. Local final benchmark: 20/20 offline gates, 115 timing rows, 60 memory rows, maximum relative parity error 1.58e-14. Full local regression: 1300 passed, 28 skipped; workstation target 1328. Full live matrix and radial checks pending. See `qualification/rt/M12_5K7_STATUS.md` for commands and limitations.
+## 0.6.4
+- Thermal-equilibrium and process-resolved cooling research pathways.
 
-## v0.6.5 — M12.5k.6 (private development candidate, 2026-12-13)
+## 0.6.3
+- Fixed-temperature coupled equilibrium and associated energy ledgers.
 
-M12.5k.5 accepted: 19/19 live gates and 1256 full regression passes after restoring the original frozen README. M12.5k.6 adds an owned native prepared table with precomputed logarithmic coefficients and interval metadata, and exact total-only evaluation. Six process contributions are still independently interpolated and accumulated in the accepted order; no pre-summed approximation is enabled. The cache schema, direct physics and six-process numerical reference are unchanged. Load and verify the accepted 809-node cache once, prepare once, and reuse the handle across supplied plasma states. Total cooling is in erg cm^-3 s^-1 and electron density in cm^-3. Static masks and provenance remain attached; dynamic masks and process outputs are omitted. Use the six-process API for those diagnostics.
+## 0.6.0–0.6.2
+- Explicit atomic-data foundation, radiation sources, energy groups and spectral rates.
 
-```python
-from chianti_tools import rt
-nodes = rt.load_modern_cooling_cache(cache_path, chianti_root=chianti_root)
-with rt.prepare_modern_cooling_total(nodes, method="log_log") as table:
-    result = table.evaluate(plasma, threads=8)
-    print(result.total_cooling, result.electron_density_cm3)
-```
+## 0.5.x
+- Multiresolution AMR CIE synthesis, caching, geometry and BlackHoleWeather comparisons.
 
-Local evidence: 40 new tests, 205 focused passes including frozen-source integrity, full regression 1268 passed and 28 skipped (64.80 s), and 25/25 offline actual-cache gates. Exact native total and electron density were bit-identical to the six-process reference on tested states. Matched warmed 100000-cell eight-thread median speedup 2.35x; fixed owned native table 10340728 bytes; numerical outputs 16 instead of 64 bytes per cell. The diagnostic pre-summed study reused 812 archived direct temperatures (maximum ionic total error 0.05661% versus direct); it is not a production option. Live atomic and radial checks and 1296-test workstation regression remain pending. No predecessor scientific replay or public release authorization. See `qualification/rt/M12_5K6_STATUS.md`.
+## 0.4.x
+- Simulation readers, CIE synthesis, projected images, velocity products and IFU tools.
 
-## v0.6.5 — M12.5k.5 (private development candidate, 2026-12-13)
-
-M12.5k.4 accepted: 13/13 live gates and 1224 full regression passes. M12.5k.5 adds an additive native cooling ABI in libctrt (C++17/OpenMP) and explicit `backend="native"`, `threads` and `library` options to `rt.evaluate_modern_cooling_table`. NumPy remains the default. The fused cell loop uses six process accumulators, retains atomic masks and charge-neutral density, preserves structural zeros and guarded interpolation, and uses no chunk-sized coefficient buffer. Native cutoffs are prepared from the exact accepted NumPy binary64 policy predicates; no direct physics or cache schema changed. Local 32 new tests and 164 focused tests passed. Actual-cache offline qualifier passed 16 gates, including 809 bit-identical nodes, 800 off-grid coefficient comparisons (maximum relative error 1.1523e-13), 1766 contraction states, 100000-cell comparison, and thread-count/serial parity. Standalone serial C++ ABI example passed. Live atomic/radial qualification and full workstation regression target of 1256 remain pending. See `qualification/rt/M12_5K5_STATUS.md` for commands and limitations. No earlier scientific replay or public release authorization.
-
-```python
-result = rt.evaluate_modern_cooling_table(
-    nodes, plasma, backend="native", threads=8,
-    return_dynamic_masks=False)
-```
-
-## v0.6.5 — M12.5k.4 (private development candidate, 2026-12-13)
-
-M12.5k.3 accepted: 13/13 live gates, 1193 full regression passes; fully verified cache loading median 0.62241 s. The accepted 809-node table is unchanged. M12.5k.4 adds `rt.ModernCoolingEvaluation` and `rt.evaluate_modern_cooling_table`. A supplied `rt.PlasmaState` is processed in bounded chunks (default 1024), using the existing policy-aware interpolator, charge-neutral electron density and vectorized ionic contraction. Process and total cooling are in erg cm^-3 s^-1; no equilibrium solve, extrapolation, external EOS electron density or artificial zero filling. All outputs are read-only, with static masks and atomic provenance; dynamic mask output may be explicitly omitted without changing the calculation. No total-only optimization or native runtime contraction yet. Local 31 new and 132 combined focused tests passed. Actual-cache offline qualification: 10/10 gates, 1766 scalar-reference comparisons including archived CIE/PIE populations, maximum relative parity error 2.5321e-15. Full local regression interrupted after 23%; workstation target 1224 tests. Live source rehash and ten original radial records remain pending. No predecessor scientific qualifier repeated. See `qualification/rt/M12_5K4_STATUS.md` for commands, evidence and limitations.
-
-```python
-from chianti_tools import rt
-nodes = rt.load_modern_cooling_cache(cache_path, chianti_root=chianti_root)
-result = rt.evaluate_modern_cooling_table(nodes, plasma, chunk_size=1024)
-print(result.total_cooling, result.process_cooling)
-# Optional: return_dynamic_masks=False reduces output storage only.
-```
-
-## v0.6.5 — M12.5k.3 (private development candidate, 2026-12-13)
-
-M12.5k.2 accepted: 12/12 live gates, 1164 regression passes; selected 801 base + 8 guard nodes, policy-aware log-log. M12.5k.3 adds `rt.import_modern_cooling_evidence`, `rt.save_modern_cooling_cache`, `rt.load_modern_cooling_cache` and `rt.verify_modern_cooling_atomic_sources`. The schema-1 compressed NPZ retains the exact qualified 809 × 112 × 6 binary64 coefficients and all six masks, with canonical metadata, independent pinned array hashes, 672 atomic hashes, core kernel hashes, and evidence provenance. Default loading requires live CHIANTI verification; explicit `verify=False` is offline inspection only. No silent rebuild, arbitrary table acceptance or physics changes. Atomic same-directory replacement is validated before commit. Actual accepted export round-tripped bit-for-bit locally; 11 offline gates and 2833 interpolation queries passed. 29 new and 101 combined focused tests passed; native builds successful; full local regression interrupted, workstation target 1193. Live 13-gate qualification pending. See `qualification/rt/M12_5K3_STATUS.md`.
-
-```python
-from chianti_tools import rt
-nodes = rt.import_modern_cooling_evidence('artifacts-v0.6.5-m12.5k2.tar.gz')
-rt.save_modern_cooling_cache(nodes, 'modern_cooling_chianti11.0.2_warm_801.npz')
-nodes = rt.load_modern_cooling_cache('modern_cooling_chianti11.0.2_warm_801.npz', chianti_root='/path/to/chianti11')
-```
-
-## v0.6.5 — M12.5k.2 (private development candidate, 2026-12-13)
-
-M12.5k.1 is accepted according to the returned workstation results recorded in the December 15 conversation: 8/8 scientific gates, 38 focused passes, 1130 full passes without skips/failures, 446.53 s node preparation. The reported maximum ionic/process/total frozen-node replay errors are 7.2653e-14, 7.0421e-15 and 2.2980e-15. Original k.1 evidence remains an external immutable prerequisite; this reconstruction has not rerun that qualification. Earlier pending statuses below are historical.
-
-M12.5k.2 adds `rt.interpolate_modern_cooling_nodes(nodes, temperature_K, method="log_log")`, `rt.modern_cooling_guard_temperatures(nodes)`, and `rt.merge_modern_cooling_nodes(*tables)`. The immutable result retains all six processes, the original 112-stage layout, units, atomic hashes and static/dynamic masks. Linear-linear, log-linear and log-log are selectable; exact nodes copy bit-for-bit, two positive endpoints use logarithmic coefficients for log-log, and zero endpoints fall back to log-linear without an artificial coefficient floor. Extrapolation is rejected. Direct guard nodes bracket the H/He Mao and Fe XXVII Sutherland coverage boundaries; in a narrow interval with changed masks, use the correct policy branch's endpoint, not a blend. Wider unguarded cross-policy queries raise. See `qualification/rt/M12_5K2_STATUS.md` for guard preparation, merge and usage.
-
-The new qualifier `qualification/rt/qualify_m12_5k2.py` reuses original k.1 evidence, evaluates 201/401/801/1601/3201 base grids with direct guards, and compares three interpolation methods against 812 independent direct temperatures and ten frozen final radial exports. Four verified resumable blocks cover 3220 new temperatures. Off-grid direct comparison is distinct from the partly interpolated archived radial reference. The proposed numerical gates are 0.1% significant total and integrated radial cooling, 0.5% significant ionic and abundance-weighted process cooling, exact node and mask reconstruction, zero preservation and no negative coefficients or extrapolation. The smallest passing guarded table is selected; no passing candidate means no selected export. The explicit negligible-term denominator is 1e-12 of the reference channel peak (minimum 1e-300), with all-zero channels required to stay zero. No coefficient floor is applied. The 34 new tests and 72 combined focused tests pass locally (focused 1.13 s). The complete local regression reports 1136 passed, 28 skipped, zero failed in 59.25 s; the workstation target is 1164 without skips. All five native libraries built. Both LaTeX documents rendered through the accepted DVI/PS/PDF workflow. The static Sphinx API reference was regenerated; strict HTML rendering was not executed because Sphinx is unavailable in this environment. Actual CHIANTI convergence and grid selection remain pending. M12.5k.3 persistent cache and k.4–k.9 runtime/performance qualification remain planned. No changes to predecessor direct kernels and no public release authorization.
-
-## v0.6.5 — M12.5k.1 (private development candidate, 2026-12-13)
-
-M12.5j is accepted for v0.6.4: six stage receipts, 1115 passing tests with zero failures/skips, scientific replay 3302.42 s, warning-strict Sphinx and both LaTeX documents, host wheel and sdist installation. Publication remains unauthorized. Both documentation-only amendments preserved the unchanged native and scientific evidence. The original amended manifest is `571a4c246a521df3c7b8411b756f59e6f4db92a55e96d20d0c0e32c6127aba77`; all 1614 entries were recovered and independently hashed. The immutable v0.6.4 tree and original evidence archives are separate from this active tree. See `qualification/private/m12_5j_frozen/cleanup.json` and `M12_5K1_STATUS.md` in `qualification/rt/`.
-
-M12.5k.1 adds `rt.prepare_modern_cooling_nodes(chianti_root)` returning `ModernCoolingNodes`. Default grid: 801 warm log-temperature nodes (1e4–1e8 K), ten elements (H, He, C, N, O, Ne, Mg, Si, S, Fe), 112 ascending-charge stages, six processes (CEL, DI, EA, RR, DR, ff), float64 coefficients in erg cm^3 s^-1 per electron and ion. Coefficient storage is 4,306,176 bytes (4.11 MiB), excluding masks and metadata. Reuses the accepted RobustChiantiCooling partial bound-network, inverted-radiative exclusion, generalized metastable, total-recombination omission, Mao fallback and clipped Sutherland policies. All masks and raw atomic source hashes are retained; no extrapolation or invented coefficients. Node arrays are owned/read-only and reject invalid shapes, nonfinite/negative coefficients, invalid log grid and inconsistent zero/mask contracts.
-
-```python
-from chianti_tools import rt
-nodes = rt.prepare_modern_cooling_nodes('/path/to/chianti11')
-print(nodes.coefficients.shape)  # (801, 112, 6)
-print(nodes.processes)  # ('cel', 'di', 'ea', 'rr', 'dr', 'ff')
-```
-
-The qualification driver checks actual CHIANTI data and six frozen abundance-weighted CIE curves at 81 nominally matching nodes (temperature rounding allowance 5e-14; no interpolation). The initial numeric target is 1e-12 with a per-row/process negligible coefficient floor. Actual-data execution remains pending; 15 new and 38 combined local focused tests passed; 1130 collected, full local regression interrupted by the execution limit with no final result. All five native libraries rebuilt locally. The NPZ produced by qualification is evidence only, not a supported cache. Off-grid interpolation, grid refinement, persistent cache loading, runtime NumPy/native contraction, performance benchmarking, radial replay and thermal API are k.2–k.9, not implemented yet. There is no finite-density, arbitrary cold interpolation, photon conservation, new Athena++ run or public release claim.
-
-
-### M12.5j second documentation-only amendment (2026-12-13)
-
-Make the PIE effective-temperature LaTeX section a standalone article for the existing qualification driver; repair legacy literal newline escapes and three malformed verbatim commands. No changes to scientific formulas, runtime source, tests, native binaries, or qualification thresholds. Preserve the prior amended scientific/native receipts and require fresh preflight, regression, distribution and documentation qualification.
-
-
-### M12.5j documentation-only amendment (2026-12-13)
-
-The Fedora scientific replay passed all accepted parent qualifiers and the integrated live-file checks, with 1115 regression passes. Strict Sphinx rendering exposed an ambiguous `FilterSelection.source_plasma` reference. The shared Sphinx configuration explicitly resolves this constructor annotation to `chianti_tools.synth.model.PlasmaState`, not `chianti_tools.rt.state.PlasmaState`. No runtime source, physics, native code, tests, atomic data, or scientific tolerance changes. Original native/scientific receipts and their output hashes are preserved and explicitly carried forward only after validating the original source inventory, environment, and native binaries. Preflight, regression, distribution and strict documentation rendering must be rerun for the amended candidate; finalization must reverify live data. This is not a new scientific replay or a public release authorization.
-
-
-## M12.5j — Final scientific qualification and private v0.6.4 freeze (candidate)
-
-M12.5i.6 is accepted: 17/17 integrated gates, 86 focused tests, 1103 full regression passes in 79.57 s, zero failures or skips and all 965 live input files verified. The returned original archive is preserved. M12.5j adds an independent staged freeze driver (`qualification/rt/qualify_m12_5j.py`) and twelve regression tests; expected complete count 1115. No production kernels, atomic data, solver defaults or existing tolerances are changed. The private candidate source and historical archive manifests pin the reconstructed input bytes; three failed historical candidates remain explicitly superseded. The large i.5 radial archive remains external.
-
-The final qualification runs preflight, native C++17/OpenMP and Fortran build, exact full regression, scientific replay, host wheel/source installation and documentation rendering. The replay uses the accepted original qualifiers; c includes b and i.1a includes f.2a/g.1/h/i.1, so those expensive children are not run again separately. Independent PIE and radial replay comparisons preserve exact masks and compare significant cooling/heating at 1e-8 and population row L1 at 1e-7, with the prior 1e-10 exported-array closure criterion unchanged. The existing physical tolerances are not relaxed. Full scientific replay requires CHIANTI 11.0.2 and original Athena++ benchmark/run data. No new Athena++ simulations are needed. Independent parent qualifiers still prepare their own atomic tables; caching is deferred to M12.5k. Stages have hash-bound receipts and can be run separately; a final PASS requires all six passing stages, verified live inputs and unchanged source/native libraries. The host distribution and documentation checks do not authorize publication or guarantee all platforms. Documentation builds existing generated assets without rerunning data-dependent examples.
-
-```bash
-BENCH="$PWD/../superwind-1d-benchmark"
-python -u qualification/rt/qualify_m12_5j.py --stage all \
-    --out-dir m12_5j-freeze --evidence-dir "$PWD" \
-    --chianti-root ./chianti --benchmark-root "$BENCH" \
-    --runs-root "$BENCH/runs" --threads 8
-```
-
-See `qualification/rt/M12_5J_FREEZE.md` for prerequisites, individual stages, reproducibility and evidence collection. A candidate preflight is not a completed scientific freeze. After workstation acceptance, clean the private tree, retaining immutable evidence externally. The agreed next development version is v0.6.5 M12.5k (fully tabulated six-process modern cooling, persistent cache, NumPy and native C++17/OpenMP, total-only optimization and GF2012 performance benchmarks). M12.6/v0.6.6 is photon-conserving radial RT1D; M12.7/v0.6.7 is coupled radial ionization and thermal RT. Modern direct physics is the reference, not forced agreement with GF2012.
-
-
-## M12.5i.6 — Integrated cooling-comparison qualification (private)
-
-M12.5i.5 accepted on EL8: 23/23 actual-data gates, 15/15 GF2012-only gates, 77 focused tests and 1094/1094 full regression tests (79.83 s, no failures or skips); full actual-data radial qualification took 456.71 s. M12.5i.6 is an offline numerical evidence integration, not a new atomic-physics solve. The original six returned M12.5i.1–i.5 workstation archives are pinned by SHA-256 (including i.1a). The earlier i.1/i.1a regression transcripts were stale; their successful scientific gate records remain valid, and subsequent clean full regressions at i.2–i.5 provide later evidence. The newest radial archive is deliberately external to the cumulative source ZIP (approximately 78 MiB); preserve the exact original archive, not a regenerated tarball. The `workstation_final` directory contains the compact i.5 gate JSON/logs and a reference manifest for that external archive. The integrated qualifier takes the directory of all six original returned archives. They are not replaced by derived results.
-
-The integrated qualifier checks 17 gates: predecessor and archive integrity, latest full regression evidence, identical recorded CHIANTI inventory (672 files), identical GF2012 inventory (30 tables) and abundance data, 230 snapshot hashes and ten input hashes, CIE/PIE ionic/element/process contraction, common-grid dark CIE parity, atomic omission/partial masks, radial JSON identity, all-time state and historical-power parity, 230 policy-history contractions and CSV records, radial atomic masks, coverage, ten final NPZ/CSV profiles with independent volume contraction and matching i.4 states, high-temperature diagnostic replay, and completion. Optional actual-file rehashing (`--benchmark-root`, `--runs-root`, `--chianti-root`) requires no coefficient or equilibrium calculation. Missing or changed input archives fail closed. The acceptance tolerance for this offline exported-array consistency check is relative $10^{-10}$, with exact zero and NaN-mask agreement; it does not relax any solver tolerances. Local result: 17/17 gates, 53 benchmark source/data files, 230 actual HDF5 files and ten actual inputs rehashed; the 672 CHIANTI hashes agree between the earlier actual-data ledgers, but the full database was not available for live-file rehashing locally. Maximum relative errors: CIE/PIE ledger contraction 6.327e-16, dark CIE common-grid replay 1.5635e-14, history ledger contraction 6.0500e-14, final radial NPZ/CSV and volume contraction 1.6905e-11; history CSV and prior state/power parity exactly zero. Nine new tests, 86 combined focused tests passed, 1103 total collected. No production kernels changed.
-
-At $10^8$ K the ISM dark case has modern/GF2012=1.203874; modern electron-ion free-free alone is 1.177419 times the entire GF2012 coefficient, and 97.8025% of the modern ledger. H and He contribute 93.6391% of the signed total excess. Per-ion GF2012 total vs modern free-free (erg cm3/s): H II 1.3700e-23 vs 1.63898149e-23; He III 5.6200e-23 vs 6.81347100e-23. This identifies fully stripped H and He as the principal source of the high-temperature difference in this composition, but GF2012 has no separate process-level continuum export here. Dividing the GF2012 total by the modern free-free prefactor yields a total-equivalent Gaunt factor, not a measured GF2012 Gaunt factor. Do not claim a specific historical continuum formula error. The final NEI and NEI+PIE integrated cooling deficits are mainly oxygen and neon contributions; the final RT deficit is mainly oxygen and hydrogen. Signed differences are relative to the entire matched GF2012 cooling, not individual element ratios. The final CIE agreement hides cancellation, especially carbon (+7.016 percentage points), hydrogen (-3.680) and sulfur (-2.892). All five production final states have complete floor-boundary coverage; across all snapshots 101432 strict and 229386 boundary states are evaluated, with 6134 unevaluated states. The M12.5i.3 cutoff, CIE interpolation, RT heating and wedge precision limitations remain in force. These are partial low-density electron thermal losses, not emitted spectral luminosities or applied capped source energies. No photon conservation or new thermal root is asserted.
-
-```bash
-# EVIDENCE must contain the six original artifacts-v0.6.4-m12.5i*.tar.gz files.
-EVIDENCE="$PWD"
-BENCH="$PWD/../superwind-1d-benchmark"
-OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  python -u qualification/rt/qualify_m12_5i6.py \
-  --evidence-dir "$EVIDENCE" --benchmark-root "$BENCH" \
-  --runs-root "$BENCH/runs" --chianti-root ./chianti \
-  --out m12_5i6.json --out-dir m12_5i6-integrated
-```
-
-Expected 17/17 integrated-evidence gates. Optional `--no-plots` skips only figure generation. Outputs: JSON acceptance record (observed and expected archive hashes, gates, metrics, verified live-file counts, final element/ion differences, high-temperature diagnostic), final comparison and ionic-difference CSV files, consolidated CIE and PIE coefficient/ratio figures, radial evolution ratios and elemental difference figures in PNG/EPS/PDF. Preserve original archives separately; the expensive historical scientific replays are deferred to M12.5j. M12.5i.6 does not claim to rerun the preceding 111 gates. Full regression and live CHIANTI hash verification remain workstation acceptance steps.
-
-
-## M12.5i.5 — Matched-state radial cooling and integrated powers (private)
-
-M12.5i.4 accepted on EL8: 14/14 actual-data gates, 61 focused tests and 1078/1078 full regression tests (79.08 s, no skips). Preserve `artifacts-v0.6.4-m12.5i4.tar.gz` verbatim under `qualification/private/m12_5/m12_5i4/workstation_final/`; extracted final-state NPZ arrays remain external rather than duplicated in the source tree.
-
-New APIs: `rt.radial_temperature_selection(snapshot, policy)`, `rt.integrate_radial_power(power, volume, evaluated)`, `rt.historical_radial_cooling(snapshot, historical, config)` and `rt.compare_superwind_cooling(snapshot, gf, historical, config, modern=None)`. The input is the accepted `SuperwindState`; `gf` is the original `GnatFerlandCooling`, `historical` is `superwind_audit.HistoricalCooling`, and optional `modern` is a tuple of the shared low-density warm `RobustChiantiCooling` prepared table, `RecombinationThermalLosses` provider, and `ChiantiContinuumLosses` provider. The example `examples/rt_compare_superwind_cooling.py` shows the complete workflow. No new equilibrium or RT solve is performed. Historical CIE retains the aggregate uniform-log interpolation, fixed historical electrons, all 30 elements and conditional active branch within the float32 floor uncertainty; the historical printed-knot counterfactual only changes that interpolation. Historical NEI already uses printed knots, priority ionic populations and 20 published CIE extras. Stored and reconstructed historical powers are retained on the full domain and on each selected subset; they are not actual applied source-step energies.
-
-For the matched comparison, both prescriptions use the same ten-element ionic populations, abundance per H, and charge-consistent electron density. The GF2012 coefficient is $\Lambda_{\mathrm{GF}}=\sum_{Z,q} A_Z f_{Z,q}\Lambda_{Z,q}$; the partial modern coefficient includes CEL, DI, EA, RR, DR and electron-ion free-free only. Both volumetric powers are $\mathcal{C}=n_en_{\mathrm H}\Lambda$. Do not add GF2012 to the modern ledger. Published ten- and thirty-element CIE columns and the hybrid matched ten plus published extra-element GF2012 are contextual comparisons, not modern PIE contributions. Compare coefficient ratios even if the electron density vanishes; no division by a zero volumetric power. Do not infer CX thermal loss, complete heating or spectral luminosity. Preserve all previously qualified CEL omissions/partial networks, TR thermal-moment omissions, Mao and Sutherland masks.
-
-Two explicit policies: `strict_warm` evaluates the supplied temperature in $10^4\le T\le10^8$ K, and `floor_boundary` also evaluates every floor-ambiguous state within relative $10^{-6}$ of $10^4$ K at exactly $10^4$ K, including ambiguous warm states. Only the evaluation temperature changes; the original hydro state is never mutated. No clipping of other temperatures, cold interpolation, or extrapolation. Unevaluated cell arrays are IEEE NaN, not physical zero. Integrate only evaluated contributions $L_k(<r_{i+1/2})=\sum_{j\le i,\,j\ \mathrm{evaluated}} \mathcal C_{k,j}V_j$, using exact full-sphere shell volumes. The cumulative sum can remain constant through a missing cell; it is only an evaluated-subset sum. Always report cell, volume and mass coverage. Zero of an empty sum does not imply physical zero. The adiabatic model may have hypothetical post-processed cooling while its stored cooling remains disabled. Do not interpret any integrated power as applied energy or emitted spectral luminosity. M12.5i.3 RT heating and CIE interpolation caveats remain in force.
-
-Actual local GF2012 qualification: 15/15 gates, all 115 paired snapshots (235520 radial cell states), strict warm 101432 states, floor boundary 229386 states, 145454 temperature substitutions (largest 0.0087764 K). The 6134 remaining excluded states occur in five intermediate production NEI snapshots (one cell each) and three final smoke snapshots (2043 each); all five final production states have full boundary coverage. Sixteen manufactured regression tests and 77 combined focused tests pass; full regression target 1094. Local independent ionic GF2012 power error 8.0281e-15, historical integrated parity 3.9213e-16, printed-knot direct error 7.1041e-15, cumulative integral error 4.0792e-15. Full CHIANTI curves require workstation qualification, not inferred from historical CIE or PIE population-weighted curves. One shared CEL/DI/EA table uses the accepted 801-node warm base grid plus the exact AGN anchor (802 unique nodes; separately rounded decade subgrid knots are not reinserted); direct RR/DR and Gaunt factors are calculated at the union of both policies' exact temperatures once per snapshot. Do not solve a new ionization balance or rerun expensive historical qualifiers. The full qualifier adds eight gates for atomic inventories, actual source hashes, modern API and integrated contractions, coverage masks and a single exact historical AGN thermal anchor. It does not rerun four earlier milestones.
-
-```bash
-export PYTHONPATH="$PWD/src"
-BENCH="$PWD/../superwind-1d-benchmark"
-RUNS="$BENCH/runs"
-REF="$PWD/qualification/private/m12_3/workstation/chianti_rate_comparison.json"
-OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  python -u qualification/rt/qualify_m12_5i5.py \
-  --benchmark-root "$BENCH" --runs-root "$RUNS" \
-  --out m12_5i5-local.json --out-dir m12_5i5-gf-reference
-OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=8 \
-  python -u qualification/rt/qualify_m12_5i5.py \
-  --benchmark-root "$BENCH" --runs-root "$RUNS" \
-  --chianti-root ./chianti --rate-comparison "$REF" \
-  --out m12_5i5.json --out-dir m12_5i5-radial
-```
-
-Expected 15/15 local GF2012 gates and 23/23 full radial cooling gates. Use `--no-plots` for rapid numerical qualification without figures; default generates PNG, EPS and PDF. The example has `--final-only` for exploratory final states, not formal all-time qualification. All-time integrated JSON and CSV retain individual process, elemental and ionic budgets (CSV contains total/process columns); final radial CSV for production and smoke, production NPZ arrays with ionic/process powers and masks, cumulative power and coverage plots. The prefix `full_` in radial CSV denotes original full-domain historical diagnostics; `power_` denotes evaluated-subset volumetric powers (erg cm^-3 s^-1), `coefficient_` denotes coefficients (erg cm^3 s^-1), `cumulative_` denotes cumulative evaluated power (erg/s), except explicit coverage columns. IEEE NaN denotes unevaluated radial cells. The separate local numerical-results archive holds generated arrays and figures, not the source ZIP. Keep original HDF5 separate. The reference archive contains the returned M12.5i.4 evidence once, verbatim. Next M12.5i.6 integrated cooling comparison, M12.5j exhaustive freeze and private-tree cleanup, M12.6 photon-conserving radial transfer. Full regression and actual modern data gates are workstation acceptance steps.
-
-
-## M12.5i.4 — Spherical HDF5 plasma-state reconstruction (private)
-
-M12.5i.3 accepted: 17/17 actual-data gates and 1065 tests passed (79.69 s). Preserve returned evidence verbatim. M12.5i.4 introduces `rt.SuperwindState`, `rt.read_superwind_state(prim_file, uov_file, input_file, abundance_file)` and `rt.reconstruct_superwind_state(snapshot, config, abundance)`. This is a source-specific reader for the audited uniform spherical 1D benchmark, not a generic Athena++ reader. NEI fractions use primitive passive scalars in reversed bound-electron order, checked against normalized UOV fractions; CIE uses archived UOV fractions (not a fresh ionization solve). Retain all 30 original abundances, historical EOS electron density and ten-element ionic charge-balanced electron density separately. Modern `PlasmaState` uses the actual hydro temperature, ten-element abundances and normalized charge-order populations. No clipping or extrapolation. Radial faces are the stored HDF5 faces, full sphere volumes are exact for those faces, input wedge angles use original input precision. Arrays are read-only. `snapshot.select(mask)` returns a nonempty selected `PlasmaState`. `snapshot.integrals(wedge=True)` computes instantaneous mass, ideal-gas thermal energy and kinetic energy, not an applied source budget. Stored RT fields are diagnostics, not a reconstructed spectral radiation field.
-
-The warm mask covers 10000–1e8 K inclusive; cold_range covers 100–10000 K excluding the upper endpoint; outside is its disjoint complement with warm. The cold_exact_node mask additionally requires exact agreement with the previously qualified cold diagnostic nodes (warm has precedence at 10000 K). Cold range membership does not authorize interpolation or extrapolation. Preserve the separate relative 1e-6 historical floor ambiguity band, even for adiabatic states; for historical cooling-enabled statistics only, exclude adiabatic states. No actual cold-node evaluation is performed here. M12.5i.5 must explicitly handle the floor ambiguity rather than silently substitute a temperature.
-
-All 115 snapshot pairs (230 original hashes), 235520 cells, 14/14 targeted gates passed locally. Warm 101432, cold_range 134088, outside 0, cold_exact_node 0, floor_ambiguous 145454 (all models); no atomic database needed. Thirteen new regression tests and 61 combined focused tests pass. Full regression target 1078 tests. All final-state NPZ exports and state inventory are reproducible from external snapshots. Do not duplicate HDF5 in software updates. Preserve M12.5i.3 RT and applied-energy limitations. Do not repeat previous expensive qualifications for this incremental milestone.
-
-```bash
-export PYTHONPATH="$PWD/src"
-BENCH="$PWD/../superwind-1d-benchmark"
-RUNS="$BENCH/runs"
-OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  python -u qualification/rt/qualify_m12_5i4.py \
-  --benchmark-root "$BENCH" --runs-root "$RUNS" \
-  --out m12_5i4.json --out-dir m12_5i4-states
-```
-
-Expected 14/14 gates. Next M12.5i.5 matched-state radial cooling, M12.5i.6 integrated qualification, M12.5j exhaustive freeze and private tree cleanup.
-
-
-## M12.5i.3 — Historical Athena++ normalization and EOS audit (private)
-
-M12.5i.2 is accepted: 33 focused tests, 11/11 local gates, 26/26 actual-data gates, and 1050/1050 full regression tests (59.05 s, no skips); targeted PIE qualification 817.09 s. The returned evidence is preserved verbatim in `qualification/private/m12_5/m12_5i2/workstation_final/`.
-
-The source-specific reference module `chianti_tools.rt.superwind_audit` and `qualification/rt/qualify_m12_5i3.py` independently reconstruct the original May 20 Athena++ spherical benchmark diagnostics. The source SHA-256 is `ee98f2c6742b4a293188aad94f49a005f3ea2b909afcaa57667def97d34b8816`. Verify the exact benchmark source, atomic tables, fixed stellar SED, run manifests and input hashes. All 115 paired primitive/UOV snapshots (230 HDF5 files, 235520 radial cell states) have passed 17/17 historical audit gates locally. Record SHA-256 of each HDF5 file. Fifteen new manufactured tests and 48/48 combined focused tests pass. Full regression target: 1065 tests. No native rebuild or actual-CHIANTI calculation is required by this qualifier. This is a deliberately narrow, uniform spherical 1D hydrodynamical reference reader; general snapshot ingestion belongs to M12.5i.4.
-
-Use pc, Myr, Msun, with rho unit 6.768109984e-23 g cm^-3, velocity unit 97779.222168 cm s^-1, pressure unit 6.470838545e-13 erg cm^-3. Temperature is T = mu m_p P/(k_B rho). Fixed CIE EOS: mu=0.61 and ne=rho/(1.16 m_p). NEI: reverse primitive scalar bound-electron ordering, normalize by element, sum charge contributions of the ten evolved elements; sum nuclei over all 30 abundance entries. Apply mu=1/[X_H(nuclei/H+ne/H)] and its input bounds. Distinguish fixed EOS electrons from ionic charge-balance electrons. GF2012 CIE interpolates a pre-summed aggregate; NEI interpolates each ionic coefficient on printed nodes and uses published elemental CIE columns for the 20 unevolved elements. Preserve both historical and actual printed-knot aggregate interpolations: historical uniform first log interval produces up to 43.81% local difference in active CIE cells. Reconstructed cooling coefficient maximum error is 7.127e-7; cooling power 6.448e-7; electron density 1.452e-7. Spherical shell volumes use exact radial faces, and wedge volumes use original input angles rather than rounded HDF5 angular coordinates. Full-sphere power is a symmetry extrapolation, not emitted spectral luminosity.
-
-At the strict 1e4 K cooling cutoff, float32 outputs cannot resolve the exact active branch within relative 1e-6. Record this explicit uncertainty mask and verify active coefficients conditionally. No cutoff mismatches outside the band. Final NEI-only diagnostic cooling is 9.980112e42 erg/s; 99.98356% comes from cutoff-ambiguous cells. The original cooling update caps energy loss at 0.1 of available energy above the floor and can repair internal energy. Stored diagnostic cooling does not measure actual applied loss.
-
-**Known historical RT source discrepancy:** `LocalPhotoheatingRateCgs()` applies `RTRadiationFieldFactor()*RTPhotoheatingScale()`, but the NEI branch of `ApplyPhotoheating()` omits both factors before the heating cap (0.01 of internal energy in the benchmark). Original run source and snapshots remain unmodified. At the final RT state the stored attenuated diagnostic integrates to 1.020008e42 erg/s, whereas the unattenuated source request evaluated on the same state is 4.226128e46 erg/s (41432.3 times greater). Neither is a measured applied source-step energy. Historical fixed stellar spectrum quadrature gives 9.233306e41 erg/s over 1–100000 eV and 3.881286e41 erg/s above 13.605693 eV, including endpoint extension above the original spectrum's 136.25 eV upper edge. The stored heating diagnostic is 1.1047 times the configured-band luminosity. These data do not qualify photon or energy conservation. Keep the RT model as a historical plasma/attenuation reference, not a self-consistent heating benchmark. An independently versioned Athena++ correction and rerun are needed before any coupled heating validation; do not overwrite historical evidence. M12.6/v0.6.5 photon-conserving transport is a separate development task (roadmap milestone M12.6).
-
-Run the targeted audit with the separately preserved benchmark and runs directories (NumPy and h5py required). No expensive historical CHIANTI replay:
-
-```bash
-export PYTHONPATH="$PWD/src"
-BENCH="../superwind-1d-benchmark"
-RUNS="$BENCH/runs"
-OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  python -u qualification/rt/qualify_m12_5i3.py \
-  --benchmark-root "$BENCH" --runs-root "$RUNS" \
-  --out m12_5i3.json --out-dir m12_5i3-audit
-python -m pytest -q -o addopts='' tests/test_m12_5i3.py \
-  tests/test_m12_5i2.py tests/test_m12_5i1a.py tests/test_m12_5i1.py tests/test_docs_math.py
-```
-
-Expected 17/17 audit gates and 48 focused tests. Local evidence is under `qualification/private/m12_5/m12_5i3/local/`. The separate audit-results archive includes per-cell final CSV and integrated time history; do not duplicate large simulation HDF5 files in the software tree. Next: M12.5i.4 (snapshot reconstruction), i.5 (matched radial cooling), i.6 (integrated comparison), j (exhaustive freeze), private-tree cleanup, M12.6 photon-conserving radial RT1D. Full suite on the workstation and documentation rendering remain independent delivery checks.
-
-## M12.5i.2 — Matched-population PIE cooling (private candidate)
-
-M12.5i.1a passed 42 focused tests, 10/10 manufactured gates and 18/18 actual-data replay gates (3676.313 s). The final full regression was reported successful by the user; the returned archive contains an older failed regression log, preserved without alteration. See `qualification/private/m12_5/m12_5i1a/workstation_final/REGRESSION_NOTE.md`. Reserve exhaustive predecessor replays for M12.5j.
-
-`rt.prescribed_pie_field` and `rt.compare_pie_cooling` compare GF2012 and modern partial electron cooling on identical stationary ionic populations, composition and prescribed temperature. Five 41-node curves (10^4–10^8 K, nH=100 cm^-3, superwind ISM abundances): dark without CX, dark with CX, 1 Myr Starburst99 at 10 pc, PG1211+143 at 1000 pc, and PG1211+143 at 1 Mpc with photons below 1 keV removed without renormalization. An additional AGN anchor uses the historical composition and exact archived temperature 22283.507485 K. One shared warm cooling table and 1201-node electron-rate table are prepared for all cases. No thermal root or transport is solved.
-
-GF2012 published CIE columns are contextual references only. The modern ledger contains CEL, DI, EA, RR, DR and free-free; retain missing/partial CEL, total-recombination omissions, Mao fallback and Sutherland boundary masks. Photon absorption is separated into primary electron, Auger electron, ionic potential, known fluorescence and signed relaxation remainder. FS10 heat, secondary ionization, excitation and unresolved energy are separate; Ly-alpha is a subset of excitation. Charge-exchange potential energy is not heat. Compton is excluded. Partial net heating is primary plus Auger heat minus cooling, not a complete thermal balance.
-
-Twelve new tests pass locally; 11/11 local gates use original GF2012, SED, Verner, KM93 and FS10 files with a manufactured electron model. The historical GF2012 AGN power is independently recovered to 8.81e-16 relative error. Full actual-CHIANTI curves and 26 targeted gates require workstation verification. No predecessor qualification is executed by this qualifier. Regression target: 1050 tests. No native rebuild required on a configured workstation.
-
-```bash
-export PYTHONPATH="$PWD/src"
-export OMP_NUM_THREADS=8 OMP_DYNAMIC=FALSE
-REF="$PWD/qualification/private/m12_3/workstation/chianti_rate_comparison.json"
-python -m pytest -q tests/test_m12_5i2.py tests/test_docs_math.py
-python qualification/rt/qualify_m12_5i2.py --out m12_5i2-local.json
-python qualification/rt/qualify_m12_5i2.py --chianti-root ./chianti \
-    --rate-comparison "$REF" --out m12_5i2.json --out-dir m12_5i2-curves \
-    --threads 8 --batch-size 4
-python -m pytest -q -o addopts='' -o faulthandler_timeout=60
-```
-
-The example `examples/rt_compare_pie_cooling.py` writes numerical JSON/CSV and PNG/EPS/PDF curves, with progress after each temperature batch. Preserve original evidence and external Athena++ simulation archives. M12.5i.3 proceeds to the Athena++ EOS and cooling normalization audit after acceptance. Cleanup of the private tree remains deferred until M12.5j.
-
-
-## M12.5i.1a — Cross-platform stationary-population robustness (private candidate)
-
-M12.5i.1 passed 13/13 actual-data CIE comparison gates on CHIANTI 11.0.2 (469.83 s); the warm thermal replay error was 1.577e-15. Preserve the original returned archive and regression/portability transcripts under `qualification/private/m12_5/m12_5i1/workstation_final/`. On EL8 (GLIBC 2.28, Python 3.14.6, NumPy 2.4.6, SciPy 1.18.0, MKL 2025), imported RT and Fortran shared libraries initially required GLIBC 2.29. Local rebuilds resolved those failures; building the optional synthesis backend produced 25/25 synthesis passes. After rebuilding Fortran, the regression was 1018 passed, one failed, nine skipped; the synthesis build addresses those skips. The remaining 996-level manufactured reversible network selected `sparse_jump` and had maximum relative population error 1.5116494833655736e-8, exceeding the unchanged 1e-10 test tolerance.
-
-`rt.stationary_level_populations` now tries `reversible_log` on a unique reachable closed class with at least 128 levels. Aggregate duplicate positive rates, require reciprocal edge structure, propagate relative log populations along a spanning tree, and certify the absolute log detailed-balance mismatch on every edge (<=1e-12). Use extended precision where available and normalize by subtracting the maximum log population. Reject a candidate if any positive population becomes unrepresentable in binary64 or the original event-flux checks fail. No population floor, clipping, rate adjustment or relaxed regression tolerance. Nonreversible networks and small classes retain the existing sparse jump-chain solver and bounded positive-elimination fallback. The certificate is numerical, not proof of exact reversibility. This is a stationary-solver change, not a change to any cooling formula, atomic file, native ABI or equilibrium kernel.
-
-Ten new tests cover the original stiff network, permutations, duplicate edges, nonreversible and inconsistent cycles, one-way rates, transient/unreachable nodes, subnormal rates, small-class behavior and unrepresentable populations. Local manufactured qualification is 10/10, with maximum relative error 2.215363478830196e-16 for the 996-level case. The full actual-data replay (18 gates) reruns M12.5f.2a (28 gates), M12.5g.1 (20), M12.5h (25), M12.5i.1 (13), and compares finite/metastable coefficients, thermal ledgers, masks and six CIE curves to the archived results. Actual CHIANTI and corrected EL8 replay remain pending; the full regression target is 1038 tests. The cooling-curve legend is now opaque for EPS compatibility.
-
-```bash
-export PYTHONPATH="$PWD/src"
-export OMP_NUM_THREADS=8 OMP_DYNAMIC=FALSE
-REF="$PWD/qualification/private/m12_3/workstation/chianti_rate_comparison.json"
-python -m pytest -q tests/test_m12_5f2.py tests/test_m12_5f2a.py tests/test_m12_5i1a.py tests/test_m12_5i1.py tests/test_docs_math.py
-python qualification/rt/qualify_m12_5i1a.py --out m12_5i1a-local.json
-python qualification/rt/qualify_m12_5i1a.py --chianti-root ./chianti \
-    --rate-comparison "$REF" --out m12_5i1a.json --replay-dir m12_5i1a-replay
-python -m pytest -q -o addopts='' -o faulthandler_timeout=60
-```
-
-No native rebuild is required for this Python-only overlay on the workstation whose native libraries have already been rebuilt. Portable overlays exclude shared libraries and objects. Keep all earlier evidence and original inputs; no private-tree cleanup until M12.5j.
-
-
-## M12.5i.1 — Same-population warm CIE cooling curves (private candidate)
-
-M12.5h accepted: 1022 tests, 25/25 full gates, 130 focused tests and 9/9 local gates. The original workstation evidence is archived unchanged. M12.5i.1 adds `rt.compare_cooling`, `rt.read_superwind_abundance` and `rt.superwind_cie_fractions`. Compare GF2012 and the partial modern CEL/DI/EA/RR/DR/free-free coefficient per electron and H nucleus on the identical packed charge fractions and composition. Published GF2012 CIE columns for ten or thirty elements are separate references; the mixed ten-stage-network plus published extra-element reference is also explicitly distinguished. The archived superwind CIE tables are interpolated linearly in log temperature, reversing bound-electron order to charge order. No extrapolation. The modern CIE population option uses the accepted full split-24 rate provider and total-recombination replacement. The modern ledger remains low-density, TR moments omitted, Mao with derivative fallback and Sutherland clipping recorded; no CX heat, no new thermal roots. The 81-node 1e4–1e8 K comparison uses ISM, GASS10 and Gnat compositions. Local reference-only results and manufactured tests do not qualify the actual modern curves. The example `examples/rt_compare_cooling_curves.py` writes CSV, JSON, PNG, EPS and PDF. Full workstation qualifier `qualification/rt/qualify_m12_5i1.py` requires the original CHIANTI database. Athena++ snapshot replay and cold curves are deferred. Preserve the simulation archive separately and clean the private tree only after M12.5j.
-
-## M12.5h — Opt-in low-temperature atomic cooling diagnostics (private candidate)
-
-M12.5g.1 is accepted: 1011 regression passes (38.82 s), 119 focused passes (13.46 s), 8/8 local and 20/20 integrated gates (191.95 s), all 3686 RR/DR reference rows. Mg XII type-1 DR at 20000 K caused the old fixed-step scaled discrepancy 2.560725704301162e-4; corrected discrepancy is zero at binary64 output precision. The worst corrected discrepancy is 1.4104720575656123e-11 (Si XIV DR). All archived thermal powers replay exactly. Preserve both M12.5g and M12.5g.1 evidence.
-
-The cold diagnostic extends numerical evaluation to 100–10000 K without asserting physical low-temperature fit validity. `ColdAtomicCooling` prepares the existing bound-network selection at the warm boundary and evaluates direct cold nodes, with per-node missing/partial CEL masks, SCUPS endpoint-continuation record counts, and explicit errors. The independent direct 10000 K boundary replay must agree within 1e-10 before copying the exact warm coefficients. No interpolation across cold nodes or omissions. A cold metastable failure masks that node only. DI/EA use the accepted split-24 threshold approximation. Existing warm thermal and continuum APIs retain their default 10000–1e8 K range; `temperature_scope="cold_diagnostic"` explicitly permits 100–1e8 K numerical evaluation. Formulas and default choices are unchanged. No GF2012 extrapolation, neutral-particle excitation, molecular or dust cooling, or modern thermal root is added.
-
-```python
-from chianti_tools import rt
-
-layout = rt.IonLayout((1, 2, 6, 7, 8, 10, 12, 14, 16, 26))
-provider = rt.ColdAtomicCooling("./chianti")
-nodes = provider.prepare_nodes(
-    layout, rt.COLD_NODES, missing="partial",
-    exclude_inverted_radiative=True, generalized_metastable=True,
-)
-rec = rt.RecombinationThermalLosses("./chianti")
-cont = rt.ChiantiContinuumLosses("./chianti")
-# state: PlasmaState with all cells at one exact prepared cold temperature.
-result = rt.cold_thermal_losses(
-    state, nodes, rec, cont, missing="partial",
-    mao_unavailable="derivative", gaunt_outside="clip",
-)
-print(result.rates.electron_cooling)  # erg cm^-3 s^-1
-print(result.rates.baseline.missing_cel)  # shape (cells, packed stages)
-print(result.rates.recombination.missing_moment)
-print(result.mao_used, result.gaunt_outside, result.scups_outside)
-print(result.fit_validity_unverified)
-```
-
-Mao selection respects the existing declared Z-scaled temperature range; the derivative fallback remains a fitted-rate approximation. Sutherland bounds are strict by default; clipping is explicit and masked. At 100 K, 83/102 charged stages are outside the Gaunt table and only 3/102 are in the Mao fit range (before TR omissions). At 10000 K the counts are 1/102 and 74/102. All six TR overrides remain unresolved for thermal moments. CX is a signed ground-state potential-energy ledger, not automatically heat. Pass `cx=rt.ChargeExchangeFits("atomic/cx/CHXDAT.txt"), ip=rt.IonizationPotentials("./chianti"), cx_outside="zero", cx_invalid="zero"` explicitly for the CX diagnostic. The `zero` policies mask disabled reactions. Cold states at different temperatures must be evaluated separately so a bad fit cannot hide another node. The base low-density electron cooling is distinct from finite-density line diagnostics. 
-
-Actual-data qualification targets: complete ten-node ledger and masks, 99/102 represented and 43 partial warm boundary, independent ground and metastable reference records (344 and 52 attempted at 100, 300, 1000, 10000 K), 1940 RR/DR comparisons against the 70-digit reference, 10 priority infrared transition energy-gap matches within 3% (upper energy <=3000 K relative to ground), 30 finite-density comparisons at ne=1 cm^-3, dark log-recurrence CIE and prescribed mixed states, four hard-filtered AGN replays and four fixed-temperature stellar states. Energy-gap matches are candidates, not spectroscopic reidentifications. Unresolved cold metastable cases are recorded as omitted, not counted as successful comparisons. All source inventories and warm results remain explicit. Local: 11 new tests, 130 focused passes in 17.84 s, 9/9 local gates. Full actual-data target 25/25 and 1022 regression passes; pending. Manufactured full-path run completed all 25 gates, 17 passed and 8 failed due to the artificial model/actual-data targets; no real atomic or irradiated-state conclusion follows. No changes to the native ABI, equilibrium solver, or old CEL/DI/EA kernels.
-
-```bash
-python -m pytest -q tests/test_m12_5h.py
-python qualification/rt/qualify_m12_5h.py --out m12_5h-local.json
-python qualification/rt/qualify_m12_5h.py --chianti-root ./chianti \
-    --rate-comparison "$REF" --out m12_5h.json
-```
-
-Return the full JSON and logs even when gates fail. GF2012 remains the accepted thermal-root reference. M12.5i will compare modern cooling with independent references before the integrated freeze.
-
-## M12.5g.1 — Recombination thermal-moment reference closure (private candidate)
-
-The M12.5g workstation returned 1004 regression passes (39.79 s), 112 focused passes (13.66 s), 8/8 local and 19/20 integrated gates (195.35 s). Only `derivative_moments` failed, at 2.560725704301162e-4 against 1e-6. The archived actual thermal powers and original failed qualification are preserved. The production thermal and continuum kernels are unchanged. The original fixed-step (h=1e-4) derivative is retained for diagnostic replay; the new reference evaluates the raw RR/DR fit in 70-digit Decimal arithmetic and compares five-point derivatives at h=1e-8 and 5e-9. Independent DR resonance sums, independent rate evaluations, reference convergence and all 194 fit/3686 temperature cases are required. Per-ion/process/fit/temperature localization and a binary64 step sweep are recorded. The 1e-6 scaled moment tolerance and 1e-300 scale guard are unchanged; convergence and resonance sum errors must be below 1e-8, and rate error below 1e-8 with a 1e-280 rate guard. Parsing shares the qualified raw fit reader; numerical evaluation is independent. A manufactured DR resonance at E/T=600 reproduces a 2.55e-4 old-reference discrepancy, not proof of the actual failing ion. The high-precision reference agrees with production at binary64 output precision. The full qualifier additionally requires all 74 per-ion Mao records to exactly match the central parameters and replays all archived process powers within 1e-10. Seven new regression tests; 119 combined focused tests passed in 21.00 s; 8/8 actual-continuum gates. Expected full regression 1011. Actual full-data reference closure remains pending. GF2012 stays separate and accepted; no new thermal root or low-temperature extrapolation. M12.5h follows successful actual-data qualification.
-
-Run `python qualification/rt/qualify_m12_5g1_recombination.py --chianti-root ./chianti --out m12_5g1-recombination.json` before `python qualification/rt/qualify_m12_5g1.py --chianti-root ./chianti --rate-comparison "$REF" --out m12_5g1.json`. The original qualifier remains available for reproduction. Local mode: `python qualification/rt/qualify_m12_5g1.py --out m12_5g1-local.json`.
-
-
-## M12.5g — Modern thermal-loss ledger (private workstation candidate)
-
-M12.5f.2a accepted: 989 regression tests, 28/28 integrated gates, 7/7 targeted Fe XX gates. Preserve returned evidence. M12.5g adds opt-in RR and DR kinetic-energy moments, central Mao RR factors with explicit derivative fallback, Sutherland and Itoh integrated free-free factors with explicit boundary masks, and a signed CX ground-state potential-energy ledger. Total recombination overrides are explicitly omitted or diagnosed; no binding-energy double counting or additive GF2012 cooling. The accepted CEL/DI/EA kernels and scientific defaults remain unchanged. Actual continuum local qualification: 8/8; 15 new tests passed. Full 20-gate actual-data qualification and cumulative 1004-test regression remain pending. S X, S XIV and Fe I remain omitted. No modern thermal root or spectral continuum synthesis is claimed.
-
-Run `python qualification/rt/qualify_m12_5g.py --out m12_5g-local.json` for local qualification, then `python qualification/rt/qualify_m12_5g.py --chianti-root ./chianti --rate-comparison "$REF" --out m12_5g.json` for full qualification. Run `python -m pytest -q tests/test_m12_5g.py` and the full regression. Return JSON and logs even on failure.
-
-
-
-## v0.6.4 — M12.5f.2a — Independent stationary reference closure (private candidate)
-
-M12.5f.2 workstation returned 984 regression passes, 26/28 gates, 99/102 represented bound stages and 13 recovered metastable models. All 59 production calculations completed, but the independent Fe XX reference failed during positive state reduction (359 retained levels; original 375). The original reference already selected the unique reachable closed class. The exact Fe XX graph is not yet available locally. A manufactured network demonstrates that an intermediate positive effective rate can underflow to zero during linear GTH reduction. The new independent reference preserves row-oriented class selection, retains the linear reference where valid, and retries in log space using logaddexp and logsumexp, preserving absent edges as negative infinity. It reconstructs exact zeros for transient/unreachable states, validates original event fluxes, and rejects ambiguous recurrent classes. No production kernel, atomic input, or numerical tolerance is changed. Targeted Fe XX replay records graph indices and original level IDs, original-reference outcome, both population vectors and cooling coefficients; full replay retains all 28 gates and requires the same 59 finite-density cases, 39 metastable comparisons and 99 represented stages. Five new tests, 97 focused passes, 10/10 local gates. Actual Fe XX closure and 989-test full regression pending. S X, S XIV and Fe I remain omitted; GF2012 stays the separate thermal reference.
-
-
-## v0.6.4 — M12.5f.2 robust stationary populations and metastable cooling (private candidate)
-
-- Preserve both M12.5f.1 workstation experiments verbatim: 968 passes, 18/20 standard gates (80 stages), 19/20 exclusion gates (86 stages), and all 14 remaining finite-density failures. Add departure-rate jump-chain solver, unique reachable closed-class selection, strict global/local flux validation, and a bounded positive state-elimination fallback. Add first-order radiative cascade absorption and reduced metastable collision networks, separate opt-in recovery provider and direct finite-density API. Keep prior represented CEL and DI/EA coefficients and all original atomic records unchanged. Audit degenerate S X and duplicate S XIV SCUPS blocks without repair; Fe I remains missing. Sixteen new regression tests and ten restricted qualification gates; 28 actual-data gates pending. No full modern thermal root or complete CEL physics claim.
-
-## v0.6.4 — M12.5f.1 bound-network compatibility (private candidate)
-
-- Preserve M12.5f workstation evidence (958 passes, 20/20 restricted gates, 23/102 represented CEL stages). Add opt-in `CompatibleChiantiCooling`, table and rates, modern fixed-width ELVLC reader, negative-index record handling, energy-map audit, collision reorientation, bound extraction, separate partial-network mask, explicit radiative-exclusion option, and SCUPS rejection diagnostics. Preserve previous accepted coefficients and all DI/EA exactly; original source and GF2012 algorithms unchanged. Ten regression tests and seven local synthetic gates; actual recovery counts and 20 full gates pending. No complete CEL or modern thermal equilibrium claim.
-
-## v0.6.4 — M12.5f restricted modern CHIANTI cooling (private candidate)
-
-- Accept M12.5e workstation evidence (945 passes, 53 focused, 19/19 gates). Preserve the original archive. Add opt-in `ChiantiCooling`, `ChiantiCoolingTable`, `ChiantiCoolingRates`, and cooling source inventory; independent BT1–6 descaling, ground-state electron excitation, sparse fixed-density CR levels, two-photon excitation loss, separate DI/EA ground-threshold cooling, packed per-process contraction, exact node recovery, strict bounds and source provenance. Explicit partial CEL policy preserves missing-stage reasons, not physical zero; autoionizing/above-threshold and unsupported level models are omitted only on explicit request. DI/EA use the accepted M12.4f rate prescription. GF2012 and previous thermal solver remain unchanged. 13 new tests and 8/8 local synthetic qualification gates; full actual-data mode pending. No full modern thermal equilibrium, proton excitation, RR/DR, free-free or CX energy closure.
-
-## v0.6.4 — M12.5e finite thermal scans (private candidate)
-
-- Accept M12.5d workstation evidence (935 passes, 19/19 gates). Add finite logarithmic scan, detected sign-bracket refinement, exact sampled zeros, candidate tangencies, failed-interval retention and two-step isochoric stability slopes. Ten tests, 10/10 local analytic/actual Compton gates; 19 full-workstation gates prepared, expected 945 tests. No change to inherited computational kernels. Isobaric stability and verified off-grid tangential roots remain deferred.
-
-## v0.6.4 — M12.5d initial coupled thermal root (private candidate)
-
-- Accept M12.5c workstation evidence (926 passes in 26.41 s, 34 focused, 21/21 full gates); preserve the original archive and extracted files. Add a separate single-cell isochoric `ThermalTrial`, `ThermalEquilibriumResult` and `solve_thermal_equilibrium` API. Re-solve coupled ionization at each logarithmic bisection trial with strict GF2012 bounds, explicit FS10 Auger and Compton, and normalized thermal residual at most 1e-6. No narrow-bracket-only success or fabricated temperature on failure; distinguish missing brackets, degenerate powers, failed evaluation, residual and iteration limits. Nine new tests, including a manufactured root through the actual coupled API; 7/7 restricted local gates, including the actual XSTAR AGN Compton-only root against independent scalar/adaptive Brent integration. Full workstation mode adds 12 gates (19 total); expected full regression 935. No change to previous numerical kernels, data, ABI or defaults. Multiple-root/stability, complete thermal physics, cold cooling and transport remain future work.
-
-## v0.6.4 — M12.5c Thomson and XSTAR Compton exchange (private candidate)
-
-- Accept M12.5b workstation evidence (915 passes in 25.56 s, 23 focused, 19/19 full gates). Preserve original returned archive and files. Add signed XSTAR log-bilinear kernel, analytical Thomson backend, explicit angular spectral energy weights, log-energy Gauss-Legendre SED quadrature, group-mean approximation, explicit strict/clipped boundary policies and spectral coverage diagnostics. Add optional Compton thermal wrapper; existing equilibrium/cooling/heating kernels, native ABI, defaults and original atomic data unchanged. Qualify against independent scalar/adaptive integration, original nodes, Thomson and cold Klein-Nishina limits, original superwind net on identical trapezoid nodes, grouped convergence, density and batch scaling. Local 19/19 actual-table archived-state gates and 11 new synthetic tests; 34 focused/docs passes; full workstation mode adds predecessor replay and new coupled-wrapper solve (21 gates), expected regression 926. No external XSTAR executable parity, complete thermal roots, low-temperature cooling or transport asserted. Original coheat.dat remains private.
-
-## v0.6.4 — M12.5b fixed-temperature thermal diagnostics (private candidate)
-
-- Accept M12.5a workstation evidence: 907 passed in 26.39 s, 17/17 gates, 15 focused tests. Add `ThermalDiagnostics` and `fixed_temperature_diagnostics`, primary/Auger heat, GF2012 cooling, partial net power, ideal monatomic energy and instantaneous times. Preserve all existing scientific kernels and defaults. Eight new tests; 23 combined focused/docs checks and 4/4 archived-state gates pass. Full workstation qualifier has 19 gates; expected regression 915. Full local regression interrupted; no full-suite pass asserted. No Compton or thermal roots.
-
-## v0.6.4 — M12.5a ion-by-ion cooling foundation (private candidate)
-
-- Preserve accepted v0.6.3 M12.4i.8 and final workstation replay (897 passes in 25.75 s, 9 separate freeze/docs tests, 25/25 integrated gates). Add original GF2012 30 elemental files plus metadata and XSTAR coheat table with source hashes; exclude external data from public distributions. Add `rt.GnatFerlandCooling`, `IonCoolingTable`, `IonCoolingRates`, `inventory_thermal_data`, exact-node log-log interpolation, explicit strict/historical continuation, CIE diagnostic column, self-consistent charge sum from supplied fractions, per-ion/element/total cooling and independent all-element qualification. Ten new regression tests and 17 actual-data gates pass locally. Full local regression: 879 passed, 28 skipped, 10 existing tarfile warnings in 36.16 s; expected full workstation 907 tests. Both native language builds and 100-page LaTeX guide build pass. Source distribution audited: 623 files, no new external numeric data or private evidence. No change to existing equilibrium algorithms or native ABI. Compton inventory only, not a physical kernel; no net thermal balance, low-temperature extension or transport.
-
-## v0.6.3 — M12.4 combined equilibrium numerical freeze
-
-- M12.4i.8: accept the M12.4i.7 workstation results (897 passed in 25.50 s; 143 focused in 5.23 s; 25/25 gates in 110.02 s). Archive returned evidence verbatim and record the reconstructed scientific source inventory, explicit qualified rate and deposition profile, freeze verifier and private/public boundaries. No change to runtime source, native ABI, atomic inputs, historical rate/solver defaults or version. This is a scoped fixed-temperature ten-element numerical freeze; publication, external physical validation, complete atomic coverage, transport and M12.5 thermal balance remain separate.
-
-- Accept M12.4i.6 workstation qualification: 893 passed in 24.19 s, 139 focused in 3.72 s, 22/22 full-workstation gates, 2605 matching CHIANTI rate files. Preserve all eight returned files and original archive. M12.4i.7 adds a private integrated fixed-temperature qualifier: 41 no-CX CIE recurrence states, 13 coupled dark/stellar/AGN/hard states, independent dense stationarity and charge/element checks, raw V95 absorbed-energy and fluorescence contractions, Auger-event and electron/photon-ledger conservation, native/reduced overlap, thread and single-cell/batch parity, factor-ten density/radiation scaling, accepted-case replay and 2048/4096 coupled photon-grid convergence. Twenty-five proposed workstation gates; no rate, solver, default, native ABI or atomic source changes. Four new synthetic tests; 143 expected focused and 897 expected full workstation tests. Local 148 combined focused/docs checks pass. Two local full runs interrupted; the later run recorded 809 passes and 28 skips, remaining 60 tests passed separately (869 unique passes, 28 skips). Full raw CHIANTI unavailable locally; integrated actual-data qualification remains pending. No freeze, thermal solution, transport or external physical validation asserted.
-
-- Accept M12.4i.5 workstation qualification (882 passed in 23.71 s, 128 focused passes in 3.46 s, 16/16 gates, 2605/2605 matching CHIANTI rate inventory). Preserve returned raw JSON/logs and original archive verbatim. M12.4i.6 adds `FluorescenceLineKernels`, `FluorescenceLineRates` and `FluorescenceSpectrum`: original KM93 line/charge identities, V95 vacancy contractions, intrinsic photon and energy emissivities, eV/keV/vacuum-wavelength conversion, strict/partial coverage and separate missing absorption events, conservative energy bins with explicit photon/energy losses, source provenance and bounded array guards. Same native ABI, scientific defaults, atomic source bytes and relaxation energy ledger; no line profiles, transport, net heat or complete physical cascade. Eleven new synthetic tests. Restricted actual-data local audit 15/15 gates covers all 11732 original rows for H–Zn, 1496 rows for the ten priority elements and four supplied-state radiation fields; complete raw CHIANTI/relaxation/coupled tests are separately required on workstation (22 gates expected). Final local full regression 865 passed/28 skipped in 27.07 s, ten existing tarfile warnings; 139 focused passed in 5.13 s; expected full workstation count 893. Standalone supplied-state example and output files verified; full equilibrium example awaits the raw database. No public candidate generated.
-
-- Accept M12.4i.4 workstation evidence (874 passes in 21.71 s, 11/11 gates). M12.4i.5 adds opt-in `FS10AugerKernels`, per-vacancy mean-electron deposition at the existing FS10 ionization nodes, combined self-consistent primary/Auger feedback, separate final-state partitions and signed relaxation ledger. Preserve all rejected event/binding budgets, original charge branches, native kernels and defaults. Eight new tests; 128 combined focused passes, 16/16 actual-data gates, full local regression 854 passed/28 skipped (63.18 s). Standalone example passes. Expected workstation count 882.
-
-- Accept M12.4i.3 workstation evidence (862 passes, 21.68 s, 13/13 gates). M12.4i.4 adds explicit tabulated, KM93-corrected and mixed-source energy-balance mean Auger-energy prescriptions. Preserve signed candidate and residual energies, reject incomplete, negative, over-budget or multiplicity-inconsistent components, and expose partial accepted kinetic power with rejected event/binding budgets. No heating, deposition, native or default changes. Twelve new tests; 120 focused passes and 11/11 actual-data gates across priority and H–Zn layouts.
-
-- Accept M12.4i.2 workstation evidence (849 passes in 21.57 s, 9/9 gates). M12.4i.3 adds `IonizationPotentials`, `VacancyEnergy`, `RelaxationEnergyKernels` and `RelaxationEnergyRates`: CHIANTI 11.0.2 wavenumber conversion, exact charge-branch ionic-energy kernel, consistently weighted known KM93 fluorescence, explicit missing-data masks and union, and signed remaining-energy diagnostics. Reuse existing native volumetric contractions and optional radiation energy moment; no Auger kinetic prescription or equilibrium changes. Thirteen new tests, 108 combined focused passes, 13/13 actual-data gates; kernel audit covers all 495 H–Zn stages. Preserve 69 negative complete-component remainders in full H–Zn audit, including 10 among priority elements. Original atomic files unchanged. Split local regression covers 862 unique tests (834 passed, 28 skipped); the original full invocation was interrupted after 661 reported cases, and both remaining groups passed.
-
-- Accept M12.4i.1 workstation evidence (834 passed in 22.44 s, 7/7 gates). M12.4i.2 adds immutable `FluorescenceRecord` and `FluorescenceYields` for KM93 CDS table3, exact fixed-width fields, original decimal yields, emission charge and vacancy photon/energy aggregates. Preserve all 11732 records and 1440 vacancies; 1055 shared with table2, 385 table3-only, 35 table2-only. Missing aggregate keys raise; no normalization, no native or energy-deposition changes. Fifteen new tests, 95 focused passes, nine actual-data gates.
-
-- Accept M12.4h workstation qualification (826 tests, 19/19 gates). M12.4i.1: retain immutable KM93 table2 threshold, mean total Auger energy and signed epsilon metadata per original subshell via `AugerRecord` and `AugerProbabilities.records`. Preserve normalized `rows` and branching exactly. Expose unclipped equation (7) diagnostic (29 negative corrected records; no physical use). Add eight tests and seven metadata/provenance gates; 80 combined focused tests pass. Native C++/Fortran builds pass; full regression interrupted at approximately 35% without a reported failure. Preserve original CDS ReadMe and table3 privately for i.2, not yet parsed. No native, heating, deposition or production-default changes.
-
-- M12.4h local qualification completed: 19/19 actual-data numerical gates; 1003 C-reference points (max scaled absolute error 4.0562e-7); 143682 dense deposition evaluations; 2048-base-group primary moment convergence 6.6871e-6 versus 4096 base groups; coupled stellar/AGN/hard/dark tests and standalone example passed. Complete split regression covers 826 unique tests (798 passed, 28 expected skips); one historical CEL test required the earlier default-root setup. Restore frozen atomic/README.md byte-for-byte; retain dedicated cx/sec READMEs and original data under atomic/sec. Keep external data private pending redistribution permission. Workstation qualification and physical limitations remain outstanding.
-
-- Accept M12.4g workstation evidence (815 tests, 19/19 gates). M12.4h: preserve original Furlanetto & Stoever (2010) data in private `atomic/sec/`; add energy-dependent H I, He I, He II, heat, excitation and Ly-alpha deposition, explicit boundary policies, conservative target correction and coupled feedback. Keep original C interpolation diagnostic separate from physical printed-grid interpolation. Add bounded group-moment kernels, source manifest, qualifier and 11 synthetic regression tests. No native kernel or default changes. Full physical cascade, Auger energy and external validation remain pending.
-
-- Accept M12.4f workstation qualification (801 tests, 14/14 gates, full 2605-file provenance). M12.4g: validate actual CHXDAT sections and fit boundaries; distinguish outside-range and invalid-fit policies, identify two negative fits, preserve strict defaults. Add shell-resolved primary electron band kernels using both radiation moments, explicit high-energy or supplied deposition models, target-availability correction, self-consistent secondary feedback, independent stationarity and energy ledgers, Auger coverage audit. Add opt-in reduced H/He nonlinear root for stiff CX, with no automatic fallback or floors. Keep native and M11/M12.3 kernels unchanged. Add 14 focused tests and external-data qualifier. Full low-energy cascade and Auger energy remain unresolved; no production defaults changed.
-- M12.4g local qualification: 19/19 numerical gates; 787 passed/28 skipped, 61 focused tests. Preserve initial native dark-CX failure and three stiff native failures. Explicit reduced solver converges on these test states, with independent residual and energy closure. Actual CHXDAT rates with explicit invalid/outside-zero policies; no claim of complete physical data coverage. Low-energy deposition archive and Auger energy remain unresolved.
-
-- Accept M12.4e workstation evidence (792 tests in 20.69 s, 17/17 gates). Correct the no-TR global-PCHIP case label in the M12.4e qualifier and rerun all 17 gates. Preserve prior workstation evidence unchanged.
-- M12.4f: add optional threshold/knot-resolved split Gauss–Legendre Maxwellian integration (24 nodes per interval recommended; retain legacy Laguerre default), bounded temperature blocks, and explicit nonrelativistic investigation-window guard. TR out-of-range remains an error; numerical 1e9 K TR and 1e10 K RR+DR-only stress checks are not physical validity certifications. Add `ElectronRateTable.iter_balance()` for bounded cell lookup. No native kernel changes.
-- Actual-data numerical convergence: 14/14 gates; split 24 versus 48 maximum rate difference 2.14e-14 above 1e-80 cm3/s and independent adaptive comparisons pass. Test 0.10/0.05/0.02/0.01/0.005 dex on 2401 independently evaluated temperatures, same native CIE/PIE model. Only 0.005 dex passes both strict rate and fraction gates (0.28032% maximum rate error, 1.162e-4 maximum fraction L1). 47 focused tests pass; full local regression 773 passed, 28 skipped, 10 existing tarfile warnings in 36.83 s. Record 57 effectively neutral reference cells excluded from native relative charge testing; no change to the solver or artificial electron seed. Further relativistic, fit-validity, full-element, CX and coupled-secondary validation remains pending. Keep existing defaults pending final M12.4 qualification.
-
-- M12.4e: add bounded log-log TR replacement, retain separate RR/DR arrays, route radiation/Auger wrappers through effective recombination, add localized nonnegative DI repair and bounded scaled tail. Six TR files and 301,056 dense DI evaluations tested on actual priority-element data; 17/17 gates passed. Fe maximum CIE L1 improves 0.81006 to 0.01150. Keep reference and existing defaults; 38 focused tests pass, full regression interrupted.
-
-- Actual CHIANTI 11.0.2 priority-element subset validation: all 373 rate-file hashes and 332 consumed-file hashes match the full workstation manifest. Handle bibliography preceding the DR terminator, inconsistent DI header/record knot counts, and scaled-energy extrapolation with explicit diagnostics. Add full-knot and ChiantiPy-compatibility fit policies; retain physical clipping and diagnostic signed DI policies. Reference-compatible DI+EA parity 1.6622e-4, RR 6.712e-15, DR 4.607e-16 (5/5 subset gates). Full-knot nonnegative candidate retains failed 1% ionization gate. Both models compared in CIE/PIE with unchanged native solver. Support legacy RR gaps using directly evaluated CHIANTI RR without runtime ChiantiPy; not a wholly independent supplement. Add three parser/fit regression tests. Independent modern DR/RR collection, trparams/advanced-model audit, broader T qualification, CX and secondary feedback remain pending.
-
-- Candidate follow-up: record 776-test workstation pass and 6/6 supplied-rate gates; raw DI parity failed on negative spline evaluation. Add explicit nonnegative, signed-reference and strict DI policies with integrated-correction diagnostics; retain 1% parity gate. Add legacy provider adapter, exact coverage and explicitly sourced RR supplement, CIE/PIE provider comparison and prepared-table timings. Independent supplements and actual raw-data parity remain pending.
-
-- Accept final M12.3 workstation evidence: 754 tests, 20 spectral gates, full CHIANTI 11.0.2 and 296 evaluated rate transitions.
-- Add additive native fixed-temperature charge-neutral equilibrium with log-domain recurrence, upward jumps and supplied two-body charge exchange. Preserve M11 and spectral kernels.
-- Add bounded reference rate tables and provisional independent ground-state CHIANTI raw-fit readers; external parity remains pending.
-- Add explicit subshell Auger branching, external CHXDAT reader, opt-in high-energy secondary energy diagnostic and supplied secondary frequencies. Missing shell coverage and fully coupled secondary feedback are not qualified.
-- Add analytical and dense-matrix tests, examples and separate external raw-fit qualification.
-
-## v0.6.2 — M12.3 native opacity and spectral rates (candidate)
-
-- Pin default downloads and updates to qualified CHIANTI 11.0.2; retain explicit dynamic latest discovery. Preserve full atomic tree without cleaning prompts by default. Repair six historical abundance-cleanup fixtures to supply matching offline Zenodo metadata, without weakening archive verification.
-
-- M12.3 maintenance: migrate CHIANTI downloads to all 20 version-pinned Zenodo records; preserve legacy version aliases, validate archive size and checksum before installation, and retain rate files. Latest now resolves the Zenodo concept record dynamically, without caching; explicit versions and major aliases remain pinned. Offline metadata and install tests added.
-
-- Accept M12.2 final workstation evidence (692 passed, 18/18 SED gates, 28 focused tests); preserve normalized PG 1211+143 input and hashes privately. Retain Python >=3.10 and legacy ABI 1.
-- Add independent native C++17 Verner 1995 subshell and 1996 outer-shell cross-section kernels, hybrid and subshell-only modes, H–Zn coverage, explicit atomic edge insertion, 100 keV validity cap and strict missing-stage checks. Preserve physical inner-shell jumps, especially Si IV at 146.6 eV. No new third-party atomic datasets or precomputed source-dependent rates.
-- Add reusable source-independent spectral arrays, cell/group bound-free opacity, per-ion absorption and primary photoelectron excess, and fused volumetric budgets. Optional local group energy moment improves near-threshold energy estimates; photon-only mode remains backward compatible. No Auger, secondary electron partition, net heat, equilibrium or transport yet. Add native symbols and static/shared build examples; no default PyPI binary expansion.
-- Fix CHIANTI cleanup to retain ionization/recombination files and ionization potentials. Add checksum inventory and safe same-version dry-run/restore. Original M11 manifest retained; record exact maintenance digest for io.py only, with AST outside cleanup unchanged. Provide optional external ChiantiPy rate diagnostic, not locally qualified; do not replace missing coefficients with zero.
-- Add numerical convergence qualifier with 75,330 point comparisons, 512-cell matrix checks and five actual SEDs against resolved quadrature, 20/20 local gates. Initial midpoint-only primary-excess failure retained; moment path resolves the error without relaxing tolerances. Update guides, examples and API reference. Full local regression: 688 passed/28 skipped (31.74 s); 24 new M12.3 tests. Full actual CHIANTI rate coverage and independent physics validation remain outstanding.
-
-## v0.6.1 — M12.2 SEDs and radiation sources (candidate)
-
-- Candidate update: add counted relative SED shape readers, explicit 1–1000 Ryd luminosity normalization and CLI options; report band and bolometric luminosities separately. Preserve existing absolute-reader behavior.
-
-- Accept M12.1 native interface workstation evidence (35 focused tests, 664 full regression); retain unresolved modern CHIANTI rate inventory and redistribution issues for later milestones.
-- Add canonical SED, Starburst99 history, five explicit ASCII formats, finite-band blackbody and power laws, normalization and exact piecewise spectral integrals. Preserve absolute luminosity and file hashes; no silent extrapolation.
-- Add custom/logarithmic threshold-aware energy groups conserving photon and energy luminosity, isotropic point source geometry and optically thin U/xi. No transport, attenuation, atomic kernels or PIE solve yet.
-- Add synthetic tests, private real-spectrum qualification, public example and synchronized guides. Preserve M11 physics and native ABI 1; retain Python >=3.10.
-
-- Local M12.2 qualification: 26 focused tests, 17/17 real-spectrum gates, 660 passed/28 skipped full native-enabled regression; maximum group conservation error 8.88e-16. Starburst99 quanta1 discrepancies recorded, not treated as exact equality.
-
-## v0.6.0 — M12.1 atomic and native source audit (candidate)
-
-- Freeze the corrected v0.5.10 public/private source identities and preserve the accepted M11 scientific references. Record the successful v0.5.10 PyPI release and final cross-platform run as maintainer-confirmed; keep Python >=3.10 and existing qualification targets.
-- Add the independent `chianti_tools.rt` interface and opt-in C++17/OpenMP `libctrt` ABI 1 (shared and static targets), strict charge indexing, supplied plasma/radiation arrays, layout and cell-state validation, and native electron-density contribution. No solver, transport or thermal equilibrium yet; no changes to original CIE, PIE diagnostics or M11 synthesis kernels.
-- Add explicit atomic-data audit with SHA-256, exact-fit coverage, missing RR/DR flags, sample rate values and Verner fit-boundary comparison. Optional full CHIANTI-tree file inventory and legacy-fit CIE/table diagnostic. Audit 465 adjacent transitions: 59 collisional gaps, 171 exact RR gaps, 280 subshell-only PI transitions; 20 exact RR gaps among ten priority elements. No missing-fit substitution or new third-party atomic data.
-- Audit legacy RT/atomic/superwind references privately, verify all seven overlapping rate files match, and check ten binned/ASCII photoionization/heating pairs. Preserve latest fifteen-milestone roadmap; post-processing precedes independent native Athena integration. Defer actual full CHIANTI rate-source qualification until external data are available.
-- Add `qualification/rt/audit_m12_1.py`, frozen science manifest, native examples, synchronized README/Markdown/Sphinx/LaTeX docs and 35 focused regression tests. Local serial and OpenMP tests passed; full local 636 passed, 28 skipped, six historical tarfile warnings. No new PIE/RT scientific or cross-platform binary acceptance claimed.
-
-## v0.5.10 — M11.11 BlackHoleWeather scientific validation (accepted)
-
-- Archive the accepted M11.10 workstation evidence: all 56 gates, 605 passed/8 skipped, zero failures; retain original archives and pinned M11.8/M11.10 numerical references. Preserve M10 and M11.1–M11.10 scope and evidence.
-- Add `qualify_blackholeweather_science.py`: fresh raw snapshot CIE replay against native leaf identities, statuses, model temperatures, cell-level calculated powers, maps and atomic-file hashes; independent aperture integrals and [O III] branching ratio from the matched radiative rates. No changes to accepted atomic, plasma, cache, or native deposition algorithms.
-- Qualify nested spatial maps (128²/256²/512²), nested [O III] thermal PPV spatial grids, velocity channels (50/100/200), nested finite windows (±500/1000/2000 km/s), matched x/y/z orientations and 100/20/2/0.2 kpc apertures. Independent Gaussian-truncated continuous moments, half-bin quantization bounds, separate spectral/spatial loss and Gaussian PSF/LSF checks. Distinguish numerical bin consistency from hydrodynamic convergence.
-- Add explicit optional `write_fits(..., provenance=...)` and `read_fits_provenance()` for PPV/observation products: strict UTF-8 JSON, SHA-256, FITS checksums, unknown selected-power semantics. Intrinsic and idealized instrument exports qualify velocity/wavelength/energy axes, flux density, moments, sky WCS and provenance. No fabricated observational frame or real instrument calibration.
-- Add full-precision closure NPZ and independent `plot_synth_science_validation.py` for compact publication PNG/PDF/EPS aperture/velocity-convergence figures. Keep FITS products and temporary disk-backed cubes separate. Archive original roadmap texts and proposed M12 PIE/M13 NEI sequence. Workstation closure subsequently passed; fixture/replay-only results remain distinct from real acceptance.
-- Local 32,768-cell artificial fixture: 101/101 non-FITS gates; mixed-refinement and fresh CIE test atomic data replay pass. Nine new tests, 586 passed/36 skipped locally (one new Astropy skip; six historical tarfile warnings). Workstation: 614 passed/8 skipped. Full BHW and FITS closure passed all 121 gates.
-
-- Release maintenance (same v0.5.10 scientific baseline): derive wheel/release identity from source metadata and verify the package declaration; correct project docstring formatting; reorganize user guides, preserve private qualification evidence locally while excluding it from Git and sdists; archive final M11.11 evidence. Cross-platform release validation must be rerun independently.
-
-- Documentation maintenance: enable MyST dollar/AMS mathematics and MathJax in the shared Sphinx configuration; normalize display delimiters in both Markdown guides and PIE methods notes, leaving LaTeX and scientific code unchanged. Add a source-format regression check.
-
-- Release compatibility maintenance: require Python >=3.10 (Python 3.9 reached end of life and cannot evaluate PEP 604 annotations in the new synthesis modules). Align the wheel qualification workflow, candidate assembly and index verification with 20 compatibility cases across five platforms and CPython 3.10–3.13. No numerical source changes.
-
-## v0.5.9 — M11.10 emissivity-weighted phase diagrams and kinematics (accepted)
-
-- Archive accepted M11.9 workstation evidence (61/61 native, 3/3 pipeline gates, 593 passed/8 skipped). Actual thermal PPV speedup 1.96x at eight threads vs Python; native C++ source unchanged.
-- Add streaming `phase_kinematics`, `PhaseKinematics`, `write_kinematics_npz` for shared multi-line store replay: volume/mass/line weights, source/aperture phase and radial budgets, temperature-density/pressure and radial-velocity histograms, stable centered pixel and integrated moments, thermal/constant instrumental widths, support/selection and histogram loss accounting. Half-open cell-center shell membership; exact rectangular apertures; no new atomic calculation.
-- Add BHW phase preset, separate pixel-count and weight k-plots, bulk versus combined line dispersion, binned HDR contours, optional line-ratio phase diagrams, independent NPZ replotting and compact PNG/PDF/EPS exports. Preserve numerical arrays and explicitly label fixtures.
-- Add raw HDF5 independent two-pass qualifier, accepted map coarsening and changed-chunk replay with optional native footprints; local mixed-refinement fixture and 32768-cell synthetic model each pass all 56 gates. 12 new regression tests; 578 passed/35 skipped locally (6 existing tarfile warnings). Actual BHW qualification: 56/56 gates, 605 passed/8 skipped; accepted.
-- Retain native kernels; document phony GNU Make target (always rebuilds), reject invalid OPENMP mode, verify switching serial/OpenMP; add live stage/chunk reporting and parallel-efficiency reporting to native qualification and profiling. Use modern Matplotlib colormap API with legacy fallback. Update guides, API reference and evidence.
-
-## v0.5.8 — M11.9 C++ and OpenMP synthesis acceleration (accepted)
-
-- Archive accepted M11.8 workstation evidence, including original five-line map and [O III] kinematics NPZ, hashes and logs (104/104 real-data gates; 580 passed, 8 skipped).
-- Add optional `ct_synth_backend.cpp` / `libctsynth` GNU Make `synth` target, with serial and OpenMP builds. Accelerate bounded Cartesian multi-pixel footprint enumeration, shared multi-line/volume accumulation, delta scatter and tail-stable Gaussian PPV channel rows. Separate writers and stable pair order give deterministic native output across thread counts; no per-thread PPV cubes or tail renormalization. Retain Python default and all accepted geometry/atomic/cache/selection equations. Native explicit requests fail if unavailable; manual build, no new wheel/Conda qualification.
-- Add `backend`/`threads` to AMR map, multi-line map and AMR PPV interfaces and relevant examples; record deposition provenance in numerical products. Add `native_synth_status`, native parity/throughput qualifier and optional raw snapshot/CIE profiling; preserve conservation and disk-backed replay. Linux serial/OpenMP tested; real BHW workstation qualification accepted (61 native and 3 pipeline gates; 593 passed, 8 skipped).
-- Correct `plot_synth_multiline.py`: 300 dpi raster map and colorbar layers, vector text/axes, PNG/tight PDF and compact EPS via optional Poppler `pdftops -eps -level3`, with checked EPS bounding box and warned larger raster EPS fallback. Regenerate actual BHW maps from accepted NPZ without new atomic calculations.
-- Pretty spectroscopic labels for common optical CEL and UV/X-ray ions; `--ion-labels internal` retains original names. Display-only relative/absolute Moment 0 threshold for kinematics, distinct zero-contribution and invalid backgrounds; preserve original numerical arrays. New PPV NPZ includes exact blue channel and display settings; `plot_synth_ppv.py` replots saved products, retaining central channel for historical NPZ without blue data. PNG/PDF/EPS selectable, configurable DPI and colors.
-- Add 13 focused native and plotting regression tests (serial and OpenMP), local full regression 566 passed/35 skipped/0 failed; synthetic 42/42 and small HDF5 fixture 48/48 gates, fixture pipeline profile 3/3, reproducible workstation commands and synchronized Markdown/Sphinx/LaTeX docs. Preserve v0.5.7 abundance-directory cleanup correction and original atomic algorithms.
-
-## v0.5.7 — M11.8 multi-line emissivity caching and optimization (accepted)
-
-- Preserve accepted M11.7 workstation JSON/logs/checksums and successful audit; no changes to established scalar atomic physics or M11.7 selection defaults.
-- Add `LineSpec`, `MultiLineCIE`: instance-local equilibrium/charge and atomic data caches; same-ion population reuse, compatible cross-ion plasma sharing, explicit per-line numerical support/status. Fixed log-temperature/density sparse coefficient lattice, vectorized integer node lookup, bounded occupied-node cache, direct reference mode, chunk/traversal independence and counters. Record equilibrium/collision/level/radiative checksums and resolved solver.
-- Add shared-geometry selected multi-line HDF5 v3 store and one-line replay; preserve unknown NaN emissivity, model temperature, provenance and per-line power/phase budgets. Existing v1/v2 stores unchanged. Add one-pass conservative multi-line AMR map projection using M11.4 footprints.
-- Scientific NPZ is the default multiphase audit output (JSON optional); add multi-line NPZ maps and phase/status partitions, PNG/EPS replotting, and PPV derived NPZ arrays (optional full cube, default disk-backed NPY). Multi-line HDF5 single-line replay integrated into the PPV example. Selected FITS provenance and clipped-cell thermal PPV limitations retained.
-- Fix `download_chianti`/cleanup to preserve the full `abundance/` hierarchy and references, including older archived sets; leave all other cleanup rules unchanged. Mocked download regressions for CHIANTI 6–11, SCUPS and SPLUPS reader coverage. Correct BHW abundance-mismatch example and document explicit Asplund 2021 reference.
-- Add `qualify_multiline.py`, `benchmark_multiline.py`, multi-line CLI/plot examples, Markdown, LaTeX and Sphinx docs. Local 553 passed/35 skipped vs untouched v0.5.6 537/35; 16 new tests. Fixture pipeline all 68 gates passed; real full BHW/CHIANTI 11.0.2 workstation qualification: all 104 gates passed, 580 passed, 8 skipped in 15.78 s. Original evidence archived. Synthetic benchmark demonstrates fewer solves and warm cache reuse; no real-data speedup claimed.
-
-## v0.5.6 — M11.7 multiphase plasma filtering and extreme-temperature handling (accepted)
-
-- Introduce opt-in selected CIE evaluator with strict, mask and explicit clip policies using actual equilibrium/collision interpolation support; preserve legacy atomic solvers and hydro fields.
-- Add half-open phase predicates, bounded streaming phase/mass/volume audits, physical and center-region selection, composition consistency, and rapid/hot diagnostics.
-- Add selected HDF5 v2 store with unknown-power status, model temperature, provenance and explicit replay opt-in; support selected AMR map/PPV examples. Legacy v1 stores remain unchanged.
-- Archive M11.6 workstation evidence and acceptance. Add 15 focused tests, real BHW raw-reference and sampled direct-CIE qualification, Markdown/LaTeX and Sphinx documentation. Local 537 passed, 35 skipped; same-environment v0.5.5: 522 passed, 35 skipped. Workstation accepted: 564 passed, 8 skipped; all 48 real BHW sampled-CIE/phase gates passed. Original artifacts archived.
-
-## v0.5.5 — M11.6 multiresolution PV, PPV and IFU (accepted)
-
-- Add exact Cartesian leaf footprint PPV with stable channel CDF fractions and independently accounted spatial and spectral loss. Share accepted M11.4 footprint kernel.
-- Add optional persistent disk-backed float64 NPY cube and replay, compatible with PV, slit, profile, moments, velocity channel maps and existing uniform-sky FITS/WCS.
-- Add real native and synthetic large-scale geometry/kinematics qualification, plotting example, and Markdown/LaTeX docs. Actual BHW CIE extreme-temperature policies remain M11.7.
-
-## v0.5.4 — M11.5 chunk-based and out-of-core processing (accepted)
-
-- Add native-leaf streaming for BHW, Athena++/AthenaPK HDF5 and AthenaK binary, with explicit eager opt-in for legacy VTK. Preserve existing readers and native field identity.
-- Add bounded single-line emissivity evaluation, validated checksummed HDF5 store with atomic no-overwrite publication and independent replay chunk sizes. Project paired streams directly.
-- Add native and synthetic large-scale qualification, example and Markdown/LaTeX documentation. CIE grid sharing and extreme-temperature handling remain separate milestones.
-
-## v0.5.3 — M11.4 conservative multiresolution projection (accepted)
-
-- Add exact axis-aligned Cartesian leaf footprints, arbitrary pixel edges and optional LOS depth clipping. Accumulate only positive contributions in fixed-size batches; no finest-grid allocation.
-- Provide streamed emissivity callables, intrinsic LineEmission support, volume/path-length maps, intensity and independently accumulated lost luminosity. Preserve existing uniform projection.
-- Add independent overlap oracle, uniform-grid parity, full-size synthetic benchmark, workstation qualification and plotting example. All four real snapshots passed projection qualification; 532 passed, 8 skipped.
-
-## v0.5.2 — M11.3 global AMR leaf geometry and conservation (accepted)
-
-- Add sparse dyadic lattice audit with global source-ID uniqueness, duplicate/ancestor detection, exact integer coverage and gap/excess counts, and physical mass/volume gates.
-- Support streamed BlackHoleWeather and eager native Athena readers; no dense maximum-resolution cube.
-- Add adversarial tests, independent dense-oracle regression, full-size synthetic nested benchmark and qualification CLI. No changes to emission or projection physics.
-
-## v0.5.1 — M11.2 unified SMR/AMR cell model (accepted)
-
-- Add shared MeshInfo with aligned native refinement, block and local-cell IDs, domain bounds and provenance. Retain BlackHoleWeather IDs without copying the member arrays.
-- Extend Athena++/AthenaPK yt adapters and add full Cartesian AthenaK binary v1.1 primitive output support; recognize primitive-bearing compatible native Parthenon RHDF signatures. Legacy VTK identifies only the exported grid.
-- Add mixed-level actual-format fixtures, raw-field identity checks, mesh inspection and qualification scripts, and Markdown/LaTeX documentation. No changes to CIE atomic physics or projection algorithms.
-- Native SMR/AMR production qualification remains pending; global leaf overlap/gaps and conservative projection are separate milestones.
-
-## v0.5.0 — M11.1 BlackHoleWeather HDF5 reader (accepted)
-
-- Add validated schema-v2 exported active-cell reader, metadata and chunk iteration; preserve all raw member fields and original physical geometry.
-- Add snapshot inspection and native density/temperature slice examples; qualification checks alignment, mass, volume, refinement and slice counts.
-- Preserve accepted M10 CIE and observation algorithms. Native restart decoding and conservative SMR/AMR projections remain future milestones.
-- First workstation regression passed (477 passed, 8 skipped); reader conservation and alignment passed, but the central slices double-counted shared faces. Correct scale-aware half-open slice selection and add four roundoff/area tests. Corrected workstation: all 18 real-snapshot gates PASS; 481 passed, 8 skipped in 11.74 s; central slice counts 139264 each, area ratios unity to roundoff.
-
-## v0.4.10 — M10.11 region-aware scientific validation (accepted)
-
-- Add independent exact box and sampled sphere-weight references, geometric/physical complement conservation and multi-line end-to-end real-snapshot qualification.
-- Verify maps, PPV, slit, instrumental response and FITS/WCS through region selection; report cross-format luminosity ratios.
-- Correct partial-cell counting diagnostic without changing weights or intrinsic CIE calculations.
-- Add regression tests, convergence plot example and synchronized Markdown/LaTeX documentation. Workstation: 9/9 line-reader and 27/27 IFU FITS spectral-axis cases passed; 453 passed, 8 skipped.
-
-## v0.4.9 — M10.10 physical plasma filtering (accepted)
-
-- Add Boolean cell-averaged physical range predicates, hydro/plasma selection, and conservative composition with spatial weights.
-- Add opt-in passive scalar loading for all three simulation readers; preserve intrinsic plasma and emission.
-- Export physical mask and optional independent geometry weights in selected emissivity FITS.
-- Add filtering examples, regression tests, real-snapshot qualification and Markdown/LaTeX documentation.
-- Workstation: 75/75 physical-field and combined region checks, 3/3 real CIE line checks, 448 passed, 8 skipped; independent FITS/NPZ audit passed.
-
-## v0.4.8 — M10.9 spatial region selection (accepted)
-
-- Add spatial primitives and Boolean region expressions, exact box-only overlap and deterministic fractional subcell sampling.
-- Preserve parent geometry and intrinsic CIE state; use aligned volume weights across projection and PPV, with weighted emissivity FITS extensions.
-- Add region examples, tests and real-snapshot qualification; synchronize Markdown and LaTeX guides.
-- Workstation: 27/27 geometry cases and 3/3 CIE line cases passed; 436 passed, 8 skipped. Independent NPZ/FITS audit passed.
-
-## v0.4.7 — M10.8 FITS/WCS and scientific validation (accepted)
-
-- Export IFU cubes with velocity, wavelength and energy WCS, exact bin edges, conservative spectral rebinning and calibrated physical units.
-- Export emissivity, maps, channels, PV, spectra, moments and optional detector extensions; provide NPZ conversion example.
-- Add Astropy round-trip, flux conservation, expanding-shell, bipolar and rotation tests. Workstation: 27/27 FITS configurations passed; 425 passed, 8 skipped.
-
-## v0.4.6 — M10.7 instrumental response (accepted)
-
-- Add separable bin-integrated Gaussian PSF/LSF, conservative spectral/spatial rebinning, distance/angle conversion and separate response losses.
-- Add ideal detector expectations, seeded Poisson/read noise, safety against double LSF and new NPZ plotting example.
-- Preserve all accepted synthesis implementations. Add 11 analytical tests, independent reference qualification and synchronize documentation.
-- All 18 workstation response configurations passed; 411 regression tests passed, 8 skipped; independent NPZ audit passed.
-
-## v0.4.5 — M10.6 advanced long-slit and IFU observations (accepted)
-
-- Add conservative oblique cell-center PPV projection, explicit physical sky geometry and separate spatial/spectral window accounting.
-- Add exact area-overlap rotated finite slits, velocity-channel maps and luminosity-weighted moments.
-- Preserve the accepted axis-aligned implementation and both PV plotting styles. Add ten analytical tests, real-snapshot qualifier, advanced example and synchronized docs.
-- Workstation: 27/27 views passed, 400 passed, 8 skipped. Add shared-scale PPV channel mosaics (color/grayscale) and explicit full-field versus slit profile comparison.
-
-## v0.4.4 — M10.5 velocity-resolved synthetic observations (accepted)
-
-- Add conservative velocity channels, PPV cubes, integrated profiles and finite or full-width axis-aligned PV slits.
-- Add optional bin-integrated thermal and instrumental Gaussian broadening, explicit velocity sign and window-loss diagnostics.
-- Add eight analytical tests and real-superwind qualification, plotting examples, and synchronized Markdown and LaTeX documentation.
-- All 27 real-data cases passed; 390 regression tests passed, 8 skipped. Improve PV example display with bounded relative-log contrast and independent plotting of saved NPZ cubes.
-
-## v0.4.3 — M10.4 emission maps and luminosities (accepted)
-
-- Add conservative Cartesian projection, intrinsic luminosity, column emissivity, isotropic surface brightness and optional far-field flux.
-- Add eight analytical projection tests and independent real-snapshot map qualification.
-- Add plotting example and synchronize Markdown, Sphinx Markdown and LaTeX user guides for M10.1–M10.4.
-- All 27 real-data axis projections passed; independent stored-map audit passed; workstation regression: 382 passed, 8 skipped, 0 failed.
-
-## v0.4.2 — M10.3 CIE 3D emission-line emissivity (accepted)
-
-- Add synth.cie_model(), single-line volumetric emissivity and matched-transition metadata.
-- Reuse the accepted atomic emissivity calculation, with direct and bounded log T/log ne grid modes.
-- Preserve exact cell density and ion fraction in both modes; no 4*pi factor, projection or broadening.
-- Add eight emissivity tests and sampled direct-population real-snapshot qualification covering UV, optical and X-ray lines. All nine real-data cases passed after correction of the optical vacuum target; 374 regression tests passed, 8 skipped.
-
-## v0.4.1 — M10.2 physical plasma state and composition (accepted)
-
-- Add explicit elemental number abundances, CHIANTI abundance-file ingestion, and mass/particle conversion.
-- Add fixed, fully ionized and CHIANTI CIE electron-density models with on-demand ion fractions and densities.
-- Preserve simulation temperature, pressure, readers, and existing atomic physics; report composition-derived mean molecular weight and EOS consistency separately.
-- Add nine analytical/fixture tests and real-snapshot qualification script. All three snapshots passed with CHIANTI 11.0.2; regression 366 passed, 8 skipped, 0 failed.
-
-## v0.4.0 — CIE synthesis reader integration (M10.1 accepted)
-
-- Start the 0.4.x scientific development series from v0.3.137.
-- Add the shared Athena++/AthenaPK and AthenaK snapshot readers under synth.readers.
-- Preserve cell geometry, all velocity components and code-unit conversion.
-- Add optional synth dependencies and reader tests; all three real uniform Cartesian snapshots passed global and independent cell-by-cell qualification.
-- Correct four legacy version/documentation tests; workstation regression: 357 passed, 8 skipped, 0 failed.
-- Preserve existing atomic physics, native solvers and conda recipe. Conda staged-recipe tests reported passing; merge/feedstock publication pending.
+See [development history](docs/development_history.md) for milestone context. Historical private qualification instructions are retained separately.
 
 ## v0.3.137 — 2026-11-27
 
@@ -3572,45 +3012,6 @@ pyEQUIB/PyNeb behavior when the same low-level atomic datasets are used.
 
 # CHANGELOG
 
-## v0.5.5 — M11.6 multiresolution PV, PPV and IFU (accepted)
-
-- Add exact Cartesian leaf footprint PPV with stable channel CDF fractions and independently accounted spatial and spectral loss. Share accepted M11.4 footprint kernel.
-- Add optional persistent disk-backed float64 NPY cube and replay, compatible with PV, slit, profile, moments, velocity channel maps and existing uniform-sky FITS/WCS.
-- Add real native and synthetic large-scale geometry/kinematics qualification, plotting example, and Markdown/LaTeX docs. Actual BHW CIE extreme-temperature policies remain M11.7.
-
-## v0.5.4 — M11.5 chunk-based and out-of-core processing (accepted)
-
-- Add native-leaf streaming for BHW, Athena++/AthenaPK HDF5 and AthenaK binary, with explicit eager opt-in for legacy VTK. Preserve existing readers and native field identity.
-- Add bounded single-line emissivity evaluation, validated checksummed HDF5 store with atomic no-overwrite publication and independent replay chunk sizes. Project paired streams directly.
-- Add native and synthetic large-scale qualification, example and Markdown/LaTeX documentation. CIE grid sharing and extreme-temperature handling remain separate milestones.
-
-## v0.5.3 — M11.4 conservative multiresolution projection (accepted)
-
-- Add exact axis-aligned Cartesian leaf footprints, arbitrary pixel edges and optional LOS depth clipping. Accumulate only positive contributions in fixed-size batches; no finest-grid allocation.
-- Provide streamed emissivity callables, intrinsic LineEmission support, volume/path-length maps, intensity and independently accumulated lost luminosity. Preserve existing uniform projection.
-- Add independent overlap oracle, uniform-grid parity, full-size synthetic benchmark, workstation qualification and plotting example. All four real snapshots passed projection qualification; 532 passed, 8 skipped.
-
-## v0.4.6 — M10.7 instrumental response (accepted)
-
-- Add separable bin-integrated Gaussian PSF/LSF, conservative spectral/spatial rebinning, distance/angle conversion and separate response losses.
-- Add ideal detector expectations, seeded Poisson/read noise, safety against double LSF and new NPZ plotting example.
-- Preserve all accepted synthesis implementations. Add 11 analytical tests, independent reference qualification and synchronize documentation.
-- All 18 workstation response configurations passed; 411 regression tests passed, 8 skipped; independent NPZ audit passed.
-
-## v0.4.5 — M10.6 advanced long-slit and IFU observations (accepted)
-
-- Add conservative oblique cell-center PPV projection, explicit physical sky geometry and separate spatial/spectral window accounting.
-- Add exact area-overlap rotated finite slits, velocity-channel maps and luminosity-weighted moments.
-- Preserve the accepted axis-aligned implementation and both PV plotting styles. Add ten analytical tests, real-snapshot qualifier, advanced example and synchronized docs.
-- Workstation: 27/27 views passed, 400 passed, 8 skipped. Add shared-scale PPV channel mosaics (color/grayscale) and explicit full-field versus slit profile comparison.
-
-## v0.4.4 — M10.5 velocity-resolved synthetic observations (accepted)
-
-- Add conservative velocity channels, PPV cubes, integrated profiles and finite or full-width axis-aligned PV slits.
-- Add optional bin-integrated thermal and instrumental Gaussian broadening, explicit velocity sign and window-loss diagnostics.
-- Add eight analytical tests and real-superwind qualification, plotting examples, and synchronized Markdown and LaTeX documentation.
-- All 27 real-data cases passed; 390 regression tests passed, 8 skipped. Improve PV example display with bounded relative-log contrast and independent plotting of saved NPZ cubes.
-
 ## v0.1.4 — 2025-06-14
 
 ### Changed
@@ -3730,3 +3131,31 @@ Initial public package layout for `chianti-tools`.
 
 `chianti2atomneb.py` is intentionally kept separate from the package because it
 requires Astropy, while `chianti-tools` itself is NumPy-only.
+
+# v0.6.5 — M12.5k final scientific freeze
+
+**Accepted 2026-12-15.** All nine M12.5k stages accepted; no predecessor
+scientific qualifier repeated. Final live native thermal qualification 20/20
+and corrective full regression 1355 passed, 26 subtests passed (69.81 s).
+Both the initial failed regression and the corrective logs are retained.
+The k9 fix authorizes only the exact additive thermal Makefile digest;
+all other historical reference hashes remain unchanged.
+
+The accepted 809-node log-log warm coefficient cache, prepared native total-only
+kernel and fixed-population native thermal interface are unchanged. Actual
+Athena++ radial replay: 115 paired snapshots. The thermal qualification tested
+160 diagnostic cell source steps, not coupled hydro evolution. Athena++ remains
+the primary integration target; FLASH is deferred; AthenaPK/AthenaK device
+implementation is future work.
+
+See qualification/private/M12_5K_ACCEPTANCE.json for original archive hashes,
+gates and logs. The consolidated external evidence bundle retains all eleven
+original k1–k9/corrective archives unchanged and the native coefficient bundle.
+Earlier v0.6.4 science remains frozen with its historical private acceptance
+manifest; its original large external archives are not repackaged. No public
+distribution, package release or installed binary qualification is asserted.
+
+The compact source archive uses the validated active source inventory (no
+machine-dependent binaries, CHIANTI database or raw simulation snapshots).
+The new v0.6.6 development tree is separate; never overwrite this baseline.
+

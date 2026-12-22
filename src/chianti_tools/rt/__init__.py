@@ -129,3 +129,7 @@ from .cooling_total import (ModernCoolingTotal, PreparedModernCoolingTable,
     prepare_modern_cooling_total, evaluate_modern_cooling_total)
 __all__ += ['ModernCoolingTotal','PreparedModernCoolingTable',
             'prepare_modern_cooling_total','evaluate_modern_cooling_total']
+
+# Optional external atomic data (not a prerequisite for importing RT).
+from ..cloudy_data import download_cloudy_data, get_cloudy_root, set_cloudy_root, cloudy_data_path, verify_cloudy_data
+__all__ += ["download_cloudy_data", "get_cloudy_root", "set_cloudy_root", "cloudy_data_path", "verify_cloudy_data"]

@@ -1,0 +1,235 @@
+{
+  "additional_high_temperature_bundle_files": 4,
+  "files": {
+    "auger/ReadMe": {
+      "bytes": 5728,
+      "sha256": "cc286e99e37f919b8096b74cae5cf5a4fb22f698c8efb37bcaae36765de64185"
+    },
+    "auger/table3": {
+      "bytes": 363692,
+      "sha256": "5cede26e567ea6434fb4a13a023c169654d31b3132394b7ede20c55a8410c3c2"
+    },
+    "col/high_temperature_scaling.dat": {
+      "bytes": 5776,
+      "sha256": "849eff429686453c2d11a45b054781a5f9b6ae6fc924a7781e3d64501bfbfe94"
+    },
+    "compton/coheat.dat": {
+      "bytes": 591658,
+      "sha256": "899c3289e47a11e875caf41a44bb42e9685d1ed2ca78fc585c920520585949f2"
+    },
+    "cooling/ReadMe": {
+      "bytes": 2789,
+      "sha256": "0e9cb6cec039b56b2838afcfd251a6b84faeed2a1f33fdef3d1d5c623211601b"
+    },
+    "cooling/datafile1A.txt": {
+      "bytes": 7626,
+      "sha256": "630f8fc1e658e26a62cf85794875031b07793b64f72239a1b7e0210477736829"
+    },
+    "cooling/datafile1AA.txt": {
+      "bytes": 53801,
+      "sha256": "8882a850f87e5c1bd91c2b82d787df6aa10f6b0ba730504a72babaed8e151e3d"
+    },
+    "cooling/datafile1AB.txt": {
+      "bytes": 55577,
+      "sha256": "1a94fe81ef80d8d2824422c71a538ba383e54d8375be263cd849144b704b30f5"
+    },
+    "cooling/datafile1AC.txt": {
+      "bytes": 57353,
+      "sha256": "b0caa3b2847ef5bfb5db5c378bddd3675e68c205b3f3f9de06d87e67285103e3"
+    },
+    "cooling/datafile1AD.txt": {
+      "bytes": 59127,
+      "sha256": "3a8fdc927a3a460132df1d03dd9aaf8bd9b1cb0b744404d431ca4ce665dccf93"
+    },
+    "cooling/datafile1B.txt": {
+      "bytes": 9404,
+      "sha256": "9889c5163bcbf55b7c24cff31a9cfbe06120aae50ded665ab37da3a2f2c23097"
+    },
+    "cooling/datafile1C.txt": {
+      "bytes": 11180,
+      "sha256": "6a9f36d7699287f5fbacb502711a6e5ce4004c05cf83b28783b7dc1a1adb79d5"
+    },
+    "cooling/datafile1D.txt": {
+      "bytes": 12957,
+      "sha256": "d9e52939f42288ea94f52cd6646d305338dfeb040c9f6f9c4c294ff78e449f28"
+    },
+    "cooling/datafile1E.txt": {
+      "bytes": 14719,
+      "sha256": "4117b19a6be265a492cdc4fba9393614f793e00bd440e882bd8dd23717da6aa7"
+    },
+    "cooling/datafile1F.txt": {
+      "bytes": 16494,
+      "sha256": "c44bcf1694ec56b10e39c42306667ca30f2fbcd2f77d5c698e7004d2be8f7e53"
+    },
+    "cooling/datafile1G.txt": {
+      "bytes": 18271,
+      "sha256": "1e6db32cb5121d858e0bffc38c27983a6cc7c66b85348258fa456be0ceb39dff"
+    },
+    "cooling/datafile1H.txt": {
+      "bytes": 20044,
+      "sha256": "9281e9c3bed00ea86a3065fcbcd1b9120c191d331dd0f13cb14c8d95f20e3165"
+    },
+    "cooling/datafile1I.txt": {
+      "bytes": 21821,
+      "sha256": "677943ab6de81d75c6ac39a5e341be34fe69a22311e92abe0c76832807577af9"
+    },
+    "cooling/datafile1J.txt": {
+      "bytes": 23606,
+      "sha256": "88f3e8f5ca9f168c9ff589e7e921251f15ca0bf451e9a852c38ed0dfbdf1ca5d"
+    },
+    "cooling/datafile1K.txt": {
+      "bytes": 25384,
+      "sha256": "1092bf32d3122aa71a0334c2bb2b6cde3f772eded02fad870d892ea32b9e061d"
+    },
+    "cooling/datafile1L.txt": {
+      "bytes": 27163,
+      "sha256": "36568407b165320514db1da31edeff9f4209f83dee6c30293f6a4818976d409c"
+    },
+    "cooling/datafile1M.txt": {
+      "bytes": 28939,
+      "sha256": "80ab009c7ea8c7ad57a80cd3c2af6da2311ab08506ee3b49f3d7311999aa1f7a"
+    },
+    "cooling/datafile1N.txt": {
+      "bytes": 30713,
+      "sha256": "426c7e44d8631fbf9fbe2c5ee89a8153cf89f2f0e8303d48c944995dbce46284"
+    },
+    "cooling/datafile1O.txt": {
+      "bytes": 32473,
+      "sha256": "a1c3923937ae7e099256d0da0c22344f6f3bc563cd748dda754fd80bfed4e30a"
+    },
+    "cooling/datafile1P.txt": {
+      "bytes": 34244,
+      "sha256": "f2159a3be8be157011808ebd81552b61cc6dc3b76289fdaffc46f74dddd399ad"
+    },
+    "cooling/datafile1Q.txt": {
+      "bytes": 36042,
+      "sha256": "089cc9b13e35d3e9d61c6cc7de0291baccb68a572d51f7131ea9d7c8ed6990e7"
+    },
+    "cooling/datafile1R.txt": {
+      "bytes": 37815,
+      "sha256": "6edc6133d9d22b8ea151927a70e4e4a3b37eaaac795820f523d2adbe799a2da0"
+    },
+    "cooling/datafile1S.txt": {
+      "bytes": 39572,
+      "sha256": "35551c778435b9dddd67dcb94e0639d68da467b3771d04f349437a9bcbd26434"
+    },
+    "cooling/datafile1T.txt": {
+      "bytes": 41369,
+      "sha256": "03a12ed8b4c2af4507cd27f0a3f610c78dd66a10db29756933fa2dac55125c5c"
+    },
+    "cooling/datafile1U.txt": {
+      "bytes": 43146,
+      "sha256": "9636e613253082d80f0c1c8365bd43443f78fd7e9346534e325272f3fc21f3d4"
+    },
+    "cooling/datafile1V.txt": {
+      "bytes": 44922,
+      "sha256": "2682471ce14c3473b2c16650c2b24f69e7436b46afa001da3bf51109f64762e8"
+    },
+    "cooling/datafile1W.txt": {
+      "bytes": 46671,
+      "sha256": "73f7b5dbcecaeeb084c37a85fcfa2b4daa4a34f12b2ed64684b7a243bb53ba52"
+    },
+    "cooling/datafile1X.txt": {
+      "bytes": 48474,
+      "sha256": "9208c0f12c0012f9ae3dc5a3bc69a51f6975b04f3805c636436067a6fdf485fb"
+    },
+    "cooling/datafile1Y.txt": {
+      "bytes": 50251,
+      "sha256": "158bdc1eae512f5a128a2083d72813504766097f5c6c62851f144ae264c12796"
+    },
+    "cooling/datafile1Z.txt": {
+      "bytes": 52022,
+      "sha256": "8fbab3ff116d05209afab7d3788e89e7ee20ce9825aabf82ecbe03f5ccf57d15"
+    },
+    "cx/CHXDAT.txt": {
+      "bytes": 20412,
+      "sha256": "b239065f0d1d974471806fd0c2b22b9164df3b2aefd6bbbbe97e8ec3f18fd69b"
+    },
+    "die/badnell_dr_2023.dat": {
+      "bytes": 203293,
+      "sha256": "a43736b3c9fcc255c44312d3752c91304f8d6986feeeab85e32a0675d33186e9"
+    },
+    "manifests/high_temperature_v1.json": {
+      "bytes": 2624,
+      "sha256": "f20b5fbdc8acfb760db704a55c6d1bf42344ba4db32813a396e148cffa13dd88"
+    },
+    "rec/badnell_rr_2023.dat": {
+      "bytes": 81028,
+      "sha256": "7ddd59363552f754a8995446b5338d4a02e3c7d1862100e18511fe0917d5fa7f"
+    },
+    "sec/elec_interp.c": {
+      "bytes": 16809,
+      "sha256": "02e42a9fc8cc2d39c10f3485e33442b2538d9fbbd22a9e41843df5c1277328ad"
+    },
+    "sec/elec_interp.h": {
+      "bytes": 872,
+      "sha256": "16c1c3fe5d86c4660f2adc67cf6b931039b174cb26e81da879062c9bdef2b161"
+    },
+    "sec/x_int_tables/log_xi_-1.0.dat": {
+      "bytes": 19812,
+      "sha256": "771458627c9f9a99773c3454d9ad370996e1b86030f71e82c011403a6572a974"
+    },
+    "sec/x_int_tables/log_xi_-1.3.dat": {
+      "bytes": 19642,
+      "sha256": "06ce3e987c2004a4c7bfa20a1e5df9df56dc27161ad0931425e33637bd437053"
+    },
+    "sec/x_int_tables/log_xi_-1.6.dat": {
+      "bytes": 19445,
+      "sha256": "5cc1d661d4eb9ada6a8650021923af6577a767fb0da65c441ea087cd7a9159db"
+    },
+    "sec/x_int_tables/log_xi_-2.0.dat": {
+      "bytes": 19319,
+      "sha256": "33d74ea86afe901330bfa21883582ddbb7a8c362627318abeac5d678af4d1593"
+    },
+    "sec/x_int_tables/log_xi_-2.3.dat": {
+      "bytes": 19182,
+      "sha256": "d4a4265aeefdaf1f42f13a58337ed43ae50729eede825278b8e7a03a557889e4"
+    },
+    "sec/x_int_tables/log_xi_-2.6.dat": {
+      "bytes": 19022,
+      "sha256": "427cbbc4bc4dcc1f0222009b2224c177194f3bd0d57b3a24b38ef30b9f132fd5"
+    },
+    "sec/x_int_tables/log_xi_-3.0.dat": {
+      "bytes": 18795,
+      "sha256": "b12d4674b38f1f49418d469e627473810a9e832b636c683693bdd02347b85591"
+    },
+    "sec/x_int_tables/log_xi_-3.3.dat": {
+      "bytes": 18613,
+      "sha256": "4bc981ead5ffc308d9b16764529c093f6cf90f450b258e548012368541d6ad2a"
+    },
+    "sec/x_int_tables/log_xi_-3.6.dat": {
+      "bytes": 18523,
+      "sha256": "56388fb1d427d72e5a4c0c43b3ca4c117915f9d1b493499145b865e9da71df4b"
+    },
+    "sec/x_int_tables/log_xi_-4.0.dat": {
+      "bytes": 18813,
+      "sha256": "1f27ca3a704d467e2b6330001b4b01601accef54f44c1e939d101ace5156e5ad"
+    },
+    "sec/x_int_tables/xi_0.500.dat": {
+      "bytes": 20413,
+      "sha256": "cc636504fc11fc36eee4613aaa7c6da4f29ff3243a5b85d1d4cd129d88482175"
+    },
+    "sec/x_int_tables/xi_0.900.dat": {
+      "bytes": 20861,
+      "sha256": "0573894809fb51c4588980d7b0882bdefc6ee654026d62a022a9c94e1f96b543"
+    },
+    "sec/x_int_tables/xi_0.990.dat": {
+      "bytes": 20268,
+      "sha256": "f4469f4441814efb1392874c7ace827102e8ba3fee5633fd2fcfc0add5d3bed4"
+    },
+    "sec/x_int_tables/xi_0.999.dat": {
+      "bytes": 18894,
+      "sha256": "315a6bb16c7f579f3e5dd56dc5771813e484e8772cf2c4b5e782534e6fa897e5"
+    },
+    "sec/xray_interp.c": {
+      "bytes": 5105,
+      "sha256": "c5b45045ad5e9a8a4466c85b9230d9deee5219dac11b9e0f478eaeb4223b1b00"
+    }
+  },
+  "frozen_tracked_source_matches": 52,
+  "restored_count": 56,
+  "rights_status": "restored from maintainer-supplied archive; no new redistribution clearance or scientific qualification",
+  "schema": "chianti-tools.atomic-restoration/1",
+  "source_archive": "atomic.tar(1).gz",
+  "source_archive_sha256": "d6a081d911776780465cba2a98d80e9ac8b5bc36a00a75776731e24a9a0c1cf7"
+}
