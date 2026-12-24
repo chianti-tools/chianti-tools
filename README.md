@@ -332,7 +332,9 @@ See [the Uniform 64³ eight-rank example](examples/bhw_uniform64/README.md)
 for snapshot-to-selected-line maps, spectra and PPV cubes, using the accepted
 optically thin reference inputs. The direct-input workflow rebuilds geometry and rate/radiation inputs from the
 original local snapshot and scientific data, without historical archives.
-The optional full 33-line mode requires original local advanced coefficient files.
+All 33 selected-line coefficients are generated locally from CHIANTI and
+verified Cloudy C25 supplementary atomic data; only the original input SED
+and its ionizing luminosity are needed in addition to the snapshot and databases.
 
 ## Documentation and development
 

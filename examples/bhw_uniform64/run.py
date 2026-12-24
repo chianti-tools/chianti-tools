@@ -155,8 +155,7 @@ class Lines:
         self.names = [s[0] for s in DEFAULT_LINES]
         self.z = [op.z for i in range(9) for inds,op in self.groups if i in inds]
         self.advanced = all((inputs/name).is_file() for name in ADVANCED_FILES)
-        if not self.advanced:
-            return
+        require(self.advanced,"all 33 regenerated selected-line inputs are required")
         d2 = D2Lines(read_json(inputs/"xray_inventory.json"),ref["xray_inventory_validation"])
         self.refresh = RefreshModel(d2,read_json(inputs/"xray_coefficients.json"),read_json(inputs/"high_rr.json"))
         self.table = hc.load(inputs/"hydrogenic",sha(inputs/"hydrogenic/manifest.json"))
@@ -179,9 +178,6 @@ class Lines:
                     st[outside]=2
                 p[:,inds] = np.where(st==1,w,0)*vol[:,None]
                 s[:,inds] = st
-        if not self.advanced:
-            require(np.isfinite(p).all() and (p>=0).all() and not np.any(p[s!=1]),"legacy known power")
-            return dict(power=p,known=s==1,legacy_status=s)
         args = (t,nh,ne,f,vol,b.lay,b.ab)
         rr,rs = h.synthesize(*args,self.table,self.ext,allow_finite_model=True)
         rr = np.where(rs>0,rr,0)*vol[:,None,None]
@@ -633,7 +629,11 @@ def main(comm):
         inputs=verify_inputs(a.inputs)
         receipt=a.inputs/"input_receipt.json"
         if receipt.is_file():
-            require(read_json(receipt)["library_sha256"]==sha(a.library),"direct input H4 library mismatch")
+            direct=read_json(receipt)
+            require(direct["library_sha256"]==sha(a.library),"direct input H4 library mismatch")
+            require(np.isclose(g["source"]["moments"]["L_band_erg_s"],direct["ionizing_luminosity_erg_s"],rtol=2e-12,atol=0),"source luminosity receipt")
+            from line_coefficients import verify_xray,recipe
+            require(verify_xray(a.chianti_root,recipe())==direct["line_coefficients"]["xray_members"],"generated X-ray atomic inputs changed")
         # Restored FS10/CX original bytes, plus all CHIANTI transition files.
         atomic_manifest=read_json(a.atomic_root/"RESTORED-DATA-SHA256.json")
         require(sha(a.atomic_root/"RESTORED-DATA-SHA256.json")==reference["restored_manifest_sha256"],"restored atomic manifest identity")
@@ -656,7 +656,7 @@ def main(comm):
         identity=dict(snapshot=reference["snapshot_sha256"],inputs=inputs,source=source,
                       manifest=sha(Path(__file__).with_name("reference_inputs.json")),library=sha(a.library),
                       atomic=sha(a.atomic_root/"RESTORED-DATA-SHA256.json"),n=N,batch=BATCH,ranks=8,
-                      portable=a.allow_portable,scope=SCOPE+(" Advanced33." if all((a.inputs/k).is_file() for k in ADVANCED_FILES) else " Legacy9: excitation only; advanced lines not calculated."))
+                      portable=a.allow_portable,scope=SCOPE+" Advanced33.")
         import hashlib
         run=hashlib.sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()
         require(not any(out==x or out.is_relative_to(x) for x in (a.inputs,a.atomic_root,a.chianti_root)),
@@ -737,13 +737,18 @@ def main(comm):
         require(sha(a.atomic_root/"RESTORED-DATA-SHA256.json")==identity["atomic"] and
                 all(sha(a.atomic_root/k)==v["sha256"] for k,v in atomic_manifest["files"].items()),
                 "restored atomic inputs changed")
+        if (a.inputs/"input_receipt.json").is_file():
+            require(verify_xray(a.chianti_root,recipe())==direct["line_coefficients"]["xray_members"],"final X-ray input identity")
         require(sha(a.chianti_root/"ioneq/chianti.ioneq")==reference["cie_sha256"] and
                 all(sha(a.chianti_root/k)==v for line in reference["legacy_line_provenance"] for k,v in line["atomic_sha256"].items()),
                 "CHIANTI atomic inputs changed")
         status=dict(run=run,scope=identity["scope"],reference_snapshot=True,ranks=8,uniform_cells=N**3,
+                    ionizing_luminosity_erg_s=g["source"]["moments"]["L_band_erg_s"],
+                    reference_luminosity=bool(np.isclose(g["source"]["moments"]["L_band_erg_s"],reference["physical_input_metadata"]["reference_ionizing_luminosity_erg_s"],rtol=2e-12,atol=0)),
+                    generated_line_coefficients=(a.inputs/"input_receipt.json").is_file(),
                     warm_bins=259244,hot_native_cells=304575,selected_lines=nlines,
                     ppv_products=3*nlines,reference_profile_comparison=ref is not None,
-                    line_set="advanced33" if model.advanced else "legacy9",
+                    line_set="advanced33",
                     historical_archives_required=False if (a.inputs/"input_receipt.json").is_file() else True,
                     scientific_acceptance="new example run pending workstation review",
                     reference_component_comparison=(a.inputs/"line_reference.csv").is_file(),

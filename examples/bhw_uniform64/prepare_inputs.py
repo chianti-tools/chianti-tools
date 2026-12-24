@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import tarfile
@@ -30,21 +31,24 @@ def verify_inputs(root):
     receipt=root/"input_receipt.json"
     if receipt.is_file():
         rec=json.loads(receipt.read_text()); ref=manifest(); meta=ref["physical_input_metadata"]
-        if (rec.get("schema")!="bhw-direct-inputs-v1" or rec.get("snapshot_sha256")!=ref["snapshot_sha256"]
+        if (rec.get("schema")!="bhw-direct-inputs-v2" or rec.get("snapshot_sha256")!=ref["snapshot_sha256"]
             or rec.get("sed_sha256")!=meta["sed_sha256"] or rec.get("rate_inventory_sha256")!=meta["rate_inventory_sha256"]
             or rec.get("atomic_manifest_sha256")!=ref["restored_manifest_sha256"]):
-            raise ValueError("invalid direct-input provenance")
+            raise ValueError("invalid direct-input provenance; rebuild with build_inputs.py")
+        L=rec.get("ionizing_luminosity_erg_s",0)
+        if not isinstance(L,(int,float)) or not math.isfinite(L) or L<=0:
+            raise ValueError("invalid ionizing luminosity")
+        provenance=rec.get("line_coefficients",{})
+        recipe=Path(__file__).with_name("line_support_recipe.json")
+        if (sha(recipe)!=meta["line_support_recipe_sha256"] or
+            provenance.get("recipe_sha256")!=sha(recipe) or provenance.get("generated") is not True):
+            raise ValueError("invalid generated line coefficient provenance")
+        if rec.get("line_set")!="advanced33":
+            raise ValueError("full 33-line direct input inventory required")
         expected=rec["files"]
         actual={str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
-        if actual!=set(expected)|{"input_receipt.json"}:
+        if set(expected)!=BASE_FILES|ADVANCED_FILES or actual!=set(expected)|{"input_receipt.json"}:
             raise ValueError("unexpected or missing direct-input files")
-        mode=rec.get("line_set")
-        if mode not in ("legacy9","advanced33") or set(expected)!=BASE_FILES|(ADVANCED_FILES if mode=="advanced33" else set()):
-            raise ValueError("invalid direct-input inventory")
-        exact={m["file"]:m["sha256"] for a in ref["archives"].values() for m in a["members"].values()
-               if m["file"] in ADVANCED_FILES}
-        if mode=="advanced33" and any(expected[k]!=v for k,v in exact.items()):
-            raise ValueError("advanced coefficient provenance mismatch")
         for file,h in expected.items():
             if sha(root/file)!=h:raise ValueError(f"Input changed: {file}")
         return dict(expected,**{"input_receipt.json":sha(receipt)})

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Build BHW input catalogs and rate kernels directly from scientific data.
 
-No qualification archive is read. Advanced selected-line coefficients, if
-available under their original terms, can be supplied as verified raw files.
-The default nine legacy excitation lines have no such dependency.
+No qualification archive or private coefficient kit is read. All 33 selected
+line coefficients are generated from CHIANTI and Cloudy C25 supplementary
+atomic data using the original accepted numerical support recipe.
 """
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import tempfile
@@ -17,7 +18,7 @@ from prepare_inputs import manifest, sha, verify_inputs, ADVANCED_FILES
 def write_json(path, data):
     path.write_text(json.dumps(data,indent=2,allow_nan=False)+"\n")
 
-def build(snapshot, sed, chianti, atomic, library, output, coefficients=None):
+def build(snapshot, sed, chianti, atomic, library, output, ionizing_luminosity, cloudy=None):
     # Keep imports lazy for help and file-preflight checks.
     from chianti_tools.rt.bhw_prepare import build_catalog, iter_prepared_cells
     from chianti_tools.rt.bhw_illumination import CentralAGN, BAND, build_illumination, catalog_digest
@@ -30,6 +31,8 @@ def build(snapshot, sed, chianti, atomic, library, output, coefficients=None):
     from chianti_tools.rt.chianti_rates import inventory_chianti_rates
     from chianti_tools.rt.charge_exchange import ChargeExchangeFits
     from chianti_tools.rt.native import native_rt_status, _load
+    from line_coefficients import regenerate, verify_cloudy, verify_xray, recipe
+    from chianti_tools.cloudy_data import get_cloudy_root
     import numpy as np
     def check(ok,msg):
         if not ok:raise ValueError(msg)
@@ -50,15 +53,13 @@ def build(snapshot, sed, chianti, atomic, library, output, coefficients=None):
     check(hasattr(lib,"ct_rt_bhw_h4_version") and hasattr(lib,"ct_rt_bhw_h4"),"build Makefile.bhw_h4 rt-bhw-h4")
     lib.ct_rt_bhw_h4_version.restype=ctypes.c_int
     check(lib.ct_rt_bhw_h4_version()==1,"H4 ABI")
-    # Validate advanced coefficients before expensive input scans.
-    extras={}
-    if coefficients is not None:
-        expected={m["file"]:m["sha256"] for a in ref["archives"].values() for m in a["members"].values()
-                  if m["file"] in ADVANCED_FILES}
-        check(set(expected)==set(ADVANCED_FILES),"advanced input inventory")
-        for name,h in expected.items():
-            check(sha(coefficients/name)==h,"advanced coefficient identity: "+name)
-        extras=expected
+    check(math.isfinite(ionizing_luminosity) and ionizing_luminosity>0,"positive finite ionizing luminosity (erg/s)")
+    cloudy=cloudy if cloudy is not None else get_cloudy_root()
+    if cloudy is None:
+        raise FileNotFoundError("Install verified Cloudy C25.00 supplementary data: "
+            "python -c 'from chianti_tools.cloudy_data import download_cloudy_data; download_cloudy_data()' "
+            "or provide --cloudy-root to an existing C25 data directory.")
+    verify_cloudy(cloudy);verify_xray(chianti,recipe())
     print("Validate complete CHIANTI rate inventory",flush=True)
     inv=inventory_chianti_rates(chianti)
     inv_hash=hashlib.sha256(json.dumps(inv,sort_keys=True).encode()).hexdigest()
@@ -66,8 +67,10 @@ def build(snapshot, sed, chianti, atomic, library, output, coefficients=None):
     output.parent.mkdir(parents=True,exist_ok=True)
     temp=Path(tempfile.mkdtemp(prefix=".bhw-build-",dir=output.parent))
     try:
+        print("Generate the 33-line coefficient inputs from original atomic data",flush=True)
+        line_provenance=regenerate(cloudy,chianti,temp)
         comp=Composition({int(k):v for k,v in meta["composition_abundance_per_H"].items()})
-        src=CentralAGN(SED.from_shape(sed,format="nu_nuFnu",ionizing_luminosity_erg_s=1.567e45,
+        src=CentralAGN(SED.from_shape(sed,format="nu_nuFnu",ionizing_luminosity_erg_s=ionizing_luminosity,
                                     emin_eV=BAND[0],emax_eV=BAND[1]),(0.,0.,0.),3.052,
                        "PG 1211+143 template; illustrative BHW pilot, not measured luminosity")
         print("Build native geometry catalog directly from snapshot",flush=True)
@@ -100,12 +103,10 @@ def build(snapshot, sed, chianti, atomic, library, output, coefficients=None):
                      cx_sha256=cx.sha256,rate_domain=dict(lo_K=lo,hi_K=hi,total_rate_limits=limits),
                      rate_provenance=rt.provenance,radiation={"4096":rad.provenance})
         write_json(temp/"rate_report.json",report)
-        for name,h in extras.items():
-            dest=temp/name;dest.parent.mkdir(parents=True,exist_ok=True)
-            shutil.copyfile(coefficients/name,dest);check(sha(dest)==h,"advanced file changed during copy")
         files={str(p.relative_to(temp)):sha(p) for p in sorted(temp.rglob("*")) if p.is_file()}
-        write_json(temp/"input_receipt.json",dict(schema="bhw-direct-inputs-v1",snapshot_sha256=snapshot_hash,
-            sed_sha256=sha(sed),rate_inventory_sha256=inv_hash,line_set="advanced33" if extras else "legacy9",
+        write_json(temp/"input_receipt.json",dict(schema="bhw-direct-inputs-v2",snapshot_sha256=snapshot_hash,
+            sed_sha256=sha(sed),ionizing_luminosity_erg_s=ionizing_luminosity,
+            rate_inventory_sha256=inv_hash,line_set="advanced33",line_coefficients=line_provenance,
             files=files,library_sha256=sha(library),atomic_manifest_sha256=sha(am)))
         verify_inputs(temp)
         check(sha(snapshot)==snapshot_hash,"snapshot changed during preparation")
@@ -119,9 +120,10 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("snapshot","sed","chianti-root","atomic-root","library","out-dir"):
         p.add_argument("--"+name,type=Path,required=True)
-    p.add_argument("--coefficients",type=Path,help="optional original verified advanced coefficient files, not qualification archives")
+    p.add_argument("--ionizing-luminosity",type=float,required=True,help="L_ion in erg/s integrated over 1--1000 ryd")
+    p.add_argument("--cloudy-root",type=Path,help="optional explicit C25 data directory; defaults to configured supplementary atomic data")
     a=p.parse_args()
     build(a.snapshot.resolve(strict=True),a.sed.resolve(strict=True),a.chianti_root.resolve(strict=True),
           a.atomic_root.resolve(strict=True),a.library.resolve(strict=True),a.out_dir.resolve(),
-          a.coefficients.resolve(strict=True) if a.coefficients else None)
+          a.ionizing_luminosity,a.cloudy_root.resolve(strict=True) if a.cloudy_root else None)
 if __name__=="__main__":main()

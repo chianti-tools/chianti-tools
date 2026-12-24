@@ -132,3 +132,4 @@ include atomic/sec/x_int_tables/xi_0.990.dat
 include atomic/sec/x_int_tables/xi_0.999.dat
 include atomic/sec/xray_interp.c
 include examples/bhw_uniform64/reference_inputs.json
+include examples/bhw_uniform64/line_support_recipe.json

@@ -7,6 +7,7 @@ import io
 import hashlib
 import json
 import unittest
+import sys
 from unittest.mock import patch
 
 P=Path(__file__).resolve().parents[1]/"examples/bhw_uniform64/prepare_inputs.py"
@@ -48,13 +49,15 @@ class ExampleInputTests(unittest.TestCase):
         ref=m.manifest();meta=ref["physical_input_metadata"]
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
-            for name in m.BASE_FILES:(root/name).write_bytes(name.encode())
-            files={name:m.sha(root/name) for name in m.BASE_FILES}
-            rec=dict(schema="bhw-direct-inputs-v1",snapshot_sha256=ref["snapshot_sha256"],
+            for name in m.BASE_FILES|m.ADVANCED_FILES:
+                path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(name.encode())
+            files={name:m.sha(root/name) for name in m.BASE_FILES|m.ADVANCED_FILES}
+            rec=dict(schema="bhw-direct-inputs-v2",snapshot_sha256=ref["snapshot_sha256"],
                 sed_sha256=meta["sed_sha256"],rate_inventory_sha256=meta["rate_inventory_sha256"],
-                atomic_manifest_sha256=ref["restored_manifest_sha256"],line_set="legacy9",files=files)
+                atomic_manifest_sha256=ref["restored_manifest_sha256"],line_set="advanced33",files=files,
+                ionizing_luminosity_erg_s=2e45,line_coefficients={"generated":True,"recipe_sha256":meta["line_support_recipe_sha256"]})
             (root/"input_receipt.json").write_text(json.dumps(rec))
-            self.assertEqual(set(m.verify_inputs(root)),m.BASE_FILES|{"input_receipt.json"})
+            self.assertEqual(set(m.verify_inputs(root)),m.BASE_FILES|m.ADVANCED_FILES|{"input_receipt.json"})
             (root/"profile_reference.npz").write_bytes(b"not authenticated")
             with self.assertRaises(ValueError):m.verify_inputs(root)
             (root/"profile_reference.npz").unlink()
@@ -68,5 +71,53 @@ class ExampleInputTests(unittest.TestCase):
         self.assertEqual(len(d["wavelength_A"]),33)
         self.assertEqual(len(d["sed_sha256"]),64)
         self.assertNotIn("baseline_power_erg_s",d)
+
+    def test_recipe_only_support_metadata(self):
+        q=json.loads(P.with_name("line_support_recipe.json").read_text())
+        self.assertEqual(len(q["hydrogenic"]),10)
+        self.assertEqual(len(q["extension"]),6)
+        self.assertEqual(len(q["high_rr"]),6)
+        self.assertEqual(sum(len(i["components"]) for i in q["xray_ions"]),18)
+        self.assertEqual(next(i for i in q["xray_ions"] if i["label"]=="SXVI")["points"],[])
+        def walk(x):
+            if isinstance(x,dict):
+                for key,value in x.items():
+                    self.assertNotIn(key,{"coefficient","coefficient_erg_cm3_s","power_erg_s"})
+                    walk(value)
+            elif isinstance(x,list):
+                for item in x:walk(item)
+        walk(q)
+        self.assertEqual(m.sha(P.with_name("line_support_recipe.json")),m.manifest()["physical_input_metadata"]["line_support_recipe_sha256"])
+
+    def test_xray_sample_policy(self):
+        # Synthetic existing kernels; verify a masked node or changed support
+        # cannot become scientific coverage merely because it is positive.
+        from unittest.mock import patch
+        with patch.object(sys,"path",[str(P.parent)]+sys.path):
+            import line_coefficients as g
+        pt={x:dict(T_K=x,status="computed_finite_bound_model",coefficient_erg_cm3_s=[x*1e-30],density_enabled=[True]) for x in (1.,2.,4.)}
+        g.check_interval(pt,1,1.,4.,[2.],[True],.005)
+        pt[2.]["density_enabled"]=[False]
+        g.check_interval(pt,1,1.,4.,[2.],[False],.005)
+        with self.assertRaises(ValueError):g.check_interval(pt,1,1.,4.,[2.],[True],.005)
+        pt[2.]["density_enabled"]=[True];pt[2.]["coefficient_erg_cm3_s"]=[9e-30]
+        with self.assertRaises(ValueError):g.check_interval(pt,1,1.,4.,[2.],[True],.005)
+
+    def test_live_like_xray_regeneration_point(self):
+        import numpy as np
+        from chianti_tools import io
+        with patch.object(sys,"path",[str(P.parent)]+sys.path):
+            import line_coefficients as g
+        def lv(i,conf,term,j,energy):
+            return io.Level(i,conf,term,int(term[0]),term[1],j,2*j+1,energy,energy,energy)
+        levels=[lv(1,"1s","2S",.5,0),lv(2,"2p","2P",.5,1e7),lv(3,"2p","2P",1.5,1.01e7)]
+        rad=[io.RadiativeTransition(1,2,2.1,1.,4.e8),io.RadiativeTransition(1,3,2.,1.,8.e8)]
+        rows=[io.CollisionTransition(1,i,1.,1.,1.,2,2.,np.array([0.,.5,1.]),np.ones(3),"scups") for i in (2,3)]
+        comps=g.x.identify("FeXXVI",levels,rad)
+        model=g.x.BoundCascade(levels,rad,rows,comps,3e7)
+        T=1e7;point=g.xpoint(model,T,{"status":"computed_finite_bound_model","density_enabled":[True,True]})
+        np.testing.assert_allclose(point["coefficient_erg_cm3_s"],model.cascade(model.collision_matrix(T)),rtol=1e-12)
+        with self.assertRaises(ValueError):
+            g.xpoint(model,T,{"status":"computed_finite_bound_model","density_enabled":[False,True]})
 
 if __name__=="__main__":unittest.main()

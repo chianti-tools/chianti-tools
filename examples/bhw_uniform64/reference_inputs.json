@@ -540,6 +540,8 @@
       1.8682,
       1.77801471,
       1.78344041
-    ]
+    ],
+    "line_support_recipe_sha256": "bb0039d0896463085bfa952ea4277a3b356cb4ec3873460a9328c4d06fba19ec",
+    "reference_ionizing_luminosity_erg_s": 1.567e+45
   }
 }
