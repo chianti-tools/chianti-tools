@@ -583,3 +583,12 @@ is `qualification/amr/qualify_m12_9_1.py` (run from package root).
 population contract, source/target coordinates and grouped PG1211 default.
 The standalone qualification script is
 `qualification/amr/qualify_m12_9_2.py`.
+
+### M12.9.3 direct center-ray coupled PIE
+
+`m12_9_3_pie.py --help` describes the explicit fixed-state input and
+electron rate table NPZ schema. Use the existing qualified providers to
+prepare the rate table. It creates new converged populations, preserving
+hydrodynamic temperatures; --mpi distributes ray targets and charge
+balance but not the entire geometry. See the scoped qualification driver
+`qualification/amr/qualify_m12_9_3.py`.

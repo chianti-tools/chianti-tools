@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.9 — M12.9.3 direct Cartesian PIE (scoped candidate)
+
+- Accept and preserve M12.9.2 workstation evidence, including actual CHIANTI Ly-alpha.
+- Add coupled fixed-temperature center-ray transfer, local charge balance,
+  explicit Auger/FS10/CX policies, iteration diagnostics and MPI rank ownership.
+- Add rank-independent checkpoint/restart, angular ray-budget audit,
+  radial and spectral convergence gates. No new atomic science campaign.
+- Center-ray quadrature is not globally volume-conservative; replicated state
+  and production BHW scalability remain limitations.
+
 ## 0.6.9 — M12.9.2 direct spectral absorption (candidate)
 
 - Accept scoped M12.9.1 workstation receipt; preserve its original archive.

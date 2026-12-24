@@ -146,3 +146,9 @@ from .amr_spectral import (FixedIonicState, AbsorptionTransition, DopplerLine,
     DirectSpectrum, direct_spectrum, source_to_target)
 __all__ += ["FixedIonicState","AbsorptionTransition","DopplerLine",
             "DirectSpectrum","direct_spectrum","source_to_target"]
+
+# M12.9.3 direct center-ray coupled PIE, with optional MPI communicator.
+from .amr_pie import AMRPIEResult, PIEIteration, PIEConvergenceError, solve_amr_pie
+__all__ += ["AMRPIEResult","PIEIteration","PIEConvergenceError","solve_amr_pie"]
+from .amr_pie import AngularEscape, audit_angular_escape
+__all__ += ["AngularEscape","audit_angular_escape"]
