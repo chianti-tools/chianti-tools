@@ -57,3 +57,7 @@ The next planned work is geometry and conservative ray traversal for 3D transfer
 ## v0.6.9 candidate — M12.9.1
 
 Cartesian leaf geometry, conservative indexed rays and analytic fixed-state transfer are implemented and locally qualified (41 tests, 32 Uniform64 analytic rays). Workstation acceptance and physical spectral transfer remain pending. The inherited v0.6.8 scientific references are unchanged.
+
+## M12.9.1 acceptance and M12.9.2 candidate
+
+M12.9.1 workstation accepted on Python 3.15.3, 41 focused tests, 32 Uniform64 rays; five source hashes match. M12.9.2 adds fixed-state direct spectral transfer with existing Verner kernels, 30 new local tests and real PG1211 SED integration. Actual CHIANTI line file smoke and workstation acceptance pending. Prior scientific references unchanged.

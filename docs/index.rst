@@ -14,3 +14,5 @@ chianti-tools documentation
    sphinx/development_history
 
    sphinx/amr_geometry_m12_9_1
+
+   sphinx/amr_spectral_m12_9_2

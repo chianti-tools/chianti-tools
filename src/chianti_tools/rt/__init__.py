@@ -140,3 +140,9 @@ from .amr_rays import Ray, RayPath, trace_ray
 from .amr_transfer import CellField, ColumnLedger, TransferLedger, integrate_column, formal_transfer
 __all__ += ["LeafMesh","LeafIndex","OverlapReceipt","select_volume","projected_volume","overlap_receipt",
             "Ray","RayPath","trace_ray","CellField","ColumnLedger","TransferLedger","integrate_column","formal_transfer"]
+
+# M12.9.2 direct fixed-state spectral absorption.
+from .amr_spectral import (FixedIonicState, AbsorptionTransition, DopplerLine,
+    DirectSpectrum, direct_spectrum, source_to_target)
+__all__ += ["FixedIonicState","AbsorptionTransition","DopplerLine",
+            "DirectSpectrum","direct_spectrum","source_to_target"]

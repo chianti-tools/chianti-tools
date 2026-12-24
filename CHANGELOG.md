@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.9 — M12.9.2 direct spectral absorption (candidate)
+
+- Accept scoped M12.9.1 workstation receipt; preserve its original archive.
+- Reuse pinned Verner opacity and exact incident SED moments on AMR rays.
+- Add fixed-state direct photon/energy ledgers, optional Gaussian line
+  absorption, Doppler refinement and continuum-relative equivalent width.
+- 30 new local focused tests and real PG1211 manufactured-state integration;
+  actual CHIANTI line files and workstation acceptance pending.
+
 ## 0.6.9 — M12.9.1 Cartesian geometry and analytic transfer (candidate)
 
 - Add checked native, uniform and dyadic AMR leaf geometry, indexed rays,

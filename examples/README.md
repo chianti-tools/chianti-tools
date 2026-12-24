@@ -576,3 +576,10 @@ adapter, explicit code units and cell-budget guards. It builds a resident
 Cartesian geometry index and reports three central ray chords without
 calculating ionic fractions or opacities. The manufactured qualification
 is `qualification/amr/qualify_m12_9_1.py` (run from package root).
+
+### M12.9.2 fixed-state spectral ray
+
+`m12_9_2_direct_spectrum.py --help` documents the NPZ geometry and ionic
+population contract, source/target coordinates and grouped PG1211 default.
+The standalone qualification script is
+`qualification/amr/qualify_m12_9_2.py`.

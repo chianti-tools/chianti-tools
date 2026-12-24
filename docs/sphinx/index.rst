@@ -13,3 +13,5 @@ chianti-tools documentation
    development_history
 
    amr_geometry_m12_9_1
+
+   amr_spectral_m12_9_2
