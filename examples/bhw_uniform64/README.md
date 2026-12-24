@@ -161,7 +161,12 @@ mpiexec -n 8 python -u examples/bhw_uniform64/extended_coverage.py \
     --strict-run "$STRICT" --out-dir "$EXT" --formats png pdf
 ```
 
-The new output directory must not exist. The postprocessor authenticates the
+The new output directory must not exist. If a previous extension aborted,
+preserve its incomplete directory by renaming it, or use a new output path.
+Do not rename or remove the completed strict run. Hot checkpoint row proofs
+are taken from the prepared native catalog, not the illumination catalog;
+both catalogs must have aligned intervals.
+The postprocessor authenticates the
 strict run and original inputs, reads its population and emitter checkpoints,
 and streams the native snapshot for cells outside the original warm/hot
 population model. It does not require recompilation, input regeneration, or

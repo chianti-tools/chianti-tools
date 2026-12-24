@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.8 — BHW extended coverage checkpoint fix (2026-12-24)
+
+- Read hot population row checksums from the prepared native F catalog,
+  not the illumination G catalog; retain strict checkpoint hash validation.
+- Validate catalog alignment and log each extension stage. Add regression
+  coverage for distinct F/G records and an end-to-end manufactured extension
+  using real catalog schemas and immutable checkpoint receipts.
+
 ## 0.6.8 — BHW approximate temperature continuation (2026-12-24)
 
 - Default standalone Uniform64 example additionally produces separate

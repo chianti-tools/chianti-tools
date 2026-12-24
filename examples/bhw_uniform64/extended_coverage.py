@@ -177,11 +177,23 @@ def accumulate(power,volume,ids,vol,p,known):
         np.add.at(volume[:,j],ids,vol*known[:,j])
 
 
+def load_hot_population(driver, path, run, prepared, illuminated, i):
+    """Use the same F-catalog row proof as run.native_population/emission.
+
+    G records contain illumination field hashes, not native row hashes.
+    Check interval alignment before opening the committed payload.
+    """
+    f, g = prepared["records"][i], illuminated["records"][i]
+    if (f["start"], f["stop"]) != (g["start"], g["stop"]):
+        raise ValueError("prepared/illumination chunk interval mismatch")
+    return driver.load_checkpoint(path, run, f["rows_sha256"])
+
+
 def execute(a,comm,driver,strict,out):
     from chianti_tools.rt.bhw_prepare import require
     from chianti_tools.rt.bhw_hybrid_emission import maps
     from chianti_tools.rt.bhw_plotting import plot_hybrid_maps
-    from chianti_tools.rt.bhw_production_reader import iter_owned_native
+    from chianti_tools.rt.bhw_production_reader import iter_owned_native, validate_catalogs
     from line_coefficients import recipe, verify_xray
     strict=Path(strict).resolve();out=Path(out).resolve()
     sha=driver.sha; read=driver.read_json
@@ -201,6 +213,8 @@ def execute(a,comm,driver,strict,out):
         root=Path(__file__).resolve().parents[2]
         require(all(sha(root/k)==v or (k=="examples/bhw_uniform64/run.py" and
                     v=="7e84363beb72763fb8ab4519863d880e3c10c18e7302bd9a8998442145ddde9b")
+                    or (k=="examples/bhw_uniform64/extended_coverage.py" and
+                    v=="309d820ee57b0c23d4f43f34554cc064bdc2179d7377d6813e81034dca1759d6")
                     for k,v in ident["source"].items()),"strict source identity differs from supported predecessor")
     require(not any(out==p or out.is_relative_to(p) or p.is_relative_to(out)
                     for p in (strict,a.inputs,a.atomic_root,a.chianti_root,a.snapshot)),"independent output required")
@@ -214,7 +228,9 @@ def execute(a,comm,driver,strict,out):
     b=driver.rates(a.inputs,a.atomic_root)
     model=driver.Lines(a.inputs,a.chianti_root,b)
     recovery=Recovery(model,sx)
-    f=read(a.inputs/"prepared.json"); g=read(a.inputs/"illumination.json"); dom=driver.domain_from(f,g)
+    f=read(a.inputs/"prepared.json"); g=read(a.inputs/"illumination.json")
+    plan=validate_catalogs(f,g,comm.size)
+    dom=driver.domain_from(f,g)
     n=ident["n"]; nlines=len(model.names); shape=(n**3,nlines)
     require(n==driver.N and ident["batch"]==driver.BATCH,"strict grid layout")
     power=np.zeros(shape); volume=np.zeros(shape)
@@ -224,7 +240,8 @@ def execute(a,comm,driver,strict,out):
     with np.load(strict/"uniform-64.npz",allow_pickle=False) as u:
         central=(u["coarse_flags"]&2)!=0
     # Recover only whole lines with no original supported contribution.
-    for phase,count in (("warm",n**3//driver.BATCH),("hot",len(g["records"]))):
+    for phase,count in (("warm",n**3//driver.BATCH),("hot",plan.chunks)):
+        if comm.rank==0: print(f"Extended coverage: recover {phase} emitter checkpoints",flush=True)
         for i in range(comm.rank,count,comm.size):
             path=strict/(phase+"_population")/f"chunk-{i:06d}.npz"
             dest=strict/(phase+"_emitters")/path.name
@@ -235,13 +252,15 @@ def execute(a,comm,driver,strict,out):
                 require(rec["solved"]==len(t),"warm solved count")
                 vol=z["eligible_volume_cm3"][z["solve_flags"]==0]
             else:
-                z=driver.load_checkpoint(path,run,g["records"][i]["rows_sha256"])
+                z=load_hot_population(driver,path,run,f,g,i)
                 t,nh,ne,ids,vol=(z[k] for k in ("t","nh","ne","ids","vol"))
             e=driver.load_checkpoint(dest,run,sha(path))
             require(np.array_equal(ids,e["ids"]) and np.array_equal(t,e["t"])
                     and np.array_equal(vol,e["vol"]),"strict emitter/population identity")
             p,ok=recovery.evaluate(t,nh,ne,z["fractions"],vol,e["known"])
             accumulate(power,volume,ids,vol,p,ok)
+    comm.Barrier()
+    if comm.rank==0: print("Extended coverage: stream residual native cells",flush=True)
     # All native non-source cells not represented by warm PIE or native hot CIE.
     # No rerun of the accepted warm or hot equilibrium solution.
     for owned in iter_owned_native(a.snapshot,f,g,rank=comm.rank,ranks=comm.size,allow_portable=ident["portable"]):
@@ -273,6 +292,7 @@ def execute(a,comm,driver,strict,out):
             expected=int(e["partition_count"][:,1:4].sum())-len(e["hot_CIE_ids"])
         require(count==expected and np.isclose(rv,pv[:,1:4].sum()-cv.sum(),rtol=2e-8),"residual phase closure")
         total=pv.sum(1); geom=total.sum()
+        print("Extended coverage: residual phase closure passed; render line maps",flush=True)
         rows=[]; map_hashes={}
         for j,name in enumerate(model.names):
             src=strict/"maps"/(name+".npz")
