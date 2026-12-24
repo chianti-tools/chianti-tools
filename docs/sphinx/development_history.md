@@ -53,3 +53,7 @@ The following development labels are retained for provenance only; they are link
 The M12.8l workstation scientific freeze (22 December 2026) passed nine integrated gates and 59 focused tests; it verified 2,048 population and 2,048 emissivity checkpoint pairs, 63 hot CIE checkpoints and 99 original line/axis PPV cubes. The private baseline is not a public release or an assertion of complete spectral coverage, complete physical equivalence or full 3D transfer. Current public code and data boundaries are described in [scientific scope](scientific_scope.md).
 
 The next planned work is geometry and conservative ray traversal for 3D transfer. It is not part of this release.
+
+## v0.6.9 candidate — M12.9.1
+
+Cartesian leaf geometry, conservative indexed rays and analytic fixed-state transfer are implemented and locally qualified (41 tests, 32 Uniform64 analytic rays). Workstation acceptance and physical spectral transfer remain pending. The inherited v0.6.8 scientific references are unchanged.

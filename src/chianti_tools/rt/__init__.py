@@ -1,6 +1,6 @@
 """M12 radiation-source and standalone radiation/plasma interfaces and atomic-data audit.
 
-Local ionization and partial thermal equilibrium are exposed; no radiative transport.
+Local plasma models, qualified radial RT, and scoped Cartesian AMR geometry fixtures.
 """
 from .state import IonLayout, PlasmaState, RadiationField, charge_from_bound_electrons, bound_electrons_from_charge
 from .native import native_rt_status, electron_density
@@ -133,3 +133,10 @@ __all__ += ['ModernCoolingTotal','PreparedModernCoolingTable',
 # Optional external atomic data (not a prerequisite for importing RT).
 from ..cloudy_data import download_cloudy_data, get_cloudy_root, set_cloudy_root, cloudy_data_path, verify_cloudy_data
 __all__ += ["download_cloudy_data", "get_cloudy_root", "set_cloudy_root", "cloudy_data_path", "verify_cloudy_data"]
+
+# M12.9.1 geometry and fixed-coefficient analytic fixtures (no physical 3D spectral solver).
+from .amr_geometry import LeafMesh, LeafIndex, OverlapReceipt, select_volume, projected_volume, overlap_receipt
+from .amr_rays import Ray, RayPath, trace_ray
+from .amr_transfer import CellField, ColumnLedger, TransferLedger, integrate_column, formal_transfer
+__all__ += ["LeafMesh","LeafIndex","OverlapReceipt","select_volume","projected_volume","overlap_receipt",
+            "Ray","RayPath","trace_ray","CellField","ColumnLedger","TransferLedger","integrate_column","formal_transfer"]

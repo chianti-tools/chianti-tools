@@ -11,3 +11,5 @@ chianti-tools documentation
    teff_pie_methods
    scientific_scope
    development_history
+
+   amr_geometry_m12_9_1

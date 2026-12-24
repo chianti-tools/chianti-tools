@@ -27,7 +27,7 @@ docs/sphinx/_build/
 # docs/generated/
 
 # linux qualification output
-# qualification/
+qualification/
 
 # macOS native build output
 *.dylib

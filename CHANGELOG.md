@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.9 — M12.9.1 Cartesian geometry and analytic transfer (candidate)
+
+- Add checked native, uniform and dyadic AMR leaf geometry, indexed rays,
+  conservative selection/remap receipts and fixed-state column/transfer ledgers.
+- Add 41 focused tests, independent ray oracles, manufactured Uniform64
+  qualification and optional native geometry smoke CLI.
+- Preserve v0.6.8 scientific references and physics kernels byte-for-byte;
+  no new atomic qualification or full 3D spectral transfer. Local candidate
+  passes; workstation acceptance pending.
+
 ## 0.6.8 — BHW Uniform64 full33 workflow acceptance (2026-12-24)
 
 - Escape the literal percent in PPV CLI help for Python 3.15 and older

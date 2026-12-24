@@ -568,3 +568,11 @@ PYTHONPATH=src python examples/rt_sed_example.py \
 ## BlackHoleWeather optically thin hybrid PIE+CIE (MPI)
 
 See [Uniform 64³, eight MPI processes](bhw_uniform64/README.md) for the reference-bound snapshot-to-maps, selected-line spectra and PPV example. No historical qualification archive is required by the direct-input workflow. All 33 selected-line inputs are generated from CHIANTI and verified Cloudy C25 supplementary data.
+
+### M12.9.1 geometry-only smoke (v0.6.9 candidate)
+
+`m12_9_1_native_geometry.py --help` describes the existing snapshot-reader
+adapter, explicit code units and cell-budget guards. It builds a resident
+Cartesian geometry index and reports three central ray chords without
+calculating ionic fractions or opacities. The manufactured qualification
+is `qualification/amr/qualify_m12_9_1.py` (run from package root).

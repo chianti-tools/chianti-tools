@@ -12,3 +12,5 @@ chianti-tools documentation
    developer/conda_packaging
    sphinx/scientific_scope
    sphinx/development_history
+
+   sphinx/amr_geometry_m12_9_1
