@@ -65,3 +65,18 @@ M12.9.1 workstation accepted on Python 3.15.3, 41 focused tests, 32 Uniform64 ra
 ## M12.9.2 acceptance and M12.9.3 direct PIE candidate
 
 M12.9.2 workstation: 30 passed, six source hashes match, actual pinned CHIANTI line smoke passed. M12.9.3 adds iterative direct center rays and charge balance, optional accepted Auger/FS10/CX feedback, MPI target ownership and rank-independent restart. Scope is fixed temperature and replicated state; no claim of globally conservative volume deposition or production adaptive BHW scaling.
+
+## M12.9.3 workstation acceptance and M12.9.4 observer-spectra candidate
+
+M12.9.3 workstation accepted: source hashes verified, 21 focused tests,
+1/2/4 ranks at 54 iterations, max reaction residual 6.740e-11,
+serial/MPI/restart NPZ arrays exactly equal and 30/36 cross-owner shielding
+rays. The four workstation reports, logs, results and checkpoints are frozen
+under `frozen-references/v0.6.9-M12.9.3`. M12.9.4 adds grouped direct
+emission + absorption, exact axial finite-pixel AMR projection, separate
+intrinsic/emergent/foreground budgets, Doppler profiles, PV and moments,
+finite-window tails, support propagation and an idealized energy response.
+Local 23 focused tests pass. Actual CHIANTI CEL/free-free smoke and new
+workstation acceptance are pending. No prior atomic qualification repeated;
+arbitrary-view area integration, distributed observer rendering and global
+diffuse photon conservation remain open.

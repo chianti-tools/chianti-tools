@@ -152,3 +152,10 @@ from .amr_pie import AMRPIEResult, PIEIteration, PIEConvergenceError, solve_amr_
 __all__ += ["AMRPIEResult","PIEIteration","PIEConvergenceError","solve_amr_pie"]
 from .amr_pie import AngularEscape, audit_angular_escape
 __all__ += ["AngularEscape","audit_angular_escape"]
+
+from .amr_emergent import GroupedEmission, LineEmission, emergent_ray, emergent_cube, velocity_products, equivalent_width_eV
+__all__ += ['GroupedEmission','LineEmission','emergent_ray','emergent_cube','velocity_products','equivalent_width_eV']
+from .amr_emergent import qualified_power_field, free_free_emission
+__all__ += ['qualified_power_field','free_free_emission']
+from .amr_emergent import observer_spectrum, energy_response
+__all__ += ['observer_spectrum','energy_response']

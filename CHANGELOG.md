@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.9 — M12.9.4 direct emergent spectra (scoped candidate)
+
+- Accept and freeze the M12.9.3 serial/MPI/restart/shielding workstation evidence.
+- Add fixed-state grouped emission and absorption, intrinsic/emergent and directional absorption ledgers, masks, exact axial AMR aperture integration, velocity products and energy response.
+- Reuse qualified opacity and emission interfaces without new atomic physics; 23 focused local tests and actual CHIANTI emissivity workstation smoke gate.
+- Bounded serial observer reference only; photon-count response, full diffuse/global transport, arbitrary-angle image integration and production distributed rendering remain open.
+
 ## 0.6.9 — M12.9.3 direct Cartesian PIE (scoped candidate)
 
 - Accept and preserve M12.9.2 workstation evidence, including actual CHIANTI Ly-alpha.
