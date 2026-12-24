@@ -13,9 +13,10 @@ from .continuum_losses import RY_EV
 
 K_EV=8.617333262145e-5
 # Wavelength tolerances allow standard CHIANTI air/vacuum conventions, not blends.
+# The frozen CHIANTI 11.0.2 SII_6716 transition is at 6718.295 A (1 -> 3).
 DEFAULT_LINES=(
     ("OIII_5007","o_3",5007.,5,2.),("OIII_4363","o_3",4363.,5,2.),
-    ("NII_6584","n_2",6584.,5,2.),("SII_6716","s_2",6716.,5,2.),
+    ("NII_6584","n_2",6584.,5,2.),("SII_6716","s_2",6716.,5,2.5),
     ("SII_6731","s_2",6731.,5,2.),
     ("CIV_1548","c_4",1548.2,3,.15),("OVI_1032","o_6",1031.93,3,.15),
     ("OVII_21p60","o_7",21.602,7,.025),("OVIII_18p97","o_8",18.969,10,.025),

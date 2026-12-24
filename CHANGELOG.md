@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.8 — BHW full33 wavelength-matching correction (2026-12-24)
+
+- Increase only the [S II] 6716 matching tolerance from 2.0 to 2.5 Å to admit
+  the frozen CHIANTI 11.0.2 transition (6718.295 Å; lower/upper levels 1/3).
+- Add a regression against all nine frozen legacy transition identities and
+  document a live serial preflight before MPI. No old scientific reference,
+  line label, rate, coefficient, or native library has been changed.
+- Existing verified direct-input directories remain reusable; start a new
+  output directory because the Python source hash changes the run identity.
+
 ## 0.6.8 — public-source preparation (2026-12-23)
 
 - Optically thin hybrid BlackHoleWeather PIE+CIE research pathways, including selected-line spectra, PPV maps, spatial selections and idealized responses.

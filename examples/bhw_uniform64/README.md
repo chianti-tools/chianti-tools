@@ -93,6 +93,40 @@ reference comparison.
 
 ## 3. Run all population, emission, spectrum and PPV stages
 
+Before starting MPI, check the nine legacy lines against the actual CHIANTI
+transition models and the frozen provenance (no snapshot or population solve):
+
+```bash
+python - <<'PYCODE'
+import json
+from pathlib import Path
+from chianti_tools.rt.bhw_pie_emission import DEFAULT_LINES, CollisionalGroup
+
+root = Path("chianti").resolve()
+expected = json.loads(Path(
+    "examples/bhw_uniform64/reference_inputs.json"
+).read_text())["legacy_line_provenance"]
+groups = {}
+for i, spec in enumerate(DEFAULT_LINES):
+    groups.setdefault((spec[1], spec[3]), []).append((i, spec))
+for group in groups.values():
+    inds, specs = zip(*group)
+    op = CollisionalGroup(root, specs)
+    for i, actual in zip(inds, op.provenance):
+        if actual != expected[i]:
+            raise ValueError(f"legacy line atomic identity: {actual['label']}")
+        print("PASS", actual["label"], actual["matched_wavelength_A"], "A")
+print("PASS: all nine legacy lines match the frozen scientific reference")
+PYCODE
+```
+
+The [S II] 6716 match uses a 2.5 Å tolerance to include the original
+6718.295 Å reference transition, while retaining the exact atomic provenance
+check. This does not alter the scientific inputs or native library. If
+retrying a run created with the previous 2.0 Å tolerance, keep its directory
+as evidence and choose a fresh `OUT`: the source hash prevents resume
+across the correction.
+
 ```bash
 OUT="$PWD/bhw-uniform64-mpi8"
 set -o pipefail

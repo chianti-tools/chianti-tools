@@ -27,6 +27,32 @@ class ExampleInputTests(unittest.TestCase):
                 self.assertEqual(len(member["sha256"]),64)
                 self.assertFalse(Path(member["file"]).is_absolute())
                 self.assertNotIn("..",Path(member["file"]).parts)
+    def test_legacy_line_wavelength_matching(self):
+        # Exercise the real matcher using the frozen transition metadata.
+        # The live CHIANTI files and full level solve are separate checks.
+        from chianti_tools import emissivity
+        from chianti_tools.rt.bhw_pie_emission import DEFAULT_LINES
+        expected = m.manifest()["legacy_line_provenance"]
+        self.assertEqual(len(DEFAULT_LINES), len(expected))
+        for spec, ref in zip(DEFAULT_LINES, expected):
+            label, ion, wave, levels, tol = spec
+            with self.subTest(line=label):
+                self.assertEqual((label, ion, wave, levels),
+                                 (ref["label"], ref["ion"],
+                                  ref["requested_wavelength_A"], ref["nlevels"]))
+                # Include the other selected transitions of the same ion,
+                # notably both members of the [S II] doublet.
+                group = [p for p in expected if p["ion"] == ion]
+                aij = dict(wavelength=[p["matched_wavelength_A"] for p in group],
+                           level1=[p["lower_level"] for p in group],
+                           level2=[p["upper_level"] for p in group],
+                           a_value=[1.] * len(group))
+                match = emissivity.match_wavelengths_in_aij(
+                    wave, aij, nlevels=levels, max_delta=tol)[0]
+                self.assertEqual(match["matched_wavelength"], ref["matched_wavelength_A"])
+                self.assertEqual((match["lower_level"], match["upper_level"]),
+                                 (ref["lower_level"], ref["upper_level"]))
+
     def test_authentication_no_overwrite(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);archive=root/"a.tar.gz";data=b"test"
