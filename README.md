@@ -305,6 +305,27 @@ print(ct.compiled_backend_status())
 
 See the [user guide](docs/user_guide.md) for line calculations, data setup, examples and scientific workflows. See [scientific scope](docs/scientific_scope.md) for coverage and numerical limitations, and [atomic data inventory](atomic/README.md) for data provenance and external inputs.
 
+### Astronomical line labels and saved hybrid products
+
+The package uses conventional display labels for the 33 selected BHW lines
+while preserving the original identifiers and actual transition wavelengths in
+data products. For instance:
+
+```python
+from chianti_tools.synth import format_line_label, format_line_text
+
+print(format_line_label("OIII_5007"))  # [O III] 5007
+print(format_line_label("HeII4686"))   # He II 4686
+print(format_line_label("Halpha"))     # Hα 6563
+```
+
+Use `format_line_text` for titles containing scientific-scope qualifiers.
+Unknown identifiers remain unchanged. General ion/wavelength plotting continues
+to retain the supplied numerical wavelength; named labels use conventional
+wavelengths, not revised atomic data. See
+[replotting saved BHW products](examples/README-bhw-plot-labels.md) for
+display-only hybrid maps, selected-line profiles and PPV moments.
+
 ## Documentation and development
 
 - [User guide](docs/user_guide.md) and [Sphinx/API documentation](https://chianti-tools.readthedocs.io/en/latest/)

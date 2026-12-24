@@ -82,17 +82,18 @@ def slices(values,status,edges,index):
               slice_center_cm=(edges[a][index]+edges[a][index+1])/2)
             for a in range(3) for h,v in [[j for j in range(3) if j!=a]]}
 
-def plot_panels(maps, title, units, out, *, kind="emission", formats=("png",), dpi=160, decades=6):
+def plot_panels(maps, title, units, out, *, kind="emission", formats=("png",), dpi=160, decades=6, hybrid=False):
     """Reuse M11 log scaling/publication output; data are never clipped on disk."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.colors import ListedColormap
     from ..synth.plotting import log_layer, positive_peak, save_publication
+    from ..synth.line_labels import format_line_text
     projected=kind!="slice"
     rows=3 if projected else 1
     fig,axs=plt.subplots(rows,3,figsize=(12,3.6*rows),squeeze=False,layout="constrained")
-    fig.suptitle(title+" — optically thin PIE, Uniform grid")
+    fig.suptitle(format_line_text(title)+(" — optically thin hybrid, Uniform grid" if hybrid else " — optically thin PIE, Uniform grid"))
     try:
         keys=["slice_value"]
         if projected: keys+=["intrinsic_intensity" if kind=="emission" else "column_density","known_geometric_fraction"]

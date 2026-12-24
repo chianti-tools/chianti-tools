@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import warnings
 import numpy as np
+from .line_labels import format_line_label
 
 # Forbidden labels are a presentation choice for familiar optical CEL ions.
 # For ambiguous ions/lines, use standard spectroscopic notation without brackets.
@@ -25,7 +26,12 @@ def pretty_line_label(ion,wavelength):
     for value,letter in ((10,'X'),(9,'IX'),(5,'V'),(4,'IV'),(1,'I')):
         q,n=divmod(n,value); roman+=q*letter
     label=f'{_SYMBOLS[z-1]} {roman}'
-    if any(abs(float(wavelength)-w)<1 for w in _FORBIDDEN_LINES.get((z,stage),())): label=f'[{label}]'
+    # Also recognize the conventional air wavelengths of the named optical
+    # BHW lines; do not replace the supplied numerical wavelength.
+    nominal = {(8,3):(4363.,5007.), (7,2):(6584.,), (16,2):(6716.,6731.)}
+    if (any(abs(float(wavelength)-w)<1 for w in _FORBIDDEN_LINES.get((z,stage),()))
+            or any(abs(float(wavelength)-w)<.2 for w in nominal.get((z,stage),()))):
+        label=f'[{label}]'
     return f'{label} {float(wavelength):g} Å'
 
 def positive_peak(values):
@@ -118,7 +124,8 @@ def plot_ppv_arrays(data, out, *, cmap='inferno', decades=3., moment_min_fractio
     meta=json.loads(str(data['metadata_json'])); axis=str(data['los_axis']); ha,va=[c for c in 'xyz' if c!=axis]
     label=str(data['label']); unit=str(data['power_unit']); proxy=unit=='g'
     if not proxy and ion_labels=='pretty':
-        label=pretty_line_label(str(data['ion']),float(data['wavelength_A']))
+        display=format_line_label(label)
+        label=display if display!=label else pretty_line_label(str(data['ion']),float(data['wavelength_A']))
         selection=meta.get('selection')
         if selection: label+=f" — selected CIE contribution ({selection['selection_provenance']['bounds']})"
     h,v=[np.asarray(data[k])/(1000*PC) for k in ('horizontal_edges_cm','vertical_edges_cm')]
