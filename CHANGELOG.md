@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.8 — BHW approximate temperature continuation (2026-12-24)
+
+- Default standalone Uniform64 example additionally produces separate
+  extended-coverage maps with no hydro temperature cutoff. Strict baseline
+  remains available via `--coverage-mode strict`.
+- Postprocess completed strict runs without repeating accepted populations;
+  use approximate nearest positive coefficient nodes, conditional endpoint
+  CIE for residual non-source cells, and unqualified original-data S XVI
+  finite cascade samples. Preserve individual strict and approximate powers
+  and coverage, density restrictions and unavailable/source masks.
+- Extended PPV and physical workstation qualification remain pending.
+
 ## 0.6.8 — shared example SED (2026-12-24)
 
 - Include the original maintainer-supplied PG 1211+143 shape in

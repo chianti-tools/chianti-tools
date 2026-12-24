@@ -144,6 +144,63 @@ run. Completed population checkpoints are checked and reused. The
 optional portable illumination tolerance path preserves masks and
 geometry; no scientific extrapolation is authorized.
 
+## 3a. Default extended temperature coverage (approximate maps)
+
+New runs now produce the original strict results in `OUT` and then write
+independent approximate maps to `OUT-extended`. Use `--coverage-mode strict`
+to reproduce the strict-only behavior. To reuse an already completed strict
+run (including the wavelength-fixed predecessor) without repeating the PIE
+or hot CIE calculations, run the extended postprocessor instead:
+
+```bash
+STRICT="$PWD/bhw-uniform64-full33-mpi8-fixed"
+EXT="$PWD/bhw-uniform64-full33-mpi8-extended"
+mpiexec -n 8 python -u examples/bhw_uniform64/extended_coverage.py \
+    --snapshot "$SNAP" --inputs "$INPUTS" \
+    --chianti-root "$PWD/chianti" --atomic-root "$PWD/atomic" \
+    --strict-run "$STRICT" --out-dir "$EXT" --formats png pdf
+```
+
+The new output directory must not exist. The postprocessor authenticates the
+strict run and original inputs, reads its population and emitter checkpoints,
+and streams the native snapshot for cells outside the original warm/hot
+population model. It does not require recompilation, input regeneration, or
+historical evidence. No existing strict file is overwritten.
+
+The actual hydro temperature is unchanged. Missing selected-line contributions
+on existing populations use a **nearest-positive-node coefficient sensitivity**
+(including high and low temperatures and unsampled intervals); the legacy
+collisional model is evaluated at its numerical endpoint and the hydrogenic
+fallback includes RR only. Existing supported whole-line powers are never
+replaced or double-counted. Previously unmodeled non-source native cells use
+conditional tabulated CIE, with endpoint charge fractions outside the CIE
+table. S XVI uses a new, unqualified finite-bound cascade computed from the
+original CHIANTI transition and collision data on a declared proxy grid
+(129 samples, 1e4 K to the classical ceiling); failed samples stay missing.
+The nearest positive node is used only as an approximate continuation.
+
+These estimates are explicitly not validated high-temperature or relativistic
+atomic physics, not a full PIE solution, and not a guaranteed gray-free map.
+The original source-intersection exclusion, density limits, absent data and
+numerical failures remain unavailable. Strict and approximate coverage are
+disjoint; inspect `coverage.csv` and `REPORT.json` for each line's recovered
+geometric fraction, missing bins, and power. The new `maps/` NPZ files retain
+strict, approximate, combined, unavailable and source-excluded arrays.
+The `figures/` directory includes combined and separate approximate-increment
+plots for each line; the latter may contain deliberately gray strict-only
+pixels. Strict profiles and PPV cubes remain unchanged: extended PPV products
+are not generated in this candidate. Only the manufactured tests, not
+the full physical extension, were executed in the development environment.
+If restarting a strict run after changing Python sources, use the standalone
+postprocessor on the authenticated completed predecessor; for an interrupted
+new strict run use `--resume --coverage-mode strict`, then a fresh extension
+directory.
+
+```bash
+python -m unittest discover -s tests -p test_bhw_extended_coverage.py -v
+mpiexec -n 8 python examples/bhw_uniform64/smoke_extended_mpi.py
+```
+
 ## 4. Outputs
 
 - uniform-64.npz, grid.json, native_audit.json: grid and ownership audits.

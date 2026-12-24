@@ -616,6 +616,8 @@ def main(comm):
     ap.add_argument("--resume",action="store_true")
     ap.add_argument("--formats",nargs="+",choices=("png","pdf","eps"),default=("png",))
     ap.add_argument("--no-plots",action="store_true")
+    ap.add_argument("--coverage-mode",choices=("extended","strict"),default="extended",
+                    help="default adds separate approximate temperature-continuation maps; strict retains original outputs only")
     a=ap.parse_args()
     require(comm.size==8,"run with exactly eight MPI processes")
     for key in ("snapshot","inputs","chianti_root","atomic_root","library"):
@@ -761,6 +763,10 @@ def main(comm):
         print("PASS scoped PPV marginal checks; new run pending review",flush=True)
         lock.close()
     comm.Barrier()
+    if a.coverage_mode=="extended":
+        from extended_coverage import execute
+        import sys
+        execute(a,comm,sys.modules[__name__],out,out.with_name(out.name+"-extended"))
 
 
 if __name__=="__main__":
