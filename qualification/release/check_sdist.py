@@ -58,5 +58,7 @@ with tarfile.open(source,"r:gz") as archive:
             assert name in files,name
     metadata=BytesParser().parsebytes(archive.extractfile(files["PKG-INFO"]).read())
     assert metadata["Version"]==version and metadata["License-Expression"]=="GPL-3.0-only"
+    # Core RT imports SciPy unconditionally; an extra-only dependency is insufficient.
+    assert "scipy>=1.14.1" in metadata.get_all("Requires-Dist", []), "SciPy must be a core runtime dependency"
     assert hashlib.sha256(archive.extractfile(files["qualification/baseline/scientific-baseline-full.json"]).read()).hexdigest()=="e38887f9b0e0247d4e3621b7f4118d2caac69d9f3a8d878b2770e8d0a59394d2"
 print("PASS source distribution",source.name,len(files),"files")

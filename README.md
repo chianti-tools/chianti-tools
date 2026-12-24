@@ -18,7 +18,7 @@ The core package is lightweight; additional data and optional dependencies are r
 
 ## Installation
 
-Python 3.10 or newer is required; CPython 3.10–3.13 are the release qualification targets. Python 3.9 is no longer supported.
+Python 3.10 or newer is required; CPython 3.10–3.13 are the release qualification targets. NumPy (>=1.22) and SciPy (>=1.14.1) are core runtime dependencies and are installed automatically by pip. Python 3.9 is no longer supported.
 
 ### Install from PyPI
 
@@ -320,7 +320,7 @@ make -C src/chianti_tools/cpp -f Makefile.radial rt-radial OPENMP=1
 python -m pytest -v tests
 ```
 
-Use the appropriate compiler/OpenMP flags on other platforms (or `OPENMP=0` for a serial RT build). The native RT tests deliberately fail if a required library cannot load. The original-data FS10 radial replay test reports an explicit skip if its external tables are not staged in `atomic/sec/x_int_tables/`; partial or invalid staged tables remain errors. Synthetic tests of FS10 deposition remain available. Acquire external data according to their source terms. The private numerical freezes and historical workstation evidence are maintained separately from the public package.
+Use the appropriate compiler/OpenMP flags on other platforms (or `OPENMP=0` for a serial RT build). The native RT tests deliberately fail if a required library cannot load. The original-data FS10 radial replay test uses the restored tables in `atomic/sec/x_int_tables/`; it reports an explicit skip if they are absent, and partial or invalid tables remain errors. Synthetic tests of FS10 deposition remain available. Acquire external data according to their source terms. The private numerical freezes and historical workstation evidence are maintained separately from the public package.
 
 ## License
 

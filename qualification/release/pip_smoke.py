@@ -43,12 +43,14 @@ def main():
     os.environ.update(CHIANTI_TOOLS_NO_PROMPT="1", OPENBLAS_NUM_THREADS="1")
     with isolated_working_directory():
         import numpy as np
+        import scipy
         import chianti_tools as ct
         from chianti_tools import cie, pie, cpp_backend, f90_backend
         from chianti_tools.solver import _solve_populations_numpy_from_rates
         dist=importlib.metadata.distribution("chianti-tools")
         assert dist.version==ct.__version__==a.version
         assert dist.metadata["License-Expression"]=="GPL-3.0-only"
+        assert "scipy>=1.14.1" in (dist.requires or []), "SciPy must be a core runtime dependency"
         p=Path(ct.__file__).resolve().parent
         assert p.is_relative_to(Path(sysconfig.get_path("purelib")).resolve()) or p.is_relative_to(Path(sysconfig.get_path("platlib")).resolve()), p
         assert (p/"atomic/auger/table2").is_file()
@@ -80,7 +82,7 @@ def main():
         assert result.returncode==(0 if native else 1), result.stderr
         doctor=json.loads(result.stdout)
         assert doctor["usable"]==native
-        report=dict(status="PASS",version=a.version,mode=a.mode,python=platform.python_version(),numpy=np.__version__,
+        report=dict(status="PASS",version=a.version,mode=a.mode,python=platform.python_version(),numpy=np.__version__,scipy=scipy.__version__,
                     platform=platform.system(),architecture=platform.machine(),native=native,backend_status=status,
                     installed_package=str(p),distribution=artifact.name,sha256=artifact_hash,
                     commit=os.getenv("GITHUB_SHA"),run_id=os.getenv("GITHUB_RUN_ID"))
