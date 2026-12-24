@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prescribed plasma and optically thin spectral rates, not a PIE or RT solve.
 
-python examples/rt_spectral_example.py --sed pg1211_spectrum.dat --relative-shape --ionizing-luminosity 1.567e45
+python examples/rt_spectral_example.py --sed examples/sed/pg1211_spectrum.dat --relative-shape --ionizing-luminosity 1.567e45
 """
 import argparse
 from pathlib import Path

@@ -4408,7 +4408,7 @@ luminosity. Normalize the whole curve to a specified ionizing luminosity,
 by default over 1–1000 Ryd (13.605693122994–13605.693122994 eV).
 
 ```python
-sed = rt.SED.from_shape("pg1211_spectrum.dat", format="nu_nuFnu",
+sed = rt.SED.from_shape("examples/sed/pg1211_spectrum.dat", format="nu_nuFnu",
                         ionizing_luminosity_erg_s=1.567e45)
 # Also works on an existing absolute SED:
 sed = sed.with_ionizing_luminosity(1.567e45)
@@ -4477,7 +4477,7 @@ data = rt.PhotoCrossSections("atomic")
 grid = rt.EnergyGrid.logarithmic(1.0, 1e5, 512,
                                 thresholds_eV=data.thresholds(layout))
 kernels = data.kernels(layout, grid)
-sed = rt.SED.from_shape("pg1211_spectrum.dat", format="nu_nuFnu",
+sed = rt.SED.from_shape("examples/sed/pg1211_spectrum.dat", format="nu_nuFnu",
                         ionizing_luminosity_erg_s=1.567e45)
 source = rt.PointSource(sed)
 field = source.thin_field([[1, 0, 0], [10, 0, 0]], grid,

@@ -27,6 +27,18 @@ class ExampleInputTests(unittest.TestCase):
                 self.assertEqual(len(member["sha256"]),64)
                 self.assertFalse(Path(member["file"]).is_absolute())
                 self.assertNotIn("..",Path(member["file"]).parts)
+    def test_shared_pg1211_sed(self):
+        import numpy as np
+        from chianti_tools.rt.sed import SED, RYD_EV
+        path = P.parent.parent / "sed" / "pg1211_spectrum.dat"
+        meta = m.manifest()["physical_input_metadata"]
+        self.assertEqual(m.sha(path), meta["sed_sha256"])
+        sed = SED.from_shape(path, format="nu_nuFnu",
+                             ionizing_luminosity_erg_s=1.567e45)
+        self.assertEqual(len(sed.energy_eV), 40)
+        np.testing.assert_allclose(sed.ionizing_luminosity(RYD_EV, 1000*RYD_EV), 1.567e45,
+                                   rtol=2e-12, atol=0)
+
     def test_legacy_line_wavelength_matching(self):
         # Exercise the real matcher using the frozen transition metadata.
         # The live CHIANTI files and full level solve are separate checks.

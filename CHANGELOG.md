@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.8 — shared example SED (2026-12-24)
+
+- Include the original maintainer-supplied PG 1211+143 shape in
+  `examples/sed/pg1211_spectrum.dat`; preserve its frozen SHA-256 and
+  document explicit 1–1000 Ryd luminosity normalization.
+- Update direct-input and general radiation example documentation to use
+  the shared path; add a parser, normalization and file identity regression.
+- No changes to the BHW runtime, scientific validity masks, rates or
+  previously accepted private qualification references.
+
 ## 0.6.8 — BHW full33 wavelength-matching correction (2026-12-24)
 
 - Increase only the [S II] 6716 matching tolerance from 2.0 to 2.5 Å to admit

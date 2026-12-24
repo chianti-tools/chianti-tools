@@ -554,6 +554,17 @@ PYTHONPATH=src python examples/rt_state_example.py
 Both examples use prescribed fractions only; neither computes PIE or radiation
 transport. See `qualification/rt/M12_1_STATUS.md`.
 
+## Shared spectral energy distributions
+
+[examples/sed](sed/README.md) contains the PG 1211+143 relative spectral
+shape for reuse by the radiation, PIE and RT examples.
+
+```bash
+PYTHONPATH=src python examples/rt_sed_example.py \
+    --sed examples/sed/pg1211_spectrum.dat --format nu_nuFnu \
+    --relative-shape --ionizing-luminosity 1.567e45
+```
+
 ## BlackHoleWeather optically thin hybrid PIE+CIE (MPI)
 
 See [Uniform 64³, eight MPI processes](bhw_uniform64/README.md) for the reference-bound snapshot-to-maps, selected-line spectra and PPV example. No historical qualification archive is required by the direct-input workflow. All 33 selected-line inputs are generated from CHIANTI and verified Cloudy C25 supplementary data.

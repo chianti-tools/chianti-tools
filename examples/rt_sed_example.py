@@ -1,6 +1,6 @@
 """Read a real or analytical SED and construct conservative source groups.
 
-python examples/rt_sed_example.py --sed sed/pg1211_sed.dat --format log_nu_log_nuLnu
+python examples/rt_sed_example.py --sed examples/sed/pg1211_spectrum.dat --format nu_nuFnu --relative-shape --ionizing-luminosity 1.567e45
 python examples/rt_sed_example.py --sed sed/standard.spectrum1 --format starburst99
 python examples/rt_sed_example.py --sed sed/evolving/standard.spectrum1 --format starburst99 --age-myr 5
 """

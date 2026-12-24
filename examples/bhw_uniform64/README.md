@@ -60,7 +60,7 @@ supplementary database automatically.
 
 ```bash
 SNAP="$PWD/../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf"
-SED="$PWD/pg1211_spectrum.dat"
+SED="$PWD/examples/sed/pg1211_spectrum.dat"
 LION=1.567e45
 INPUTS="$PWD/bhw-uniform64-direct-inputs"
 
@@ -72,7 +72,7 @@ python -u examples/bhw_uniform64/build_inputs.py \
 ```
 
 The luminosity is in erg/s integrated over 1–1000 ryd. The SED is the original
-local scientific shape file (nu, nu Fnu), SHA-256
+shared scientific shape file ([examples/sed](../sed/README.md); nu, nu Fnu), SHA-256
 ff15f3dcb89b8109436a136ef770d76dc09b4c3f6aca41e7dab0c466c144e75f.
 Use the original SED bytes and LION=1.567e45 to reproduce the reference
 case; another positive luminosity is permitted, but constitutes a new

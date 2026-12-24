@@ -333,8 +333,9 @@ for snapshot-to-selected-line maps, spectra and PPV cubes, using the accepted
 optically thin reference inputs. The direct-input workflow rebuilds geometry and rate/radiation inputs from the
 original local snapshot and scientific data, without historical archives.
 All 33 selected-line coefficients are generated locally from CHIANTI and
-verified Cloudy C25 supplementary atomic data; only the original input SED
-and its ionizing luminosity are needed in addition to the snapshot and databases.
+verified Cloudy C25 supplementary atomic data. The original input SED is in
+[examples/sed](examples/sed/README.md); specify its ionizing luminosity
+explicitly in addition to the snapshot and databases.
 
 ## Documentation and development
 
