@@ -236,7 +236,8 @@ def execute(a,comm,driver,strict,out):
                           "0037144f7642f65bbe5e8672c7b70f4774477f394463b385fd2098dbf23e9cd4"))
                     or (k=="examples/bhw_uniform64/extended_coverage.py" and
                     v in ("309d820ee57b0c23d4f43f34554cc064bdc2179d7377d6813e81034dca1759d6",
-                          "76f14db13288a6ab5a5ad0dbd727d449e2630a08fc6d481b2ec1c1a8f087a3bd"))
+                          "76f14db13288a6ab5a5ad0dbd727d449e2630a08fc6d481b2ec1c1a8f087a3bd",
+                          "243e981a146733a037479fdcfedddaffef9acc222ea1ad442e31349d057f009b"))
                     for k,v in ident["source"].items()),"strict source identity differs from supported predecessor")
     require(not any(out==p or out.is_relative_to(p) or p.is_relative_to(out)
                     for p in (strict,a.inputs,a.atomic_root,a.chianti_root,a.snapshot)),"independent output required")
@@ -394,6 +395,13 @@ def execute(a,comm,driver,strict,out):
             map_sha256=map_hashes,coverage_csv_sha256=sha(out/"coverage.csv"),lines=rows))
         print("PASS extended approximate maps, selected-line spectrum and disjoint coverage audit; strict run unchanged",flush=True)
     comm.Barrier()
+    # Plot from the committed numerical products; never recalculate emission.
+    if ppv_enabled and not a.no_plots:
+        from plot_extended_ppv import plot_run
+        if comm.rank==0:print("Extended coverage: render PV diagrams and analytic moment/velocity figures",flush=True)
+        plot_run(out,formats=a.formats,rank=comm.rank,ranks=comm.size)
+        comm.Barrier()
+        if comm.rank==0:print("PASS extended kinematic figures",flush=True)
 
 
 def main():

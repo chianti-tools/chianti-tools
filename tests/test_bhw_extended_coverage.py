@@ -127,6 +127,23 @@ class ExtendedCoverageTests(unittest.TestCase):
         a=supported_interpolation([1.,2.,3.,4.,8.,16.,32.],[2.,4.,8.,16.],[2.,4.,np.nan,16.])
         np.testing.assert_allclose(a,[np.nan,2.,3.,4.,np.nan,16.,np.nan],equal_nan=True)
 
+    def test_pv_strip_orientation_and_nonuniform_normalization(self):
+        from plot_extended_ppv import pv_density,velocity_limit
+        cube=np.arange(1.,25.).reshape(2,3,4)
+        spatial=[np.array([-2.,-1.,2.]),np.array([-3.,-2.,0.,3.])]
+        edges=np.array([-100.,-20.,0.,10.,100.])
+        a,slit=pv_density(cube,spatial,edges,0,1)
+        np.testing.assert_allclose(a*np.diff(spatial[0])[:,None]*np.diff(edges),cube[:,1,:])
+        self.assertEqual(slit,(-2.,0.))
+        b,slit=pv_density(cube,spatial,edges,1)
+        np.testing.assert_allclose(b*np.diff(spatial[1])[:,None]*np.diff(edges),cube.sum(0))
+        self.assertEqual(slit,(-2.,2.))
+        cv=np.ones((2,3));cv[0]=0
+        cube[0]=0
+        a,_=pv_density(cube,spatial,edges,0,coverage=cv)
+        self.assertTrue(np.isnan(a[0]).all())
+        self.assertEqual(velocity_limit(edges,cube.sum((0,1))),100.)
+
     @unittest.skipUnless(importlib.util.find_spec("mpi4py"), "MPI example dependency required")
     def test_execute_with_real_checkpoint_receipts_and_catalogs(self):
         """Exercise the complete postprocessor control flow, not just its maths.
@@ -258,6 +275,10 @@ class ExtendedCoverageTests(unittest.TestCase):
             with np.load(out/"maps"/"test.npz") as z:
                 np.testing.assert_array_equal(z["combined_power_erg_s"],[1,2,3,3,3,3,3,0])
                 np.testing.assert_array_equal(z["unavailable_volume_cm3"],[0,0,0,0,0,0,0,1])
+            from plot_extended_ppv import plot_run
+            plot_run(out,formats=("png",),dpi=40,slit_cells=1)
+            for folder,stem in (("moments","test"),("pv","test_bulk"),("pv","test_thermal"),("profiles","test")):
+                self.assertTrue((out/"figures"/"kinematics"/folder/(stem+".png")).is_file())
             self.assertEqual(original,{str(x.relative_to(strict)):d.sha(x)
                                       for x in strict.rglob("*") if x.is_file()})
 

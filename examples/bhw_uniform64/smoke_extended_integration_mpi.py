@@ -44,5 +44,13 @@ if comm.rank==0:
         np.testing.assert_allclose(z["combined_bin_power_erg_s"].sum(-1)+
             z["combined_tails_erg_s"].sum(-1)+z["unprofiled_power_erg_s"][:,:,1,None],15.)
     print("PASS eight-rank integrated PPV: 24 cubes, 8 line profiles, marginal closure",flush=True)
+    d.up.write_json(out/"REPORT.json",dict(ppv_regenerated=True,extended_ppv_sha256=hashes,
+                    lines=[dict(line=x,strict_power_erg_s=1.,approximate_power_erg_s=14.) for x in names]))
 comm.Barrier()
+from plot_extended_ppv import plot_run
+plot_run(out,formats=("png",),dpi=35,rank=comm.rank,ranks=comm.size)
+comm.Barrier()
+if comm.rank==0:
+    assert len(list((out/"figures"/"kinematics").rglob("*.png")))==32
+    print("PASS eight-rank kinematic rendering: 32 figures",flush=True)
 if tmp:tmp.cleanup()

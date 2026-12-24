@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.8 — BHW extended PPV figure rendering (2026-12-24)
+
+- Add authenticated plotting-only extended PPV workflow: full-width or
+  centered-slit position--velocity diagrams (both sky coordinates and all
+  LOS directions), analytic M0/M1/M2 and coverage maps, and velocity profiles.
+- Default extended runs render the figures after committing numerical products.
+  Nonuniform bin densities and profile/cube marginals are checked; velocity
+  zoom changes display only, no emission or population recalculation.
+- Add manufactured PV closure/orientation and render tests.
+
 ## 0.6.8 — BHW D5e.6e/f focused integration (2026-12-24)
 
 - Reuse authenticated private approximate analytical high-T CIE and D5e

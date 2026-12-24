@@ -240,6 +240,53 @@ mpiexec -n 8 python examples/bhw_uniform64/smoke_extended_mpi.py
 mpiexec -n 8 python examples/bhw_uniform64/smoke_extended_integration_mpi.py
 ```
 
+## 3b. Plot existing extended PPV products without recalculating emission
+
+The default extended example now renders kinematic figures after the numerical
+`REPORT.json` is committed. For a completed previous run, render directly:
+
+```bash
+EXT="$PWD/bhw-uniform64-full33-mpi8-integrated"
+mpiexec -n 8 python -u examples/bhw_uniform64/plot_extended_ppv.py \
+    --run-dir "$EXT" --mpi --formats png pdf
+```
+
+No snapshot, atomic data, strict run, or population recalculation is needed.
+The plotter verifies the input product hashes and each profile/cube marginal,
+and distributes disjoint line ownership over MPI ranks (serial execution is
+also supported without `--mpi`). The completed numerical report and PPV NPZ
+files are unchanged.
+
+For each line the default `figures/kinematics/` directory contains:
+
+- `moments/{line}`: three LOS rows of analytic M0 (surface brightness),
+  M1 (luminosity-weighted mean LOS velocity), M2 (bulk + thermal dispersion),
+  and kinematic volume coverage. These use full analytic moments including
+  the eligible velocity-window tails, not moments estimated from a zoom.
+- `pv/{line}_bulk` and `pv/{line}_thermal`: six panels (three LOS directions,
+  each retained transverse coordinate) for bulk and bulk-plus-thermal
+  emission respectively. The default slit integrates the full orthogonal
+  sky dimension. Strip luminosity density is divided by the actual
+  position and velocity bin widths (erg/s/kpc per km/s); no normalization
+  to coverage or arbitrary per-image unit total is performed.
+- `profiles/{line}`: differential integrated velocity profiles, combined
+  and approximate contributions, in each LOS.
+
+Select particular lines with `--lines SXV_z FeXXVI_Lyalpha1`.
+Use `--slit-cells 4` for a centered four-cell slit (6.25 kpc on the reference
+Uniform64 grid), instead of full-width integration. The actual slit bounds
+are printed on the panels. The default velocity display is a common per-line
+symmetric view containing at least 99.9% of each nonempty in-window
+integrated profile (rounded up to 500 km/s, minimum 1000 km/s where supported).
+Use `--velocity-limit 3000` for a fixed view or `--velocity-limit 30000` for
+the full reference stored window. Display zoom does not change data or
+analytic moments. Use `--decades 8` to show fainter emission. Gray denotes
+unavailable/undefined quantities; no positive emission is fabricated.
+Use `--figure-dir PATH` for a different output location, or `--overwrite`
+to intentionally replace existing figures. `--profiles-only` needs only the
+committed report and compact integrated velocity-profile NPZ. PPV cubes
+are required for actual spatial PV and moment figures.
+
 ## 4. Outputs
 
 - uniform-64.npz, grid.json, native_audit.json: grid and ownership audits.
