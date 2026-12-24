@@ -2,10 +2,11 @@
 """Opt-in scientific approximation, default presentation for the BHW example.
 
 Read an authenticated strict run, never modify its populations or products.
-Continue supported coefficients with nearest positive sampled nodes at any
-finite positive temperature. Additional native non-source cells use tabulated
-CIE with endpoint charge fractions outside the table. These are sensitivity
-estimates, not validated thermal/relativistic rates or complete spectra.
+Prefer source-domain classical cascade samples, then nearest positive nodes
+at any finite positive temperature. Native residual hot cells use the restored
+D5e.6e/f analytical sensitivity model; incomplete chains use frozen endpoints.
+These are sensitivity estimates, not validated relativistic rates or complete
+spectra. Extended PPV uses the existing strict kinematic window and masks.
 """
 import argparse
 import csv
@@ -64,13 +65,8 @@ def missing_only(known, candidate, supported):
     return np.where(ok, candidate, 0.), ok
 
 
-def sxvi_nodes(chianti):
-    """Unqualified finite bound model from original S XVI data (not a surrogate).
-    
-    The source lacks a verified temperature interval. Sample a declared
-    classical proxy grid, perform the finite cascade, then use nearest
-    positive nodes outside/inside that grid. No assertion of accuracy.
-    """
+def bound_model(chianti,label):
+    """Authenticate original-data finite bound network for one ion."""
     from dataclasses import asdict
     from line_coefficients import recipe, verify_xray
     from chianti_tools.rt import bhw_xray_lines as x
@@ -78,21 +74,26 @@ def sxvi_nodes(chianti):
     from chianti_tools.rt.electron_rates import ChiantiElectronRates, _CM_EV
     q = recipe()
     verify_xray(chianti, q)
-    r = next(i for i in q["xray_ions"] if i["label"] == "SXVI")
+    r = next(i for i in q["xray_ions"] if i["label"] == label)
     paths = {Path(f["path"]).suffix: chianti/f["path"] for f in r["files"] if f["status"] == "present"}
     lv, rad, col = _modern_levels(paths[".elvlc"]), _modern_radiative(paths[".wgfa"]), _diagnostic_scups(paths[".scups"])
     if dict(levels=len(lv), radiative=len(rad), collision=len(col)) != r["counts"]:
-        raise ValueError("S XVI atomic inventory mismatch")
-    comps = x.identify("SXVI", lv, rad)
+        raise ValueError(f"{label} atomic inventory mismatch")
+    comps = x.identify(label, lv, rad)
     if [asdict(c) for c in comps] != r["components"]:
-        raise ValueError("S XVI component identity mismatch")
+        raise ValueError(f"{label} component identity mismatch")
     provider = ChiantiElectronRates(chianti)
     model = x.BoundCascade(lv, rad, col, comps, provider._ip[r["Z"],r["charge"]]/_CM_EV,
                            _auto_upper(paths[".auto"]) if ".auto" in paths else set())
     if model.audit != r["network"]:
-        raise ValueError("S XVI bound network mismatch")
-    t = np.geomspace(1e4, x.T_CLASSICAL_MAX, 129)
-    v = np.full((len(t),len(comps)), np.nan)
+        raise ValueError(f"{label} bound network mismatch")
+    return model
+
+
+def sample_bound(model,t):
+    """Finite classical samples with original density/stationarity gate."""
+    from chianti_tools.rt import bhw_xray_lines as x
+    v = np.full((len(t),len(model.components)), np.nan)
     for i, T in enumerate(t):
         try:
             C = model.collision_matrix(float(T))
@@ -111,11 +112,17 @@ def sxvi_nodes(chianti):
     return t, v
 
 
+def sxvi_nodes(chianti):
+    from chianti_tools.rt import bhw_xray_lines as x
+    return sample_bound(bound_model(chianti,"SXVI"),np.geomspace(1e4,x.T_CLASSICAL_MAX,129))
+
+
 class Recovery:
     def __init__(self, model, sxvi):
         from chianti_tools.rt.bhw_hydrogenic_emission import LINES
         self.model = model
         self.sxvi = sxvi
+        self.source_nodes = {}
         self.rr_nodes = []
         for _,z,u,l in LINES:
             key = f"Z{z}/A/RR/{u}-{l}"
@@ -136,7 +143,9 @@ class Recovery:
         from chianti_tools.rt.bhw_xray_lines import NE_MAX
         model = self.model; b=model.b
         t,nh,ne,f,vol = map(np.asarray,(t,nh,ne,f,vol))
+        from extended_integration import supported_interpolation
         p=np.zeros((len(t),len(model.names))); ok=np.zeros(p.shape,bool)
+        source=np.zeros(p.shape,bool)
         for inds,op in model.groups:
             # Evaluate at the supported endpoint only for missing line entries.
             use=np.any(~known[:,inds],axis=1)
@@ -161,10 +170,19 @@ class Recovery:
             parent=nh*b.ab[b.lay.atomic_numbers.index(z)]*f[:,b.lay.stage_index(z,q)]
             for i in range(n):
                 j=15+start+i
-                c=nearest_nodes(t,ts,v[:,i])
+                if tab.label in self.source_nodes:
+                    grid,values=self.source_nodes[tab.label]
+                    c=nearest_nodes(t,np.r_[ts,grid],np.r_[v[:,i],values[:,i]])
+                    direct=supported_interpolation(t,grid,values[:,i])
+                    valid_source=np.isfinite(direct)&(ne<=NE_MAX)
+                    c=np.where(valid_source,direct,c)
+                    source[:,j]=valid_source
+                else:c=nearest_nodes(t,ts,v[:,i])
                 valid=np.isfinite(c)&(ne<=NE_MAX)
                 p[valid,j]=ne[valid]*parent[valid]*c[valid]*vol[valid];ok[valid,j]=True
-        return missing_only(known,p,ok)
+        p,ok=missing_only(known,p,ok)
+        self.last_source=source&ok
+        return p,ok
 
 
 def accumulate(power,volume,ids,vol,p,known):
@@ -195,6 +213,8 @@ def execute(a,comm,driver,strict,out):
     from chianti_tools.rt.bhw_plotting import plot_hybrid_maps
     from chianti_tools.rt.bhw_production_reader import iter_owned_native, validate_catalogs
     from line_coefficients import recipe, verify_xray
+    from extended_integration import ResidualPopulation, source_extension_nodes
+    from extended_ppv import RankEmitters, generate, spectrum
     strict=Path(strict).resolve();out=Path(out).resolve()
     sha=driver.sha; read=driver.read_json
     receipt=read(strict/"run.json"); ident=receipt["identity"]; run=receipt["run"]
@@ -212,28 +232,40 @@ def execute(a,comm,driver,strict,out):
         verify_xray(a.chianti_root,recipe())
         root=Path(__file__).resolve().parents[2]
         require(all(sha(root/k)==v or (k=="examples/bhw_uniform64/run.py" and
-                    v=="7e84363beb72763fb8ab4519863d880e3c10c18e7302bd9a8998442145ddde9b")
+                    v in ("7e84363beb72763fb8ab4519863d880e3c10c18e7302bd9a8998442145ddde9b",
+                          "0037144f7642f65bbe5e8672c7b70f4774477f394463b385fd2098dbf23e9cd4"))
                     or (k=="examples/bhw_uniform64/extended_coverage.py" and
-                    v=="309d820ee57b0c23d4f43f34554cc064bdc2179d7377d6813e81034dca1759d6")
+                    v in ("309d820ee57b0c23d4f43f34554cc064bdc2179d7377d6813e81034dca1759d6",
+                          "76f14db13288a6ab5a5ad0dbd727d449e2630a08fc6d481b2ec1c1a8f087a3bd"))
                     for k,v in ident["source"].items()),"strict source identity differs from supported predecessor")
     require(not any(out==p or out.is_relative_to(p) or p.is_relative_to(out)
                     for p in (strict,a.inputs,a.atomic_root,a.chianti_root,a.snapshot)),"independent output required")
+    ppv_enabled=not getattr(a,"maps_only",False)
+    staging=out/"_emitter_staging"
     if comm.rank==0:
         out.mkdir(parents=True,exist_ok=False)
         (out/"maps").mkdir();(out/"figures").mkdir()
-        print("Extended coverage: approximate endpoint coefficients and conditional native CIE",flush=True)
+        print("Extended coverage: restored D5e6e/f residual CIE, source-domain and fallback coefficients",flush=True)
+        if ppv_enabled:staging.mkdir()
         sx=sxvi_nodes(a.chianti_root)
-    else: sx=None
+        source_tables=source_extension_nodes(a.chianti_root,bound_model,sample_bound)
+    else: sx=None;source_tables=None
     sx=comm.bcast(sx,root=0)
+    source_tables=comm.bcast(source_tables,root=0)
     b=driver.rates(a.inputs,a.atomic_root)
     model=driver.Lines(a.inputs,a.chianti_root,b)
     recovery=Recovery(model,sx)
+    recovery.source_nodes=source_tables
+    population=ResidualPopulation(a.atomic_root,model.cie,b.lay,b.ab)
+    emitters=RankEmitters(ppv_enabled)
     f=read(a.inputs/"prepared.json"); g=read(a.inputs/"illumination.json")
     plan=validate_catalogs(f,g,comm.size)
     dom=driver.domain_from(f,g)
     n=ident["n"]; nlines=len(model.names); shape=(n**3,nlines)
     require(n==driver.N and ident["batch"]==driver.BATCH,"strict grid layout")
     power=np.zeros(shape); volume=np.zeros(shape)
+    component=np.zeros((4,nlines)) # warm recovery, hot recovery, cold residual, hot residual
+    source_power=np.zeros(nlines)
     residual_count=0; residual_volume=0.
     gridrec=read(strict/"grid.json")
     require(gridrec["run"]==run and sha(strict/"uniform-64.npz")==gridrec["sha256"],"uniform grid receipt and bytes")
@@ -259,6 +291,9 @@ def execute(a,comm,driver,strict,out):
                     and np.array_equal(vol,e["vol"]),"strict emitter/population identity")
             p,ok=recovery.evaluate(t,nh,ne,z["fractions"],vol,e["known"])
             accumulate(power,volume,ids,vol,p,ok)
+            component[0 if phase=="warm" else 1]+=p.sum(0)
+            source_power+=np.where(recovery.last_source,p,0).sum(0)
+            if ppv_enabled:emitters.add(ids,t,e["vel"],vol,p,ok)
     comm.Barrier()
     if comm.rank==0: print("Extended coverage: stream residual native cells",flush=True)
     # All native non-source cells not represented by warm PIE or native hot CIE.
@@ -272,16 +307,23 @@ def execute(a,comm,driver,strict,out):
         for ix in np.array_split(np.flatnonzero(keep),max(1,(int(keep.sum())+1023)//1024)):
             if not len(ix):continue
             T=t[ix];nh=p.hydrogen_density_adopted[ix];vol=c.cell_volume[ix]
-            frac,ne=conditional_cie(model.cie,T,nh)
+            frac,ne=population.evaluate(T,nh)
             # The entire residual contribution is approximate, even where a
             # coefficient is supported, because the population is conditional.
             z=model.evaluate(T,nh,ne,frac,vol,True)
             extra,ok=recovery.evaluate(T,nh,ne,frac,vol,z["known"])
-            accumulate(power,volume,ids[ix],vol,z["power"]+extra,z["known"]|ok)
+            added=z["power"]+extra; known=z["known"]|ok
+            accumulate(power,volume,ids[ix],vol,added,known)
+            cold=T<1e4
+            component[2]+=added[cold].sum(0)
+            component[3]+=added[~cold].sum(0)
+            source_power+=np.where(recovery.last_source,extra,0).sum(0)
+            if ppv_enabled:emitters.add(ids[ix],T,c.members["velocity_km_s"][ix],vol,added,known)
             residual_count+=len(ix);residual_volume+=float(vol.sum())
+    emitters.write(staging,comm.rank,nlines)
     from mpi4py import MPI
     # In-place reduction on root avoids another full-size map allocation.
-    for arr in (power,volume):
+    for arr in (power,volume,component,source_power,population.counts):
         if comm.rank==0:comm.Reduce(MPI.IN_PLACE,arr,op=MPI.SUM,root=0)
         else:comm.Reduce(arr,None,op=MPI.SUM,root=0)
     count=comm.reduce(residual_count,op=MPI.SUM,root=0)
@@ -312,7 +354,14 @@ def execute(a,comm,driver,strict,out):
             map_hashes[name]=sha(out/"maps"/(name+".npz"))
             rows.append(dict(line=name,strict_power_erg_s=float(sp.sum()),approximate_power_erg_s=float(ep.sum()),
                 strict_geometric_fraction=float(sv.sum()/geom),combined_geometric_fraction=float((sv+ev).sum()/geom),
-                fully_unavailable_bins=int(np.count_nonzero(sv+ev==0))))
+                fully_unavailable_bins=int(np.count_nonzero(sv+ev==0)),
+                warm_recovery_power_erg_s=float(component[0,j]),
+                hot_recovery_power_erg_s=float(component[1,j]),
+                cold_residual_power_erg_s=float(component[2,j]),
+                hot_residual_power_erg_s=float(component[3,j]),
+                source_domain_classical_increment_erg_s=float(source_power[j])))
+            require(np.isclose(component[:,j].sum(),ep.sum(),rtol=2e-8,atol=0),
+                    "approximate component closure")
             if not a.no_plots:
                 plot_hybrid_maps(combined,name+" — strict + approximate temperature continuation",
                     r"erg cm$^{-3}$ s$^{-1}$",out/"figures"/name,formats=a.formats)
@@ -320,16 +369,30 @@ def execute(a,comm,driver,strict,out):
                     r"erg cm$^{-3}$ s$^{-1}$",out/"figures"/(name+"_approximate"),formats=a.formats)
         with (out/"coverage.csv").open("w",newline="") as stream:
             writer=csv.DictWriter(stream,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
+        spectrum_hashes=spectrum(driver,strict,out,rows,run,report)
+    comm.Barrier()
+    if comm.rank==0 and ppv_enabled:print("Extended coverage: MPI extended PPV and velocity profiles",flush=True)
+    ppv_hashes=generate(comm,driver,strict,out,staging,model,run,report,n) if ppv_enabled else {}
+    if comm.rank==0:
+        if ppv_enabled:
+            import shutil
+            shutil.rmtree(staging) # only newly created private intermediate rows
         require(sha(strict/"emitter_index.npz")==report["emitter_index_sha256"] and
-                driver.verify_inputs(a.inputs)==ident["inputs"],"strict inputs changed during recovery")
+                driver.verify_inputs(a.inputs)==ident["inputs"] and sha(a.snapshot)==ident["snapshot"],
+                "strict inputs changed during recovery")
         driver.up.write_json(out/"REPORT.json",dict(strict_run=run,strict_report_sha256=sha(strict/"REPORT.json"),
-            source_sha256=sha(Path(__file__)),sxvi_sample_nodes=int(len(sx[0])),
+            source_sha256=sha(Path(__file__)),integration_source_sha256={k:sha(Path(__file__).with_name(k)) for k in ("extended_integration.py","extended_ppv.py")},sxvi_sample_nodes=int(len(sx[0])),
             sxvi_usable_nodes_per_component=np.isfinite(sx[1]).sum(0).tolist(),
-            policy="approximate nearest supported positive coefficient node; residual endpoint CIE; S XVI unqualified finite bound cascade",
+            policy="D5e6e/f approximate residual CIE; source-domain classical finite cascade where sampled; nearest-node fallback; S XVI unqualified proxy",
+            population_policy=population.audit(),residual_population_status_counts=population.counts.tolist(),
+            source_domain_nodes={k:dict(nodes=len(t),usable_per_component=np.isfinite(v).sum(0).tolist()) for k,(t,v) in source_tables.items()},
+            relativistic_line_rates_promoted=False,
+            cold_policy="conditional CIE and coefficient continuation; not qualified low-temperature PIE",
+            spectrum_sha256=spectrum_hashes,extended_ppv_sha256=ppv_hashes,
             strict_preserved=True,hydro_temperature_cutoff=False,nuclear_source_excluded=True,density_limits_retained=True,
-            physical_equivalence=False,ppv_regenerated=False,residual_cells=count,residual_volume_cm3=rv,
+            physical_equivalence=False,ppv_regenerated=ppv_enabled,residual_cells=count,residual_volume_cm3=rv,
             map_sha256=map_hashes,coverage_csv_sha256=sha(out/"coverage.csv"),lines=rows))
-        print("PASS extended approximate maps and disjoint coverage audit; strict run unchanged",flush=True)
+        print("PASS extended approximate maps, selected-line spectrum and disjoint coverage audit; strict run unchanged",flush=True)
     comm.Barrier()
 
 
@@ -343,6 +406,7 @@ def main():
         ap.add_argument("--"+k,type=Path,required=True)
     ap.add_argument("--formats",nargs="+",choices=("png","pdf","eps"),default=("png",))
     ap.add_argument("--no-plots",action="store_true")
+    ap.add_argument("--maps-only",action="store_true",help="skip extended PPV and velocity profiles; selected-line spectrum still written")
     a=ap.parse_args()
     for k in ("snapshot","inputs","chianti_root","atomic_root","strict_run"):
         setattr(a,k,getattr(a,k).resolve(strict=True))

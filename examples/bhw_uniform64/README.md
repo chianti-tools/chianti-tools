@@ -147,7 +147,7 @@ geometry; no scientific extrapolation is authorized.
 ## 3a. Default extended temperature coverage (approximate maps)
 
 New runs now produce the original strict results in `OUT` and then write
-independent approximate maps to `OUT-extended`. Use `--coverage-mode strict`
+independent approximate maps, selected-line spectrum and PPV products to `OUT-extended`. Use `--coverage-mode strict`
 to reproduce the strict-only behavior. To reuse an already completed strict
 run (including the wavelength-fixed predecessor) without repeating the PIE
 or hot CIE calculations, run the extended postprocessor instead:
@@ -172,38 +172,72 @@ and streams the native snapshot for cells outside the original warm/hot
 population model. It does not require recompilation, input regeneration, or
 historical evidence. No existing strict file is overwritten.
 
-The actual hydro temperature is unchanged. Missing selected-line contributions
-on existing populations use a **nearest-positive-node coefficient sensitivity**
-(including high and low temperatures and unsampled intervals); the legacy
-collisional model is evaluated at its numerical endpoint and the hydrogenic
-fallback includes RR only. Existing supported whole-line powers are never
-replaced or double-counted. Previously unmodeled non-source native cells use
-conditional tabulated CIE, with endpoint charge fractions outside the CIE
-table. S XVI uses a new, unqualified finite-bound cascade computed from the
-original CHIANTI transition and collision data on a declared proxy grid
-(129 samples, 1e4 K to the classical ceiling); failed samples stay missing.
-The nearest positive node is used only as an approximate continuation.
+The actual hydro temperature is unchanged. The private, SHA-pinned
+D5e.6e/f analytical CIE backend is now used for native residual gas above
+1e9 K. Up to 1e10 K, nine complete approximate elemental chains use
+Voronov/Dere ionization, Badnell RR and legacy HDR; Fe retains the frozen
+whole-element CIE endpoint because nine RR links (lower charges 0--6, 8--9)
+remain absent. Above 1e10 K all incomplete or out-of-scope chains use the
+frozen endpoint. Missing, changed or corrupt private manifest inputs are a
+hard error; no external Cloudy installation is needed and no public data
+redistribution permission is inferred. Lower-temperature residual cells use
+conditional tabulated CIE or its cold endpoint, not a qualified cold PIE
+solution. The `coverage.csv` ledger separates cold, residual-hot, warm-recovery
+and native-hot-recovery powers so low-ionization optical lines can be reviewed
+without confusing those sensitivities with strict emissivity.
 
-These estimates are explicitly not validated high-temperature or relativistic
-atomic physics, not a full PIE solution, and not a guaranteed gray-free map.
-The original source-intersection exclusion, density limits, absent data and
-numerical failures remain unavailable. Strict and approximate coverage are
-disjoint; inspect `coverage.csv` and `REPORT.json` for each line's recovered
-geometric fraction, missing bins, and power. The new `maps/` NPZ files retain
-strict, approximate, combined, unavailable and source-excluded arrays.
-The `figures/` directory includes combined and separate approximate-increment
-plots for each line; the latter may contain deliberately gray strict-only
-pixels. Strict profiles and PPV cubes remain unchanged: extended PPV products
-are not generated in this candidate. Only the manufactured tests, not
-the full physical extension, were executed in the development environment.
-If restarting a strict run after changing Python sources, use the standalone
-postprocessor on the authenticated completed predecessor; for an interrupted
-new strict run use `--resume --coverage-mode strict`, then a fresh extension
-directory.
+Missing selected-line contributions on existing populations first use
+source-domain finite-cascade samples when the original documented CHIANTI
+range extends beyond the conservative classical ceiling. The D5e diagnostic
+intervals and original density/stationarity checks are reused. Log interpolation
+only spans adjacent positive samples; no new independent physical accuracy
+or relativistic target claim is made. Otherwise use a **nearest-positive-node
+coefficient sensitivity** (including high and low temperatures and unsampled
+intervals); the legacy collisional model is evaluated at its numerical endpoint
+and the hydrogenic fallback includes RR only. S XVI retains the unqualified
+129-node original-data finite-bound cascade proxy. Failed samples stay
+unavailable if no positive fallback exists. Previously supported whole-line
+powers remain unchanged. The accepted D5e.3c/D5e.6 relativistic kernels are
+partial diagnostic calculations; no complete qualified fine-structure rates
+or total relativistic charge links are available to activate here.
+
+The original nuclear source exclusion, density limits, missing data and
+numerical failures remain explicit. Combined geometric coverage is not
+physical qualification. `coverage.csv` and `REPORT.json` contain per-line
+power/coverage and residual per-element population policy counts; the
+source-domain classical increment is a subset of approximate power, not
+another additive term.
+
+Default extended products include:
+
+- `maps/` and `figures/`: strict + approximate and approximate-only products.
+- `extended_selected_line_spectrum.csv/.npz`: separate strict, approximate
+  and combined integrated selected-line powers; not an all-line continuum spectrum.
+- `extended_ppv/{line}_{axis}.npz`: approximate and combined CSR cubes,
+  analytic moments, tail and unprofiled power, known and kinematic coverage.
+  Read these using `extended_ppv.load_cube(path,role="combined",kind="thermal")`.
+  Strict cubes remain in the original directory.
+- `extended_velocity_profiles.npz`: axes [line, Cartesian axis, kind,
+  velocity] (kind = bulk/thermal), separate approximate and combined
+  powers, tails and unprofiled power. Per-line copies are in `extended_profiles/`.
+
+The existing Newtonian velocity and thermal-width 0.05c criteria and original
+channel windows are retained; out-of-scope power is ledgered rather than lost
+or artificially profiled. These are not relativistic velocity profiles.
+Pass `--maps-only` to the standalone postprocessor (or `--extended-maps-only`
+to the main driver) to skip the PPV generation
+but still produce maps and selected-line spectra. Default PPV may require
+additional disk space and compute time. No repeat of the accepted populations
+or atomic coefficient builder is needed.
+
+Only manufactured integration tests and MPI tests have been run locally,
+not the full physical integration. Run against a fresh output directory,
+and preserve all prior strict and approximate results.
 
 ```bash
 python -m unittest discover -s tests -p test_bhw_extended_coverage.py -v
 mpiexec -n 8 python examples/bhw_uniform64/smoke_extended_mpi.py
+mpiexec -n 8 python examples/bhw_uniform64/smoke_extended_integration_mpi.py
 ```
 
 ## 4. Outputs

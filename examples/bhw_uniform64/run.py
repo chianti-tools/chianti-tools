@@ -617,7 +617,9 @@ def main(comm):
     ap.add_argument("--formats",nargs="+",choices=("png","pdf","eps"),default=("png",))
     ap.add_argument("--no-plots",action="store_true")
     ap.add_argument("--coverage-mode",choices=("extended","strict"),default="extended",
-                    help="default adds separate approximate temperature-continuation maps; strict retains original outputs only")
+                    help="default adds separate approximate maps, selected-line spectrum and PPV; strict retains original outputs only")
+    ap.add_argument("--extended-maps-only",dest="maps_only",action="store_true",
+                    help="skip extended PPV and velocity profiles, keep extended maps and selected-line spectrum")
     a=ap.parse_args()
     require(comm.size==8,"run with exactly eight MPI processes")
     for key in ("snapshot","inputs","chianti_root","atomic_root","library"):

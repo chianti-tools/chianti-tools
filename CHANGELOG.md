@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.8 — BHW D5e.6e/f focused integration (2026-12-24)
+
+- Reuse authenticated private approximate analytical high-T CIE and D5e
+  source-domain finite cascades; preserve strict known emission and nearest-node
+  fallback. Nine Fe RR links remain unavailable; Fe retains the expected
+  whole-element endpoint. Do not promote partial relativistic diagnostics.
+- Separate cold residual, hot residual, warm recovery and hot recovery power
+  and record analytical vs capped population counts. No new cold PIE claim.
+- Extend selected-line spectra, all three axes of sparse PPV and velocity
+  profiles with separate approximate and combined products, conserving
+  tails and unprofiled luminosity. Keep existing kinematic eligibility.
+- New integration tests and eight-rank manufactured PPV smoke; physical
+  workstation rerun pending.
+
 ## 0.6.8 — BHW extended coverage checkpoint fix (2026-12-24)
 
 - Read hot population row checksums from the prepared native F catalog,

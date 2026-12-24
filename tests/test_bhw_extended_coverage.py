@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 
 p=Path(__file__).resolve().parents[1]/"examples/bhw_uniform64/extended_coverage.py"
+sys.path.insert(0,str(p.parent))
 spec=importlib.util.spec_from_file_location("bhw_extended_coverage",p)
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
@@ -66,6 +67,16 @@ class ExtendedCoverageTests(unittest.TestCase):
         self.assertFalse(ok[0,21])
         self.assertTrue(ok[:2,22].all())
         self.assertAlmostEqual(p[1,21],.04)
+        # Manufactured source-domain table overrides nearest fallback only
+        # in a positive interpolated interval, while density still gates.
+        r.source_nodes={"SXVI":(np.array([1e5,1e7]),np.array([[10.,10.],[40.,40.]]))}
+        p,ok=r.evaluate(np.array([1e6,1e12,1e6]),np.ones(3),np.array([1.,1.,101.]),
+                        f,np.ones(3),np.zeros((3,33),bool))
+        self.assertAlmostEqual(p[0,21],.2)
+        self.assertAlmostEqual(p[1,21],.04)
+        self.assertTrue(r.last_source[0,21])
+        self.assertFalse(r.last_source[1,21])
+        self.assertFalse(ok[2,21])
 
     def test_approximate_mapped_coverage(self):
         from chianti_tools.rt.bhw_hybrid_emission import maps
@@ -91,6 +102,31 @@ class ExtendedCoverageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"interval mismatch"):
             m.load_hot_population(driver,path,"run",prepared,illuminated,0)
 
+    def test_restored_d5e6f_fe_audit_and_residual_policy(self):
+        from extended_integration import ResidualPopulation
+        from chianti_tools.rt.state import IonLayout
+        layout=IonLayout((1,2,6,7,8,10,12,14,16,26))
+        ab=np.r_[1.,np.full(9,1e-4)]
+        f=np.zeros((2,layout.nstages));weights=np.zeros(layout.nstages)
+        for j,(a,b) in enumerate(zip(layout.offsets[:-1],layout.offsets[1:])):
+            f[:,b-1]=1;weights[a:b]=ab[j]*np.arange(b-a)
+        cie=SimpleNamespace(layout=layout,bounds=(1e4,1e9),logt=np.array([4.,9.]),frac=f,weights=weights)
+        q=ResidualPopulation(p.parents[2]/"atomic",cie,layout,ab)
+        t=np.array([1e3,1e9,2e9,2e10]);fractions,ne=q.evaluate(t,np.ones(4))
+        audit=q.audit()
+        self.assertEqual(audit["approximate_complete_elements"],[1,2,6,7,8,10,12,14,16])
+        self.assertEqual([i["lower_charge"] for i in audit["missing_links"]],[0,1,2,3,4,5,6,8,9])
+        self.assertEqual(q.counts[2].tolist(),[1]*9+[0])
+        self.assertEqual(q.counts[1].tolist(),[1]*9+[2])
+        np.testing.assert_allclose(ne,fractions@weights)
+        np.testing.assert_array_equal(fractions[2:,layout.offsets[-2]:],f[:,layout.offsets[-2]:])
+        self.assertEqual(audit["physical_extended_links_qualified"],0)
+
+    def test_source_domain_continuation_never_crosses_failed_nodes(self):
+        from extended_integration import supported_interpolation
+        a=supported_interpolation([1.,2.,3.,4.,8.,16.,32.],[2.,4.,8.,16.],[2.,4.,np.nan,16.])
+        np.testing.assert_allclose(a,[np.nan,2.,3.,4.,np.nan,16.,np.nan],equal_nan=True)
+
     @unittest.skipUnless(importlib.util.find_spec("mpi4py"), "MPI example dependency required")
     def test_execute_with_real_checkpoint_receipts_and_catalogs(self):
         """Exercise the complete postprocessor control flow, not just its maths.
@@ -107,7 +143,7 @@ class ExtendedCoverageTests(unittest.TestCase):
             import line_coefficients
         with tempfile.TemporaryDirectory() as tmp:
             base=Path(tmp); strict=base/"strict"; strict.mkdir()
-            for folder in ("warm_population","hot_population","warm_emitters","hot_emitters","maps"):
+            for folder in ("warm_population","hot_population","warm_emitters","hot_emitters","maps","cubes","moments","profiles"):
                 (strict/folder).mkdir()
             a=SimpleNamespace(inputs=base/"inputs",atomic_root=base/"atomic",
                 chianti_root=base/"chianti",snapshot=base/"snapshot",
@@ -146,7 +182,7 @@ class ExtendedCoverageTests(unittest.TestCase):
             for phase,path,idx,T,known in (("warm",warm,0,1e5,True),("hot",hot,1,1e9,False)):
                 d.save_checkpoint(strict/(phase+"_emitters")/path.name,
                     dict(ids=np.array([idx]),t=np.array([T]),vol=np.ones(1),
-                         known=np.array([[known]])),run,d.sha(path))
+                         vel=np.zeros((1,3)),known=np.array([[known]])),run,d.sha(path))
             partition=np.zeros((8,5));partition[np.arange(8),[0,2,1,3,3,3,3,4]]=1.
             cv=np.zeros(8);cv[1]=1.
             index=strict/"emitter_index.npz"
@@ -159,21 +195,39 @@ class ExtendedCoverageTests(unittest.TestCase):
             d.save_checkpoint(strict/"maps"/"test.npz",
                 dict(power_erg_s=power,known_volume_cm3=power.copy(),
                      edges_cm=np.tile(np.arange(3,dtype=float),(3,1))),run,emitter_sha)
+            emit={}
+            for phase,idx,T,known in (("warm_PIE",0,1e5,True),("hot_CIE",1,1e9,False)):
+                for k,v in dict(ids=np.array([idx]),t=np.array([T]),vol=np.ones(1),vel=np.zeros((1,3)),
+                                power=np.array([[float(known)]]),known=np.array([[known]])).items():
+                    emit[phase+"_"+k]=v
+            d.line_products(strict,emit,"test",0,1.,np.tile(np.arange(3,dtype=float),(3,1)),
+                            d.velocity.velocity_edges(),run,n=2,emitter_sha=emitter_sha)
+            d.save_checkpoint(strict/"selected_line_spectrum.npz",dict(line_names=["test"],
+                wavelength_A=np.array([1.]),combined_power_erg_s=np.array([1.])),run,emitter_sha)
             # Actual native phase selection: warm, supported hot, cold, four
             # above 1e10 K, and source intersection.
             t=np.array([1e5,1e9,1e3,1e11,1e11,1e11,1e11,1e5])
             cells=SimpleNamespace(temperature=t,cell_volume=np.ones(8),
-                members={"source_center_cm":np.arange(8),"source_width_cm":np.ones(8)})
+                members={"source_center_cm":np.arange(8),"source_width_cm":np.ones(8),"velocity_km_s":np.zeros((8,3))})
             native=SimpleNamespace(illuminated=SimpleNamespace(prepared=SimpleNamespace(
                 cells=cells,hydrogen_density_adopted=np.ones(8))))
-            cie=SimpleNamespace(logt=np.array([4.,10.]),frac=np.array([[.9,.1],[.1,.9]]),
-                weights=np.array([0.,1.]),layout=SimpleNamespace(offsets=[0,2]),
+            from chianti_tools.rt.state import IonLayout
+            from extended_integration import data
+            from extended_integration import ResidualPopulation
+            import extended_integration
+            layout=IonLayout((1,))
+            atom=data.load(p.parents[2]/"atomic",confirm_private_approximate=True)
+            cie=SimpleNamespace(logt=np.array([4.,10.]),bounds=(1e4,1e10),frac=np.array([[.9,.1],[.1,.9]]),
+                weights=np.array([0.,1.]),layout=layout,
                 support=lambda t:(t>=1e4)&(t<=1e10))
-            model=SimpleNamespace(names=["test"],cie=cie,
+            model=SimpleNamespace(names=["test"],z=[1],cie=cie,
                 evaluate=lambda T,nh,ne,frac,vol,hot:dict(power=np.full((len(T),1),3.),
                     known=np.ones((len(T),1),bool)))
-            recovery=SimpleNamespace(evaluate=lambda t,nh,ne,frac,vol,known:
-                (np.where(known,0.,2.),~known))
+            recovery=SimpleNamespace()
+            def recover(t,nh,ne,frac,vol,known):
+                recovery.last_source=np.zeros(known.shape,bool)
+                return np.where(known,0.,2.),~known
+            recovery.evaluate=recover
             comm=SimpleNamespace(rank=0,size=1,bcast=lambda x,root:x,Barrier=lambda:None,
                 Reduce=lambda *args,**kw:None,reduce=lambda x,**kw:x)
             out=base/"extended"
@@ -181,15 +235,24 @@ class ExtendedCoverageTests(unittest.TestCase):
             with patch.object(sys,"path",[str(p.parent),*sys.path]), \
                  patch.object(line_coefficients,"verify_xray"), \
                  patch.object(d,"verify_inputs",return_value={}), \
-                 patch.object(d,"rates"),patch.object(d,"Lines",return_value=model), \
+                 patch.object(d,"rates",return_value=SimpleNamespace(lay=layout,ab=np.ones(1))),patch.object(d,"Lines",return_value=model), \
                  patch.object(d,"domain_from",return_value=SimpleNamespace(row_ids=lambda x,w,n:x)), \
                  patch.object(d,"N",2),patch.object(d,"BATCH",8), \
                  patch.object(m,"sxvi_nodes",return_value=(np.array([1e5]),np.ones((1,2)))), \
                  patch.object(m,"Recovery",return_value=recovery), \
+                 patch.object(extended_integration,"source_extension_nodes",return_value={}), \
+                 patch.object(data,"load",return_value=atom), \
                  patch.object(reader,"iter_owned_native",return_value=iter([native])):
                 m.execute(a,comm,d,strict,out)
             report=d.read_json(out/"REPORT.json")
             self.assertEqual(report["residual_cells"],5)
+            self.assertTrue(report["ppv_regenerated"])
+            self.assertEqual(len(report["extended_ppv_sha256"]),5)
+            self.assertAlmostEqual(report["lines"][0]["cold_residual_power_erg_s"],3.)
+            with np.load(out/"extended_velocity_profiles.npz") as z:
+                np.testing.assert_allclose(z["combined_bin_power_erg_s"].sum(-1)+z["combined_tails_erg_s"].sum(-1)+z["unprofiled_power_erg_s"][:,:,1,None],18.)
+            with np.load(out/"extended_selected_line_spectrum.npz") as z:
+                np.testing.assert_array_equal(z["combined_power_erg_s"],[18.])
             self.assertAlmostEqual(report["lines"][0]["combined_geometric_fraction"],7/8)
             self.assertEqual(report["lines"][0]["fully_unavailable_bins"],1)
             with np.load(out/"maps"/"test.npz") as z:
