@@ -326,6 +326,13 @@ wavelengths, not revised atomic data. See
 [replotting saved BHW products](examples/README-bhw-plot-labels.md) for
 display-only hybrid maps, selected-line profiles and PPV moments.
 
+### BlackHoleWeather hybrid PIE+CIE with MPI
+
+See [the Uniform 64³ eight-rank example](examples/bhw_uniform64/README.md)
+for snapshot-to-selected-line maps, spectra and PPV cubes, using the accepted
+optically thin reference inputs. The original local snapshot and authenticated
+coefficient inputs are required; the private reference datasets are not bundled.
+
 ## Documentation and development
 
 - [User guide](docs/user_guide.md) and [Sphinx/API documentation](https://chianti-tools.readthedocs.io/en/latest/)

@@ -553,3 +553,7 @@ PYTHONPATH=src python examples/rt_state_example.py
 `rt_native_example.cpp` is an independent C++ static-link consumer of ABI 1.
 Both examples use prescribed fractions only; neither computes PIE or radiation
 transport. See `qualification/rt/M12_1_STATUS.md`.
+
+## BlackHoleWeather optically thin hybrid PIE+CIE (MPI)
+
+See [Uniform 64³, eight MPI processes](bhw_uniform64/README.md) for the reference-bound snapshot-to-maps, selected-line spectra and PPV example. The original local scientific inputs are required and are not redistributed.

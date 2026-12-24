@@ -1,0 +1,404 @@
+{
+  "archives": {
+    "artifacts-v0.6.8-m12.8g.tar.gz": {
+      "sha256": "51fbf95e4625829c0e773d15b8c61aa6c59998e954803db0554c6f6dc2b58a1e",
+      "members": {
+        "m12_8g-qualification/accepted-f-catalog.json": {
+          "file": "prepared.json",
+          "sha256": "a011ee85f776c498fe85d37636a5d29be469668042b7cf639fcaac4bc8d6cc3d"
+        },
+        "m12_8g-qualification/bhw_illumination_catalog.json": {
+          "file": "illumination.json",
+          "sha256": "63ef75eb2d361c0d4658d97e925987e50daec8a9881a899c6ccbf674c7b4625e"
+        }
+      }
+    },
+    "artifacts-v0.6.8-m12.8h-sample.tar.gz": {
+      "sha256": "2e2c278a53863cdc0219644ee328ade83a2fc8cc8a15528c2807e74d9171de8c",
+      "members": {
+        "m12_8h-sample/m12_8h.json": {
+          "file": "rate_report.json",
+          "sha256": "d2938124ce04cf1221d8970db51363be3290dc41b67451a618c47746639fa5fa"
+        },
+        "m12_8h-sample/electron_rate_table.npz": {
+          "file": "electron_rates.npz",
+          "sha256": "3c14dc40e45b943458cfe9f538e62ebfa361de0baecf21e86ab0a60ac9ddcef3"
+        },
+        "m12_8h-sample/factorized_radiation.npz": {
+          "file": "radiation.npz",
+          "sha256": "3d7e20bdb252cf1af7b3cb9abdc77fb225b9a1afc5a2d2097182cba9cee24de5"
+        }
+      }
+    },
+    "artifacts-v0.6.8-m12.8k1d2-workstation.tar.gz": {
+      "sha256": "d8d78f377fc8df507cedbf6baab8546749008151ba4ca0c9b2b65badf0e79ea4",
+      "members": {
+        "m12_8k1d2-qualification/M12_8K1D2_REPORT.json": {
+          "file": "xray_inventory.json",
+          "sha256": "be51d7ffc7e8034007486bcc4ec6262557f5995e49b826a75de95746049fbba9"
+        }
+      }
+    },
+    "artifacts-v0.6.8-m12.8k1d5b-workstation.tar.gz": {
+      "sha256": "0c433d008c3e62f8315aa8536d7771bd78040e54949c513814c97b4421cd3d5d",
+      "members": {
+        "m12_8k1d5b-qualification/high_temperature_coefficients.json": {
+          "file": "high_rr.json",
+          "sha256": "69f71b14e9c2a42fe5219ad8b6b91cc56d0d18575d7207b721cf198e7c3febeb"
+        }
+      }
+    },
+    "artifacts-v0.6.8-m12.8k1d5c-workstation.tar.gz": {
+      "sha256": "7ac83713bff2604b3ba45f6e212529d070207a247ddc688c37eaace0693a60b8",
+      "members": {
+        "m12_8k1d5c-qualification/continuous_coefficients.json": {
+          "file": "xray_coefficients.json",
+          "sha256": "9789c9600c2ce21323f725c8468b22fe6111659c0153b41203200c1413c88445"
+        }
+      }
+    },
+    "artifacts-v0.6.8-m12.8k1c7-workstation.tar.gz": {
+      "sha256": "501b73bca4b86c9bdcb4a19e68611787d6dbbc82931051fb5ac1bf76bbd84e14",
+      "members": {
+        "m12_8k1c7-qualification/tables/manifest.json": {
+          "file": "hydrogenic/manifest.json",
+          "sha256": "303477d0cca6a8fab37bd12e8ee6bb491c9bd9ba332ce41177d6626cf821636f"
+        },
+        "m12_8k1c7-qualification/tables/coefficients.json": {
+          "file": "hydrogenic/coefficients.json",
+          "sha256": "e6f2d8c4745bab12a7d38114253014658a27e93399fabd4e2d9a3b02a998ebcd"
+        }
+      }
+    },
+    "artifacts-v0.6.8-m12.8k1c8-workstation.tar.gz": {
+      "sha256": "6d87a612dbf958e15bf1a2c5a34f49d0c8261fd5badec4e2795ffd63f322cf58",
+      "members": {
+        "m12_8k1c8-qualification/finite_model_extension.json": {
+          "file": "hydrogenic_extension.json",
+          "sha256": "9c23c4fa28a6a0097527ec3d63c3d5d013842d1f03d3f309df71d700706af9a4"
+        }
+      }
+    },
+    "artifacts-v0.6.8-m12.8k2-workstation.tar.gz": {
+      "sha256": "1cb7555168bc1f12684581fd827b437717f7d4d554f15c233a99e464894586f3",
+      "members": {
+        "m12_8k2-workstation/line_components.csv": {
+          "file": "line_reference.csv",
+          "sha256": "d24f708b215070ef371e06bef6d8da0ef86d963b8d7495329577e371c8d4a2ab"
+        }
+      }
+    },
+    "artifacts-v0.6.8-m12.8k4-workstation.tar.gz": {
+      "sha256": "27a7b0996b821bb4bfedaa2f7b50a080f0e729ea7c1d4c05c26db7642b6a0b16",
+      "members": {
+        "m12_8k4-workstation/velocity_profiles.npz": {
+          "file": "profile_reference.npz",
+          "sha256": "d4fd104af11cb046306f4df59c3eff8a8534a37f05051ebc2de625130a59f866"
+        }
+      }
+    }
+  },
+  "snapshot_sha256": "ba35219f3352d3ecfa1ca2b365a385f102a4110d21c9c79ccdb206a56dffda0a",
+  "cie_sha256": "706029c824704ab727c40570a8709bae42bf69745db2fa5cd54d5b8b12bc41db",
+  "legacy_line_provenance": [
+    {
+      "label": "OIII_5007",
+      "ion": "o_3",
+      "charge": 2,
+      "requested_wavelength_A": 5007.0,
+      "matched_wavelength_A": 5008.239,
+      "lower_level": 3,
+      "upper_level": 4,
+      "nlevels": 5,
+      "collision_format": "scups",
+      "numerical_temperature_bounds_K": [
+        100.0,
+        1000000000.0
+      ],
+      "atomic_sha256": {
+        "o/o_3/o_3.elvlc": "2bd4da43c855325c8d4c5c6640f539945106219e51231095596797801ec7e297",
+        "o/o_3/o_3.wgfa": "19b9363a630a092eb24963f72ee9b201b8354ed3b0535ec0c4da0c3be922d2e3",
+        "o/o_3/o_3.scups": "c45303a6d6a4dd931aece7c1023ac80d19692c35d78de534b4c145ddfe7e9333"
+      },
+      "process": "electron impact excitation + spontaneous decay; no recombination/pumping"
+    },
+    {
+      "label": "OIII_4363",
+      "ion": "o_3",
+      "charge": 2,
+      "requested_wavelength_A": 4363.0,
+      "matched_wavelength_A": 4364.449,
+      "lower_level": 4,
+      "upper_level": 5,
+      "nlevels": 5,
+      "collision_format": "scups",
+      "numerical_temperature_bounds_K": [
+        100.0,
+        1000000000.0
+      ],
+      "atomic_sha256": {
+        "o/o_3/o_3.elvlc": "2bd4da43c855325c8d4c5c6640f539945106219e51231095596797801ec7e297",
+        "o/o_3/o_3.wgfa": "19b9363a630a092eb24963f72ee9b201b8354ed3b0535ec0c4da0c3be922d2e3",
+        "o/o_3/o_3.scups": "c45303a6d6a4dd931aece7c1023ac80d19692c35d78de534b4c145ddfe7e9333"
+      },
+      "process": "electron impact excitation + spontaneous decay; no recombination/pumping"
+    },
+    {
+      "label": "NII_6584",
+      "ion": "n_2",
+      "charge": 1,
+      "requested_wavelength_A": 6584.0,
+      "matched_wavelength_A": 6585.273,
+      "lower_level": 3,
+      "upper_level": 4,
+      "nlevels": 5,
+      "collision_format": "scups",
+      "numerical_temperature_bounds_K": [
+        100.0,
+        1000000000.0
+      ],
+      "atomic_sha256": {
+        "n/n_2/n_2.elvlc": "28c125bd0df0c0bd848453fa6fc78d3e10636a09e6b42b008d14976bbf8db319",
+        "n/n_2/n_2.wgfa": "d60b1de637f0a0f7844164e64a442c552684faf1e5f84b6dbf522a61876bdfa1",
+        "n/n_2/n_2.scups": "eae9ae6e11d215c5b623ef476b78b56eb58e932e48e178256d39e5504b298312"
+      },
+      "process": "electron impact excitation + spontaneous decay; no recombination/pumping"
+    },
+    {
+      "label": "SII_6716",
+      "ion": "s_2",
+      "charge": 1,
+      "requested_wavelength_A": 6716.0,
+      "matched_wavelength_A": 6718.295,
+      "lower_level": 1,
+      "upper_level": 3,
+      "nlevels": 5,
+      "collision_format": "scups",
+      "numerical_temperature_bounds_K": [
+        100.0,
+        1000000000.0
+      ],
+      "atomic_sha256": {
+        "s/s_2/s_2.elvlc": "65fe93acfb1abe31a8e4b0f1b401956ea5ab17ee54639276e7d2916e7d9cc8d6",
+        "s/s_2/s_2.wgfa": "fdc90faba76eda19617eb91e4ab53ee69b3f760298d618b346cf281ee8363755",
+        "s/s_2/s_2.scups": "1cf3deb9163839bbadb8559d5ae9cc0adac1e02fd2a73df5ee5a4bddd482fd2f"
+      },
+      "process": "electron impact excitation + spontaneous decay; no recombination/pumping"
+    },
+    {
+      "label": "SII_6731",
+      "ion": "s_2",
+      "charge": 1,
+      "requested_wavelength_A": 6731.0,
+      "matched_wavelength_A": 6732.674,
+      "lower_level": 1,
+      "upper_level": 2,
+      "nlevels": 5,
+      "collision_format": "scups",
+      "numerical_temperature_bounds_K": [
+        100.0,
+        1000000000.0
+      ],
+      "atomic_sha256": {
+        "s/s_2/s_2.elvlc": "65fe93acfb1abe31a8e4b0f1b401956ea5ab17ee54639276e7d2916e7d9cc8d6",
+        "s/s_2/s_2.wgfa": "fdc90faba76eda19617eb91e4ab53ee69b3f760298d618b346cf281ee8363755",
+        "s/s_2/s_2.scups": "1cf3deb9163839bbadb8559d5ae9cc0adac1e02fd2a73df5ee5a4bddd482fd2f"
+      },
+      "process": "electron impact excitation + spontaneous decay; no recombination/pumping"
+    },
+    {
+      "label": "CIV_1548",
+      "ion": "c_4",
+      "charge": 3,
+      "requested_wavelength_A": 1548.2,
+      "matched_wavelength_A": 1548.187,
+      "lower_level": 1,
+      "upper_level": 3,
+      "nlevels": 3,
+      "collision_format": "scups",
+      "numerical_temperature_bounds_K": [
+        100.0,
+        1000000000.0
+      ],
+      "atomic_sha256": {
+        "c/c_4/c_4.elvlc": "2b99dadee271ceb69fc54f5b8d6a3afb20981343ce21ff0e2bb2389b0d1ecfc1",
+        "c/c_4/c_4.wgfa": "0ec4dd98005970fa234f48394e9ae464e52bf4834fb60b65ab945daee870187d",
+        "c/c_4/c_4.scups": "5f68c7367b5d3cbb61de333046ccad233f768bf9099551c84fed14c9e85a6b7c"
+      },
+      "process": "electron impact excitation + spontaneous decay; no recombination/pumping"
+    },
+    {
+      "label": "OVI_1032",
+      "ion": "o_6",
+      "charge": 5,
+      "requested_wavelength_A": 1031.93,
+      "matched_wavelength_A": 1031.912,
+      "lower_level": 1,
+      "upper_level": 3,
+      "nlevels": 3,
+      "collision_format": "scups",
+      "numerical_temperature_bounds_K": [
+        100.0,
+        1000000000.0
+      ],
+      "atomic_sha256": {
+        "o/o_6/o_6.elvlc": "f76e37026275ece28b3a5e50ca8f51767d848847d3ec3e189f1a0f82c57d01d2",
+        "o/o_6/o_6.wgfa": "46ad6683778a6eef1ab555db0a2cdc720f6b3cd586711ab26eed19e11d9e8883",
+        "o/o_6/o_6.scups": "8cdce571572b42d08acf9c8c69c9d74916ce8e02bc8ca3df85fd186967e8962d"
+      },
+      "process": "electron impact excitation + spontaneous decay; no recombination/pumping"
+    },
+    {
+      "label": "OVII_21p60",
+      "ion": "o_7",
+      "charge": 6,
+      "requested_wavelength_A": 21.602,
+      "matched_wavelength_A": 21.6015,
+      "lower_level": 1,
+      "upper_level": 7,
+      "nlevels": 7,
+      "collision_format": "scups",
+      "numerical_temperature_bounds_K": [
+        100.0,
+        1000000000.0
+      ],
+      "atomic_sha256": {
+        "o/o_7/o_7.elvlc": "7d391ab0e908341582c53523d74f9ed47a1f8c4dc126518ea2d4873e3259c7f4",
+        "o/o_7/o_7.wgfa": "2aa13cb32a6beb23bd141ad21607ca7f931f19eca83212f70978ebc587aface9",
+        "o/o_7/o_7.scups": "0e6048e15567ec5c5c45035e6cf2b5d757d6d22b711cebdfd34962509fa21620"
+      },
+      "process": "electron impact excitation + spontaneous decay; no recombination/pumping"
+    },
+    {
+      "label": "OVIII_18p97",
+      "ion": "o_8",
+      "charge": 7,
+      "requested_wavelength_A": 18.969,
+      "matched_wavelength_A": 18.9671,
+      "lower_level": 1,
+      "upper_level": 4,
+      "nlevels": 10,
+      "collision_format": "scups",
+      "numerical_temperature_bounds_K": [
+        100.0,
+        1000000000.0
+      ],
+      "atomic_sha256": {
+        "o/o_8/o_8.elvlc": "957dfe0d03621d37055eb39f0ced3270bcfef4f62009eddcac3ca0598f9f708d",
+        "o/o_8/o_8.wgfa": "a9be55eb2efeb527c9c10b2c243d9a5b7c0d84e7aab7db72dfc048013a21964b",
+        "o/o_8/o_8.scups": "5af95e18550059cebd2c4a053e5fa56b8277f2e85533666419fcfa79726cb489"
+      },
+      "process": "electron impact excitation + spontaneous decay; no recombination/pumping"
+    }
+  ],
+  "xray_inventory_validation": {
+    "counts": {
+      "identified_components": 18
+    },
+    "ions": [
+      {
+        "ion": "SiXIII",
+        "components": 4,
+        "temperature_policy_K": [
+          33800.00000000001,
+          296494828.76893395
+        ],
+        "nodes": 50,
+        "enabled_nodes_per_component": [
+          50,
+          50,
+          50,
+          50
+        ],
+        "passed_midpoint_intervals_per_component": [
+          16,
+          14,
+          15,
+          14
+        ]
+      },
+      {
+        "ion": "SiXIV",
+        "components": 2,
+        "temperature_policy_K": [
+          10000.000000000002,
+          2511886.431509582
+        ],
+        "nodes": 49,
+        "enabled_nodes_per_component": [
+          38,
+          38
+        ],
+        "passed_midpoint_intervals_per_component": [
+          0,
+          0
+        ]
+      },
+      {
+        "ion": "SXV",
+        "components": 4,
+        "temperature_policy_K": [
+          45000.00000000001,
+          296494828.76893395
+        ],
+        "nodes": 50,
+        "enabled_nodes_per_component": [
+          50,
+          50,
+          50,
+          50
+        ],
+        "passed_midpoint_intervals_per_component": [
+          15,
+          14,
+          14,
+          14
+        ]
+      },
+      {
+        "ion": "SXVI",
+        "components": 2,
+        "temperature_policy_K": null
+      },
+      {
+        "ion": "FeXXV",
+        "components": 4,
+        "temperature_policy_K": [
+          125000.00000000001,
+          296494828.76893395
+        ],
+        "nodes": 50,
+        "enabled_nodes_per_component": [
+          50,
+          50,
+          50,
+          50
+        ],
+        "passed_midpoint_intervals_per_component": [
+          12,
+          11,
+          12,
+          11
+        ]
+      },
+      {
+        "ion": "FeXXVI",
+        "components": 2,
+        "temperature_policy_K": [
+          1000000.0000000001,
+          296494828.76893395
+        ],
+        "nodes": 50,
+        "enabled_nodes_per_component": [
+          50,
+          50
+        ],
+        "passed_midpoint_intervals_per_component": [
+          21,
+          21
+        ]
+      }
+    ]
+  },
+  "restored_manifest_sha256": "6cdcaf762477b8ef707e82d004d4223e7ac991be12643c1d120f77ffa575dd0c"
+}
