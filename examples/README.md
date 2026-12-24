@@ -556,4 +556,4 @@ transport. See `qualification/rt/M12_1_STATUS.md`.
 
 ## BlackHoleWeather optically thin hybrid PIE+CIE (MPI)
 
-See [Uniform 64³, eight MPI processes](bhw_uniform64/README.md) for the reference-bound snapshot-to-maps, selected-line spectra and PPV example. The original local scientific inputs are required and are not redistributed.
+See [Uniform 64³, eight MPI processes](bhw_uniform64/README.md) for the reference-bound snapshot-to-maps, selected-line spectra and PPV example. No historical qualification archive is required by the direct-input workflow. The optional advanced 33-line mode requires original local coefficient inputs, not redistributed.

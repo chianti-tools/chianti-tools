@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Reference-bound, optically thin BHW Uniform64 PIE+CIE MPI example.
+"""Optically thin BHW Uniform64 PIE+CIE MPI example.
 
 New output only; do not point --out-dir at historical frozen checkpoints.
-The reference inputs contain coefficients and provenance, never populations.
+The direct input builder needs no historical qualification archive.
 """
 import argparse
 import csv
@@ -26,7 +26,7 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 import numpy as np
 from mpi4py import MPI
 from scipy.sparse import csr_matrix
-from prepare_inputs import manifest, verify_inputs, sha
+from prepare_inputs import manifest, verify_inputs, sha, ADVANCED_FILES
 from chianti_tools.rt.bhw_prepare import require
 from chianti_tools.rt.bhw_coarsen import Domain, dense, PC, V, M, PX, PZ, V2
 from chianti_tools.rt.bhw_illumination_portable import iter_portable_illumination
@@ -152,6 +152,11 @@ class Lines:
             op = CollisionalGroup(chianti, specs)
             require(all(expected[i] == p for i,p in zip(inds,op.provenance)), "legacy line atomic identity")
             self.groups.append((inds,op))
+        self.names = [s[0] for s in DEFAULT_LINES]
+        self.z = [op.z for i in range(9) for inds,op in self.groups if i in inds]
+        self.advanced = all((inputs/name).is_file() for name in ADVANCED_FILES)
+        if not self.advanced:
+            return
         d2 = D2Lines(read_json(inputs/"xray_inventory.json"),ref["xray_inventory_validation"])
         self.refresh = RefreshModel(d2,read_json(inputs/"xray_coefficients.json"),read_json(inputs/"high_rr.json"))
         self.table = hc.load(inputs/"hydrogenic",sha(inputs/"hydrogenic/manifest.json"))
@@ -174,6 +179,9 @@ class Lines:
                     st[outside]=2
                 p[:,inds] = np.where(st==1,w,0)*vol[:,None]
                 s[:,inds] = st
+        if not self.advanced:
+            require(np.isfinite(p).all() and (p>=0).all() and not np.any(p[s!=1]),"legacy known power")
+            return dict(power=p,known=s==1,legacy_status=s)
         args = (t,nh,ne,f,vol,b.lay,b.ab)
         rr,rs = h.synthesize(*args,self.table,self.ext,allow_finite_model=True)
         rr = np.where(rs>0,rr,0)*vol[:,None,None]
@@ -364,17 +372,18 @@ def collect_emitters(out, f, g, run, grid, model, inputs):
                 for dst,key in ((partition_count,"partition_count"),(partition_vol,"partition_vol"),
                                 (partition_mass,"partition_mass")):
                     np.add.at(dst.ravel(),ii,pop[key])
-    refs={}
-    with (inputs/"line_reference.csv").open(newline="") as stream:
-        for row in csv.DictReader(stream):
-            if row["policy"] in ("hot_capped","residual_approx"):
-                continue
-            key=tuple(row[x] for x in ("phase","line","component","policy"))
-            require(key not in refs,"duplicate reference component")
-            refs[key]=[float(row["power_erg_s"]),float(row["supported_volume_cm3"])]
-    require(set(refs)==set(ledger),"component ledger inventory")
-    for key in refs:
-        close(ledger[key],refs[key],"accepted component power/volume "+str(key))
+    if (inputs/"line_reference.csv").is_file():
+        refs={}
+        with (inputs/"line_reference.csv").open(newline="") as stream:
+            for row in csv.DictReader(stream):
+                if row["policy"] in ("hot_capped","residual_approx") or row["line"] not in model.names:
+                    continue
+                key=tuple(row[x] for x in ("phase","line","component","policy"))
+                require(key not in refs,"duplicate reference component")
+                refs[key]=[float(row["power_erg_s"]),float(row["supported_volume_cm3"])]
+        require(set(refs)==set(ledger),"component ledger inventory")
+        for key in refs:
+            close(ledger[key],refs[key],"accepted component power/volume "+str(key))
     ledger_path=out/"component_ledger.json"
     record=[dict(phase=k[0],line=k[1],component=k[2],policy=k[3],power_erg_s=v[0],
                  supported_volume_cm3=v[1]) for k,v in sorted(ledger.items())]
@@ -537,9 +546,9 @@ def finalize_profiles(out,names,z,ref,run,emitter_sha):
               mass_amu=[_WEIGHTS[i] for i in z],wavelength_A=ref["wavelength_A"],
               baseline_power_erg_s=baseline,bulk_bin_power_erg_s=bulk,thermal_bin_power_erg_s=thermal,
               combined_bulk_bin_power_erg_s=bulk.sum(0),combined_thermal_bin_power_erg_s=thermal.sum(0),
-              window_tails_erg_s=tails,kinematic_unprofiled_erg_s=excluded,
-              # Historical reference only, not a fresh calculation or an addition.
-              reference_approximate_unprofiled_erg_s=ref["approximate_unprofiled_erg_s"])
+              window_tails_erg_s=tails,kinematic_unprofiled_erg_s=excluded)
+    if "approximate_unprofiled_erg_s" in ref:
+        data["reference_approximate_unprofiled_erg_s"]=ref["approximate_unprofiled_erg_s"]
     path=out/"velocity_profiles.npz"
     if not has_checkpoint(path):
         save_checkpoint(path,data,run,"all selected-line profiles")
@@ -559,8 +568,9 @@ def integrated_spectrum(out,names,ref,run,emitter_sha,formats):
     path=out/"selected_line_spectrum.npz"
     data=dict(line_names=names,display_labels=[format_line_label(n) for n in names],
               wavelength_A=wave,phase_names=PHASES,power_erg_s=L,
-              known_volume_cm3=covered,combined_power_erg_s=L.sum(0),
-              reference_approximate_power_erg_s=ref["approximate_unprofiled_erg_s"])
+              known_volume_cm3=covered,combined_power_erg_s=L.sum(0))
+    if "approximate_unprofiled_erg_s" in ref:
+        data["reference_approximate_power_erg_s"]=ref["approximate_unprofiled_erg_s"]
     if not has_checkpoint(path):
         save_checkpoint(path,data,run,emitter_sha)
     else:
@@ -621,6 +631,9 @@ def main(comm):
     if comm.rank==0:
         require(sha(a.snapshot)==reference["snapshot_sha256"]==f["snapshot_sha256"],"original BHW snapshot required")
         inputs=verify_inputs(a.inputs)
+        receipt=a.inputs/"input_receipt.json"
+        if receipt.is_file():
+            require(read_json(receipt)["library_sha256"]==sha(a.library),"direct input H4 library mismatch")
         # Restored FS10/CX original bytes, plus all CHIANTI transition files.
         atomic_manifest=read_json(a.atomic_root/"RESTORED-DATA-SHA256.json")
         require(sha(a.atomic_root/"RESTORED-DATA-SHA256.json")==reference["restored_manifest_sha256"],"restored atomic manifest identity")
@@ -643,7 +656,7 @@ def main(comm):
         identity=dict(snapshot=reference["snapshot_sha256"],inputs=inputs,source=source,
                       manifest=sha(Path(__file__).with_name("reference_inputs.json")),library=sha(a.library),
                       atomic=sha(a.atomic_root/"RESTORED-DATA-SHA256.json"),n=N,batch=BATCH,ranks=8,
-                      portable=a.allow_portable,scope=SCOPE)
+                      portable=a.allow_portable,scope=SCOPE+(" Advanced33." if all((a.inputs/k).is_file() for k in ADVANCED_FILES) else " Legacy9: excitation only; advanced lines not calculated."))
         import hashlib
         run=hashlib.sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()
         require(not any(out==x or out.is_relative_to(x) for x in (a.inputs,a.atomic_root,a.chianti_root)),
@@ -665,9 +678,15 @@ def main(comm):
     run=comm.bcast(run,root=0)
     b=rates(a.inputs,a.atomic_root)
     model=Lines(a.inputs,a.chianti_root,b)
-    ref=arrays(a.inputs/"profile_reference.npz")
-    require(model.names==list(ref["line_names"]) and model.z==list(ref["atomic_numbers"]),"line reference identity")
-    close(np.array([_WEIGHTS[z] for z in model.z]),ref["mass_amu"],"reference ion masses")
+    ref=arrays(a.inputs/"profile_reference.npz") if (a.inputs/"profile_reference.npz").is_file() else None
+    metadata=reference["physical_input_metadata"]
+    nlines=len(model.names)
+    require(model.names==metadata["line_names"][:nlines] and model.z==metadata["atomic_numbers"][:nlines],"line metadata identity")
+    spectrum_meta=dict(wavelength_A=np.array(metadata["wavelength_A"][:nlines]))
+    if ref is not None:
+        require(model.names==list(ref["line_names"]) and model.z==list(ref["atomic_numbers"]),"line reference identity")
+        close(np.array([_WEIGHTS[z] for z in model.z]),ref["mass_amu"],"reference ion masses")
+        spectrum_meta["approximate_unprofiled_erg_s"]=ref["approximate_unprofiled_erg_s"]
     if comm.rank==0:
         print("Grid: native snapshot -> Uniform128 extensive moments -> Uniform64",flush=True)
         r=prepare_grid(a,out,f,g,dom,run,b)
@@ -692,7 +711,7 @@ def main(comm):
     emitter_sha=sha(out/"emitter_index.npz")
     spatial=np.stack([np.linspace(dom.left[i],dom.right[i],N+1) for i in range(3)])
     edges=velocity.velocity_edges()
-    require(np.array_equal(edges,ref["velocity_edges_km_s"]),"accepted velocity grid")
+    if ref is not None: require(np.array_equal(edges,ref["velocity_edges_km_s"]),"accepted velocity grid")
     for j in range(comm.rank,len(model.names),comm.size):
         name=model.names[j]
         print(f"Rank {comm.rank}: {name}",flush=True)
@@ -705,8 +724,8 @@ def main(comm):
                              out/"moments"/f"{name}_{los}_moments.npz",out/"cubes"/f"{name}_{los}.npz")
     comm.Barrier()
     if comm.rank==0:
-        p=finalize_profiles(out,model.names,model.z,ref,run,emitter_sha)
-        integrated_spectrum(out,model.names,ref,run,emitter_sha,() if a.no_plots else a.formats)
+        p=finalize_profiles(out,model.names,model.z,spectrum_meta,run,emitter_sha)
+        integrated_spectrum(out,model.names,spectrum_meta,run,emitter_sha,() if a.no_plots else a.formats)
         if not a.no_plots:
             target=out/"figures"/"velocity_profiles"
             for name in model.names:
@@ -721,18 +740,20 @@ def main(comm):
         require(sha(a.chianti_root/"ioneq/chianti.ioneq")==reference["cie_sha256"] and
                 all(sha(a.chianti_root/k)==v for line in reference["legacy_line_provenance"] for k,v in line["atomic_sha256"].items()),
                 "CHIANTI atomic inputs changed")
-        status=dict(run=run,scope=SCOPE,reference_snapshot=True,ranks=8,uniform_cells=N**3,
-                    warm_bins=259244,hot_native_cells=304575,selected_lines=33,
-                    ppv_products=99,reference_profile_comparison=True,
+        status=dict(run=run,scope=identity["scope"],reference_snapshot=True,ranks=8,uniform_cells=N**3,
+                    warm_bins=259244,hot_native_cells=304575,selected_lines=nlines,
+                    ppv_products=3*nlines,reference_profile_comparison=ref is not None,
+                    line_set="advanced33" if model.advanced else "legacy9",
+                    historical_archives_required=False if (a.inputs/"input_receipt.json").is_file() else True,
                     scientific_acceptance="new example run pending workstation review",
-                    reference_component_comparison=True,
+                    reference_component_comparison=(a.inputs/"line_reference.csv").is_file(),
                     emitter_index_sha256=emitter_sha, profiles_sha256=sha(p),
                     physical_equivalence=False,spatial_convergence=False,full_spectrum_complete=False,
                     populations_recomputed_in_new_directory=True,approximate_contributions_included=False)
         dest=out/"REPORT.json"
         if not dest.exists():up.write_json(dest,status)
         else:require(read_json(dest)==status,"report changed")
-        print("PASS scoped reference profile and PPV marginal checks; new run pending review",flush=True)
+        print("PASS scoped PPV marginal checks; new run pending review",flush=True)
         lock.close()
     comm.Barrier()
 

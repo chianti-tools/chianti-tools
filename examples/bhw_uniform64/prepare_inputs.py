@@ -21,7 +21,33 @@ def manifest():
     return json.loads(Path(__file__).with_name("reference_inputs.json").read_text())
 
 
+BASE_FILES={"prepared.json","illumination.json","rate_report.json","electron_rates.npz","radiation.npz"}
+ADVANCED_FILES={"xray_inventory.json","high_rr.json","xray_coefficients.json",
+                "hydrogenic/manifest.json","hydrogenic/coefficients.json","hydrogenic_extension.json"}
+
+
 def verify_inputs(root):
+    receipt=root/"input_receipt.json"
+    if receipt.is_file():
+        rec=json.loads(receipt.read_text()); ref=manifest(); meta=ref["physical_input_metadata"]
+        if (rec.get("schema")!="bhw-direct-inputs-v1" or rec.get("snapshot_sha256")!=ref["snapshot_sha256"]
+            or rec.get("sed_sha256")!=meta["sed_sha256"] or rec.get("rate_inventory_sha256")!=meta["rate_inventory_sha256"]
+            or rec.get("atomic_manifest_sha256")!=ref["restored_manifest_sha256"]):
+            raise ValueError("invalid direct-input provenance")
+        expected=rec["files"]
+        actual={str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
+        if actual!=set(expected)|{"input_receipt.json"}:
+            raise ValueError("unexpected or missing direct-input files")
+        mode=rec.get("line_set")
+        if mode not in ("legacy9","advanced33") or set(expected)!=BASE_FILES|(ADVANCED_FILES if mode=="advanced33" else set()):
+            raise ValueError("invalid direct-input inventory")
+        exact={m["file"]:m["sha256"] for a in ref["archives"].values() for m in a["members"].values()
+               if m["file"] in ADVANCED_FILES}
+        if mode=="advanced33" and any(expected[k]!=v for k,v in exact.items()):
+            raise ValueError("advanced coefficient provenance mismatch")
+        for file,h in expected.items():
+            if sha(root/file)!=h:raise ValueError(f"Input changed: {file}")
+        return dict(expected,**{"input_receipt.json":sha(receipt)})
     expected = {}
     for archive in manifest()["archives"].values():
         for member in archive["members"].values():

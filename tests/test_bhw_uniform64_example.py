@@ -5,6 +5,7 @@ import tempfile
 import tarfile
 import io
 import hashlib
+import json
 import unittest
 from unittest.mock import patch
 
@@ -42,5 +43,30 @@ class ExampleInputTests(unittest.TestCase):
                 archive.write_bytes(b"wrong")
                 with self.assertRaises(ValueError):m.extract(root,root/"broken")
                 self.assertFalse((root/"broken").exists())
+
+    def test_direct_input_receipt_no_archive(self):
+        ref=m.manifest();meta=ref["physical_input_metadata"]
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            for name in m.BASE_FILES:(root/name).write_bytes(name.encode())
+            files={name:m.sha(root/name) for name in m.BASE_FILES}
+            rec=dict(schema="bhw-direct-inputs-v1",snapshot_sha256=ref["snapshot_sha256"],
+                sed_sha256=meta["sed_sha256"],rate_inventory_sha256=meta["rate_inventory_sha256"],
+                atomic_manifest_sha256=ref["restored_manifest_sha256"],line_set="legacy9",files=files)
+            (root/"input_receipt.json").write_text(json.dumps(rec))
+            self.assertEqual(set(m.verify_inputs(root)),m.BASE_FILES|{"input_receipt.json"})
+            (root/"profile_reference.npz").write_bytes(b"not authenticated")
+            with self.assertRaises(ValueError):m.verify_inputs(root)
+            (root/"profile_reference.npz").unlink()
+            (root/"prepared.json").write_bytes(b"changed")
+            with self.assertRaises(ValueError):m.verify_inputs(root)
+
+    def test_source_metadata_no_historical_outputs(self):
+        d=m.manifest()["physical_input_metadata"]
+        self.assertEqual(len(d["line_names"]),33)
+        self.assertEqual(len(d["atomic_numbers"]),33)
+        self.assertEqual(len(d["wavelength_A"]),33)
+        self.assertEqual(len(d["sed_sha256"]),64)
+        self.assertNotIn("baseline_power_erg_s",d)
 
 if __name__=="__main__":unittest.main()
