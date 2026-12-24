@@ -346,3 +346,10 @@ mpiexec -n 8 python examples/bhw_uniform64/smoke_mpi.py \
 
 Eight synthetic lines and 24 cubes, immutable receipts, closure and
 spectral figure. No native snapshot, external coefficient data or library.
+
+### Accepted Uniform64 reference (24 December 2026)
+
+The full33 workflow is accepted within the scoped approximate/strict policy.
+See `frozen-references/v0.6.8-BHW-Uniform64-full33/ACCEPTANCE.md`.
+The standalone `verify_frozen_uniform64.py` authenticates the exact
+workstation-held reference before AMR comparison; no emission rerun is needed.

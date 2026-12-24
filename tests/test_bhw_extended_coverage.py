@@ -17,6 +17,18 @@ m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 
 class ExtendedCoverageTests(unittest.TestCase):
+    def test_ppv_cli_help(self):
+        import subprocess
+        import os
+        env = dict(os.environ, PYTHONPATH=str(p.parents[2] / "src"),
+                   CHIANTI_TOOLS_NO_PROMPT="1", MPLBACKEND="Agg")
+        result = subprocess.run([sys.executable, str(p.with_name("plot_extended_ppv.py")),
+                                 "--help"], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("default auto 99.9%", result.stdout)
+        self.assertIn("--profiles-only", result.stdout)
+        self.assertIn("--mpi", result.stdout)
+
     def test_temperature_continuation_low_interior_high(self):
         t=np.array([1.,100.,200.,1e4,1e15])
         np.testing.assert_array_equal(m.nearest_nodes(t,[100.,200.,1e4],[2.,np.nan,8.]),[2.,2.,2.,8.,8.])

@@ -265,7 +265,7 @@ def main():
     p.add_argument("--formats",nargs="+",choices=("png","pdf","eps"),default=("png","pdf"))
     p.add_argument("--dpi",type=int,default=160);p.add_argument("--decades",type=float,default=6.)
     p.add_argument("--slit-cells",type=int,default=0,help="0 full-width; positive: centered slit width in sky cells")
-    p.add_argument("--velocity-limit",type=float,help="symmetric km/s display limit; default auto 99.9%")
+    p.add_argument("--velocity-limit",type=float,help="symmetric km/s display limit; default auto 99.9%%")
     p.add_argument("--profiles-only",action="store_true",help="render only from compact velocity profile NPZ; no cube files required")
     p.add_argument("--overwrite",action="store_true")
     p.add_argument("--mpi",action="store_true",help="use MPI line ownership when launched by mpiexec")

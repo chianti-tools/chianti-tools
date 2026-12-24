@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.8 — BHW Uniform64 full33 workflow acceptance (2026-12-24)
+
+- Escape the literal percent in PPV CLI help for Python 3.15 and older
+  argparse help expansion; add an actual subprocess CLI regression.
+- Record scoped workstation acceptance of direct-input strict and approximate
+  extended products and all 264 kinematic figures; keep M12.8l immutable.
+- Add a private reference receipt and full-run checksum verifier for the
+  workstation-held numerical products; do not rerun existing science.
+
+
 ## 0.6.8 — BHW extended PPV figure rendering (2026-12-24)
 
 - Add authenticated plotting-only extended PPV workflow: full-width or
