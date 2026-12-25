@@ -159,3 +159,8 @@ from .amr_emergent import qualified_power_field, free_free_emission
 __all__ += ['qualified_power_field','free_free_emission']
 from .amr_emergent import observer_spectrum, energy_response
 __all__ += ['observer_spectrum','energy_response']
+
+from .amr_scattering import (VoigtLine, AdvancedOpacity, prepare_advanced_opacity,
+    direct_beam_force, angular_quadrature, solve_scattering_slab)
+__all__ += ['VoigtLine','AdvancedOpacity','prepare_advanced_opacity','direct_beam_force',
+    'angular_quadrature','solve_scattering_slab']

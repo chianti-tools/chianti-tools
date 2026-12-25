@@ -80,3 +80,19 @@ Local 23 focused tests pass. Actual CHIANTI CEL/free-free smoke and new
 workstation acceptance are pending. No prior atomic qualification repeated;
 arbitrary-view area integration, distributed observer rendering and global
 diffuse photon conservation remain open.
+
+## M12.9.4 workstation acceptance and M12.9.5 scattering/force candidate
+
+M12.9.4 workstation accepted: 23 focused tests, real CHIANTI O III CEL and
+free-free emissivity smoke PASS, all six source hashes and nine output hashes
+verified. Independent archived energy ledger closure 2.75e-16; numerical NPZ
+parity with local candidate within 3e-12 relative tolerance. Evidence frozen
+in frozen-references/v0.6.9-M12.9.4. M12.9.5 adds direct Voigt extinction and
+process-resolved beam momentum, and a static plane-parallel multiple
+scattering reference with normalized Thomson dipole and isotropic/dipole
+resonance kernels, independent energy/momentum conservation, and explicit
+support/physical-scope gates. Twenty-two new focused local tests pass.
+Coherent same-group scattering only, not Compton or thermal resonance
+frequency redistribution. Actual pinned CHIANTI Voigt transition integration
+smoke and workstation acceptance remain pending. Prior atomic-physics
+campaigns and reference products are unchanged.

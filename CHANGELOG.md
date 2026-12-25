@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.9 — M12.9.5 advanced extinction, scattering and forces (scoped candidate)
+
+- Accept and freeze M12.9.4 workstation evidence, including actual CHIANTI emission, source/output checksums and NPZ parity.
+- Add Voigt damping with supplied scattering albedo, separate true absorption/electron/resonant extinction, direct beam momentum deposition and static plane-parallel multiple scattering with normalized phase kernels.
+- Add directional flux, pressure, process-resolved force, independent energy and momentum budgets and focused spatial/angular refinement. Existing scientific kernels unchanged.
+- Same-group elastic approximation only; no Compton/recoil, thermal line redistribution, polarized or moving full 3D scattering, no hydro feedback. Local PASS; workstation actual-transition smoke pending.
+
 ## 0.6.9 — M12.9.4 direct emergent spectra (scoped candidate)
 
 - Accept and freeze the M12.9.3 serial/MPI/restart/shielding workstation evidence.

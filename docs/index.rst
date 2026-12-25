@@ -20,3 +20,5 @@ chianti-tools documentation
    sphinx/amr_pie_m12_9_3
 
    sphinx/amr_emergent_m12_9_4
+
+   sphinx/amr_scattering_m12_9_5
