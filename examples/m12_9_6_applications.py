@@ -88,7 +88,7 @@ def main():
     p.add_argument('--ionizing-luminosity',type=float,default=1.567e45)
     p.add_argument('--atomic-root',type=Path,default=ROOT/'atomic');p.add_argument('--chianti-root',type=Path)
     p.add_argument('--library',required=True,type=Path);p.add_argument('--electron-table',type=Path)
-    p.add_argument('--allow-legacy-outside',action='store_true');p.add_argument('--n',type=int,default=8)
+    p.add_argument('--allow-legacy-outside',action='store_true');p.add_argument('--extended-rates',action='store_true',help='explicit approximate D5e6e/f extension; preserve hydro T');p.add_argument('--n',type=int,default=8)
     p.add_argument('--shells',type=int,default=32,help='contiguous inner prefix; 0 all shells')
     p.add_argument('--groups',type=int,default=64);p.add_argument('--band-eV',type=float,nargs=2,default=(13.6,13600))
     p.add_argument('--mpi',action='store_true');p.add_argument('--out-dir',type=Path,required=True)
@@ -152,8 +152,10 @@ def main():
     if a.application=='bhw' and comm is not None and not a.fixture:
         mesh,hydro,origin,ab,meta=comm.bcast((mesh,hydro,origin,ab,meta) if rank==0 else None,root=0)
     T=hydro['temperature_K'];nh=hydro['hydrogen_density_cm3'];vel=hydro['velocity_kms']
+    if rank==0:
+        print(f'{a.application}: {len(T)} cells/shells, T={T.min():.8g}..{T.max():.8g} K; outside legacy pilot={np.count_nonzero((T<1e4)|(T>1e8))}',flush=True)
     try:
-        rates=rate_table(a.atomic_root,T,a.electron_table,a.allow_legacy_outside)
+        rates=rate_table(a.atomic_root,T,a.electron_table,a.allow_legacy_outside,extended=a.extended_rates)
         prep,src=prepare(a.atomic_root,sed,a.groups,a.band_eV,a.library);error=None
     except Exception as exc:error=f'{type(exc).__name__}: {exc}'
     errors=[error] if comm is None else comm.allgather(error)
@@ -168,6 +170,12 @@ def main():
         else:
             line,lr=spherical_line(grid,states[2],arr['electron_density_cm3'][2],vel,a.atomic_root,a.library,a.chianti_root)
             arr.update(radius_cm=radius,faces_cm=grid.faces_cm,volume_cm3=grid.volumes_cm3)
+        from chianti_tools.rt.amr_applications import rate_temperature_regime
+        regimes=rate_temperature_regime(T,a.extended_rates)
+        arr['electron_rate_regime']=regimes
+        report['electron_rate_regime_counts']={str(i):int(np.count_nonzero(regimes==i)) for i in range(5)}
+        report['electron_rate_regime_labels']=['legacy pilot or externally selected policy','cold legacy approximation','hot legacy DI/RR/HDR bridge','D5e6e analytical approximation','D5e6e endpoint rate approximation']
+        report['extended_rates']=a.extended_rates
         arr.update(hydro,atomic_numbers=np.array(LAYOUT.atomic_numbers),abundance_per_H=ab,energy_edges_eV=src.grid.edges_eV,
                    source_energy_erg_s=src.luminosity_erg_s,source_photon_s=src.photon_rate_s)
         if report['max_residual']>1e-7 or report.get('energy_closure',report.get('angular_energy_closure',0.))>1e-10:

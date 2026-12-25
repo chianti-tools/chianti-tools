@@ -3,6 +3,7 @@
 H/He/O branch-only comparison; no diffuse feedback, thermal update, new atomic
 rates, or replacement of the accepted full-33-line reference.
 """
+import json
 import numpy as np
 from .state import IonLayout, PlasmaState, RadiationField
 from .amr_geometry import LeafMesh, LeafIndex
@@ -57,8 +58,14 @@ def coarsen_chunks(chunks,left,right,origin,n,mass_per_H):
         velocity_kms=sums[:,3:6]/sums[:,1,None]/1e5,pressure=sums[:,6]/sums[:,0],
         mass_g=sums[:,1],native_count=count,native_moments=native,coarse_moments=sums)
 
-def rate_table(atomic,T,path=None,allow_legacy_outside=False):
-    T=np.asarray(T)
+def rate_table(atomic,T,path=None,allow_legacy_outside=False,*,extended=False):
+    T=np.asarray(T,float)
+    if T.ndim!=1 or not T.size or not np.all(np.isfinite(T)&(T>0)):
+        raise ValueError('positive finite hydrodynamic temperatures required')
+    if sum((path is not None,allow_legacy_outside,extended))>1:
+        raise ValueError('choose only one electron-rate policy')
+    if extended:
+        return extended_rate_table(atomic,T)
     if path is not None:
         with np.load(path,allow_pickle=False) as d:
             if IonLayout(tuple(d['atomic_numbers']))!=LAYOUT:raise ValueError('H/He/O table required')
@@ -71,6 +78,54 @@ def rate_table(atomic,T,path=None,allow_legacy_outside=False):
     ts=np.unique(T)
     if len(ts)==1:ts=np.r_[ts,ts*1.00001]
     return LegacyElectronRates(atomic).prepare_table(LAYOUT,ts,missing_dr='historical_zero')
+
+def extended_rate_table(atomic,T):
+    """Explicit approximate D5e6e/f coefficient bridge for coupled PIE.
+
+    Reuse exact legacy pilot within the accepted application interval. Cold
+    legacy and the 1e8–1e9 K bridge are approximate; suppress LDR polynomials
+    in hot rows. Above D5e6e's LIMIT use its endpoint coefficients, *not*
+    endpoint ionic fractions or hydro temperatures. This is not qualified
+    relativistic ionization/recombination. No rate support gap is hidden.
+    """
+    from .. import cie
+    from . import high_temperature_data as data, high_temperature_policy as policy
+    T=np.asarray(T,float)
+    ts=np.unique(T)
+    if len(ts)==1:ts=np.unique(np.r_[ts,ts[0]*1.00001])
+    if ts[0]>=1e4 and ts[-1]<=1e8:
+        # Exact legacy parity for the original scoped pilot.
+        return LegacyElectronRates(atomic).prepare_table(LAYOUT,ts,missing_dr='historical_zero')
+    d=data.load(atomic,confirm_private_approximate=True)
+    model=d.model(LAYOUT,[1.,.082,.00049])
+    if model.complete!=LAYOUT.atomic_numbers:raise ValueError('incomplete D5e6e H/He/O rate chain')
+    c=np.zeros((len(ts),LAYOUT.nstages));rr=np.zeros_like(c);dr=np.zeros_like(c)
+    lo=ts<=1e8;mid=(ts>1e8)&(ts<policy.SEAM);hi=ts>=policy.SEAM
+    for z in LAYOUT.atomic_numbers:
+        for q in range(z):
+            n=z-q;i=LAYOUT.stage_index(z,q)
+            col,rad,hdr,ratio=model.links[z,q]
+            # Legacy fits on the original temperature; LDR only in the old
+            # pilot/cold regime, never evaluated at GK temperatures.
+            c[lo|mid,i]=[cie._col_rate(t,col) for t in ts[lo|mid]]
+            rr[lo|mid,i+1]=[cie._rr_rate(t,rad) for t in ts[lo|mid]]
+            dr[lo,i+1]=[cie._hdr_rate(t,hdr)+cie._ldr_rate(t,d.atomic.ldr.get((z,n))) if q+1<z else 0. for t in ts[lo]]
+            dr[mid,i+1]=[cie._hdr_rate(t,hdr) if q+1<z else 0. for t in ts[mid]]
+            if hi.any():
+                a,_,b,e=policy.logs(np.minimum(ts[hi],policy.LIMIT),col,rad,hdr,ratio)
+                c[hi,i]=np.exp(a);rr[hi,i+1]=np.exp(b);dr[hi,i+1]=np.exp(e)
+    prov=json.dumps(dict(provider='M12.9.6 approximate D5e6e/f bridge',manifest_sha256=data.MANIFEST_SHA256,
+        cold='legacy at original T',pilot='unchanged legacy',bridge='legacy DI/RR/HDR only at original T',
+        hot='D5e6e analytical DI/RR/HDR',above_limit='endpoint rate coefficients only at 1e10 K',
+        hydro_temperature_modified=False,relativistic_total_rates_qualified=False,complete_elements=list(model.complete)),sort_keys=True)
+    return ElectronRateTable(LAYOUT,ts,c,rr,dr,prov)
+
+def rate_temperature_regime(T,extended):
+    """Per-cell policy codes (not a physical-validity mask)."""
+    t=np.asarray(T,float)
+    if not extended:return np.zeros(t.shape,np.uint8)
+    return np.select([t<1e4,t<=1e8,t<1e9,t<=1e10],[1,0,2,3],default=4).astype(np.uint8)
+
 
 def prepare(atomic,sed,groups,band,library):
     en=PreparedRadialEnergy(atomic,LAYOUT,EnergyGrid.logarithmic(*band,groups),mode='fs10',library=library)

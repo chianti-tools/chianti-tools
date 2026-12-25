@@ -29,6 +29,30 @@ class Applications(unittest.TestCase):
         with self.assertRaises(ValueError):r.evaluate_balance([9999.])
         self.assertEqual(r.temperature_K[0],1e4)
 
+    def test_extended_rate_regimes(self):
+        t=np.array([1e3,1e4,2e4,1e8,3e8,1e9,1e10,2e10])
+        r=rate_table(ATOMIC,t,extended=True)
+        c,rr,dr=r.evaluate(t)
+        self.assertTrue(np.isfinite(c+rr+dr).all())
+        np.testing.assert_array_equal(rate_temperature_regime(t,True),[1,0,0,0,2,3,3,4])
+        baseline=rate_table(ATOMIC,t[1:4]); b=baseline.evaluate(t[1:4])
+        for x,y in zip((c,rr,dr),b):
+            np.testing.assert_array_equal(x[1:4],y)
+            np.testing.assert_array_equal(x[-1],x[-2])
+        with self.assertRaises(ValueError):rate_table(ATOMIC,t,allow_legacy_outside=True,extended=True)
+
+    @unittest.skipUnless(LIB,'native library required')
+    def test_extended_cartesian_pipeline(self):
+        m,h=fixture_bhw(2);T=np.array([1e3,1e4,2e4,1e8,3e8,1e9,1e10,2e10])
+        r=rate_table(ATOMIC,T,extended=True)
+        p,src=prepare(ATOMIC,SED.powerlaw(13.6,13600,-1.4,luminosity_erg_s=1e38),16,(13.6,13600),LIB)
+        states,a,b=bhw_solve(m,T,h['hydrogen_density_cm3'],AB,r,p,src,np.zeros(3),LIB)
+        self.assertLess(b['max_residual'],1e-7)
+        self.assertLess(b['angular_energy_closure'],1e-12)
+        np.testing.assert_array_equal(states[2].temperature_K,T)
+        for i,j in zip(LAYOUT.offsets[:-1],LAYOUT.offsets[1:]):np.testing.assert_allclose(a['fractions'][:,:,i:j].sum(axis=2),1.)
+        self.assertTrue(np.isfinite(a['fractions']).all())
+
     def test_thomson_support(self):
         f,ok=electron_scatter_partial([1e4,1e10],np.ones(2),np.array([1.,100.,1e4]),np.ones((2,2)))
         np.testing.assert_array_equal(ok,[[True,False],[False,False]])

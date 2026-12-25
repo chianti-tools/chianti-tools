@@ -86,3 +86,23 @@ formats. The source group band can be changed explicitly. The default
 force. Actual BHW and superwind raw snapshots were not available in the
 development environment. Both application fixtures pass; actual application
 review, resolution/angle convergence and scope acceptance remain pending.
+
+## M12.9.6 actual BHW rate-policy correction
+
+The original workstation fixture qualification passed all five focused tests;
+the actual BHW8 snapshot stopped before charge balance because temperatures
+fell outside the legacy pilot interval. No RT result was produced. For
+actual applications, explicitly add `--extended-rates` to reuse the pinned
+D5e6e/f private approximate rate data. The five saved regime codes in
+`plasma_rt.npz` and counts in REPORT.json distinguish unchanged legacy
+pilot (0), cold legacy evaluation (1), hot legacy DI/RR/HDR-only bridge
+(2), D5e6e analytical rates (3) and above-limit endpoint rate coefficients (4).
+The boundary at 1e9 K is the existing approximate model seam; above 1e10 K,
+only rate coefficients use the model endpoint, not hydrodynamic temperatures
+or populations. This new PIE coefficient bridge is an explicitly approximate
+integration, not a qualified relativistic CIE/PIE model. LDR polynomials are
+not evaluated in hot rows. The strict pilot and external table remain
+available; the choices are mutually exclusive. Line emission and scattering
+retain their own support masks. Seven focused local tests pass, including
+mixed-temperature direct PIE and exact legacy-pilot parity. Actual snapshot
+replay remains required.
