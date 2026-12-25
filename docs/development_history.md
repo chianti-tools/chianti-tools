@@ -114,3 +114,23 @@ transfer is implied. See `docs/sphinx/amr_applications_m12_9_6.md`.
 
 Manufactured BHW MPI two-rank output arrays are identical to serial,
 including support masks, plasma, continuum and observer products.
+
+M12.9.6 actual BHW rate-policy correction: original five workstation
+fixture tests passed and source/output hashes verified. Actual BHW8
+failed before PIE at legacy guard. Added explicit approximate
+D5e6e/f electron-rate bridge and per-cell provenance, without modifying
+hydro temperatures or accepted source files outside the application.
+Seven focused local tests pass; actual BHW remains pending.
+
+## M12.9.7 bounded full-33 integration candidate
+
+M12.9.6 actual BHW8 and superwind32 scope accepted on submitted reports
+and independent product review; exact superwind snapshot parity with the
+separately uploaded benchmark remains unresolved. Scoped evidence retained.
+M12.9.7 adds phase-conservative Uniform64 and budgeted adaptive 32/64
+emission, shared reduced coupled H/He/O shielding, full-layout warm
+branch-only PIE and restored approximate residual CIE and emissivity,
+line-center direct continuum observer absorption, compact/full PPV, PV
+and moment figures. No native-scale RT or full-layout self-consistent
+shielding claimed, no earlier scientific qualification replay. Six new
+focused local tests passed; actual full-33 workstation run and freeze pending.

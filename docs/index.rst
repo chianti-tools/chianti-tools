@@ -23,3 +23,4 @@ chianti-tools documentation
 
    sphinx/amr_scattering_m12_9_5
    sphinx/amr_applications_m12_9_6
+   sphinx/amr_workstation_m12_9_7
