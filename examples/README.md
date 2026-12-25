@@ -592,3 +592,12 @@ prepare the rate table. It creates new converged populations, preserving
 hydrodynamic temperatures; --mpi distributes ray targets and charge
 balance but not the entire geometry. See the scoped qualification driver
 `qualification/amr/qualify_m12_9_3.py`.
+
+### M12.9.6 BHW/superwind RT applications
+
+`m12_9_6_applications.py`: bounded H/He/O fixed-temperature CIE, optically
+thin and attenuated PIE, continuum escape, direct absorption and supported
+Thomson-band force, O III line profile/PV and BHW moments. Use
+`--application bhw|superwind --help` and the application guide
+`docs/sphinx/amr_applications_m12_9_6.md`. Actual snapshots required for
+workstation qualification; `--fixture` uses manufactured hydro/emission.

@@ -96,3 +96,21 @@ Coherent same-group scattering only, not Compton or thermal resonance
 frequency redistribution. Actual pinned CHIANTI Voigt transition integration
 smoke and workstation acceptance remain pending. Prior atomic-physics
 campaigns and reference products are unchanged.
+
+## M12.9.5 workstation acceptance and M12.9.6 application candidate
+
+M12.9.5 is accepted on Python 3.15.3: 22 focused tests, actual CHIANTI
+Voigt smoke PASS, all seven source and eight output hashes verified,
+local/workstation parity within 2.7e-15 scaled and independent continuum
+energy closure 8.508e-13. Evidence frozen under
+`frozen-references/v0.6.9-M12.9.5`. Prior scientific campaigns not repeated.
+
+M12.9.6 adds bounded H/He/O fixed-temperature BHW and superwind workflows
+using existing qualified pathways and explicitly limited approximations.
+Five focused new local tests and two application fixtures pass. Real raw
+snapshots, full-33-line parity and production scaling were not evaluated;
+actual workstation review remains pending. No full 3D diffuse or Compton
+transfer is implied. See `docs/sphinx/amr_applications_m12_9_6.md`.
+
+Manufactured BHW MPI two-rank output arrays are identical to serial,
+including support masks, plasma, continuum and observer products.

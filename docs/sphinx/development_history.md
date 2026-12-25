@@ -65,3 +65,12 @@ M12.9.1 workstation accepted on Python 3.15.3, 41 focused tests, 32 Uniform64 ra
 ## M12.9.2 acceptance and M12.9.3 direct PIE candidate
 
 M12.9.2 workstation: 30 passed, six source hashes match, actual pinned CHIANTI line smoke passed. M12.9.3 adds iterative direct center rays and charge balance, optional accepted Auger/FS10/CX feedback, MPI target ownership and rank-independent restart. Scope is fixed temperature and replicated state; no claim of globally conservative volume deposition or production adaptive BHW scaling.
+
+## M12.9.5 acceptance / M12.9.6 application pilot
+
+The workstation passed 22 M12.9.5 focused tests and actual CHIANTI Voigt
+smoke; verified source/artifact hashes and numerical parity. The new
+M12.9.6 bounded H/He/O BHW and spherical superwind pilot passes five focused
+local tests with manufactured application states. Actual raw snapshots
+and workstation acceptance remain pending. Existing accepted scientific
+references and atomic kernels are unchanged.

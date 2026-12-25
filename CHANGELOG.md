@@ -1,4 +1,12 @@
 # Changelog
+ 
+## 0.6.9 — M12.9.6 reduced application pilot (candidate)
+
+- Accept M12.9.5 workstation and freeze the exact evidence.
+- Add conservative BHW Uniform-grid hydro moments, fixed-temperature H/He/O CIE/thin/direct PIE, six-ray escape and direct beam force diagnostics with MPI target ownership.
+- Add paired spherical superwind application, causal direct attenuation, archived-state comparison, O III emission/PV and force diagnostics.
+- Preserve previous scientific references. Five new local tests pass; actual raw-snapshot and workstation review pending.
+
 
 ## 0.6.9 — M12.9.5 advanced extinction, scattering and forces (scoped candidate)
 
