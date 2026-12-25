@@ -1,10 +1,10 @@
 # Changelog
 
-## 0.6.9 — M12.9.7 bounded full-33 workstation candidate
+## 0.6.9 — M12.9.7 bounded full-33 workstation accepted and frozen
 
 - Preserve scoped M12.9.6 actual workstation evidence and unresolved superwind snapshot identity limitation.
 - Add conservative phase-separated Uniform64 and adaptive 32/64 BHW emission, coarse coupled shielding, full-layout one-way warm PIE, approximate residual CIE, emergent maps, PV/moments and optional sparse PPV.
-- New focused integration checks only; actual full-33 workstation qualification and integrated freeze pending.
+- Six focused tests and both 8-rank actual BHW runs PASS; freeze compact workstation evidence, all 33 line and 99 directional comparisons. Adaptive 1.214× faster, all line luminosities within 0.782%, coverage 99.996948% on both. Scope and approximations remain explicit; no prior qualification replay.
 
  
 ## 0.6.9 — M12.9.6 reduced application pilot (candidate)
