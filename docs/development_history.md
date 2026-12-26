@@ -182,3 +182,29 @@ All predeclared numerical conservation, spectral, emergent and integrated gates 
 ## v0.6.10 / M12.10.4 — candidate
 
 Ten priority elements in direct bound-free opacity with existing Verner and Auger branching, one-way fixed-state then bounded self-consistent ten-element PIE on frozen U8/g512. Complete per-element opacity, chemical and charge conservation audit; one full-33 endpoint comparison. H/He/O rate policy retained; frozen metal rate data and explicit out-of-domain coefficient approximations. 11 new focused tests on Python 3.12/3.13; serial and MPI2 manufactured thick fixture PASS. Actual BHW workstation pending. Full native self-consistent PIE is v0.6.11 objective.
+
+## v0.6.10 / M12.10.4 — workstation accepted (2026-12-25)
+
+All four gates PASS on fixed A128/U8/g512 (934 actual groups), ten elements
+and 112 ionic stages. Feedback 14 iterations, 3.200e-9 maximum residual,
+chemical closure 4.263e-14, charge closure zero. Relative to H/He/O the
+ten-element coupled energy absorption increases to 2.38628e-4 of the
+incident power; photon fraction 4.53358e-5. Absorption remains globally weak.
+511/512 cells use supported frozen metal rates, one hot cell uses explicit
+bridge/endpoint approximations. All 33 emission-product comparisons
+and closures PASS; maximum intrinsic difference 0.029035%, emergent
+difference 0.622498%; spatial coverage unchanged. Compact receipts and
+original archive hash frozen under frozen-references/v0.6.10-M12.10.4.
+No independent raw-map replay or absolute atomic validation.
+
+## v0.6.10 / M12.10.5 — moving bound-bound absorption candidate
+
+Extend direct transfer using existing pinned Voigt and bound-free kernels
+with bulk LOS shifts, thermal and microturbulent widths, natural damping
+from accepted WGFA rates, explicit level densities and stimulated
+emission. Threshold-preserving core/wing frequency refinement and
+finite-window equivalent widths; direct continuum and combined spectra.
+11 local tests on two Python versions, five continuous quadrature cases
+PASS (worst relative EW 5.296e-5, closure 4.441e-16). Actual pinned CHIANTI
+smoke pending workstation; optional read-only U8 BHW preview. No older
+scientific campaign repeated; direct transfer only, no redistribution.

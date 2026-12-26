@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.10 — M12.10.5 moving direct bound-bound absorption (candidate)
+
+- Freeze M12.10.4 workstation evidence, all four gates PASS.
+- Add fixed-ion conservative moving AMR Voigt direct transfer, thermal/turbulent widths, pinned radiative damping, core/wing refinement and finite-window equivalent widths.
+- Reuse accepted bound-free and Voigt kernels; no previous campaigns repeated.
+- 11 focused tests on Python 3.12/3.13; five continuous-quadrature scenarios PASS. Actual CHIANTI smoke and optional BHW sightline preview pending.
+
 ## 0.6.10 — M12.10.4 ten-element direct bound-free shielding (candidate)
 
 - Freeze M12.10.3 with all declared workstation gates PASS.

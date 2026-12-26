@@ -354,3 +354,22 @@ No Uniform128 emission run needed for M12.10.3. Radiation and emission geometry 
 | v0.6.11 | Full native-scale self-consistent PIE | Future main objective |
 
 No previous campaigns repeated.
+
+## v0.6.10 / M12.10.5 — current action, 2026-12-25
+
+| Milestone | Objective | Status |
+|---|---|---|
+| M12.10.1 | Adaptive emission refinement | Frozen, scoped |
+| M12.10.2 | Adaptive shielding | Frozen, scoped; original split gate NOT_MET |
+| M12.10.3 | Frequency-group refinement and spectral convergence | Accepted and frozen |
+| M12.10.4 | Ten-element bound-free opacity and shielding feedback | Accepted and frozen |
+| M12.10.5 | Velocity-dependent bound-bound absorption | Local PASS; actual workstation pending |
+| M12.10.6 | Targeted atomic-rate and emission recovery | Next after acceptance |
+| M12.10.7 | C++/OpenMP/MPI performance and memory | Planned |
+| M12.10.8 | Integrated BlackHoleWeather and superwind | Planned |
+| M12.10.9 | Scientific qualification and v0.6.10 freeze | Final |
+| v0.6.11 | Full native-scale self-consistent PIE | Future main objective |
+| M12.13 | Resonance scattering and frequency redistribution | Future |
+
+No previous campaigns repeated. Bound-bound direct absorption does not
+qualify a resonant scattering source or frequency redistribution.

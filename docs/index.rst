@@ -30,3 +30,4 @@ chianti-tools documentation
    sphinx/amr_frequency_refinement_m12_10_3
 
    sphinx/amr_bound_free_m12_10_4
+   sphinx/amr_moving_absorption_m12_10_5
