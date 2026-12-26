@@ -162,3 +162,7 @@ claimed. Public distribution qualification remains separate.
 ## v0.6.10 / M12.10.1 — candidate
 
 Adaptive emission refinement and fixed-shield spatial convergence audit added. Local manufactured fixtures pass; actual workstation five-run scientific convergence remains pending. v0.6.9 remains the accepted scoped reference.
+
+## v0.6.10 / M12.10.2 — candidate
+
+M12.10.1 scoped adaptive-reference accepted: A128 matches U128 within all original tolerances at 6.85× speedup; original full spatial gate NOT_MET. Independent adaptive shielding and conservative source/observer traversal implemented; local qualification PASS, actual workstation pending.

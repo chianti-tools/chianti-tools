@@ -317,3 +317,7 @@ claimed. Public distribution qualification remains separate.
 ## v0.6.10 / M12.10.1 — 2026-12-25 current action
 
 The latest scoped scientific baseline is the accepted v0.6.9 M12.9.7 workstation freeze. M12.10.1 implementation/local fixtures PASS; actual Uniform32/64/128 and Adaptive32/64 and 32/64/128 fixed-shield convergence pending. This current action supersedes stale planning statuses above, not their historical records. No earlier scientific campaign is reopened. Proceed to subsequent production frequency-dependent RT/adaptive shielding only after review of the new evidence.
+
+## v0.6.10 / M12.10.2 — 2026-12-25 current action
+
+M12.10.1 scoped adaptive-reference accepted/frozen; full spatial convergence NOT_MET retained. M12.10.2 candidate adds independent U8/U16/U32 and adaptive 8/16/32(/64) shielding with fixed A128 emission. No new Uniform128 emission run. Use compact shielding-only comparisons followed by selected endpoint rendering; actual qualification pending. Subsequent optically thick all-element global coupling and diffuse redistribution remain open.

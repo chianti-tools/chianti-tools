@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.10 — M12.10.2 independently adaptive shielding (candidate)
+
+- Freeze M12.10.1 scoped adaptive-reference acceptance (A128/U128 all original limits met); preserve original full gate NOT_MET.
+- Add independent optical/front-refined shielding hierarchy, exact aligned source rays, axial sky-tile attenuation, compact shielding audit and fixed-A128 endpoint rendering.
+- 18 new focused tests and mixed-level serial/MPI restart fixture PASS locally; actual workstation pending. No accepted atomic/RT kernel changed.
+
 ## 0.6.10 — M12.10.1 adaptive emission refinement (candidate)
 
 - Add Uniform32/64/128 and adaptive 32/64/128 dyadic emission resolution, conservative observer remapping and weighted density, temperature, phase and reference emissivity refinement.
