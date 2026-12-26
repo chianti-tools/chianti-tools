@@ -24,6 +24,7 @@ from .equilibrium import solve_equilibrium
 from .coupled import solve_coupled_equilibrium, reaction_residual
 from .radial_opacity import PreparedIonicOpacity
 from .radial_branches import PreparedBranchRadial
+from .bhw_bound_free import PreparedBoundFreeBranches
 from .charge_exchange import ChargeExchangeFits
 
 SCHEMA = "M12.9.3-center-rays-v1"
@@ -139,7 +140,9 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
         # Revalidate immutable scientific inputs at the API boundary.
         s=PlasmaState(layout,s.temperature_K,s.hydrogen_density_cm3,s.abundance_per_H,s.fractions,s.temperature_origin)
         if not np.all(initial.supported):raise ValueError('unsupported material: complete fixed input state required')
-        if isinstance(prepared,PreparedBranchRadial):
+        if isinstance(prepared,(PreparedBranchRadial,PreparedBoundFreeBranches)):
+            if isinstance(prepared,PreparedBoundFreeBranches) and (enable_secondary or charge_exchange is not None):
+                raise ValueError("bound-free-only preparation excludes secondary and CX feedback")
             op=prepared.energy.opacity; branches=prepared.branches; bands=prepared.energy.bands
         elif isinstance(prepared,PreparedIonicOpacity):
             op=prepared;branches=bands=None
@@ -332,7 +335,7 @@ def audit_angular_escape(mesh,state,prepared,source,origin_cm,directions,weights
     def validate():
         if not isinstance(mesh,LeafMesh) or not isinstance(state,FixedIonicState) or state.mesh is not mesh or not np.all(state.supported):
             raise ValueError('complete aligned state required')
-        op=prepared.energy.opacity if isinstance(prepared,PreparedBranchRadial) else prepared
+        op=prepared.energy.opacity if isinstance(prepared,(PreparedBranchRadial,PreparedBoundFreeBranches)) else prepared
         if not isinstance(op,PreparedIonicOpacity) or not isinstance(source,GroupedSED):
             raise TypeError('prepared opacity and grouped source required')
         d=np.asarray(directions,float);w=np.asarray(weights,float);o=np.asarray(origin_cm,float)

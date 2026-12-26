@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.10 — M12.10.4 ten-element direct bound-free shielding (candidate)
+
+- Freeze M12.10.3 with all declared workstation gates PASS.
+- Extend coupled shielding from H/He/O to H, He, C, N, O, Ne, Mg, Si, S, Fe; fixed-state and iterative results, shared spectral grid, conservation and sensitivity audit.
+- Reuse restored branching/opacity and existing rate tables and approximate continuations; explicit metal coefficient fallback inventory.
+- 11 focused tests and serial/MPI2 manufactured thick fixture PASS. BHW workstation pending.
+
 ## 0.6.10 — M12.10.3 frequency-group refinement (candidate)
 
 - Freeze M12.10.2 in its demonstrated conservation/transmission scope, preserving original NOT_MET split gate.

@@ -174,3 +174,11 @@ Maintainer-directed acceptance of conservation, ray traversal, fixed-probe trans
 ## v0.6.10 / M12.10.3 — frequency-refinement candidate
 
 Fixed A128 emission/U8 shielding; threshold-preserving fixed and adaptive frequency refinement with exact source moments, grouped opacity, photon/energy closure, local rate/heat diagnostics, independent spectral union comparisons and full-33 fine-pair audit. 14 local tests pass on two Python versions; 1/2-rank thick fixture passes. Workstation convergence pending. No previous science replay.
+
+## v0.6.10 / M12.10.3 — workstation accepted (2026-12-25)
+
+All predeclared numerical conservation, spectral, emergent and integrated gates PASS. 559 adaptive versus 1446 fine threshold-aligned groups. Fine-pair maximum full-33 luminosity difference 0.0119271%; zero geometric coverage difference. H/He/O direct shielding on A128/U8; no global deposition or thermal balance claim. Exact original workstation evidence frozen under frozen-references/v0.6.10-M12.10.3.
+
+## v0.6.10 / M12.10.4 — candidate
+
+Ten priority elements in direct bound-free opacity with existing Verner and Auger branching, one-way fixed-state then bounded self-consistent ten-element PIE on frozen U8/g512. Complete per-element opacity, chemical and charge conservation audit; one full-33 endpoint comparison. H/He/O rate policy retained; frozen metal rate data and explicit out-of-domain coefficient approximations. 11 new focused tests on Python 3.12/3.13; serial and MPI2 manufactured thick fixture PASS. Actual BHW workstation pending. Full native self-consistent PIE is v0.6.11 objective.

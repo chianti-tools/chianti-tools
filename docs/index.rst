@@ -28,3 +28,5 @@ chianti-tools documentation
    sphinx/amr_adaptive_shielding_m12_10_2
 
    sphinx/amr_frequency_refinement_m12_10_3
+
+   sphinx/amr_bound_free_m12_10_4
