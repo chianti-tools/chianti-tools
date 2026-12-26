@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.11 — M12.11.1 ownership candidate (2026-12-26)
+
+- Disk-backed Morton AMR catalog, bounded rank-local batches and rank-independent geometry restart.
+- Manufactured mixed-level geometry and actual MPI pilots pass; real RHDF/native BHW subset remains pending workstation. Prior v0.6.10 science stays frozen.
+
 ## 0.6.10 — M12.10.9 scoped scientific freeze (2026-12-26)
 
 - Verify available frozen evidence and 110 focused local regression tests with rebuilt consolidated native RT.
