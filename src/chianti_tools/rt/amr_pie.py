@@ -117,7 +117,8 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
                   batch_size=128,threads=1,library=None, enable_secondary=False,
                   charge_exchange=None,cx_outside='raise',cx_invalid='raise',
                   assume_single_ionization=False,checkpoint=None,resume=False,
-                  max_field_bytes=512*1024**2,max_ray_segments=5_000_000):
+                  max_field_bytes=512*1024**2,max_ray_segments=5_000_000,
+                  ray_backend='reference',ray_cache_dir=None,max_ray_cache_bytes=256*1024**2):
     """Self-consistent fixed-state temperature with direct attenuated flux.
 
     PreparedBranchRadial reuses accepted subshell branching and FS10 optional
@@ -129,6 +130,11 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
     MPI uses cyclic target ownership with replicated geometry/packed state.
     Checkpoint holds the next iterate, rank-independent; max_iterations is
     an absolute iteration budget. A failed finite iteration budget raises.
+    Optional ray_backend='native_dyadic' uses a complete power-of-two cubical
+    locator (side <=64), interior source, exact sparse opacity and rank-local
+    reusable CSR rays. ray_cache_dir enables checksummed disk reuse. This
+    retains the existing replicated final field budget; it is not a native
+    domain-decomposed state solver.
     """
     comm=_Serial() if comm is None else comm
     def validate():
@@ -160,6 +166,9 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
         for val,name in ((max_iterations,'max_iterations'),(batch_size,'batch_size'),(threads,'threads'),
                          (max_field_bytes,'max_field_bytes'),(max_ray_segments,'max_ray_segments')):
             _integer(val,name)
+        if ray_backend not in ('reference','native_dyadic') or (ray_cache_dir is not None and ray_backend!='native_dyadic'):
+            raise ValueError('invalid ray backend/cache policy')
+        _integer(max_ray_cache_bytes,'max_ray_cache_bytes')
         if cx_outside not in ('raise','zero') or cx_invalid not in ('raise','zero'): raise ValueError('bad CX policy')
         o=np.asarray(origin_cm,float)
         if o.shape!=(3,) or not np.isfinite(o).all():raise ValueError('finite source xyz required')
@@ -185,6 +194,10 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
             cx_sha256=None if charge_exchange is None else charge_exchange.sha256,
             cx_outside=cx_outside,cx_invalid=cx_invalid,
             adjacent_only=(branches is None),approximate_multi_element=bool(branches is None and layout.atomic_numbers!=(1,)))
+        if ray_backend=='native_dyadic':
+            # Backend-specific identity; rank count and threads intentionally
+            # excluded. Existing reference checkpoint identities unchanged.
+            physics['ray_backend']='M12.10.7-native-dyadic-v1'
         signature=_hash_arrays(SCHEMA,mesh.geometry_sha256,s.temperature_K,s.hydrogen_density_cm3,s.abundance_per_H,
             s.fractions,layout.atomic_numbers,o,src.grid.edges_eV,src.photon_rate_s,src.luminosity_erg_s,sigma,
             rates.temperature_K,rates.collisional_cm3_s,rates.rr_cm3_s,rates.dr_cm3_s,
@@ -200,6 +213,15 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
     n=mesh.nleaf;g=len(source.photon_rate_s);layout=s.layout
     owned=np.arange(comm.rank,n,comm.size,dtype=np.int64)
     def make_paths():
+        if ray_backend=='native_dyadic':
+            from .amr_native import locator_for_mesh,build_ray_cache
+            loc=locator_for_mesh(mesh)
+            points=mesh.centers_cm[owned]
+            cache=build_ray_cache(loc,mesh.domain_left_cm,mesh.domain_right_cm,o,points,n,
+                library=library,threads=threads,cache_dir=ray_cache_dir,max_cache_bytes=max_ray_cache_bytes,max_segments=max_ray_segments)
+            area=4*np.pi*np.sum((points-o)**2,axis=1)
+            if not np.all(np.isfinite(area)&(area>0)):raise ValueError('invalid source dilution')
+            return cache,area,cache.segments
         index=LeafIndex(mesh);paths=[];count=0;areas=[]
         for i in owned:
             d=mesh.centers_cm[i]-o;r=float(np.linalg.norm(d));area=4*np.pi*r*r
@@ -210,6 +232,9 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
         return paths,np.array(areas),count
     paths,areas,count=_collect(comm,make_paths)
     rank_counts=tuple(comm.allgather(len(owned)));total_segments=sum(comm.allgather(count))
+    if ray_backend=='native_dyadic':
+        from .amr_native import SparseOpacity,iter_transport
+        sparse=_collect(comm,lambda:SparseOpacity.from_dense(sigma))
     def load():
         if not resume:return s.fractions.copy(),[]
         with np.load(checkpoint,allow_pickle=False) as d:
@@ -229,9 +254,13 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
         ne=s.hydrogen_density_cm3*np.sum(f*charge,axis=1)
         if not np.isfinite(density).all() or not np.isfinite(ne).all():raise ValueError('nonrepresentable ion density')
         tau=np.empty((len(owned),g))
-        for j,p in enumerate(paths):
-            column=p.length_cm@density[p.rows]
-            tau[j]=column@sigma
+        if ray_backend=='native_dyadic':
+            for sl,_,depth in iter_transport(paths,density,sparse,threads=threads,library=library,batch_size=batch_size):
+                tau[sl]=depth
+        else:
+            for j,p in enumerate(paths):
+                column=p.length_cm@density[p.rows]
+                tau[j]=column@sigma
         if not np.isfinite(tau).all() or np.any(tau<0):raise ValueError('invalid ray optical depth')
         # Both moments are attenuated consistently; log evaluation protects
         # representable escaping luminosity for very thick paths.

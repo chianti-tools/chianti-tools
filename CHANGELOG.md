@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.10 — M12.10.7 production RT optimization (candidate)
+
+- Freeze M12.10.6 workstation scoped approximate integration without promoting any atomic rates.
+- Add optional C++17/OpenMP aligned dyadic ray cache, exact sparse opacity runs, rank-local batched transport, MPI restart and matched strong/weak benchmarks.
+- Local focused tests and matched fixture parity PASS; actual workstation timing and full-33 native parity pending.
+
+## 0.6.10 — M12.10.6 workstation accepted (scoped approximate integration)
+
+- Nine focused Python 3.15 tests, actual transition identities and frozen A128/U8/934-group 33-line parity PASS; 24.5883 s on eight ranks.
+- Freeze the actual approximate results, including Si XIV sensitivity and unexercised cold branch; no new physical rates qualified.
+
 ## 0.6.10 — M12.10.6 targeted atomic recovery (candidate)
 
 - Add explicit Si XIV/S XVI classical sampled interpolation, mixed Fe residual CIE, and actual-temperature cold forbidden-line recovery; no new qualified rates.

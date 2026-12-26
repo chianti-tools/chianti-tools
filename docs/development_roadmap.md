@@ -364,8 +364,8 @@ No previous campaigns repeated.
 | M12.10.3 | Frequency-group refinement and spectral convergence | Accepted and frozen |
 | M12.10.4 | Ten-element bound-free opacity and shielding feedback | Accepted and frozen |
 | M12.10.5 | Velocity-dependent bound-bound absorption | Accepted and frozen — scoped |
-| M12.10.6 | Targeted atomic-rate and emission recovery | Candidate — local PASS; workstation pending |
-| M12.10.7 | C++/OpenMP/MPI performance and memory | Planned |
+| M12.10.6 | Targeted atomic-rate and emission recovery | Accepted — scoped approximate integration |
+| M12.10.7 | C++/OpenMP/MPI performance and memory | Candidate — local PASS; workstation pending |
 | M12.10.8 | Integrated BlackHoleWeather and superwind | Planned |
 | M12.10.9 | Scientific qualification and v0.6.10 freeze | Final |
 | v0.6.11 | Full native-scale self-consistent PIE | Future main objective |
@@ -377,3 +377,7 @@ qualify a resonant scattering source or frequency redistribution.
 M12.10.5 accepted on 2026-12-26. Next M12.10.6; no previously accepted campaign replay.
 
 M12.10.6 candidate: focused integration, nine local tests PASS; full-33 fixed-shielding actual workstation review pending. M12.10.7 performance remains next after scoped acceptance. No previous qualification reopened.
+
+M12.10.6 workstation evidence accepted within approximate integration scope, with Si XIV sensitivity and cold fixture-only limits retained. Proceed to M12.10.7.
+
+M12.10.7 candidate: local focused, coupled restart and matched transport scaling PASS. Actual BHW parity and workstation performance pending. M12.10.8 integrated applications next after scoped review.

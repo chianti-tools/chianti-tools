@@ -42,10 +42,16 @@ def main(comm):
     p=argparse.ArgumentParser(description=__doc__)
     for k in ('inputs','emission-reference','bound-free-run','chianti-root','atomic-root','library','out-dir'):
         p.add_argument('--'+k,type=Path,required=True)
+    p.add_argument('--native-rays',action='store_true',help='M12.10.7 optional aligned ray backend')
+    p.add_argument('--threads',type=int,default=1)
+    p.add_argument('--ray-cache-dir',type=Path)
     a=p.parse_args()
+    require(1<=a.threads<=1024 and (a.native_rays or (a.threads==1 and a.ray_cache_dir is None)),'native thread/cache controls')
     paths=(a.inputs,a.emission_reference,a.bound_free_run,a.chianti_root,a.atomic_root,a.library)
     out=a.out_dir.resolve()
     require(not any(out.is_relative_to(x.resolve()) or x.resolve().is_relative_to(out) for x in paths),'independent output')
+    if a.ray_cache_dir is not None:
+        require(not any(a.ray_cache_dir.resolve().is_relative_to(x.resolve()) for x in paths[:-1]),'cache must not modify accepted inputs')
     meta=manifest()['physical_input_metadata']
     dom=prev.refdriver.domain_from(read(a.inputs/'prepared.json'),read(a.inputs/'illumination.json'))
     sedpath=ROOT/'examples/sed/pg1211_spectrum.dat'
@@ -113,6 +119,15 @@ def main(comm):
     population=np.zeros((3,33,4));population_volume=population.copy()
     tag_names=('warm_PIE','residual_table','residual_approximate_population','residual_mixed_Fe')
     err=station=re=0.
+    if a.native_rays:
+        from chianti_tools.rt.amr_native import build_ray_cache,SparseOpacity,iter_transport
+        from chianti_tools.rt.bhw_adaptive_shielding import ion_density
+        warm=idx[(vol[idx,1]>0)&~nuclear[idx]]
+        cache=build_ray_cache(loc,dom.left,dom.right,dom.source,cent[warm],len(si),threads=a.threads,
+                              library=a.library,cache_dir=a.ray_cache_dir)
+        sparse=SparseOpacity.from_dense(prep.energy.opacity.sigma_cm2)
+        transport=iter_transport(cache,ion_density(st),sparse,threads=a.threads,library=a.library,batch_size=128)
+        re=cache.max_length_error
     for phase in range(3):
         use=idx[(vol[idx,phase]>0)&~nuclear[idx]]
         for i in range(0,len(use),128):
@@ -120,12 +135,16 @@ def main(comm):
             mixed=np.zeros(len(l),bool)
             if phase==1:
                 c,r=b.rt.evaluate_balance(tt)
-                tau,e=ray_tau(loc,mesh,dom.source,cent[l],st,prep.energy.opacity);re=max(re,e)
+                if a.native_rays:
+                    sl,_,tau=next(transport)
+                    require(sl.start==i and sl.stop==i+len(l),'native ray ownership')
+                else:
+                    tau,e=ray_tau(loc,mesh,dom.source,cent[l],st,prep.energy.opacity);re=max(re,e)
                 atten=np.exp(-tau)
                 area=4*np.pi*np.sum((cent[l]-dom.source)**2,axis=1)
                 rf=RadiationField(src.grid.edges_eV,atten*src.photon_rate_s/area[:,None],atten*src.luminosity_erg_s/area[:,None])
-                adj,jump=branch.rates(rf,library=a.library)
-                eq=solve_equilibrium(b.lay,tt,nn,b.ab,c,r,photoionization_s=adj,upward_jumps=branch.upward_jumps,jump_rates_s=jump,library=a.library)
+                adj,jump=branch.rates(rf,library=a.library,threads=a.threads)
+                eq=solve_equilibrium(b.lay,tt,nn,b.ab,c,r,photoionization_s=adj,upward_jumps=branch.upward_jumps,jump_rates_s=jump,library=a.library,threads=a.threads)
                 ff,ne=eq.state.fractions,eq.electron_density_cm3
                 err=max(err,float(np.max(eq.relative_charge_error)))
                 station=max(station,float(np.max(reaction_residual(eq.state,ne,c,r,adj,branch.upward_jumps,jump,(),np.empty((len(tt),0))))))
@@ -170,6 +189,15 @@ def main(comm):
     for actual,col,tol in ((base,'intrinsic_erg_s',1e-7),(known,'known_geometric_fraction',2e-10),(approx,'approximate_recovery_erg_s',1e-7)):
         ref=np.array([float(f0[n][col]) for n in model.names])
         np.testing.assert_allclose(actual,ref,rtol=tol,atol=0,err_msg='frozen '+col)
+    if a.native_rays:
+        frozen=ROOT/'frozen-references/v0.6.10-M12.10.6/recovery_ledger.npz'
+        require(sha(frozen)==read(frozen.parent/'SHA256SUMS.json')['recovery_ledger.npz'],'frozen M12.10.6 ledger identity')
+        with np.load(frozen,allow_pickle=False) as saved:
+            np.testing.assert_array_equal(saved['line_names'],model.names)
+            for k,x in (('power',pwr),('population_power',pop),('baseline_power',oldp),('baseline_extra',olda)):
+                np.testing.assert_allclose(x,saved[k],rtol=1e-7,atol=0,err_msg='native frozen '+k)
+            for k,x in (('volume',vo),('population_known_volume',popv),('baseline_known_volume',oldv)):
+                np.testing.assert_allclose(x,saved[k],rtol=2e-10,atol=0,err_msg='native frozen '+k)
     np.savez_compressed(out/'recovery_ledger.npz',line_names=model.names,phase_names=['cold','warm','hot'],
         coefficient_paths=COEFFICIENT_PATHS,population_paths=tag_names,baseline_power=oldp,baseline_known_volume=oldv,baseline_extra=olda,baseline_endpoint_power=ep0,baseline_endpoint_volume=ev0,
         power=pwr,volume=vo,population_power=pop,population_known_volume=popv,eligible_volume=eligible,geometry_volume=geom)
@@ -195,6 +223,8 @@ def main(comm):
         frozen_baseline_sha256=sha(current),historical_reference_sha256=sha(older),historical_uniform_sha256=sha(uniform),shield_state_sha256=sha(a.bound_free_run/'final/state.npz'),
         geometry_sha256=sha(a.emission_reference/'geometry.npz'),warm_charge_error=errors[0],warm_stationarity=errors[1],ray_length_error=errors[2],
         mixed_iron=iron,target_usage=target_use,scientific_acceptance='PENDING_REVIEW',wall_seconds=time.monotonic()-start,ledger_sha256=sha(out/'recovery_ledger.npz'),
+        ray_backend='native_dyadic' if a.native_rays else 'reference',threads_per_rank=a.threads,
+        native_frozen_33_ledger_parity=bool(a.native_rays),
         scope='fixed shielding; intrinsic only; approximate coefficient and population ledgers are separate; no new quantum or relativistic qualification'))
     print('PASS M12.10.6 focused full-33 regression; review candidate changes before acceptance',flush=True)
 

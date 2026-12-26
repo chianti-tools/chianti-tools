@@ -60,6 +60,9 @@ def native_rt_status(library=None):
             lib.ct_rt_cooling_total_version.argtypes=[]
             lib.ct_rt_cooling_total_version.restype=ct.c_int
             if lib.ct_rt_cooling_total_version()==1:caps.append('modern_cooling_total_prepared')
+        if all(hasattr(lib,k) for k in ('ct_rt_amr_version','ct_rt_amr_count','ct_rt_amr_fill','ct_rt_amr_columns','ct_rt_amr_tau')):
+            lib.ct_rt_amr_version.argtypes=[];lib.ct_rt_amr_version.restype=ct.c_int
+            if lib.ct_rt_amr_version()==1:caps.append('aligned_dyadic_sparse_ray_cache')
         return dict(available=True,abi=1,openmp=bool(omp),openmp_version=omp,
                     library_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),capabilities=caps)
     except (RuntimeError,OSError) as exc:

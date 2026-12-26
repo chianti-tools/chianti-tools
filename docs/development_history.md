@@ -216,3 +216,11 @@ scientific campaign repeated; direct transfer only, no redistribution.
 ## v0.6.10 / M12.10.6 — targeted atomic recovery candidate (2026-12-26)
 
 Additive integration only: 17 restored Fe links with nine endpoint pairs, numerically checked Si XIV/S XVI finite-model interpolation, actual-T cold forbidden recovery, and exact transition identity audit. Nine local fixture tests PASS on Python 3.12/3.13. Workstation full-33 fixed-shielding comparison pending; no new atomic qualification. See [Technical Development Record](M12.10.6-Technical-Development-Record.md).
+
+## v0.6.10 / M12.10.6 — workstation scoped acceptance (2026-12-26)
+
+Nine focused tests, six actual transition identities, independent full-33 ledger checks PASS. Si XIV sensitivity increases ~565/562 times; freeze as explicitly approximate, not physically validated. Fe mixed link balance used on 11,040 rows; cold branch not used. See frozen-references/v0.6.10-M12.10.6.
+
+## v0.6.10 / M12.10.7 — performance candidate (2026-12-26)
+
+Optional native aligned rays and lossless sparse spectral integration; bounded rank-local CSR caches, existing MPI-owned PIE and restart. Nine local tests, mixed-level ten-element coupled parity and MPI restart PASS; 7 strong/4 weak local matched fixture configurations PASS. Workstation application parity and scaling pending. See [Technical Development Record](M12.10.7-Technical-Development-Record.md).
