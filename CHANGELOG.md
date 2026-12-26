@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.11 — M12.11.3 rank-local equilibrium candidate (2026-12-26)
+
+- M12.11.2 scoped native proxy and manufactured adaptive acceptance frozen.
+- Bounded ten-element, 112-stage fixed-temperature CIE/PIE batches using accepted native kernels; explicit atomic/radiation support, charge and independent reaction closure.
+- Ten new tests and manufactured MPI/OpenMP parity PASS; physical-input native BHW pilot pending.
+
 ## 0.6.11 — M12.11.2 distributed shielding candidate (2026-12-26)
 
 - M12.11.1 scoped acceptance: native subset and changed-rank replay PASS.
