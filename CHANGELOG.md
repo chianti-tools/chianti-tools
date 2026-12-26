@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.11 — M12.11.4b spatially coupled feedback candidate (2026-12-26)
+
+- Freeze M12.11.4a scoped native boundary-ray acceptance; do not promote its optically thin result to 3D feedback.
+- Add bounded complete-box 3D direct point-source center-ray feedback with distributed ionic column reductions, rank-local populations, and independent ordered-ray reference.
+- New focused mixed-level, physical-rate, restart and convergence-control tests; controlled actual native cube qualification pending.
+
 ## 0.6.11 — M12.11.4a ordered ray-tube feedback candidate (2026-12-26)
 
 - Freeze M12.11.3 accepted actual fixed-temperature native CIE/PIE subset; authenticate the existing physical input kit.
