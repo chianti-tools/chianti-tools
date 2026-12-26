@@ -79,7 +79,10 @@ def main(comm):
             edges=z['energy_edges_eV']
             for v,k in ((T,'temperature_K'),(nh,'hydrogen_density_cm3'),(f,'fractions')):np.testing.assert_array_equal(v,z[k])
         require(len(si)==512 and np.all(ss==8) and len(edges)==935,'frozen U8/g512')
-        out.mkdir(parents=True,exist_ok=False)
+        try:
+            out.mkdir(parents=True,exist_ok=False)
+        except FileExistsError as exc:
+            raise FileExistsError(f"Output already exists: {out}. Use a fresh --out-dir and log; existing scientific results will not be overwritten.") from exc
         sx=sxvi_nodes(a.chianti_root);sources=source_extension_nodes(a.chianti_root,bound_model,sample_bound)
         grids=target_samples(a.chianti_root,sx)
         sm={}

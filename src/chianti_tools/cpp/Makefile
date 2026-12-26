@@ -130,4 +130,6 @@ rt-static:
 	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) -c ct_rt_cooling.cpp -o ct_rt_cooling.o
 	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) -c ct_rt_cooling_total.cpp -o ct_rt_cooling_total.o
 	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) -c ct_rt_thermal.cpp -o ct_rt_thermal.o
+	# Recreate archive: ar rcs alone retains obsolete extension members.
+	rm -f libctrt.a
 	$(AR) rcs libctrt.a ct_rt_backend.o ct_rt_spectral.o ct_rt_equilibrium.o ct_rt_cooling.o ct_rt_cooling_total.o ct_rt_thermal.o

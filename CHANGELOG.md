@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.10 — M12.10.7b RT source consolidation (candidate)
+
+- Accept scoped M12.10.7a workstation numerical evidence.
+- Consolidate transport, PIE residual and rate interpolation, and observer transfer; retain ABI, source-data identities and scientific formulas.
+- Recreate static archive to remove stale members, add AMR API declarations, safe overlay migration and clearer output-directory collision message.
+- 21 focused tests and identical 49 radial exports locally; workstation smoke pending.
+
 ## 0.6.10 — M12.10.7a native RT kernel fusion (candidate)
 
 - Accept and freeze M12.10.7 scoped workstation results; no full-application speedup claim.

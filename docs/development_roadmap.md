@@ -366,7 +366,8 @@ No previous campaigns repeated.
 | M12.10.5 | Velocity-dependent bound-bound absorption | Accepted and frozen — scoped |
 | M12.10.6 | Targeted atomic-rate and emission recovery | Accepted — scoped approximate integration |
 | M12.10.7 | C++/OpenMP/MPI performance and memory | Accepted (scoped workstation PASS) |
-| M12.10.7a | Native RT kernel fusion and memory optimization | Candidate — local PASS; workstation pending |
+| M12.10.7a | Native RT kernel fusion and memory optimization | Accepted scoped workstation numerical PASS |
+| M12.10.7b | C++ source consolidation and architecture cleanup | Candidate — local PASS; workstation smoke pending |
 | M12.10.8 | Integrated BlackHoleWeather and superwind | Planned |
 | M12.10.9 | Scientific qualification and v0.6.10 freeze | Final |
 | v0.6.11 | Full native-scale self-consistent PIE | Future main objective |
@@ -384,3 +385,5 @@ M12.10.6 workstation evidence accepted within approximate integration scope, wit
 M12.10.7 candidate: local focused, coupled restart and matched transport scaling PASS. Actual BHW parity and workstation performance pending. M12.10.8 integrated applications next after scoped review.
 
 M12.10.7 scoped workstation acceptance: 7 strong / 4 weak receipts, full-33 intrinsic parity and coupled restart frozen. M12.10.7a adds the seven native modules to libctrt.so and is locally qualified; workstation review precedes M12.10.8. See [M12.10.7a technical development record](M12.10.7a-Technical-Development-Record.md).
+
+M12.10.7a workstation accepted within demonstrated fixed-shielding/intrinsic scope; M12.10.7b refactor preserves native ABI and science. Further production optimization: profiling during M12.10.8; rank-local state, bounded spectral tiles, static ray reuse, native observer/PIE and MPI ownership in M12.11–M12.13. See [M12.10.7b record](M12.10.7b-Technical-Development-Record.md).

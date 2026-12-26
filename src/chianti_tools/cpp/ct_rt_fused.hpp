@@ -1,6 +1,7 @@
 // M12.10.7a additive internal helpers. IEEE binary64, no fast-math.
 #ifndef CT_RT_FUSED_HPP
 #define CT_RT_FUSED_HPP
+#include "ct_rt_amr.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

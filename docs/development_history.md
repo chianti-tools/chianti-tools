@@ -228,3 +228,7 @@ Optional native aligned rays and lossless sparse spectral integration; bounded r
 ## v0.6.10 / M12.10.7a — native kernel fusion (2026-12-26)
 
 M12.10.7 accepted and frozen within workstation scope. Seven additive C++ modules, opt-in fused transport and residuals, prepared interpolation, general BVH, formal transfer, observer and slab sweeps. Ten new and nine adjacent focused tests PASS locally; matched fixture kernel speedup 2.30x (1x1), 2.55x (2x2), cross-rank restart PASS. Workstation actual BHW parity and timing pending. [Technical development record](M12.10.7a-Technical-Development-Record.md).
+
+## v0.6.10 / M12.10.7b — architecture cleanup (2026-12-26)
+
+M12.10.7a actual workstation numerical and performance evidence accepted scoped. Consolidate five retired C++ source files into AMR/equilibrium/transfer units; preserve 49 radial CT ABI exports and existing physical algorithms; migrate old overlays safely, recreate static archives. 21 focused tests PASS locally; actual workstation smoke pending. See [record](M12.10.7b-Technical-Development-Record.md).

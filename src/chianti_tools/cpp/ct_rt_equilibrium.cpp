@@ -268,3 +268,71 @@ extern "C" int ct_rt_cx_equilibrium(int64_t nc,int64_t nel,int64_t ns,
         return CT_RT_OK;
     } catch(...) {return CT_RT_INVALID_ARGUMENT;}
 }
+
+// Full RT builds expose the optional AMR rate helpers; core rt ABI unchanged.
+#ifdef CT_RT_AMR_FUSED
+#include "ct_rt_fused.hpp"
+// Prepared bounded log interpolation. RR and DR interpolated independently;
+// positive TR columns replace their sum, never add. Exact nodes retained.
+extern "C" int ct_rt_prepared_balance(CTI nt,CTI ns,CTI nc,const double* nodes,const double* ln,
+    const double* table,const double* logs,const uint8_t* tr,const double* temp,
+    double* c,double* r,int threads) {
+    if(nt<2||ns<1||nc<0||!ct_threads(threads))return 1;
+    int bad=0;
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static) num_threads(threads) reduction(|:bad)
+#endif
+    for(CTI i=0;i<nc;++i){
+        double t=temp[i];if(!std::isfinite(t)||t<nodes[0]||t>nodes[nt-1]){bad=1;continue;}
+        CTI k=std::min(nt-2,CTI(std::upper_bound(nodes,nodes+nt,t)-nodes)-1);
+        double w=(std::log(t)-ln[k])/(ln[k+1]-ln[k]);
+        for(CTI j=0;j<ns;++j){
+            auto interp=[&](CTI p){
+                CTI a=(p*nt+k)*ns+j,b=a+ns;
+                double x=table[a],y=table[b];
+                if(t==nodes[k])return x;
+                if(t==nodes[k+1])return y;
+                return x>0&&y>0?std::exp((1-w)*logs[a]+w*logs[b]):(1-w)*x+w*y;
+            };
+            double x=interp(0),y=tr[j]?interp(3):interp(1)+interp(2);
+            c[i*ns+j]=x;r[i*ns+j]=y;
+            if(!ct_pos(x)||!ct_pos(y))bad=1;
+        }
+    }
+    return bad?2:0;
+}
+
+// Independent batched stationarity residual, direct adjacent + supplied
+// upward jumps ONLY. Long double matches the diagnostic reference.
+extern "C" int ct_rt_pie_residual(CTI nc,CTI ns,CTI nel,CTI nj,const CTI* offsets,
+    const int32_t* jl,const int32_t* jh,const int32_t* je,const double* fractions,
+    const double* ne,const double* c,const double* r,const double* photo,const double* jumps,
+    long double* scratch,double* residual,int threads){
+    if(nc<0||ns<1||nel<1||nj<0||!ct_threads(threads))return 1;
+    int bad=0;
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static) num_threads(threads) reduction(|:bad)
+#endif
+    for(CTI i=0;i<nc;++i){
+        const double* f=fractions+i*ns;CTI base=i*ns;
+        long double* net=scratch+CTI(ct_tid())*(ns+nel);long double* act=net+ns;
+        std::fill(net,act+nel,0.L);
+        for(CTI e=0;e<nel;++e)for(CTI k=offsets[e];k<offsets[e+1]-1;++k){
+            long double u=(long double)f[k]*((long double)ne[i]*c[base+k]+photo[base+k]);
+            long double d=(long double)f[k+1]*((long double)ne[i]*r[base+k+1]);
+            net[k]+=d-u;net[k+1]+=u-d;act[e]+=u+d;
+        }
+        for(CTI j=0;j<nj;++j){long double v=(long double)f[jl[j]]*jumps[i*nj+j];net[jl[j]]-=v;net[jh[j]]+=v;act[je[j]]+=v;}
+        long double mx=0.;
+        for(CTI e=0;e<nel;++e){
+            long double v=0;for(CTI k=offsets[e];k<offsets[e+1];++k)v+=std::abs(net[k]);
+            if(act[e]>0)v/=act[e];else v=0;
+            if(!std::isfinite(v))bad=1;
+            mx=std::max(mx,v);
+        }
+        residual[i]=double(mx);
+    }
+    return bad?2:0;
+}
+
+#endif // CT_RT_AMR_FUSED
