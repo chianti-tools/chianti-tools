@@ -26,3 +26,5 @@ chianti-tools documentation
    sphinx/amr_workstation_m12_9_7
    sphinx/amr_emission_refinement_m12_10_1
    sphinx/amr_adaptive_shielding_m12_10_2
+
+   sphinx/amr_frequency_refinement_m12_10_3

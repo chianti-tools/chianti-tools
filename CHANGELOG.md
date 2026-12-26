@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.10 — M12.10.3 frequency-group refinement (candidate)
+
+- Freeze M12.10.2 in its demonstrated conservation/transmission scope, preserving original NOT_MET split gate.
+- Add fixed and adaptive threshold-preserving spectral grids, exact source moment, union spectral, local FS10 heat and full-33 convergence audits on fixed A128/U8 geometry.
+- 14 local focused tests, independent thick-column quadrature, and 1/2-rank fixture PASS. Actual BHW convergence pending.
+
 ## 0.6.10 — M12.10.2 independently adaptive shielding (candidate)
 
 - Freeze M12.10.1 scoped adaptive-reference acceptance (A128/U128 all original limits met); preserve original full gate NOT_MET.

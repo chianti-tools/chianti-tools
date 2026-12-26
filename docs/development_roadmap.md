@@ -321,3 +321,19 @@ The latest scoped scientific baseline is the accepted v0.6.9 M12.9.7 workstation
 ## v0.6.10 / M12.10.2 — 2026-12-25 current action
 
 M12.10.1 scoped adaptive-reference accepted/frozen; full spatial convergence NOT_MET retained. M12.10.2 candidate adds independent U8/U16/U32 and adaptive 8/16/32(/64) shielding with fixed A128 emission. No new Uniform128 emission run. Use compact shielding-only comparisons followed by selected endpoint rendering; actual qualification pending. Subsequent optically thick all-element global coupling and diffuse redistribution remain open.
+
+## v0.6.10 / M12.10.3 — current action, 2026-12-25
+
+| Milestone | Objective | Status |
+|---|---|---|
+| M12.10.1 | Adaptive emission refinement | Frozen, scoped |
+| M12.10.2 | Independent adaptive shielding | Frozen, scoped; original split gate NOT_MET |
+| M12.10.3 | Frequency-group refinement and spectral convergence | Local candidate; workstation pending |
+| M12.10.4 | All-element bound-free opacity and shielding feedback | High priority, next after review |
+| M12.10.5 | Velocity-dependent bound-bound absorption | Planned |
+| M12.10.6 | Targeted atomic-rate and emission recovery | Planned |
+| M12.10.7 | C++/OpenMP/MPI performance and memory | Planned |
+| M12.10.8 | Integrated BlackHoleWeather and superwind | Planned |
+| M12.10.9 | Scientific qualification and v0.6.10 freeze | Final |
+
+No Uniform128 emission run needed for M12.10.3. Radiation and emission geometry remain fixed at the scoped references to isolate spectral effects. Retain prior atomic and scientific evidence.

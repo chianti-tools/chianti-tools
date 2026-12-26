@@ -166,3 +166,11 @@ Adaptive emission refinement and fixed-shield spatial convergence audit added. L
 ## v0.6.10 / M12.10.2 — candidate
 
 M12.10.1 scoped adaptive-reference accepted: A128 matches U128 within all original tolerances at 6.85× speedup; original full spatial gate NOT_MET. Independent adaptive shielding and conservative source/observer traversal implemented; local qualification PASS, actual workstation pending.
+
+## v0.6.10 / M12.10.2 — scoped workstation freeze (2026-12-25)
+
+Maintainer-directed acceptance of conservation, ray traversal, fixed-probe transmission and full-33 endpoint reproduction. 18 focused workstation tests and MPI fixture pass. U8/U16/U32 have 512/4096/32768 leaves; A32 and A64 both retained 512 leaves, so original adaptive split gate NOT_MET remains unchanged. Weak absorption-relative change is material; heating/forces convergence is not claimed. Exact workstation evidence and receipts frozen under frozen-references/v0.6.10-M12.10.2.
+
+## v0.6.10 / M12.10.3 — frequency-refinement candidate
+
+Fixed A128 emission/U8 shielding; threshold-preserving fixed and adaptive frequency refinement with exact source moments, grouped opacity, photon/energy closure, local rate/heat diagnostics, independent spectral union comparisons and full-33 fine-pair audit. 14 local tests pass on two Python versions; 1/2-rank thick fixture passes. Workstation convergence pending. No previous science replay.
