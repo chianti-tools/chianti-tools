@@ -40,3 +40,7 @@ Fe XXVI Lyα ≈1.85% recovery. Previous v0.6.8 and M12.9.1–6 references
 untouched; superwind identity limitation retained. No native-level
 all-element RT, diffuse scattering coupling or absolute atomic validation
 claimed. Public distribution qualification remains separate.
+
+## v0.6.10 integrated RT freeze
+
+Scoped direct-frequency ten-element shielding and full-33 adaptive/uniform post-processing are accepted. No global spatial convergence, complete atomic support, full native-scale self-consistent PIE, diffuse transport or resonant redistribution claim. Superwind prefixes are different radial extents. See the integrated RT guide.

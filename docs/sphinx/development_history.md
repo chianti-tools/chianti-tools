@@ -74,3 +74,7 @@ M12.9.6 bounded H/He/O BHW and spherical superwind pilot passes five focused
 local tests with manufactured application states. Actual raw snapshots
 and workstation acceptance remain pending. Existing accepted scientific
 references and atomic kernels are unchanged.
+
+## v0.6.10 / M12.10.9
+
+Scoped scientific qualification: 110 focused local tests and available frozen manifests passed. Integrated M12.10.8 workstation results retained; earlier NOT_MET convergence gates preserved. v0.6.11 will target production distributed fixed-temperature self-consistent PIE.

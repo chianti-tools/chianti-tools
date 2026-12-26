@@ -16,3 +16,7 @@ CHIANTI and recombination data are obtained separately. See the atomic-data inve
 No shielding, adaptive 3D radiative-transfer solve, complete absorption spectrum, scattering, radiation pressure, or production activation is certified.
 
 The optional Cloudy C25.00 selected-file downloader uses the pinned Zenodo release and verifies the accepted source-file byte identities. It does not bundle the files, regenerate coefficients, or qualify additional physics. See the user guide for installation and discovery.
+
+## v0.6.10 integrated RT freeze
+
+Scoped direct-frequency ten-element shielding and full-33 adaptive/uniform post-processing are accepted. No global spatial convergence, complete atomic support, full native-scale self-consistent PIE, diffuse transport or resonant redistribution claim. Superwind prefixes are different radial extents. See the integrated RT guide.

@@ -232,3 +232,7 @@ M12.10.7 accepted and frozen within workstation scope. Seven additive C++ module
 ## v0.6.10 / M12.10.7b — architecture cleanup (2026-12-26)
 
 M12.10.7a actual workstation numerical and performance evidence accepted scoped. Consolidate five retired C++ source files into AMR/equilibrium/transfer units; preserve 49 radial CT ABI exports and existing physical algorithms; migrate old overlays safely, recreate static archives. 21 focused tests PASS locally; actual workstation smoke pending. See [record](M12.10.7b-Technical-Development-Record.md).
+
+## v0.6.10 / M12.10.9
+
+Scoped scientific qualification: 110 focused local tests and available frozen manifests passed. Integrated M12.10.8 workstation results retained; earlier NOT_MET convergence gates preserved. v0.6.11 will target production distributed fixed-temperature self-consistent PIE.
