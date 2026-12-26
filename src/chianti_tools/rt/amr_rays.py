@@ -128,6 +128,10 @@ def trace_ray(index,ray):
     rows=np.array([v[2] for v in hits],np.int64)
     enters=np.array([v[0] for v in hits],float)
     exits=np.array([v[1] for v in hits],float)
+    return _assemble_path(mesh,ray,rows,enters,exits,domain,tested,visited)
+
+def _assemble_path(mesh,ray,rows,enters,exits,domain,tested,visited):
+    """Identical ledger for reference and optional native indexed traversal."""
     lengths=exits-enters
     holes=[]
     if domain is not None:

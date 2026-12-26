@@ -44,12 +44,16 @@ class VoigtLine:
         if not np.isfinite(self.damping_s) or self.damping_s<0 or not np.isfinite(self.scattering_albedo) or not 0<=self.scattering_albedo<=1:
             raise ValueError("invalid damping or scattering albedo")
 
-    def opacity(self,path,grid):
+    def opacity(self,path,grid,*,backend="reference",library=None,threads=1):
         """Group representative geometric midpoint Voigt extinction cm^-1.
 
         Require the existing Gaussian-core grid criterion. Lorentz wing
         convergence must also be checked by refining the observer grid.
         """
+        if backend=='native':
+            from .amr_fused import voigt_opacity_native
+            return voigt_opacity_native(path,grid,self,library=library,threads=threads)
+        if backend!='reference':raise ValueError('Voigt backend')
         ok,c,b,n=self.line._profile(path)
         e=grid.edges_eV;mid=np.sqrt(e[:-1])*np.sqrt(e[1:]);de=np.diff(e)
         out=np.zeros((len(path.rows),len(mid)))
@@ -243,7 +247,8 @@ def _factors(t):
 
 def solve_scattering_slab(opacity,*,left_intensity,right_intensity,
         emission_power=None,order=8,resonance_phase="isotropic",
-        tolerance=1e-10,max_iterations=10000,max_bytes=512*1024**2):
+        tolerance=1e-10,max_iterations=10000,max_bytes=512*1024**2,
+        sweep_backend="reference",library=None,threads=1):
     """Static, elastic, discrete-ordinate plane-parallel multiple scattering.
 
     Each material segment is one homogeneous layer normal to the original ray.
@@ -292,6 +297,11 @@ def solve_scattering_slab(opacity,*,left_intensity,right_intensity,
                 cur=tr+emit*phi[j,x]
                 faces[j,x+1 if pos[j] else x]=cur
         if not np.isfinite(avg).all() or not np.isfinite(faces).all():raise ValueError("nonrepresentable slab intensities")
+    if sweep_backend=='native':
+        from .amr_fused import NativeSlabSweep
+        native_sweep=NativeSlabSweep(mu,d,t,atten,phi,beta,left[:,ids],right[:,ids],library=library,threads=threads)
+        def sweep(q):native_sweep.sweep(q,faces,avg)
+    elif sweep_backend!='reference':raise ValueError('sweep backend')
     residual=0.
     if len(ids):
         for iteration in range(1,max_iterations+1):

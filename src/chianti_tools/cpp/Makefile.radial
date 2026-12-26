@@ -1,13 +1,15 @@
 # M12.6g additive build; original Makefile remains byte-identical.
 # Use make -f Makefile.radial rt-radial OPENMP=1.
 include Makefile
-RT_RADIAL_SRC := ct_rt_backend.cpp ct_rt_spectral.cpp ct_rt_equilibrium.cpp ct_rt_cooling.cpp ct_rt_cooling_total.cpp ct_rt_thermal.cpp ct_rt_radial.cpp ct_rt_amr.cpp
+RT_RADIAL_SRC := ct_rt_backend.cpp ct_rt_spectral.cpp ct_rt_equilibrium.cpp ct_rt_cooling.cpp ct_rt_cooling_total.cpp ct_rt_thermal.cpp ct_rt_radial.cpp ct_rt_amr.cpp ct_rt_amr_transport.cpp ct_rt_amr_pie.cpp ct_rt_rates.cpp ct_rt_amr_geometry.cpp ct_rt_absorption.cpp ct_rt_emergent.cpp ct_rt_scattering.cpp
+RT_FUSED_OBJ := ct_rt_amr_transport.o ct_rt_amr_pie.o ct_rt_rates.o ct_rt_amr_geometry.o ct_rt_absorption.o ct_rt_emergent.o ct_rt_scattering.o
 .PHONY: rt-radial rt-radial-static clean-radial
 rt-radial:
 	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) $(SHLIB_TARGET_LDFLAGS) -o $(RT_TARGET) $(RT_RADIAL_SRC) $(LDFLAGS) $(OMP_FLAGS)
 rt-radial-static: rt-static
 	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) -c ct_rt_radial.cpp -o ct_rt_radial.o
 	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) -c ct_rt_amr.cpp -o ct_rt_amr.o
-	$(AR) rcs libctrt.a ct_rt_radial.o ct_rt_amr.o
+	$(CXX) $(CXXFLAGS) -ffp-contract=off $(OMP_FLAGS) -c ct_rt_amr_transport.cpp ct_rt_amr_pie.cpp ct_rt_rates.cpp ct_rt_amr_geometry.cpp ct_rt_absorption.cpp ct_rt_emergent.cpp ct_rt_scattering.cpp
+	$(AR) rcs libctrt.a ct_rt_radial.o ct_rt_amr.o $(RT_FUSED_OBJ)
 clean-radial: clean
-	rm -f ct_rt_radial.o ct_rt_amr.o
+	rm -f ct_rt_radial.o ct_rt_amr.o $(RT_FUSED_OBJ)

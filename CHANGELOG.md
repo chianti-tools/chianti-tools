@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.10 — M12.10.7a native RT kernel fusion (candidate)
+
+- Accept and freeze M12.10.7 scoped workstation results; no full-application speedup claim.
+- Add seven fused/native C++ modules to the existing radial libctrt.so, optional rate-only transport and coupled PIE, native BVH and formal/sweep paths. Preserve atomic data and approximation labels.
+- Local 19 focused tests (10 new), ten-element MPI restart, and matched fixture kernel speedup PASS; actual workstation qualification pending.
+
 ## 0.6.10 — M12.10.7 production RT optimization (candidate)
 
 - Freeze M12.10.6 workstation scoped approximate integration without promoting any atomic rates.

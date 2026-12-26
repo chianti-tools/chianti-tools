@@ -133,7 +133,8 @@ def _transmit(a,t):
 
 
 def emergent_ray(path,grid,emissions=(),*,opacity=None,state=None,prepared=None,
-                 absorption_lines=(),incident=None,foreground_tau=None,foreground_supported=None):
+                 absorption_lines=(),incident=None,foreground_tau=None,foreground_supported=None,
+                 transfer_backend="reference",library=None,threads=1):
     """Grouped intensities [erg s^-1 cm^-2 sr^-1]; arrays (component, group).
 
     The first component is boundary background. The remainder are named
@@ -163,15 +164,20 @@ def emergent_ray(path,grid,emissions=(),*,opacity=None,state=None,prepared=None,
         tails[j]=np.sum(tail*(ds[:,None]/FOURPI),axis=0)
     if not np.isfinite(emitted).all() or not np.isfinite(tails).all(): raise ValueError("nonrepresentable emitted intensity")
     intrinsic=emitted.sum(axis=0); intrinsic[0]=inc
-    cur=np.zeros(shape);cur[0]=inc
-    absorbed=np.zeros(shape)
-    for k in range(len(ds)):
-        tau=t[k]; loss=-np.expm1(-tau)
-        phi=np.divide(loss,tau,out=np.ones(n),where=tau>0)
-        small=tau<1e-3; z=tau[small]
-        om=1-phi;om[small]=z*(.5+z*(-1/6+z*(1/24+z*(-1/120+z/720))))
-        absorbed+=cur*loss+emitted[k]*om
-        cur=np.where(tok[k],_transmit(cur,np.broadcast_to(tau,shape))+emitted[k]*phi,0.)
+    if transfer_backend=='native':
+        from .amr_fused import emergent_march_native
+        cur,absorbed=emergent_march_native(t,tok,emitted,inc,library=library,threads=threads)
+    elif transfer_backend=='reference':
+        cur=np.zeros(shape);cur[0]=inc
+        absorbed=np.zeros(shape)
+        for k in range(len(ds)):
+            tau=t[k]; loss=-np.expm1(-tau)
+            phi=np.divide(loss,tau,out=np.ones(n),where=tau>0)
+            small=tau<1e-3; z=tau[small]
+            om=1-phi;om[small]=z*(.5+z*(-1/6+z*(1/24+z*(-1/120+z/720))))
+            absorbed+=cur*loss+emitted[k]*om
+            cur=np.where(tok[k],_transmit(cur,np.broadcast_to(tau,shape))+emitted[k]*phi,0.)
+    else:raise ValueError('transfer backend')
     opacity_complete=tok.all(axis=0)
     intrinsic_complete=eok.all(axis=0)
     internal_complete=intrinsic_complete & opacity_complete
@@ -191,7 +197,7 @@ def emergent_ray(path,grid,emissions=(),*,opacity=None,state=None,prepared=None,
 
 
 def emergent_cube(index,grid,h_edges_cm,v_edges_cm,*,axis=2,sign=1,depth_cm=None,
-                   emissions=(),max_subrays=100000,max_output_bytes=512*1024**2,**kwargs):
+                   emissions=(),max_subrays=100000,max_output_bytes=512*1024**2,geometry_backend="reference",**kwargs):
     """Exact piecewise-constant projected footprint integration for axial views.
 
     Output energy arrays (component, vertical, horizontal, group) are area
@@ -213,6 +219,12 @@ def emergent_cube(index,grid,h_edges_cm,v_edges_cm,*,axis=2,sign=1,depth_cm=None
     sums={k:np.zeros(shape) for k in ("intrinsic_known","known_before_foreground","known_emergent","internal_absorbed","foreground_absorbed","closure","missing_emission_volume_cm3")}
     complete=np.ones(shape,bool); ic=complete.copy()
     mv=np.zeros((ny,nx)); mo=np.zeros((ny,nx,ng)); tail=np.zeros((nc,ny,nx,2)); tc=np.ones((nc,ny,nx),bool)
+    if geometry_backend=='native':
+        from .amr_fused import NativeLeafIndex
+        native_index=NativeLeafIndex(index,library=kwargs.get('library'),threads=kwargs.get('threads',1))
+        trace=native_index.trace
+    elif geometry_backend=='reference':trace=lambda ray:trace_ray(index,ray)
+    else:raise ValueError('geometry backend')
     count=0; direction=np.eye(3)[axis]*sign
     for iy in range(ny):
         for ix in range(nx):
@@ -229,7 +241,7 @@ def emergent_cube(index,grid,h_edges_cm,v_edges_cm,*,axis=2,sign=1,depth_cm=None
                 for yl,yr in zip(y[:-1],y[1:]):
                     origin=lo.copy();origin[axis]=depth[0 if sign==1 else 1];origin[a]=xl+(xr-xl)/2;origin[b]=yl+(yr-yl)/2
                     area=(xr-xl)*(yr-yl)
-                    path=trace_ray(index,Ray(origin,direction,depth[1]-depth[0]))
+                    path=trace(Ray(origin,direction,depth[1]-depth[0]))
                     r=emergent_ray(path,grid,emissions,**kwargs)
                     sl=(slice(None),iy,ix,slice(None))
                     for k in sums:

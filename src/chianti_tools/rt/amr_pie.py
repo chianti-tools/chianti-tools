@@ -7,6 +7,7 @@ populations are replicated; no claim of global volume-photon conservation
 or domain-decomposed production scaling. No diffuse field or thermal update.
 """
 from dataclasses import dataclass
+from typing import Optional
 import hashlib
 import json
 import os
@@ -85,8 +86,8 @@ class PIEIteration:
 class AMRPIEResult:
     fixed_state: FixedIonicState
     electron_density_cm3: np.ndarray
-    field: RadiationField
-    optical_depth: np.ndarray
+    field: Optional[RadiationField]
+    optical_depth: Optional[np.ndarray]
     reaction_residual: np.ndarray
     history: tuple
     input_sha256: str
@@ -118,7 +119,8 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
                   charge_exchange=None,cx_outside='raise',cx_invalid='raise',
                   assume_single_ionization=False,checkpoint=None,resume=False,
                   max_field_bytes=512*1024**2,max_ray_segments=5_000_000,
-                  ray_backend='reference',ray_cache_dir=None,max_ray_cache_bytes=256*1024**2):
+                  ray_backend='reference',ray_cache_dir=None,max_ray_cache_bytes=256*1024**2,
+                  return_field=True,max_fused_workspace_bytes=256*1024**2):
     """Self-consistent fixed-state temperature with direct attenuated flux.
 
     PreparedBranchRadial reuses accepted subshell branching and FS10 optional
@@ -136,6 +138,7 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
     retains the existing replicated final field budget; it is not a native
     domain-decomposed state solver.
     """
+    fused_backend=ray_backend in ('native_fused','native_fused_bvh')
     comm=_Serial() if comm is None else comm
     def validate():
         if not isinstance(mesh,LeafMesh) or not isinstance(initial,FixedIonicState) or initial.mesh is not mesh:
@@ -166,14 +169,17 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
         for val,name in ((max_iterations,'max_iterations'),(batch_size,'batch_size'),(threads,'threads'),
                          (max_field_bytes,'max_field_bytes'),(max_ray_segments,'max_ray_segments')):
             _integer(val,name)
-        if ray_backend not in ('reference','native_dyadic') or (ray_cache_dir is not None and ray_backend!='native_dyadic'):
+        if ray_backend not in ('reference','native_dyadic','native_fused','native_fused_bvh') or (ray_cache_dir is not None and ray_backend not in ('native_dyadic','native_fused')):
             raise ValueError('invalid ray backend/cache policy')
         _integer(max_ray_cache_bytes,'max_ray_cache_bytes')
+        _integer(max_fused_workspace_bytes,'max_fused_workspace_bytes')
+        if not isinstance(return_field,bool) or (not fused_backend and not return_field):raise ValueError('rates-only result requires fused backend')
+        if fused_backend and (enable_secondary or charge_exchange is not None):raise ValueError('fused direct rates exclude secondary/CX feedback; select reference')
         if cx_outside not in ('raise','zero') or cx_invalid not in ('raise','zero'): raise ValueError('bad CX policy')
         o=np.asarray(origin_cm,float)
         if o.shape!=(3,) or not np.isfinite(o).all():raise ValueError('finite source xyz required')
         n=mesh.nleaf;g=len(source.photon_rate_s)
-        if 8*n*(3*g+3*layout.nstages+4)>max_field_bytes:
+        if 8*n*((3*g if return_field else 0)+3*layout.nstages+4)>max_field_bytes:
             raise ValueError('replicated output/packed-state array budget exceeded')
         if np.any(np.all(mesh.centers_cm==o,axis=1)):
             raise ValueError('point source coincides with target center; explicit inner geometry required')
@@ -198,6 +204,7 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
             # Backend-specific identity; rank count and threads intentionally
             # excluded. Existing reference checkpoint identities unchanged.
             physics['ray_backend']='M12.10.7-native-dyadic-v1'
+        elif fused_backend:physics['ray_backend']='M12.10.7a-'+ray_backend+'-v1'
         signature=_hash_arrays(SCHEMA,mesh.geometry_sha256,s.temperature_K,s.hydrogen_density_cm3,s.abundance_per_H,
             s.fractions,layout.atomic_numbers,o,src.grid.edges_eV,src.photon_rate_s,src.luminosity_erg_s,sigma,
             rates.temperature_K,rates.collisional_cm3_s,rates.rr_cm3_s,rates.dr_cm3_s,
@@ -206,14 +213,17 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
             None if branches is None else branches.jump_sigma_cm2,
             None if branches is None else branches.upward_jumps)
         # Reject unsupported rate-domain temperatures before iteration.
-        rates.evaluate_balance(s.temperature_K[s.hydrogen_density_cm3>0]) if np.any(s.hydrogen_density_cm3>0) else None
+        if fused_backend:
+            active_t=s.temperature_K[s.hydrogen_density_cm3>0]
+            if np.any(active_t<rates.temperature_K[0]) or np.any(active_t>rates.temperature_K[-1]):raise ValueError('temperature outside rate table')
+        else:rates.evaluate_balance(s.temperature_K[s.hydrogen_density_cm3>0]) if np.any(s.hydrogen_density_cm3>0) else None
         return s,op,branches,bands,sigma,src,o,abundance,charge,physics,signature
     s,op,branches,bands,sigma,source,o,abundance,charge,physics,signature=_collect(comm,validate)
     if len(set(comm.allgather(signature)))!=1:raise ValueError('rank input identities differ')
     n=mesh.nleaf;g=len(source.photon_rate_s);layout=s.layout
     owned=np.arange(comm.rank,n,comm.size,dtype=np.int64)
     def make_paths():
-        if ray_backend=='native_dyadic':
+        if ray_backend in ('native_dyadic','native_fused'):
             from .amr_native import locator_for_mesh,build_ray_cache
             loc=locator_for_mesh(mesh)
             points=mesh.centers_cm[owned]
@@ -222,6 +232,25 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
             area=4*np.pi*np.sum((points-o)**2,axis=1)
             if not np.all(np.isfinite(area)&(area>0)):raise ValueError('invalid source dilution')
             return cache,area,cache.segments
+        if ray_backend=='native_fused_bvh':
+            from .amr_fused import NativeLeafIndex
+            from .amr_native import RayCache,_ro
+            native=NativeLeafIndex(LeafIndex(mesh),library=library,threads=threads)
+            # Bounded batches of general finite rays; keep local compact CSR.
+            offsets=[0];rows=[];lengths=[];areas=[]
+            for start in range(0,len(owned),batch_size):
+                target=mesh.centers_cm[owned[start:start+batch_size]]-o
+                radius=np.linalg.norm(target,axis=1)
+                paths=native.trace_many([Ray(o,d,r) for d,r in zip(target,radius)],max_segments=max_ray_segments,max_bytes=max_ray_cache_bytes)
+                areas.extend(4*np.pi*radius**2)
+                for p in paths:
+                    offsets.append(offsets[-1]+len(p.rows))
+                    if offsets[-1]>max_ray_segments or 8*len(offsets)+12*offsets[-1]>max_ray_cache_bytes:raise ValueError('general ray CSR budget')
+                    rows.append(p.rows.astype(np.int32));lengths.append(p.length_cm)
+            rr=np.concatenate(rows) if rows else np.empty(0,np.int32)
+            ds=np.concatenate(lengths) if lengths else np.empty(0)
+            cache=RayCache('native-fused-bvh',n,_ro(np.array(offsets,np.int64)),_ro(rr),_ro(ds),0.)
+            return cache,np.array(areas),cache.segments
         index=LeafIndex(mesh);paths=[];count=0;areas=[]
         for i in owned:
             d=mesh.centers_cm[i]-o;r=float(np.linalg.norm(d));area=4*np.pi*r*r
@@ -235,6 +264,13 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
     if ray_backend=='native_dyadic':
         from .amr_native import SparseOpacity,iter_transport
         sparse=_collect(comm,lambda:SparseOpacity.from_dense(sigma))
+    if fused_backend:
+        from .amr_fused import FusedTransport,PreparedBalance,PreparedResidual
+        jump_keys=() if branches is None else branches.upward_jumps
+        branch_sigma=sigma if branches is None else np.concatenate((branches.adjacent_sigma_cm2,branches.jump_sigma_cm2))
+        workspace=_collect(comm,lambda:FusedTransport(paths,sigma,branch_sigma,source,areas,library=library,threads=threads,batch_size=batch_size,max_bytes=max_fused_workspace_bytes))
+        balance=_collect(comm,lambda:PreparedBalance(rates,library=library,threads=threads))
+        residual_kernel=_collect(comm,lambda:PreparedResidual(layout,jump_keys,library=library,threads=threads))
     def load():
         if not resume:return s.fractions.copy(),[]
         with np.load(checkpoint,allow_pickle=False) as d:
@@ -248,6 +284,34 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
         return f,hist
     restored=_collect(comm,lambda: load() if comm.rank==0 else None)
     f,history=comm.bcast(restored,root=0)
+
+    def fused_step(f):
+        density=(s.hydrogen_density_cm3[:,None]*abundance)*f
+        ne=s.hydrogen_density_cm3*np.sum(f*charge,axis=1)
+        candidate=f[owned].copy();res=np.zeros(len(owned));qerr=lerr=0.
+        for sl,rate,err,_ in workspace.iter_batches(density):
+            qerr=max(qerr,float(err[:,0].max(initial=0)));lerr=max(lerr,float(err[:,1].max(initial=0)))
+            loc=np.arange(sl.start,sl.stop);loc=loc[s.hydrogen_density_cm3[owned[loc]]>0]
+            if not len(loc):continue
+            rows=owned[loc];T=s.temperature_K[rows];nh=s.hydrogen_density_cm3[rows]
+            c,a=balance.evaluate_balance(T)
+            photo=rate[loc-sl.start,:layout.nstages];j=rate[loc-sl.start,layout.nstages:]
+            eq=solve_equilibrium(layout,T,nh,s.abundance_per_H,c,a,photoionization_s=photo,
+                upward_jumps=jump_keys,jump_rates_s=j if jump_keys else None,tolerance=1e-13,threads=threads,library=library)
+            candidate[loc]=eq.state.fractions
+            res[loc]=residual_kernel.evaluate(f[rows],ne[rows],c,a,photo,j)
+        delta=float(np.max(np.abs(candidate-f[owned])/np.maximum(np.maximum(candidate,f[owned]),1e-14),initial=0.))
+        return candidate,res,None,None,None,delta,float(np.max(res,initial=0.)),qerr,lerr
+
+    def final_fused_spectra(f):
+        # Deliberately recompute only on converged output. Iterations never
+        # allocate rank-wide spectral arrays. Rates-only result skips this.
+        out=FusedTransport(paths,sigma,branch_sigma,source,areas,library=library,threads=threads,batch_size=batch_size,
+                           spectra=True,max_bytes=max_fused_workspace_bytes)
+        density=(s.hydrogen_density_cm3[:,None]*abundance)*f
+        tau,q,L=(np.empty((len(owned),g)) for _ in range(3))
+        for sl,_,_,sp in out.iter_batches(density):tau[sl],q[sl],L[sl]=sp
+        return q,L,tau
 
     def local_step(f):
         density=(s.hydrogen_density_cm3[:,None]*abundance)*f
@@ -315,20 +379,27 @@ def solve_amr_pie(mesh, initial, rates, prepared, source, origin_cm, *,
         return candidate,res,q,L,tau,delta,float(np.max(res,initial=0.)),qerr,lerr
 
     for step in range(len(history)+1,max_iterations+1):
-        candidate,res,q,L,tau,delta,re,qerr,lerr=_collect(comm,lambda:local_step(f))
+        candidate,res,q,L,tau,delta,re,qerr,lerr=_collect(comm,lambda:fused_step(f) if fused_backend else local_step(f))
         metrics=np.max(np.asarray(comm.allgather((delta,re,qerr,lerr))),axis=0)
         history.append(PIEIteration(step,*map(float,metrics)))
         if max(metrics[:2])<=tolerance:
-            gathered=comm.allgather((owned,res,q,L,tau))
-            R=np.empty(n);Q=np.empty((n,g));LL=np.empty_like(Q);TT=np.empty_like(Q)
-            for ix,rr,qq,ll,tt in gathered:R[ix]=rr;Q[ix]=qq;LL[ix]=ll;TT[ix]=tt
-            field=RadiationField(source.grid.edges_eV,Q,LL)
+            if return_field:
+                if fused_backend:q,L,tau=_collect(comm,lambda:final_fused_spectra(f))
+                gathered=comm.allgather((owned,res,q,L,tau))
+                R=np.empty(n);Q=np.empty((n,g));LL=np.empty_like(Q);TT=np.empty_like(Q)
+                for ix,rr,qq,ll,tt in gathered:R[ix]=rr;Q[ix]=qq;LL[ix]=ll;TT[ix]=tt
+                field=RadiationField(source.grid.edges_eV,Q,LL)
+                depth=_readonly(TT)
+            else:
+                R=np.empty(n)
+                for ix,rr in comm.allgather((owned,res)):R[ix]=rr
+                field=depth=None
             current=PlasmaState(layout,s.temperature_K,s.hydrogen_density_cm3,s.abundance_per_H,f,s.temperature_origin)
             # Keep the last pre-convergence checkpoint as a restartable
             # previous iterate; the converged state is a separate result.
             return AMRPIEResult(FixedIonicState(mesh,current,mesh.ids),_readonly(s.hydrogen_density_cm3*np.sum(f*charge,axis=1)),
-                field,_readonly(TT),_readonly(R),tuple(history),signature,comm.size,rank_counts,total_segments,
-                'direct center-ray quadrature; per-ray closure, not global volume photon closure',physics)
+                field,depth,_readonly(R),tuple(history),signature,comm.size,rank_counts,total_segments,
+                'direct center-ray quadrature; per-ray closure, not global volume photon closure'+('; rates-only result (no spectra)' if not return_field else ''),physics)
         # Allgather only packed population update, not spectra.
         for ix,fc in comm.allgather((owned,candidate)):
             f[ix]=(1-damping)*f[ix]+damping*fc

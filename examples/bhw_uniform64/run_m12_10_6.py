@@ -43,9 +43,11 @@ def main(comm):
     for k in ('inputs','emission-reference','bound-free-run','chianti-root','atomic-root','library','out-dir'):
         p.add_argument('--'+k,type=Path,required=True)
     p.add_argument('--native-rays',action='store_true',help='M12.10.7 optional aligned ray backend')
+    p.add_argument('--fused-rays',action='store_true',help='M12.10.7a rates-only fused direct transport')
     p.add_argument('--threads',type=int,default=1)
     p.add_argument('--ray-cache-dir',type=Path)
     a=p.parse_args()
+    if a.fused_rays:a.native_rays=True
     require(1<=a.threads<=1024 and (a.native_rays or (a.threads==1 and a.ray_cache_dir is None)),'native thread/cache controls')
     paths=(a.inputs,a.emission_reference,a.bound_free_run,a.chianti_root,a.atomic_root,a.library)
     out=a.out_dir.resolve()
@@ -125,8 +127,17 @@ def main(comm):
         warm=idx[(vol[idx,1]>0)&~nuclear[idx]]
         cache=build_ray_cache(loc,dom.left,dom.right,dom.source,cent[warm],len(si),threads=a.threads,
                               library=a.library,cache_dir=a.ray_cache_dir)
-        sparse=SparseOpacity.from_dense(prep.energy.opacity.sigma_cm2)
-        transport=iter_transport(cache,ion_density(st),sparse,threads=a.threads,library=a.library,batch_size=128)
+        if a.fused_rays:
+            from chianti_tools.rt.amr_fused import FusedTransport,PreparedBalance,PreparedResidual
+            areas=4*np.pi*np.sum((cent[warm]-dom.source)**2,axis=1)
+            fused=FusedTransport(cache,prep.energy.opacity.sigma_cm2,np.concatenate((branch.adjacent_sigma_cm2,branch.jump_sigma_cm2)),src,areas,library=a.library,threads=a.threads,batch_size=128)
+            require(fused.batch_size==128,'fused batch budget for BHW')
+            balance=PreparedBalance(b.rt,library=a.library,threads=a.threads)
+            res_kernel=PreparedResidual(b.lay,branch.upward_jumps,library=a.library,threads=a.threads)
+            transport=fused.iter_batches(ion_density(st))
+        else:
+            sparse=SparseOpacity.from_dense(prep.energy.opacity.sigma_cm2)
+            transport=iter_transport(cache,ion_density(st),sparse,threads=a.threads,library=a.library,batch_size=128)
         re=cache.max_length_error
     for phase in range(3):
         use=idx[(vol[idx,phase]>0)&~nuclear[idx]]
@@ -134,20 +145,27 @@ def main(comm):
             l=use[i:i+128];tt=temp[l,phase];nn=dens[l,phase];vv=vol[l,phase]
             mixed=np.zeros(len(l),bool)
             if phase==1:
-                c,r=b.rt.evaluate_balance(tt)
-                if a.native_rays:
-                    sl,_,tau=next(transport)
-                    require(sl.start==i and sl.stop==i+len(l),'native ray ownership')
+                if a.fused_rays:
+                    c,r=balance.evaluate_balance(tt)
+                    sl,rate,closure,_=next(transport)
+                    require(sl.start==i and sl.stop==i+len(l),'fused ray ownership')
+                    adj,jump=rate[:,:b.lay.nstages],rate[:,b.lay.nstages:]
                 else:
-                    tau,e=ray_tau(loc,mesh,dom.source,cent[l],st,prep.energy.opacity);re=max(re,e)
-                atten=np.exp(-tau)
-                area=4*np.pi*np.sum((cent[l]-dom.source)**2,axis=1)
-                rf=RadiationField(src.grid.edges_eV,atten*src.photon_rate_s/area[:,None],atten*src.luminosity_erg_s/area[:,None])
-                adj,jump=branch.rates(rf,library=a.library,threads=a.threads)
+                    c,r=b.rt.evaluate_balance(tt)
+                    if a.native_rays:
+                        sl,_,tau=next(transport)
+                        require(sl.start==i and sl.stop==i+len(l),'native ray ownership')
+                    else:
+                        tau,e=ray_tau(loc,mesh,dom.source,cent[l],st,prep.energy.opacity);re=max(re,e)
+                    atten=np.exp(-tau)
+                    area=4*np.pi*np.sum((cent[l]-dom.source)**2,axis=1)
+                    rf=RadiationField(src.grid.edges_eV,atten*src.photon_rate_s/area[:,None],atten*src.luminosity_erg_s/area[:,None])
+                    adj,jump=branch.rates(rf,library=a.library,threads=a.threads)
                 eq=solve_equilibrium(b.lay,tt,nn,b.ab,c,r,photoionization_s=adj,upward_jumps=branch.upward_jumps,jump_rates_s=jump,library=a.library,threads=a.threads)
                 ff,ne=eq.state.fractions,eq.electron_density_cm3
                 err=max(err,float(np.max(eq.relative_charge_error)))
-                station=max(station,float(np.max(reaction_residual(eq.state,ne,c,r,adj,branch.upward_jumps,jump,(),np.empty((len(tt),0))))))
+                if a.fused_rays:station=max(station,float(np.max(res_kernel.evaluate(ff,ne,c,r,adj,jump))))
+                else:station=max(station,float(np.max(reaction_residual(eq.state,ne,c,r,adj,branch.upward_jumps,jump,(),np.empty((len(tt),0))))))
                 gf,ge=ff,ne
                 tags=np.zeros(len(l),int)
             else:
@@ -169,7 +187,7 @@ def main(comm):
                 m=tags==j;population[phase,:,j]+=pnew[m].sum(0)
                 population_volume[phase,:,j]+=(vv[m,None]*(code[m]>0)).sum(0)
         if rank==0:print('M12.10.6 phase',phase,'complete',flush=True)
-    gathered=comm.gather((pow0,cov0,ap0,power,volume,population,population_volume,err,station,re,residual.iron.audit(),endpoint0,endpointv0),root=0)
+    gathered=comm.gather((pow0,cov0,ap0,power,volume,population,population_volume,err,station,re,residual.iron.audit(),endpoint0,endpointv0,fused.owned_bytes+balance.owned_bytes if a.fused_rays else 0),root=0)
     if rank:return
     oldp,oldv,olda,pwr,vo,pop,popv=[np.sum([x[j] for x in gathered],axis=0) for j in range(7)]
     errors=[max(x[j] for x in gathered) for j in (7,8,9)]
@@ -223,7 +241,8 @@ def main(comm):
         frozen_baseline_sha256=sha(current),historical_reference_sha256=sha(older),historical_uniform_sha256=sha(uniform),shield_state_sha256=sha(a.bound_free_run/'final/state.npz'),
         geometry_sha256=sha(a.emission_reference/'geometry.npz'),warm_charge_error=errors[0],warm_stationarity=errors[1],ray_length_error=errors[2],
         mixed_iron=iron,target_usage=target_use,scientific_acceptance='PENDING_REVIEW',wall_seconds=time.monotonic()-start,ledger_sha256=sha(out/'recovery_ledger.npz'),
-        ray_backend='native_dyadic' if a.native_rays else 'reference',threads_per_rank=a.threads,
+        ray_backend='native_fused' if a.fused_rays else ('native_dyadic' if a.native_rays else 'reference'),threads_per_rank=a.threads,
+        fused_owned_bytes_max_rank=max(x[13] for x in gathered) if a.fused_rays else None,
         native_frozen_33_ledger_parity=bool(a.native_rays),
         scope='fixed shielding; intrinsic only; approximate coefficient and population ledgers are separate; no new quantum or relativistic qualification'))
     print('PASS M12.10.6 focused full-33 regression; review candidate changes before acceptance',flush=True)

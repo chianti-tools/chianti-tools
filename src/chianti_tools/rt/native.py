@@ -63,6 +63,9 @@ def native_rt_status(library=None):
         if all(hasattr(lib,k) for k in ('ct_rt_amr_version','ct_rt_amr_count','ct_rt_amr_fill','ct_rt_amr_columns','ct_rt_amr_tau')):
             lib.ct_rt_amr_version.argtypes=[];lib.ct_rt_amr_version.restype=ct.c_int
             if lib.ct_rt_amr_version()==1:caps.append('aligned_dyadic_sparse_ray_cache')
+        if all(hasattr(lib,k) for k in ('ct_rt_fused_version','ct_rt_fused_transport','ct_rt_prepared_balance','ct_rt_pie_residual','ct_rt_bvh_paths','ct_rt_formal_path','ct_rt_emergent_march','ct_rt_scatter_sweep','ct_rt_voigt_args','ct_rt_voigt_scale')):
+            lib.ct_rt_fused_version.argtypes=[];lib.ct_rt_fused_version.restype=ct.c_int
+            if lib.ct_rt_fused_version()==1:caps.extend(['fused_direct_rate_transport','prepared_balance','native_pie_residual','native_bvh','native_formal_march','native_emergent_march','native_slab_sweep','native_voigt_preparation'])
         return dict(available=True,abi=1,openmp=bool(omp),openmp_version=omp,
                     library_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),capabilities=caps)
     except (RuntimeError,OSError) as exc:

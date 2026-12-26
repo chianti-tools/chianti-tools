@@ -119,20 +119,21 @@ def refined_grid(path,base,lines,*,samples_per_width=8,max_edges=50000):
 def _subset(s,r):
     return PlasmaState(s.layout,s.temperature_K[r],s.hydrogen_density_cm3[r],s.abundance_per_H,s.fractions[r],s.temperature_origin)
 
-def path_coefficients(path,state,prep,lines):
+def path_coefficients(path,state,prep,lines,*,backend="reference",library=None,threads=1):
     """Path-local BF and BB opacity with independent completeness flags."""
     if not isinstance(path,RayPath) or not isinstance(state,FixedIonicState) or path.mesh is not state.mesh or prep.layout!=state.plasma.layout:
         raise ValueError('path/state/opacity identity')
     r=path.rows;g=len(prep.grid.edges_eV)-1
     if len(r)*g>4_000_000:raise ValueError('path spectral workspace budget exceeded')
     ok=state.supported[r];bf=np.zeros((len(r),g));bb=np.zeros_like(bf);bo=ok.copy();seen=set()
-    if ok.any():bf[ok]=prep.opacity(_subset(state.plasma,r[ok]),backend='numpy')
+    if backend not in ('reference','native'):raise ValueError('opacity backend')
+    if ok.any():bf[ok]=prep.opacity(_subset(state.plasma,r[ok]),backend='native' if backend=='native' else 'numpy',threads=threads if backend=='native' else 1)
     for v in lines:
         l=v.line;t=l.transition
         key=(t.Z,t.q,t.lower,t.upper,t.wavelength_A)
         if key in seen:raise ValueError('duplicate transition')
         seen.add(key)
-        k,supported=v.opacity(path,prep.grid)
+        k,supported=v.opacity(path,prep.grid,backend=backend,library=library,threads=threads)
         both=supported&ok
         if t.Z is not None:
             s=state.plasma;ni=s.hydrogen_density_cm3[r]*s.abundance_per_H[s.layout.atomic_numbers.index(t.Z)]*s.fractions[r,s.layout.stage_index(t.Z,t.q)]
@@ -164,15 +165,20 @@ def formal_path(tau,incident,emitted=None):
     if not np.isfinite(cur).all() or not np.isfinite(removed).all() or np.any(abs(closure)>2e-12):raise ValueError('formal conservation')
     return cur,removed,closure
 
-def direct_voigt_spectrum(path,state,atomic,sed,grid,lines,*,library=None):
+def direct_voigt_spectrum(path,state,atomic,sed,grid,lines,*,library=None,transfer_backend="reference",threads=1):
     """Grouped direct continuum and combined beam (j=0).
     EW integrates 1-exp(-tau_bb), valid against the BF-only continuum.
     For unsupported path material the combined profile/EW is explicitly NaN.
     """
+    if transfer_backend not in ('reference','native'):raise ValueError('transfer backend')
+    if transfer_backend=='native':
+        from .amr_fused import formal_path_native
+        march=lambda t,i:formal_path_native(t,i,library=library,threads=threads)
+    else:march=formal_path
     if not isinstance(sed,SED):raise TypeError('SED required')
     prep=PreparedIonicOpacity(atomic,state.plasma.layout,grid,model='subshell',align_thresholds=True,library=library)
     src=prep.grid.bin(sed);source_check(src,sed)
-    bf,bb,ok,bo=path_coefficients(path,state,prep,lines)
+    bf,bb,ok,bo=path_coefficients(path,state,prep,lines,backend=transfer_backend,library=library,threads=threads)
     ds=path.length_cm[:,None];bt=bf*ds;lt=bb*ds
     if not np.isfinite(bt).all() or not np.isfinite(lt).all():raise ValueError('nonfinite optical depth')
     edges=prep.grid.edges_eV;de=np.diff(edges);dw=HC_EV_A*(1/edges[:-1]-1/edges[1:])
@@ -183,8 +189,8 @@ def direct_voigt_spectrum(path,state,atomic,sed,grid,lines,*,library=None):
     n=len(de)
     for name,inc in [('photon',src.photon_rate_s),('energy',src.luminosity_erg_s)]:
         result['incident_'+name]=inc
-        result['continuum_'+name]=formal_path(bt,inc)[0] if cont_ok else np.full(n,np.nan)
-        trans,removed,closure=formal_path(bt+lt,inc) if complete else (np.full(n,np.nan),)*3
+        result['continuum_'+name]=march(bt,inc)[0] if cont_ok else np.full(n,np.nan)
+        trans,removed,closure=march(bt+lt,inc) if complete else (np.full(n,np.nan),)*3
         result.update({'transmitted_'+name:trans,'removed_'+name:removed,name+'_closure':closure})
     ratio=np.exp(-lt.sum(0)) if complete else np.full(n,np.nan)
     result['continuum_relative_transmission']=ratio

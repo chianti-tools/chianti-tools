@@ -224,3 +224,7 @@ Nine focused tests, six actual transition identities, independent full-33 ledger
 ## v0.6.10 / M12.10.7 — performance candidate (2026-12-26)
 
 Optional native aligned rays and lossless sparse spectral integration; bounded rank-local CSR caches, existing MPI-owned PIE and restart. Nine local tests, mixed-level ten-element coupled parity and MPI restart PASS; 7 strong/4 weak local matched fixture configurations PASS. Workstation application parity and scaling pending. See [Technical Development Record](M12.10.7-Technical-Development-Record.md).
+
+## v0.6.10 / M12.10.7a — native kernel fusion (2026-12-26)
+
+M12.10.7 accepted and frozen within workstation scope. Seven additive C++ modules, opt-in fused transport and residuals, prepared interpolation, general BVH, formal transfer, observer and slab sweeps. Ten new and nine adjacent focused tests PASS locally; matched fixture kernel speedup 2.30x (1x1), 2.55x (2x2), cross-rank restart PASS. Workstation actual BHW parity and timing pending. [Technical development record](M12.10.7a-Technical-Development-Record.md).
