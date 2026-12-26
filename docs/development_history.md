@@ -208,3 +208,11 @@ finite-window equivalent widths; direct continuum and combined spectra.
 PASS (worst relative EW 5.296e-5, closure 4.441e-16). Actual pinned CHIANTI
 smoke pending workstation; optional read-only U8 BHW preview. No older
 scientific campaign repeated; direct transfer only, no redistribution.
+
+## v0.6.10 / M12.10.5 — workstation accepted (2026-12-26)
+
+11/11 focused, 5/5 continuous-quadrature, actual CHIANTI H I and Fe XXVI smoke PASS; worst relative EW error 5.296e-5. BHW fixed-U8 preview 18/18 complete/converged; maximum reported fine-pair change 5.928e-6. Independent array audit 25/25 PASS, matching frozen M12.10.4 source/state receipts. Scoped direct-beam acceptance; no resonance redistribution, angular integration or native gas velocity convergence. See frozen-references/v0.6.10-M12.10.5.
+
+## v0.6.10 / M12.10.6 — targeted atomic recovery candidate (2026-12-26)
+
+Additive integration only: 17 restored Fe links with nine endpoint pairs, numerically checked Si XIV/S XVI finite-model interpolation, actual-T cold forbidden recovery, and exact transition identity audit. Nine local fixture tests PASS on Python 3.12/3.13. Workstation full-33 fixed-shielding comparison pending; no new atomic qualification. See [Technical Development Record](M12.10.6-Technical-Development-Record.md).

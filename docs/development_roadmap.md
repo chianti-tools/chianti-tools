@@ -363,8 +363,8 @@ No previous campaigns repeated.
 | M12.10.2 | Adaptive shielding | Frozen, scoped; original split gate NOT_MET |
 | M12.10.3 | Frequency-group refinement and spectral convergence | Accepted and frozen |
 | M12.10.4 | Ten-element bound-free opacity and shielding feedback | Accepted and frozen |
-| M12.10.5 | Velocity-dependent bound-bound absorption | Local PASS; actual workstation pending |
-| M12.10.6 | Targeted atomic-rate and emission recovery | Next after acceptance |
+| M12.10.5 | Velocity-dependent bound-bound absorption | Accepted and frozen — scoped |
+| M12.10.6 | Targeted atomic-rate and emission recovery | Candidate — local PASS; workstation pending |
 | M12.10.7 | C++/OpenMP/MPI performance and memory | Planned |
 | M12.10.8 | Integrated BlackHoleWeather and superwind | Planned |
 | M12.10.9 | Scientific qualification and v0.6.10 freeze | Final |
@@ -373,3 +373,7 @@ No previous campaigns repeated.
 
 No previous campaigns repeated. Bound-bound direct absorption does not
 qualify a resonant scattering source or frequency redistribution.
+
+M12.10.5 accepted on 2026-12-26. Next M12.10.6; no previously accepted campaign replay.
+
+M12.10.6 candidate: focused integration, nine local tests PASS; full-33 fixed-shielding actual workstation review pending. M12.10.7 performance remains next after scoped acceptance. No previous qualification reopened.
