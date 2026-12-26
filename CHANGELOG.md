@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.10 — M12.10.8 integrated applications (candidate)
+
+- Freeze M12.10.7b scoped workstation evidence.
+- Integrate independently refined ten-element shielding and three full-33 emission geometries with existing native kernels, explicit recovery ledgers, maps, PV and moments.
+- Direct continuum/selected Voigt absorption and superwind native-shell prefix RT1D parity with strict pair provenance.
+- Seven focused local tests PASS; workstation scientific acceptance pending.
+
 ## 0.6.10 — M12.10.7b RT source consolidation (candidate)
 
 - Accept scoped M12.10.7a workstation numerical evidence.

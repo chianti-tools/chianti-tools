@@ -333,7 +333,7 @@ M12.10.1 scoped adaptive-reference accepted/frozen; full spatial convergence NOT
 | M12.10.5 | Velocity-dependent bound-bound absorption | Planned |
 | M12.10.6 | Targeted atomic-rate and emission recovery | Planned |
 | M12.10.7 | C++/OpenMP/MPI performance and memory | Planned |
-| M12.10.8 | Integrated BlackHoleWeather and superwind | Planned |
+| M12.10.8 | Integrated BlackHoleWeather and superwind | Candidate — local integration PASS; actual workstation pending |
 | M12.10.9 | Scientific qualification and v0.6.10 freeze | Final |
 
 No Uniform128 emission run needed for M12.10.3. Radiation and emission geometry remain fixed at the scoped references to isolate spectral effects. Retain prior atomic and scientific evidence.
@@ -349,7 +349,7 @@ No Uniform128 emission run needed for M12.10.3. Radiation and emission geometry 
 | M12.10.5 | Velocity-dependent bound-bound absorption | Next after review |
 | M12.10.6 | Targeted atomic-rate and emission recovery | Planned |
 | M12.10.7 | C++/OpenMP/MPI performance and memory | Planned |
-| M12.10.8 | Integrated BlackHoleWeather and superwind | Planned |
+| M12.10.8 | Integrated BlackHoleWeather and superwind | Candidate — local integration PASS; actual workstation pending |
 | M12.10.9 | Scientific qualification and v0.6.10 freeze | Final |
 | v0.6.11 | Full native-scale self-consistent PIE | Future main objective |
 
@@ -367,8 +367,8 @@ No previous campaigns repeated.
 | M12.10.6 | Targeted atomic-rate and emission recovery | Accepted — scoped approximate integration |
 | M12.10.7 | C++/OpenMP/MPI performance and memory | Accepted (scoped workstation PASS) |
 | M12.10.7a | Native RT kernel fusion and memory optimization | Accepted scoped workstation numerical PASS |
-| M12.10.7b | C++ source consolidation and architecture cleanup | Candidate — local PASS; workstation smoke pending |
-| M12.10.8 | Integrated BlackHoleWeather and superwind | Planned |
+| M12.10.7b | C++ source consolidation and architecture cleanup | Accepted scoped workstation PASS |
+| M12.10.8 | Integrated BlackHoleWeather and superwind | Candidate — local integration PASS; actual workstation pending |
 | M12.10.9 | Scientific qualification and v0.6.10 freeze | Final |
 | v0.6.11 | Full native-scale self-consistent PIE | Future main objective |
 | M12.13 | Resonance scattering and frequency redistribution | Future |
@@ -387,3 +387,5 @@ M12.10.7 candidate: local focused, coupled restart and matched transport scaling
 M12.10.7 scoped workstation acceptance: 7 strong / 4 weak receipts, full-33 intrinsic parity and coupled restart frozen. M12.10.7a adds the seven native modules to libctrt.so and is locally qualified; workstation review precedes M12.10.8. See [M12.10.7a technical development record](M12.10.7a-Technical-Development-Record.md).
 
 M12.10.7a workstation accepted within demonstrated fixed-shielding/intrinsic scope; M12.10.7b refactor preserves native ABI and science. Further production optimization: profiling during M12.10.8; rank-local state, bounded spectral tiles, static ray reuse, native observer/PIE and MPI ownership in M12.11–M12.13. See [M12.10.7b record](M12.10.7b-Technical-Development-Record.md).
+
+M12.10.7b frozen: 21 focused tests, full-33 ledger byte-identical to M12.10.7a. M12.10.8 candidate integrates shared adaptive ten-element direct shielding, three emission geometries, 33-line PV/moment products, selected absorption and superwind prefix/RT1D parity with explicit pair identity. Seven new focused tests PASS locally. See [M12.10.8 record](M12.10.8-Technical-Development-Record.md) and [workstation procedure](M12.10.8-workstation.md). M12.10.9 remains pending actual review.
