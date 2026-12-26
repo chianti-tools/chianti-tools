@@ -313,3 +313,7 @@ claimed. Public distribution qualification remains separate.
 2. Improve supported coefficients for recovery-dominated Si XIV and S XVI, remaining Fe links and cold optical gas as a future targeted effort, not a replay of frozen atomic campaigns.
 3. Extend adaptive shielding/all-element opacity feedback and memory-scalable traversal, qualify directional transport and moving-line absorption; integrate scattering/forces when physically supported.
 4. Scale to native AMR only after resolution and runtime/memory gates; progress toward full post-processing RT and hydro coupling. Maintain earlier references unchanged.
+
+## v0.6.10 / M12.10.1 — 2026-12-25 current action
+
+The latest scoped scientific baseline is the accepted v0.6.9 M12.9.7 workstation freeze. M12.10.1 implementation/local fixtures PASS; actual Uniform32/64/128 and Adaptive32/64 and 32/64/128 fixed-shield convergence pending. This current action supersedes stale planning statuses above, not their historical records. No earlier scientific campaign is reopened. Proceed to subsequent production frequency-dependent RT/adaptive shielding only after review of the new evidence.

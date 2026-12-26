@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.10 — M12.10.1 adaptive emission refinement (candidate)
+
+- Add Uniform32/64/128 and adaptive 32/64/128 dyadic emission resolution, conservative observer remapping and weighted density, temperature, phase and reference emissivity refinement.
+- Add fixed-shield all-33 resolution and frozen-reference audits for luminosity, spatial coverage, PV and analytic moments.
+- 18 focused tests and manufactured MPI/observer smoke pass locally; actual five-way BHW convergence pending. Preserve all prior frozen references.
+
 ## 0.6.9 — M12.9.7 bounded full-33 workstation accepted and frozen
 
 - Preserve scoped M12.9.6 actual workstation evidence and unresolved superwind snapshot identity limitation.

@@ -158,3 +158,7 @@ Fe XXVI Lyα ≈1.85% recovery. Previous v0.6.8 and M12.9.1–6 references
 untouched; superwind identity limitation retained. No native-level
 all-element RT, diffuse scattering coupling or absolute atomic validation
 claimed. Public distribution qualification remains separate.
+
+## v0.6.10 / M12.10.1 — candidate
+
+Adaptive emission refinement and fixed-shield spatial convergence audit added. Local manufactured fixtures pass; actual workstation five-run scientific convergence remains pending. v0.6.9 remains the accepted scoped reference.
