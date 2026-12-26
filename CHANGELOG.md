@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.11 — M12.11.4a ordered ray-tube feedback candidate (2026-12-26)
+
+- Freeze M12.11.3 accepted actual fixed-temperature native CIE/PIE subset; authenticate the existing physical input kit.
+- Bounded rank-local constant-area direct-beam opacity–PIE feedback, damped iteration, independent causal-reference reaction and photon/energy closure; changed-rank restart.
+- Manufactured and physical-provider thin/thick/front local pilots PASS. Controlled native ray-tube gate pending; 3D feedback and optional thermal balance remain open.
+
 ## 0.6.11 — M12.11.3 rank-local equilibrium candidate (2026-12-26)
 
 - M12.11.2 scoped native proxy and manufactured adaptive acceptance frozen.
