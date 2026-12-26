@@ -13,10 +13,15 @@ def include(m):
 text=re.sub(r'^'+ticks+r'\{literalinclude\} ([^\n]+)\n.*?^'+ticks+r'\s*$',include,text,flags=re.M|re.S)
 def figure(m):
     path=m[1]
-    eps=path.replace('.png','.eps')
-    # Preserve archived PNG reference figures when no EPS rendition exists.
-    if (DOCS/'sphinx'/eps).is_file():
-        path=eps
+    # Sphinx uses PNG; the print guide must use a supplied EPS counterpart.
+    source=(DOCS/'sphinx'/path).resolve()
+    if source.suffix.lower() != '.eps':
+        eps=source.with_suffix('.eps')
+        if not eps.is_file():
+            raise FileNotFoundError(f'Missing EPS counterpart for {path}: {eps}')
+        path=str(Path(path).with_suffix('.eps'))
+    elif not source.is_file():
+        raise FileNotFoundError(f'Missing EPS figure: {source}')
     content=m[2];caption=' '.join(l.strip() for l in content.splitlines() if l.strip() and not l.startswith(':'))
     width=re.search(r':width:\s*(\d+)%',content)
     return '!['+caption+']('+path+'){width='+str(width[1] if width else 80)+'%}\n'

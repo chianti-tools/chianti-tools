@@ -27,7 +27,7 @@ docs/sphinx/_build/
 # docs/generated/
 
 # linux qualification output
-qualification/
+# qualification/
 
 # macOS native build output
 *.dylib
@@ -106,3 +106,49 @@ portable-evidence/
 
 # Keep source papers outside the distribution.
 /atomic/**/*.pdf
+
+# Private development receipts (M12.10.9); do not force-track.
+/qualification/amr/M12_10_1_SHA256SUMS.json
+/qualification/amr/M12_10_1_SOURCE-DELTA.json
+/qualification/amr/M12_10_2_SHA256SUMS.json
+/qualification/amr/M12_10_2_SOURCE-DELTA.json
+/qualification/amr/M12_9_2_SHA256SUMS.json
+/qualification/amr/M12_9_2_SOURCE-DELTA.json
+/qualification/amr/M12_9_3_SHA256SUMS.json
+/qualification/amr/M12_9_3_SOURCE-DELTA.json
+/qualification/amr/M12_9_4_SHA256SUMS.json
+/qualification/amr/M12_9_4_SOURCE-DELTA.json
+/qualification/amr/M12_9_5_SHA256SUMS.json
+/qualification/amr/M12_9_5_SOURCE-DELTA.json
+/qualification/amr/M12_9_6_EXTENDED_RATE_FIX.json
+/qualification/amr/M12_9_6_SHA256SUMS.json
+/qualification/amr/M12_9_6_SOURCE-DELTA.json
+/qualification/amr/M12_9_7_FINAL_SHA256SUMS.json
+/qualification/amr/M12_9_7_SHA256SUMS.json
+/qualification/amr/M12_9_7_SOURCE-DELTA.json
+/qualification/amr/SOURCE-DELTA.json
+/qualification/amr/SOURCE-SHA256SUMS.json
+/qualification/baseline/comparison.json
+/qualification/baseline/environment.json
+/qualification/baseline/pytest-baseline-full.xml
+/qualification/baseline/pytest-revision.xml
+/qualification/baseline/scientific-revision.json
+/qualification/baseline/source-change-audit.json
+/qualification/baseline/source-sha256.json
+/qualification/synth/EVIDENCE_SHA256.txt
+/qualification/synth/M10_10_EVIDENCE_SHA256.txt
+/qualification/synth/M10_11_EVIDENCE_SHA256.txt
+/qualification/synth/M10_2_EVIDENCE_SHA256.txt
+/qualification/synth/M10_3_EVIDENCE_SHA256.txt
+/qualification/synth/M10_4_EVIDENCE_SHA256.txt
+/qualification/synth/M10_5_EVIDENCE_SHA256.txt
+/qualification/synth/M10_6_EVIDENCE_SHA256.txt
+/qualification/synth/M10_7_EVIDENCE_SHA256.txt
+/qualification/synth/M10_8_EVIDENCE_SHA256.txt
+/qualification/synth/M10_9_EVIDENCE_SHA256.txt
+/qualification/synth/M11_1_EVIDENCE_SHA256.txt
+/qualification/synth/M11_2_EVIDENCE_SHA256.txt
+/qualification/synth/M11_3_EVIDENCE_SHA256.txt
+/qualification/synth/M11_4_EVIDENCE_SHA256.txt
+/qualification/synth/M11_5_EVIDENCE_SHA256.txt
+/RELEASE-M12.10.9-SHA256SUMS.json

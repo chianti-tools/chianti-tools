@@ -133,3 +133,52 @@ include atomic/sec/x_int_tables/xi_0.999.dat
 include atomic/sec/xray_interp.c
 include examples/bhw_uniform64/reference_inputs.json
 include examples/bhw_uniform64/line_support_recipe.json
+
+# Never bundle external hydro simulation snapshots or generated RT outputs.
+global-exclude *.athdf *.rhdf *.phdf *.hdf5 *.h5
+
+# M12.10.9: historical development receipts are private, not runtime/CI inputs.
+exclude qualification/amr/M12_10_1_SHA256SUMS.json
+exclude qualification/amr/M12_10_1_SOURCE-DELTA.json
+exclude qualification/amr/M12_10_2_SHA256SUMS.json
+exclude qualification/amr/M12_10_2_SOURCE-DELTA.json
+exclude qualification/amr/M12_9_2_SHA256SUMS.json
+exclude qualification/amr/M12_9_2_SOURCE-DELTA.json
+exclude qualification/amr/M12_9_3_SHA256SUMS.json
+exclude qualification/amr/M12_9_3_SOURCE-DELTA.json
+exclude qualification/amr/M12_9_4_SHA256SUMS.json
+exclude qualification/amr/M12_9_4_SOURCE-DELTA.json
+exclude qualification/amr/M12_9_5_SHA256SUMS.json
+exclude qualification/amr/M12_9_5_SOURCE-DELTA.json
+exclude qualification/amr/M12_9_6_EXTENDED_RATE_FIX.json
+exclude qualification/amr/M12_9_6_SHA256SUMS.json
+exclude qualification/amr/M12_9_6_SOURCE-DELTA.json
+exclude qualification/amr/M12_9_7_FINAL_SHA256SUMS.json
+exclude qualification/amr/M12_9_7_SHA256SUMS.json
+exclude qualification/amr/M12_9_7_SOURCE-DELTA.json
+exclude qualification/amr/SOURCE-DELTA.json
+exclude qualification/amr/SOURCE-SHA256SUMS.json
+exclude qualification/baseline/comparison.json
+exclude qualification/baseline/environment.json
+exclude qualification/baseline/pytest-baseline-full.xml
+exclude qualification/baseline/pytest-revision.xml
+exclude qualification/baseline/scientific-revision.json
+exclude qualification/baseline/source-change-audit.json
+exclude qualification/baseline/source-sha256.json
+exclude qualification/synth/EVIDENCE_SHA256.txt
+exclude qualification/synth/M10_10_EVIDENCE_SHA256.txt
+exclude qualification/synth/M10_11_EVIDENCE_SHA256.txt
+exclude qualification/synth/M10_2_EVIDENCE_SHA256.txt
+exclude qualification/synth/M10_3_EVIDENCE_SHA256.txt
+exclude qualification/synth/M10_4_EVIDENCE_SHA256.txt
+exclude qualification/synth/M10_5_EVIDENCE_SHA256.txt
+exclude qualification/synth/M10_6_EVIDENCE_SHA256.txt
+exclude qualification/synth/M10_7_EVIDENCE_SHA256.txt
+exclude qualification/synth/M10_8_EVIDENCE_SHA256.txt
+exclude qualification/synth/M10_9_EVIDENCE_SHA256.txt
+exclude qualification/synth/M11_1_EVIDENCE_SHA256.txt
+exclude qualification/synth/M11_2_EVIDENCE_SHA256.txt
+exclude qualification/synth/M11_3_EVIDENCE_SHA256.txt
+exclude qualification/synth/M11_4_EVIDENCE_SHA256.txt
+exclude qualification/synth/M11_5_EVIDENCE_SHA256.txt
+exclude RELEASE-M12.10.9-SHA256SUMS.json

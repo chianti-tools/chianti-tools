@@ -357,3 +357,7 @@ Use the appropriate compiler/OpenMP flags on other platforms (or `OPENMP=0` for 
 ## License
 
 The software is GPL-3.0-only. External atomic data retain their own source and redistribution terms; see the data inventory.
+
+### Frequency-dependent RT benchmark examples (v0.6.10)
+
+See [integrated RT applications](docs/sphinx/amr_integrated_rt.md) and Python wrappers in [examples](examples). External BHW and Athena++ superwind simulation outputs and strict replay receipts are not shipped in the public distribution; contact the author for access. This is scoped direct RT, not complete native-scale self-consistent PIE or diffuse/resonant transfer.

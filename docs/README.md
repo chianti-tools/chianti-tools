@@ -126,3 +126,21 @@ python -m pytest -q tests/test_docs_math.py
 ```
 
 The source-format test does not replace checking the rendered HTML.
+
+
+## RT historical figures and EPS policy
+
+The small illustrations in `docs/generated/rt_reference/` are archived
+numerical/workstation reference figures, not regenerated astrophysical
+simulations. Keep both formats: PNG for Sphinx and EPS for LaTeX.
+`python docs/build_latex_guide.py` now requires the EPS counterpart of
+every MyST figure and fails explicitly if it is missing. For example,
+when only a PNG is available, use ImageMagick 7:
+
+```bash
+magick input.png eps3:input.eps
+```
+
+For a vector reference PDF, use `pdftops -eps input.pdf input.eps`.
+See the archived figure README for provenance and checksums.
+Do not replace the Sphinx PNG paths with EPS paths.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.10 — M12.10.9 scoped scientific freeze (2026-12-26)
+
+- Verify available frozen evidence and 110 focused local regression tests with rebuilt consolidated native RT.
+- Freeze integrated M12.10.8 results without promoting failed spatial convergence or approximate atomic terms.
+- Add Python BHW/superwind benchmark wrappers, integrated RT guide, and synchronize both Sphinx toctrees. External simulation data and private reference receipts are not public sdist payload.
+- Document v0.6.11 production-scale PIE roadmap and remaining scope. Final workstation documentation/build confirmation remains outstanding.
+- Complete the RT mathematical development supplement and synchronized LaTeX (EPS)/Sphinx documentation; update the v0.6.11–0.6.15 roadmap. Separate historical run receipts/source deltas from public qualification code and the required pinned numerical baseline.
+
 ## 0.6.10 — M12.10.8 integrated applications (candidate)
 
 - Freeze M12.10.7b scoped workstation evidence.

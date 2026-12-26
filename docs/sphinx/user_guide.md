@@ -4444,6 +4444,51 @@ Python handles source preparation once per source; per-cell spectral RT and
 atomic rates and spherical radial transport use the explicit group interface. For large snapshots use bounded
 chunks rather than constructing an all-cell radiation array.
 
+#### Exact SED interval integration and moment bounds
+
+The energy, frequency and wavelength representations obey the absolute Jacobian identity
+$E L_E=\nu L_\nu=\lambda L_\lambda$, with $E=h\nu/u_{\rm eV}$ and
+$u_{\rm eV}=1.602176634\times10^{-12}$ erg/eV. For positive neighboring
+samples $(E_i,L_i)$ and $(E_{i+1},L_{i+1})$, the default interpolation is
+$L_E=L_i(E/E_i)^{p_i}$, where
+
+$$
+p_i=\frac{\ln(L_{i+1}/L_i)}{\ln(E_{i+1}/E_i)}.
+$$
+
+On any subinterval $[a,b]$ inside the segment, the exact energy and photon
+integrals of this interpolant are
+
+$$
+\begin{aligned}
+L_{ab}&=\frac{L_i E_i}{p_i+1}
+\left[(b/E_i)^{p_i+1}-(a/E_i)^{p_i+1}\right],\\
+Q_{ab}&=\frac{L_i}{u_{\rm eV}p_i}
+\left[(b/E_i)^{p_i}-(a/E_i)^{p_i}\right].
+\end{aligned}
+$$
+
+At $p_i=-1$ the first expression becomes $L_i E_i\ln(b/a)$;
+at $p_i=0$ the second becomes $(L_i/u_{\rm eV})\ln(b/a)$.
+Segments touching zero use linear interpolation. For a relative shape $S_E$
+normalized to luminosity $L_B$ in band $B$, use
+$L_E=S_E L_B/\int_B S_E\,dE$. Neither normalization nor interpolation
+extrapolates outside the SED support.
+
+For every photon group, a nonnegative spectrum must satisfy
+
+$$
+u_{\rm eV} E_g Q_g \le L_g \le u_{\rm eV} E_{g+1}Q_g .
+$$
+
+The same inequality holds for local photon and energy moments
+$(\Phi_g,F_g)$ in a direct radiation field. The photon and energy sums
+must recover the requested-band integrals independently. These tests
+detect inconsistent units and spectral binning even if one integral
+appears correct. The M12.2 qualification in the Technical Development
+Record establishes conservation for the *selected interpolant*, not
+certainty about the continuous input spectrum.
+
 ### Native opacity and spectral rates
 
 The optional `libctrt` C++17/OpenMP backend now evaluates the ground-state
@@ -4532,6 +4577,49 @@ recombination files and the `ip/` directory. Existing cleaned databases are not
 restored by this change alone. To inventory or restore from an externally
 extracted, complete database of exactly the same VERSION:
 
+#### Analytic photoionization cross sections and shell power
+
+The Verner fits used by the RT kernels have the common form
+
+$$
+\sigma(E)=10^{-18}\sigma_0[(x-1)^2+y_w^2]
+y^{P/2-5.5-\ell}\left(1+\sqrt{y/y_a}\right)^{-P}
+\quad\text{cm}^2.
+$$
+
+For V95 partial/subshell fits, $x=y=E/E_0$ and the physical orbital
+angular momentum $\ell$ is retained. For V96 total fits,
+$x=E/E_0-y_0$, $y=\sqrt{x^2+y_1^2}$, and $\ell=0$ in the exponent.
+The cross section is zero below the appropriate threshold. Hybrid
+selection and the fitted upper boundary are as described above;
+the expression does not justify extrapolation beyond the supported band.
+
+With local differential photon intensity $\phi_E$ and vacancy threshold
+$I_s$ in eV for shell $s$, the continuous single-ion rate and kinetic
+power are
+
+$$
+\Gamma_{i,s}=\int_{I_s}^{\infty}\phi_E\sigma_{i,s}(E)\,dE,
+\qquad
+p_{i,s}=u_{\rm eV}\int_{I_s}^{\infty}
+\phi_E\sigma_{i,s}(E)(E-I_s)\,dE .
+$$
+
+Use only the represented energy interval. For threshold-aligned groups
+with fixed midpoint cross section,
+$p_{i,s}\simeq\sum_g\sigma_{i,s}(\bar E_g)
+(F_g-u_{\rm eV}I_s\Phi_g)$ on active groups. This is primary kinetic
+power, not net heat; multiplying by $n_i$ gives volumetric power.
+The implementation uses the equivalent lower-edge expression above
+for numerical conditioning. The energy moment removes the fixed mean
+photon-energy approximation, not midpoint cross-section error.
+
+```{figure} ../generated/rt_reference/spectral-moments.png
+:width: 90%
+
+M12.3 fixed Starburst99 reference: comparison of grouped absorption and primary kinetic-power errors with and without the energy moment. Reproduced from the complete Technical Development Record. This is a thin-field spectral quadrature qualification, not an AMR transport convergence test.
+```
+
 ### CHIANTI Zenodo download migration
 
 CHIANTI downloads now use version-specific Zenodo records (concept DOI [10.5281/zenodo.25104155](https://doi.org/10.5281/zenodo.25104155)). The `latest` alias queries Zenodo concept record 25104155 dynamically; explicit versions and major aliases remain pinned. The default is qualified CHIANTI `11.0.2`; request `latest` explicitly to discover newer, unqualified releases. Archive size and checksum are verified against the REST API before extraction. The complete database is preserved by default (`clean=False`); `clean=True` explicitly opts into reduction. Older version aliases such as `10.1` and `6.01` remain supported.
@@ -4556,6 +4644,63 @@ The comparison reader uses explicitly evaluated CHIANTI 11.0.2 reference rates, 
 
 `AugerProbabilities(...).kernels(data, layout, grid)` uses consistent Verner 1995 subshell absorption and sparse charge branching. Unknown active multi-electron shell probabilities raise by default; `missing="single"` explicitly assigns them to adjacent transitions and records all such shells. Do not add total absorption to these branch rates. `solve_equilibrium` accepts explicit charge-exchange reactions `(Z_recombining, q_recombining, Z_ionizing, q_ionizing)` and two-body coefficients in cm3/s, with damped native iteration and explicit failure on nonconvergence. `ChargeExchangeFits` reads an external CHXDAT v5.2.0 file and reports temperature validity. No out-of-range zero is implicit. `secondary_energy_partition` is an opt-in high-energy H/He diagnostic, not an energy-resolved coupled secondary solver. Supplied per-ion secondary frequencies can be passed explicitly. Primary photoelectron energy must not be counted as net heat.
 
+#### Stationary matrix, branched ionization and adjacent-chain solution
+
+Use a column-generator convention: for $q\ne k$, $R_{qk}$ is the
+transition frequency from charge $k$ to $q$ and
+$R_{kk}=-\sum_{q\ne k}R_{qk}$. The normalized stationary problem is
+
+$$
+R_Z(n_e,\boldsymbol f,T,\Phi)\boldsymbol f_Z=0,
+\qquad \sum_q f_{Z,q}=1,
+\qquad n_e=n_{\rm H}\sum_Z A_Z\sum_q q f_{Z,q}.
+$$
+
+For the no-jump, low-density adjacent chain in CIE, let $C_q$ and
+$\alpha_{q+1}$ be independently supported positive forward and reverse
+coefficients. Then
+
+$$
+f_q C_q=f_{q+1}\alpha_{q+1},\qquad
+\ln w_q=\sum_{k=0}^{q-1}\ln(C_k/\alpha_{k+1}),\qquad
+f_q=\frac{w_q}{\sum_k w_k}.
+$$
+
+The empty sum gives $w_0=1$. Evaluate the normalization in log space.
+For adjacent PIE replace the coefficients by the corresponding total
+transition frequencies (including photoionization); branching and charge
+exchange instead require the stationary network. The Kaastra--Mewe
+probability $P_{i,s,j}$ is for $j$ ejected electrons including the
+primary, not just the Auger electrons:
+
+$$
+\Gamma_{i\to q+j}=\sum_s\Gamma_{i,s}P_{i,s,j},
+\qquad
+\sum_j\Gamma_{i\to q+j}=\sum_s\Gamma_{i,s}.
+$$
+
+This identity prevents counting the same absorbed photon as both a total
+adjacent event and an additional Auger jump. Branch kernels consistently
+use partial V95 cross sections. Normalization of the published branching
+probabilities and an explicit missing-shell policy do not establish
+complete physical energy relaxation.
+
+A complete chain requires all relevant total rate links. When a link is
+unknown, component-normalized weights only constrain charge within the
+connected components; the relative population masses of those components
+are undetermined. For component mean charges $\mu_j$ and unknown masses
+$m_j\geq0$, $\sum_jm_j=1$, one can bound
+
+$$
+\min_j\mu_j\leq\sum_jm_j\mu_j\leq\max_j\mu_j.
+$$
+
+The corresponding electron-density interval follows by weighting
+elemental bounds by $n_{\rm H}A_Z$. These are conditional bounds, not
+global point fractions. A missing rate must not be treated as zero or
+inferred from a finite partial channel. Explicit approximate recovery
+policies are separate from this strict calculation (TDR D.5e.6c--6e).
+
 ### Electron-rate provider comparison
 
 Prepare a source-independent `ElectronRateTable` once per temperature grid and reuse it for all cells. Both `LegacyElectronRates` and `ChiantiElectronRates` use the same bounded interpolation and native equilibrium solver. CHIANTI 11.0.2 is the intended production default after raw-fit parity qualification; no implicit provider selection or unqualified raw-rate acceptance is added here.
@@ -4568,6 +4713,19 @@ legacy_table = legacy.prepare_table(layout, temperatures, rr_supplement=rates)
 ```
 
 The optional `rr_supplement` fills only missing exact RR stages from a named evaluated `ElectronRateTable` (not the already available legacy fits). The resulting provenance records the four source hashes, missing fits and supplement identity. This hybrid is not a fully independent legacy database. Historical missing DR fits raise by default; `missing_dr="historical_zero"` explicitly reproduces their omission. The old fit-based CIE solver is unchanged; these fits are not newly validated over an extended temperature range.
+
+The table interpolation rule for $T_i\le T\le T_{i+1}$ is
+
+$$
+w=\frac{\ln T-\ln T_i}{\ln T_{i+1}-\ln T_i},\qquad
+r(T)=\exp[(1-w)\ln r_i+w\ln r_{i+1}]
+$$
+
+for positive rate endpoints, with $r(T)=(1-w)r_i+wr_{i+1}$
+when at least one endpoint is zero. Nodes recover the original values.
+The prepared table does not implicitly extrapolate. This is independent of
+the raw atomic fit interpolation or any explicitly labeled approximate
+hot-gas extension.
 
 ### Actual CHIANTI 11.0.2 rate-file validation
 
@@ -4649,7 +4807,29 @@ Use the recommended explicit electron-rate configuration. The modern CHIANTI and
 
 The external historical `CHXDAT.txt` reader implements the Athena++ superwind fit conventions for 204 fit segments and 171 distinct reactions. The four-section segment counts are 86/96/14/8. Fits are evaluated only in their declared log-temperature intervals; shared boundaries choose the later interval. `cx_outside='raise'` and `cx_invalid='raise'` are the strict defaults. The explicit diagnostic choices `'zero'` disable out-of-range or invalid fits separately and return masks, not assertions of physical zero. Two actual fits become negative inside their declared ranges: Mg II ionization by H II below 1569.522 K and Fe IV recombination by H I below 803.900 K. Missing reactions are not inferred. The dataset remains external pending redistribution review.
 
-Every CX event consumes the donor and recipient charge states and creates their adjacent partners, conserving elemental nuclei and total charge. At each equilibrium iteration the effective upward/downward rates use the current partner densities. The native damped CX iteration can fail on stiff cases. Explicit `cx_method='reduced'` selects a SciPy log-ratio root solver for distinct-element networks in which every CX reaction has an H or He partner. It eliminates metal fractions using cut-flux balance with upward Auger jumps, solving at most four nonlinear variables per cell (H/He adjacent log ratios and log electron density). This is a slower diagnostic alternative, not an automatic fallback. Exact neutral/disconnected light-element states are not supported; no artificial ionization or density floor is added. Both paths check independent recomputed stationarity.
+Every CX event consumes the donor and recipient charge states and creates their adjacent partners, conserving elemental nuclei and total charge.
+
+For the specific recombining/ionizing pair
+$(X,q)+(Y,p)\rightarrow(X,q-1)+(Y,p+1)$, the two-body event rate is
+
+$$
+\mathcal R_{\rm CX}=k_{\rm CX}(T)n_{X,q}n_{Y,p}.
+$$
+
+Its four contributions to the rate equations are
+
+$$
+\begin{aligned}
+\dot n_{X,q}&=-\mathcal R_{\rm CX},&
+\dot n_{X,q-1}&=+\mathcal R_{\rm CX},\\
+\dot n_{Y,p}&=-\mathcal R_{\rm CX},&
+\dot n_{Y,p+1}&=+\mathcal R_{\rm CX}.
+\end{aligned}
+$$
+
+Thus the two elemental sums and total ionic charge are conserved by each
+event; the reaction transfers an electron between ions rather than
+creating a free electron (TDR M12.4g). At each equilibrium iteration the effective upward/downward rates use the current partner densities. The native damped CX iteration can fail on stiff cases. Explicit `cx_method='reduced'` selects a SciPy log-ratio root solver for distinct-element networks in which every CX reaction has an H or He partner. It eliminates metal fractions using cut-flux balance with upward Auger jumps, solving at most four nonlinear variables per cell (H/He adjacent log ratios and log electron density). This is a slower diagnostic alternative, not an automatic fallback. Exact neutral/disconnected light-element states are not supported; no artificial ionization or density floor is added. Both paths check independent recomputed stationarity.
 
 Primary electron bands use the same Verner (1995) subshell cross sections as the Auger branching kernels. For shell threshold $I_s$ and electron kinetic band boundaries $K_b$, insert photon boundaries $I_s+K_b$ before grouping the field. The primary kinetic energy is $E-I_s$; each group uses the existing midpoint cross-section approximation and independent photon/energy moments. `PrimaryElectronBands` stores source-independent band/stage/group kernels, and returns per-cell band/stage kinetic power without forming a cell/stage/group tensor. The optional kernel storage guard bounds the two stored arrays, not peak process memory. Use bounded cell batches.
 
@@ -4698,6 +4878,52 @@ result = rt.solve_coupled_equilibrium(table, temperature_K, hydrogen_density_cm3
     charge_exchange=cx, cx_outside='zero', cx_invalid='zero', threads=8)
 ```
 
+#### Two-moment secondary-electron deposition
+
+For each shell, the photoelectron kinetic energy is $K=E-I_s$.
+Shift the electron-band and threshold edges by $I_s$ into the photon grid.
+The FS10 deposition function for channel $a$ is $d_a(K,x)$ in eV per
+injected electron, where $x=f_{\rm HII}$. Ionization channels use
+$d_a=\chi_a Y_a$ (threshold times secondary yield); heating and excitation
+use $K$ times their appropriate tabulated fractions.
+
+Define two nonnegative equivalent photon weights at the group edges,
+using the actual photon and energy moments:
+
+$$
+w_{g,+}=\frac{F_g-u_{\rm eV}E_g\Phi_g}
+{u_{\rm eV}(E_{g+1}-E_g)},\qquad w_{g,-}=\Phi_g-w_{g,+}.
+$$
+
+These exactly conserve both group moments. With midpoint cross section
+and linear interpolation of the deposited energy within that group,
+
+$$
+p_{i,s,a}(x)\simeq u_{\rm eV}\sum_g\sigma_{i,s}(\bar E_g)
+\left[w_{g,-}d_a(E_g-I_s,x)+
+w_{g,+}d_a(E_{g+1}-I_s,x)\right].
+$$
+
+Only active groups contribute. This is a quadrature for the selected
+interpolant, not an arbitrary exact within-group deposition spectrum.
+The per-ion powers are weighted by populations to form volumetric
+powers. For available target species $a$ and ionization power $P_a$,
+the additional per-target frequency is
+$\Gamma_a^{\rm sec}=P_a/(n_a\chi_a u_{\rm eV})$.
+Unavailable targets contribute no secondary events; the removed energy
+stays unresolved. The energy ledger for primary electrons is
+
+$$
+P_{\rm primary}=P_{\rm HI}+P_{\rm HeI}+P_{\rm HeII}
++\mathcal H_{\rm modeled}+P_{\rm exc}+P_{\rm unresolved},
+\qquad 0\le P_{\mathrm{Ly}\alpha}\le P_{\rm exc}.
+$$
+
+Ly-alpha is part of excitation, not another independent energy sink.
+These optional deposition kernels are numerically qualified in M12.4h
+under the FS10 data and target-availability assumptions; the integrated
+M12.10.8 AMR application does not enable this feedback.
+
 ### KM93 Auger energy metadata
 
 The KM93 electron-distribution table provides charge branching, mean Auger kinetic energy and signed discrepancy metadata. Keep original Lotz thresholds distinct from Verner thresholds. The signed remainder is not heat.
@@ -4735,6 +4961,33 @@ r = k.volume_rates(state, field, threads=8)
 print(r.ionic_potential_power, r.known_fluorescence_power)
 print(r.remaining_power, r.incomplete_events)
 ```
+
+The shell-event energy ledger distinguishes primary kinetic energy,
+Auger kinetic energy, ionic potential, known fluorescence and an
+unresolved (possibly signed) relaxation remainder. For a charge jump $j$,
+
+$$
+\Delta E_{\rm ion}(Z,q,j)=\sum_{k=0}^{j-1}\chi_{Z,q+k},
+\qquad \overline E_{\rm ion}=\sum_jP_j\Delta E_{\rm ion}(Z,q,j).
+$$
+
+The event-level conservation convention is
+
+$$
+E_\gamma=K_{\rm primary}+\sum_a K_{{\rm Auger},a}
++\sum_l E_{{\rm fluorescence},l}+\Delta E_{\rm ion}
++E_{\rm unresolved}.
+$$
+
+KM93 supplies mean quantities, not a reconstructed event-by-event
+cascade. With the total mean Auger kinetic energy $\overline E_A$,
+the expected number of Auger electrons is
+$\overline N_A=\sum_j(j-1)P_j$, and the mean-electron prescription
+uses $\overline K_A=\overline E_A/\overline N_A$ if positive.
+Because FS10 is energy dependent, depositing this mean electron
+$\overline N_A$ times is an explicit approximation; depositing the
+combined kinetic energy as a single electron is a different model.
+The signed remainder is not thermal energy (TDR M12.4i.3--5).
 
 ### Explicit Auger-energy prescriptions
 
@@ -5186,6 +5439,42 @@ The spherical superwind comparison reconstructs exact cell volumes from radial f
 
 Import `SphericalShellGrid` and `transport_photons` from `chianti_tools.rt.radial_transport`. Supply nonnegative absorption coefficients (cm^-1), increasing radial faces (cm) and incident grouped photon luminosities (photons/s). Results include face luminosities, shell absorption, optical depths and photon closure. Flux at zero radius is undefined. See `examples/rt_radial_prescribed_opacity.py`.
 
+For exact radial faces $r_i,r_{i+1}$, let $\Delta r_i=r_{i+1}-r_i$ and
+
+$$
+V_i=\frac{4\pi}{3}\Delta r_i
+(r_{i+1}^2+r_ir_{i+1}+r_i^2).
+$$
+
+For homogeneous group opacity $\kappa_{ig}$, conserve luminosity, not
+diluted flux. The incoming photon luminosity $Q_{ig}^{\rm in}$,
+outgoing luminosity and removed photons obey
+
+$$
+\begin{aligned}
+\tau_{ig}&=\kappa_{ig}\Delta r_i,\\
+Q_{ig}^{\rm out}&=Q_{ig}^{\rm in}e^{-\tau_{ig}},\\
+A_{ig}&=Q_{ig}^{\rm in}[-\operatorname{expm1}(-\tau_{ig})],\\
+\bar\Phi_{ig}&=\frac{Q_{ig}^{\rm in}\Delta r_i}{V_i}
+\frac{-\operatorname{expm1}(-\tau_{ig})}{\tau_{ig}}.
+\end{aligned}
+$$
+
+Here $\bar\Phi_{ig}$ is the exact shell-volume average of the direct
+photon flux for piecewise-constant opacity, derived by integrating
+$Q_{ig}^{\rm in}e^{-\kappa_{ig}(r-r_i)}/(4\pi r^2)$ over the shell.
+The factor tends to one as $\tau_{ig}\to0$. It is not the flux
+evaluated at the geometric shell center; even a transparent thick shell
+has a different volume average. An inner face at zero is allowed
+for a nonzero-volume shell, though the point flux there is undefined.
+The subsequent input luminosity is the preceding outgoing luminosity,
+and the same attenuation and volume average apply to the energy
+moment with $L_g$ replacing $Q_g$. Empty groups stay zero.
+No optical-depth clipping, renormalization or geometrical dilution as
+absorption is necessary. Per group,
+$Q_{0g}^{\rm in}=Q_{\rm esc,g}+\sum_i A_{ig}$; the energy balance is
+analogous. These are shell-march conservation identities (TDR M12.6b).
+
 ### Cell-local ionic opacity
 
 `PreparedIonicOpacity` in `chianti_tools.rt.radial_opacity` combines Verner cross sections, a fixed ion layout, energy grid and local populations. Choose `align_thresholds=True` before binning the incident SED. `PlasmaState` supplies ionic fractions, densities and abundances. NumPy or opt-in native opacity contraction feeds the conservative photon march. See `examples/rt_radial_ionic_opacity.py`.
@@ -5193,6 +5482,25 @@ Import `SphericalShellGrid` and `transport_photons` from `chianti_tools.rt.radia
 ### Species-resolved absorption and primary photoionization
 
 `evaluate_primary_photoionization` in `chianti_tools.rt.radial_photoionization` partitions absorption by species opacity, returning integrated species rates, volumetric primary events and per-target rates from shell-average direct flux, including the transparent limit. Group-resolved absorption has an allocation cap. Zero population does not force a test-particle rate to zero. See `examples/rt_radial_primary_photoionization.py`.
+
+For nonzero total opacity and a prescribed constant mixture within the
+shell, the species event partition is
+
+$$
+A_{igs}=A_{ig}\frac{n_{is}\sigma_{sg}}{\kappa_{ig}},
+\qquad \Gamma_{is}=\sum_g\sigma_{sg}\bar\Phi_{ig},
+\qquad R_{is}=n_{is}\Gamma_{is}.
+$$
+
+$A_{igs}$ is an integrated shell rate (s$^{-1}$),
+$\Gamma_{is}$ a test-particle frequency (s$^{-1}$), and
+$R_{is}$ a volumetric reaction rate (cm$^{-3}$ s$^{-1}$).
+For positive opacity the species sums recover $A_{ig}$.
+For zero opacity there are no absorption events, but a test-particle
+frequency for a species with zero population can remain nonzero.
+This constant-mixture finite-volume identity is not a general rule for
+apportioning power along an entire inhomogeneous AMR sight line
+(TDR M12.6d).
 
 ### Frequency-group energy ledger and deposition
 
@@ -5211,6 +5519,57 @@ make -C src/chianti_tools/cpp -f Makefile.radial rt-radial OPENMP=1
 ```
 
 The `radial_coupled`, `radial_multielement`, `radial_branches`, `radial_thermal` and `radial_pie_native` modules provide scoped coupled radial ionization and thermal models. These are one-dimensional direct-radiation models, not 3D or diffuse transfer. `superwind_rt` supports archived spherical post-processing with prescribed populations and explicit illumination; it is not historical source-step evolution.
+
+#### Causal shell-local ionization and thermal balance
+
+For the hydrogen-only reference, with ionized fraction $x$, neutral
+fraction $y=1-x$, collisional coefficient $C(T)$ and recombination
+coefficient $\alpha(T)$, solve the shell-local stationary equation
+
+$$
+y\Gamma+n_{\rm H}Cxy-n_{\rm H}\alpha x^2=0,
+\quad
+\Gamma=\sum_g\sigma_g\bar\Phi_g,
+\quad
+\tau_g=n_{\rm H}y\sigma_g\Delta r .
+$$
+
+The rate depends on the shell's own neutral fraction through its
+opacity. Solve with the incident luminosity fixed, then propagate
+the converged outgoing moments to the next shell. This avoids replacing
+the implicit shell balance with an optically-thin center estimate.
+The solver uses the smaller ionic fraction as a root coordinate to
+preserve small positive values; vacuum is masked. The multi-element
+model couples the full charge network and charge neutrality before
+advancing. The following manufactured front checks the numerical
+solution, not atomic-model validity.
+
+```{figure} ../generated/rt_reference/m12_7a-hydrogen_front.png
+:width: 90%
+
+M12.7a original workstation hydrogen-front fixture (Technical Development Record). Numerical shell balance and photon transport are coupled; the supplied coefficients are numerical fixtures, not independent atomic data.
+```
+
+In the separately scoped M12.7d isochoric thermal-root model, each
+trial temperature requires updated ionization and radiation. The
+partial balance is
+
+$$
+\mathcal H_{\rm dep}+\mathcal H_{\rm Comp}
+=\mathcal C_{\rm CEL}+\mathcal C_{\rm DI}+\mathcal C_{\rm EA}
++\mathcal C_{\rm RR}+\mathcal C_{\rm DR}+\mathcal C_{\rm ff}
++\mathcal C_{\rm Comp}.
+$$
+
+Net Compton exchange is split into heating and cooling as appropriate;
+all powers are volumetric. The final re-march must satisfy
+$|H-C|/(H+C)\le10^{-6}$ where $H+C>0$. This partial process
+ledger must not be supplemented by a second total cooling curve
+containing the same terms. Root selection is explicit, not proof of
+dynamical stability or completeness of roots. Hydro-temperature mode
+does not replace the supplied hydro temperatures. The current
+M12.10.8 superwind application remains a scoped prescribed-temperature
+reference rather than a radiation-hydrodynamics or thermal-front solve.
 
 ## 12. Optically Thin Hybrid PIE+CIE Simulation Post-processing
 
@@ -5649,6 +6008,53 @@ energy cannot be inferred from optical depth fractions without a consistent
 deposition model. Removal from a pencil beam is not automatically heating.
 A single isotropic-equivalent ray is not the total 3D luminosity.
 
+#### Optically thin and optically thick direct transfer
+
+For prescribed emissivity $j_\nu$ per unit solid angle and extinction coefficient $\kappa_\nu$ in cm$^{-1}$, the time-independent direct transfer equation is
+
+$$
+\frac{dI_\nu}{ds}=j_\nu-\kappa_\nu I_\nu,\qquad
+\tau_\nu(s)=\int_0^s\kappa_\nu(s')\,ds'.
+$$
+
+The continuous formal solution (no scattering source unless explicitly supplied) is
+
+$$
+I_\nu(s)=I_\nu(0)e^{-\tau_\nu(s)}
++\int_0^s j_\nu(s') e^{-[\tau_\nu(s)-\tau_\nu(s')]}\,ds'.
+$$
+
+Define $t_i=\kappa_{\nu,i}\Delta s_i$ and $\varphi(t)=(1-e^{-t})/t$, with $\varphi(0)=1$. For a homogeneous leaf:
+
+$$
+I_{i+1}=I_i e^{-t_i}+j_i\Delta s_i\varphi(t_i)
+=I_i e^{-t_i}+S_i(1-e^{-t_i}),\quad S_i=j_i/\kappa_i.
+$$
+
+The source-function form requires nonzero opacity. As $t_i\to0$, $I_{i+1}\to I_i+j_i\Delta s_i$; as $t_i\gg1$ at fixed nonzero source function, the incident beam is suppressed and $I_{i+1}\to S_i$. Numerically use $-\operatorname{expm1}(-t_i)$ and the series $\varphi(t)=1-t/2+t^2/6-\cdots$ to avoid cancellation. The ray ledger separately records intrinsic production $P_i=j_i\Delta s_i$, absorption of entering radiation $A_i^{\rm in}=I_i(1-e^{-t_i})$, and absorption of locally produced emission $A_i^{\rm loc}=P_i[1-\varphi(t_i)]$:
+
+$$
+I_0+\sum_iP_i=I_{\rm out}+\sum_i(A_i^{\rm in}+A_i^{\rm loc}).
+$$
+
+Unsupported opacity or emission is propagated as incomplete, rather than set to zero. These exact piecewise-constant solutions were the starting point for optically thick fixtures, not evidence of an optically thick native-scale plasma solution.
+
+For an isotropic central source with luminosity density $L_\nu$, a directly illuminated cell at radius $r$ has
+
+$$
+F_\nu^{\rm thin} = \frac{L_\nu}{4\pi r^2},\qquad
+F_\nu^{\rm direct}=\frac{L_\nu}{4\pi r^2}e^{-\tau_\nu}.
+$$
+
+With abundance $A_Z=n_Z/n_{\rm H}$ and ionic fraction $f_{Z,q}$, the bound-free column and optical depth are
+
+$$
+N_{Z,q}=\sum_i\Delta s_i n_{{\rm H},i}A_Zf_{Z,q,i},
+\qquad \tau_\nu^{\rm bf}=\sum_{Z,q}N_{Z,q}\sigma_{Z,q}(\nu).
+$$
+
+The **general direct extinction** also admits bound-bound opacity: $\tau_\nu=\int(\kappa_\nu^{\rm bf}+\kappa_\nu^{\rm bb})ds$. The center-ray population feedback implemented here uses BF opacity; moving BB extinction is not yet fed into those population iterations. Geometric dilution must not be confused with true absorption.
+
 ### Local CIE/PIE and coupled shielding
 
 The local ionization rate per ion from a shell is
@@ -5692,6 +6098,39 @@ state, not merely a stable luminosity. The checkpoint stores input
 identity, next iterate and convergence history. Replicated state and
 rank-local ray work are not yet a fully distributed native spatial domain.
 
+#### Continuous photoionization and nonlinear convergence
+
+For a supported subshell with threshold $\nu_{Z,q,s}$, the continuum photoionization rate is
+
+$$
+\Gamma_{Z,q,s}=\int_{\nu_{Z,q,s}}^{\infty}
+\frac{F_\nu\sigma_{Z,q,s}(\nu)}{h\nu}\,d\nu
+\simeq\sum_g \Phi_g\sigma_{Z,q,s,g},
+\quad \Phi_g=\frac{Q_g e^{-\tau_g}}{4\pi r^2}.
+$$
+
+For the supported rate network, write the net fractional event rate and independent stationarity diagnostic as
+
+$$
+B_{Z,q}=\sum_{p\ne q}f_{Z,p}R_{p\to q}
+-f_{Z,q}\sum_{p\ne q}R_{q\to p},\qquad
+a_Z=\sum_p f_{Z,p}\sum_{q\ne p}R_{p\to q},
+$$
+$$
+r=\max_Z\frac{\sum_q|B_{Z,q}|}{a_Z}.
+$$
+
+Zero activity has zero residual in the implementation, but is not evidence of unique physically supported populations. The combined CIE/PIE network retains electron-impact processes in illuminated gas. CIE is recovered when the external photoionizing contributions vanish. The application phase partition, not a general solution of simultaneous PIE/CIE at every native cell, is documented separately.
+
+At iterate $k$, the packed fractions $f^{(k)}$ determine ionic columns, opacity and attenuated radiation; solve the local equilibrium under that field for candidate $f^*$. Apply $f^{(k+1)}=(1-\omega)f^{(k)}+\omega f^*$ ($0<\omega\leq1$, default 0.6 in the general solver). Monitor
+
+$$
+d_k=\max_{i,Z,q}\frac{|f^*_{i,Z,q}-f^{(k)}_{i,Z,q}|}
+{\max(f^*_{i,Z,q},f^{(k)}_{i,Z,q},10^{-14})}.
+$$
+
+Return the current consistent state only when both $d_k$ and the reaction residual of the current state meet tolerance. MPI distributes ray and equilibrium ownership with collective maxima and population exchange; packed fractions and geometry remain replicated. Checkpoints bind the input signature, next iterate and history. Per-ray photon/energy closure and angular escape quadrature are not a global cell-volume deposition budget. The M12.9.3 serial/MPI restart and cross-owner shielding gates establish this bounded fixed-temperature direct iteration.
+
 ### Independent spatial and spectral refinement
 
 Emission uses density, temperature, phase and emissivity information to
@@ -5713,6 +6152,52 @@ edges; normalize rate errors by each channel budget and report zero channels
 separately. Weak absorption can hide sizable relative absorption error
 in a source-normalized transmitted spectrum. Converged spectral quadrature
 does not imply converged spatial or angular quadrature.
+
+#### Refinement scores and primary energy quadrature
+
+Uniform meshes have $N^3$ leaves ($N=32,64,128$). Adaptive refinement starts with $32^3$ leaves, with each non-overlapping octant split adding seven. A leaf budget limits the selection even when maximum allowed resolution is 128. For a parent with eight potential children $a$ and nonempty phase $p$, define
+$S_\rho=\max_p[\max_a\ln\rho_{ap}-\min_a\ln\rho_{ap}]$ and analogously $S_T$ for temperature; absent phases are omitted. Phase variation is $S_f=\sum_p(\max_a f_{ap}^{V}-\min_a f_{ap}^{V})$ where $f_{ap}^{V}=V_{ap}/\sum_p V_{ap}$. The optional emissivity indicator comes from actual frozen equal-volume voxel powers of selected lines, not the newly calculated emission:
+
+$$
+S_\epsilon=\max_{\ell,\langle i,j\rangle}
+\frac{|P_{\ell i}-P_{\ell j}|}{\max(P_{\ell i},P_{\ell j})},
+\qquad S=w_\rho S_\rho+w_T S_T+w_fS_f+w_\epsilon S_\epsilon.
+$$
+
+Two zero reference powers contribute zero; maximum neighbor contrast is restricted to coarse levels or inherited by finer levels. Budgeted splits respect the source mask and conservative extensive moment redistribution. The reference-line choices include [O III] 5007, S XV z and Fe XXVI Ly$\alpha_1$. The fixed observer grid and identical shielding isolate changes of emission resolution. The shared central excluded region differs from v0.6.9, so historical comparisons must be separate.
+
+Emission and shielding meshes have separate refinement budgets. The shield supports uniform 8, 16, 32 and adaptive 8/16/32(/64) configurations. Let $\ell_i$ be the largest width of parent $i$ and $d_i\ge1$ the optional child-density enhancement factor. The photon-weighted absorbed fraction and ionic-front jump are
+
+$$
+O_i=\frac{\sum_g Q_g[1-\exp(-\kappa_{ig}\ell_i d_i)]}{\sum_gQ_g},
+\qquad F_i=\max_{j\in\mathrm{face}(i),Z,q}|f_{i,Z,q}-f_{j,Z,q}|.
+$$
+
+The priority is $S_i=\max(O_i/\eta_\tau,F_i/\eta_f)$ with default thresholds $\eta_\tau=0.02$, $\eta_f=0.05$. Scores are dimensionless engineering triggers, not theoretical error estimates. The density factor predicts unresolved opacity using the parent ionic composition, not a converged child state. For an actual split, recompute local coupled populations and rebuild/reuse appropriate ray geometry; checkpoint the refinement stage. In contrast to M12.10.1 inherited shield-center depths, the actual source-to-target emission ray gives
+
+$$
+\tau_g(\mathbf x_{\rm em})=\sum_j \Delta s_j(\mathbf x_{\rm em})\kappa_{jg},
+\qquad \Phi_g(\mathbf x_{\rm em})=
+\frac{Q_g}{4\pi|\mathbf x_{\rm em}-\mathbf o|^2}e^{-\tau_g(\mathbf x_{\rm em})}.
+$$
+
+To express the primary excess-energy quadrature, let $E_{g,\mathrm{lo}}$ be the lower edge and $E_s$ the subshell threshold (eV), and let $\sigma_{s,g}$ vanish below threshold. The grouped photoelectron kinetic energy times cross section uses the two-moment expression
+
+$$
+K_{s,g}=Q'_g\sigma_{s,g}u_{\rm eV}(E_{g,\rm lo}-E_s)
++\sigma_{s,g}\max[L'_g-Q'_g u_{\rm eV}E_{g,\rm lo},0].
+$$
+
+The first term is evaluated for the supported above-threshold part; the precomputed primary-excess kernel sums the shell contributions. Divide by $4\pi r^2$ for local primary energy rate per ion, multiply by ionic number density for volumetric power. This is primary available kinetic energy, not necessarily gas heating; FS10/CX/thermal feedback are separate. Group conservation by construction does not establish accurate rate or spectral quadrature.
+
+For every pilot ray and supported channel $c$ (transmitted/removed photons and energy, ionization and primary kinetic energy), evaluate coarse contribution $a_{c,g}$ and the sum of its two subgroups $b_{c,g}$. The score is
+
+$$
+\eta_g=\max_c\frac{|a_{c,g}-b_{c,g}|}
+{\max(\sum_h|a_{c,h}|,\sum_h|b_{c,h}|)}.
+$$
+
+Both-zero channels contribute zero. A zero-column control is included. Insert SED knots, bisect high-score intervals within budget and compare final spectra on a common union of edges. Refinement seeks to bound accumulated channel errors; no assertion of a rigorous a posteriori global error bound. Large relative changes of tiny removed power may coexist with excellent transmitted-field agreement.
 
 ### Moving bound-bound opacity and line transfer
 
@@ -5804,6 +6289,46 @@ known eligible volume divided by geometric volume; it cannot establish
 all atomic coefficients are qualified. Separate unsupported, unavailable,
 approximate and calculated-zero contributions; do not fill gray masks
 with zero just to obtain a smooth map.
+
+#### Definitions of the spectroscopic moments and PV normalization
+
+For the kinematic maps define $I(v)$ as intensity density per LOS velocity, or pixel directional power density when using the corresponding archived power convention. The conventional spectroscopic moments are
+
+$$
+M_0=\int I(v)\,dv,\qquad
+M_1=\frac{\int vI(v)\,dv}{M_0},\qquad
+M_2=\left[\frac{\int(v-M_1)^2I(v)\,dv}{M_0}\right]^{1/2}.
+$$
+
+$M_0$ is integrated line intensity (or pixel power); $M_1$ is the emission-weighted recession velocity and $M_2$ the standard deviation, not variance or hydrodynamic momentum. For ray direction toward the observer, $v_i=-\mathbf{v}_i\cdot\hat{\mathbf{n}}$, with thermal RMS $s_i=\sqrt{k_BT_i/m_{\rm ion}}$ expressed in the same velocity units. With pixel weights $w_i$ already including attenuation and footprint overlap, the exact Gaussian-bin contribution in $[v_k,v_{k+1}]$ is
+
+$$
+P_k=\sum_i \frac{w_i}{2}\left[
+\operatorname{erf}\left(\frac{v_{k+1}-v_i}{\sqrt{2}s_i}\right)
+-\operatorname{erf}\left(\frac{v_k-v_i}{\sqrt{2}s_i}\right)\right].
+$$
+
+The zero-width limit is a bulk histogram. Store four additive sums:
+$L=\sum w_i$, $B=\sum w_iv_i$, $C=\sum w_iv_i^2$, $D=\sum w_is_i^2$.
+The complete profiled moments follow without channel-center error:
+
+$$
+M_0=L,\quad M_1=B/L,\quad
+\sigma_{\rm bulk}^2=C/L-(B/L)^2,\quad
+\sigma_{\rm th}^2=D/L,\quad M_2=\sqrt{\sigma_{\rm bulk}^2+\sigma_{\rm th}^2}.
+$$
+
+For empty pixels the velocity moments are undefined. If $P_{abk}$ is integrated pixel/bin power, a PV diagram retaining coordinate $a$ and integrating a slit over coordinate $b$ uses
+
+$$
+\mathrm{PV}_{ak}=\frac{\sum_{b\in\mathrm{slit}}P_{abk}}
+{\Delta x_a\Delta v_k},\qquad
+p_k=\sum_{a,b}P_{abk}.
+$$
+
+For the BHW products, the displayed velocity range does not truncate analytic moments; tails and power from cells not meeting the declared profiling limit (both bulk speed norm and thermal RMS must be below $0.05c$) are separately recorded:
+$L_{\rm emergent}=\sum_k p_k+P_{\rm low}+P_{\rm high}+P_{\rm unprofiled}$.
+The unprofiled contribution is in total emergent intensity but not in the analytic moments. For the generic M12.9.4 finite-window cube, the code instead computes moments using bin-center velocities and strictly propagates unknown channels. For global binned comparisons assuming uniform in-bin density, use $v_{k,c}^2+(\Delta v_k)^2/12$ for the second raw bin moment, rather than equating binned estimates to the archived analytic pixel moments. These distinctions explain the different qualification products.
 
 ### Interpreting accepted BlackHoleWeather products
 
@@ -5901,6 +6426,22 @@ rather than shipped in the public repository.
 In spherical radial transfer, march photon and energy luminosities
 through ordered shells with the same exponential attenuation. Flux
 at radius $r$ is the surviving luminosity divided by $4\pi r^2$.
+For constant opacity within spherical shell $i$, with exact volume $V_i$
+and radial width $\Delta r_i$, use the finite-volume mean field
+
+$$
+\bar\Phi_{ig}=\frac{Q_{ig}^{\rm in}\Delta r_i}{V_i}
+\frac{-\operatorname{expm1}(-\tau_{ig})}{\tau_{ig}},\qquad
+\tau_{ig}=\kappa_{ig}\Delta r_i.
+$$
+
+Use the analytic transparent limit and conserve face luminosities
+independently for photon and energy moments. This shell-volume average,
+not a center flux, drives the local radial rates. Section 11 of the
+user guide derives the species partition and the causal hydrogen shell
+balance from this expression, including the historical M12.7a fixture.
+The full thermal-root reference is separately scoped.
+
 The superwind reference evaluates H/He/O coupled fixed-T PIE and archives
 ten-element fixed populations separately, compares to an independent
 RT1D march on identical inputs, and reports radial profiles. Native inner
@@ -5938,6 +6479,106 @@ acceleration. Scattered-out energy is not gas heating, and the beam-only
 force must not be added to the full slab force for the same photons.
 Neither of these scoped reference solvers models frequency redistribution
 or hydrodynamic back-reaction.
+
+#### Radiation angular moments and local conservation
+
+The separate plane-parallel, static reference solver evolves prescribed extinction, not the M12.9.7 production BHW ionic state. In continuous angle notation,
+
+$$
+\hat{\mathbf n}\cdot\nabla I_\nu=
+- (\alpha_a+\alpha_e+\alpha_r)I_\nu+j_\nu
++\sum_{p=e,r}\alpha_p\int_{4\pi}p_p(\Omega,\Omega')I_\nu(\Omega')d\Omega' .
+$$
+
+Here $\int p_p(\Omega,\Omega')d\Omega=1$. For unpolarized isotropic or dipole scattering the outgoing first angular moment vanishes. The discrete slab uses ordinates $\mu_j$ and Gauss--Legendre weights $w_j$ with $\sum_jw_j=2$; define phase matrices $P^p_{jk}$ with $\sum_jw_jP^p_{jk}/2=1$. The implementation uses $P_{jk}=1$ for isotropic scattering and $P_{jk}=\tfrac34[1+\mu_j^2\mu_k^2+\tfrac12(1-\mu_j^2)(1-\mu_k^2)]$ for azimuth-averaged unpolarized dipole scattering. The scattering source and cell-averaged intensity on each slant ray of length $d_j=\Delta z/|\mu_j|$ are
+ 
+$$
+q_j=j_0+\sum_{p=e,r}\frac{\alpha_p}{2}\sum_k w_k P^p_{jk}\bar I_k,
+\qquad
+\bar I_j=I_{j,\rm in}\varphi(t_j)+q_j d_j\beta(t_j),
+$$
+$$
+t_j=\alpha_{\rm tot}d_j,\qquad
+\beta(t)=\frac{1-\varphi(t)}{t},\quad\beta(0)=1/2.
+$$
+
+Source iteration repeats the ordered formal sweeps until the relative source change passes tolerance. In the slab (per group), the radiation moments are distinct from the line kinematic moments:
+ 
+$$
+J_g=\frac12\sum_j w_j\bar I_{j,g},\quad
+F_g=2\pi\sum_j w_j\mu_j\bar I_{j,g},\quad
+P_g=\frac{2\pi}{c}\sum_j w_j\mu_j^2 I_{j,g}^{\rm face}.
+$$
+
+In this zero-first-moment angular model the force per volume is $\mathbf f_p=\alpha_p F_g\hat{\mathbf n}/c$ for each process, summed over the groups (or integrated over frequency for spectral densities). True absorbed power density is $4\pi\alpha_a J_g$. With isotropic intrinsic power density $\epsilon_g$, the local energy and momentum tests are
+
+$$
+F_{g,L}-F_{g,R}+(\epsilon_g-4\pi\alpha_a J_g)\Delta z=0,
+\qquad P_{g,L}-P_{g,R}-\Delta z\sum_p f_{p,g}=0.
+$$
+
+### Hot-plasma rate support and relativistic diagnostics
+
+A finite Maxwellian coefficient or a numerically closed charge chain
+is not proof of valid atomic physics at the jet temperature.
+The dimensionless electron temperature is
+$\theta=k_{\rm B}T_e/(m_ec^2)$; $m_ec^2\simeq511$ keV. At
+$10^8$, $10^9$, $10^{10}$ K, $\theta\simeq0.01686$, 0.16864,
+1.68637 respectively. The historical M12.4f nonrelativistic investigation
+guard was a scoped policy, not a universal validity interval.
+
+The separately qualified finite-window M12.8k.1d.5e.3c.4 diagnostic uses
+the Maxwell--Jüttner distribution for kinetic coordinate
+$x=E/(k_{\rm B}T_e)$, $\gamma=1+\theta x$, and
+$p_*=\sqrt{\gamma^2-1}$:
+
+$$
+f(x)=\frac{\gamma p_*e^{-x}}{e^{1/\theta}K_2(1/\theta)},
+\qquad v(x)=\frac{cp_*}{\gamma},\qquad
+\langle\sigma v\rangle=\int \sigma(E)v(x)f(x)\,dx .
+$$
+
+$K_2$ is the modified Bessel function of the second kind. A finite
+integration must respect both the cross-section energy range and chosen
+thermal window. This relativistic velocity weighting is not itself a
+relativistic atomic-structure cross section or a total RR/DR or
+ionization coefficient. The partial model and finite energy diagnostics
+in the Technical Development Record do not qualify extrapolated total
+relativistic rates or self-consistent pair equilibrium. Strict
+unsupported and explicitly recovered/approximate contributions remain
+separate; original hydro temperatures are never silently replaced.
+The M12.10.6 approximate integration uses its own frozen ledger and
+support policy, not blanket Maxwell--Jüttner activation.
+
+#### Targeted recovery equations (M12.10.6)
+
+The finite-cascade X-ray coefficient recovery samples actual-temperature classical models at nodes, retaining separate coefficient and charge-population provenance. Between positive finite endpoint coefficients $K_0,K_1$ and temperatures $T_0,T_1$, use
+
+$$
+w=\frac{\ln(T/T_0)}{\ln(T_1/T_0)},\quad K(T)=\exp[(1-w)\ln K_0+w\ln K_1].
+$$
+
+An independent sample $K_m$ at $T_m=\sqrt{T_0T_1}$ must satisfy
+$|\sqrt{K_0K_1}/K_m-1|\le0.02$ (default gate). No interpolation bridges a failed midpoint or invalid end; this qualifies a numerical interpolant of the chosen classical model, not new atomic physics.
+
+For the high-temperature mixed Fe stationary adjacent chain, $f_{q+1}/f_q=C_q(T)/\alpha_{q+1}(T)$ with no external photoionization. In the declared interval $10^9<T\le10^{10}$ K use 17 restored analytical links and nine positive finite frozen endpoint pairs; if any required endpoint is missing, retain original whole-element fallback. The numerically stable normalization is
+
+$$
+u_0=0,\quad u_q=\sum_{p=0}^{q-1}\ln(C_p/\alpha_{p+1}),\quad
+f_q=\frac{e^{u_q}}{\sum_p e^{u_p}}.
+$$
+
+Charge normalization and adjacent flux balance are audited, but the remaining frozen links and classical X-ray rates stay approximate. Total RR or DR coefficients are not line-specific Ly$\alpha$ cascade coefficients; neither incomplete relativistic kernels nor unsupported level-resolved recombination are silently promoted.
+
+For N II and S II below the supported collision-strength domain, keep endpoint effective collision strength $\Upsilon_{lu}(T_{\min})$ but use actual kinetic $T$:
+
+$$
+q_{lu}=\frac{8.629\times10^{-6}\Upsilon_{lu}}{g_l\sqrt T}
+e^{-\Delta E_{lu}/(k_BT)},\qquad
+q_{ul}=\frac{8.629\times10^{-6}\Upsilon_{lu}}{g_u\sqrt T}.
+$$
+
+Solve the level stationarity equations with collisional upward/downward rates and spontaneous downward $A_{ul}$; normalized level fractions $p_u$ give $\epsilon_{ul}=n_{Z,q}p_u A_{ul}h\nu_{ul}$. Cold ionic populations are not recalculated by this coefficient correction. The cold path was a fixture success but exercised zero volume in the BHW recovery run. Known, approximate, unsupported and invalid statuses remain independent of geometric coverage. Preserve the no-overlap luminosity ledger, identical shielding and reference geometry, and exact atomic identities for absorption and emission transitions.
 
 ### Native execution, validation and remaining limitations
 

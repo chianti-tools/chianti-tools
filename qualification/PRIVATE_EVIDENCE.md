@@ -19,3 +19,17 @@ git diff --cached --stat
 ```
 
 Commit the reviewed changes; this does not reclaim space from past Git commits. Coordinate any history rewrite separately. Never upload unpublished research artifacts to a public GitHub release or Actions artifact. The complete local accepted archive includes private evidence; use the separate public-source archive for repository synchronization, and use the release workflow to build distributable wheels/sdist.
+
+## M12.10.9 public source cleanup (26 December 2026)
+
+Retain the public unit tests and all qualification Python/shell programs for
+regressions, documented examples and CI. The immutable science baseline
+qualification/baseline/scientific-baseline-full.json remains required
+by the release gate. The full maintainer archive preserves frozen references
+as well as legacy source manifests/deltas and baseline-run diagnostics.
+The public checkout and sdist remove the superseded AMR source-manifest
+JSONs and old baseline run outputs (not the pinned baseline); synth
+historical evidence checksum lists are private, while acceptance summaries
+remain public. The private-only manifest auditor requires the restored
+private frozen-references tree. Public tests needing those receipts may
+skip rather than regenerate them. No earlier science is requalified.

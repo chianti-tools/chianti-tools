@@ -25,3 +25,9 @@ Fe XXVI Lyα ≈1.85% recovery. Previous v0.6.8 and M12.9.1–6 references
 untouched; superwind identity limitation retained. No native-level
 all-element RT, diffuse scattering coupling or absolute atomic validation
 claimed. Public distribution qualification remains separate.
+
+## M12.10.9 / v0.6.10
+
+Scoped integrated scientific acceptance, 110 focused release tests PASS locally. See docs/M12.10.9-Technical-Development-Record.md. No global spatial/angular convergence or native-scale PIE, diffuse radiation, or resonant redistribution acceptance. Preserve all historical evidence; workstation documentation/build confirmation pending.
+
+Documentation-only closeout: M12.9/M12.10 mathematical methods, public/private qualification boundary and roadmap through v0.6.15. Scientific runtime/data and frozen references are unchanged.
