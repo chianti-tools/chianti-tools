@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.11 — M12.11.2 distributed shielding candidate (2026-12-26)
+
+- M12.11.1 scoped acceptance: native subset and changed-rank replay PASS.
+- Bounded ordered cross-owner shielding, geometry cache, spectral tiles and resolved-child adaptive pilot; local manufactured MPI gates pass. Native proxy qualification remains pending.
+
 ## 0.6.11 — M12.11.1 ownership candidate (2026-12-26)
 
 - Disk-backed Morton AMR catalog, bounded rank-local batches and rank-independent geometry restart.
