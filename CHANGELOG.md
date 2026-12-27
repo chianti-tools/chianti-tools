@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.11 — M12.11.7 native-scale performance candidate (2026-12-27)
+
+- Freeze M12.11.6 read-only scoped workstation integration evidence; preserve every prior frozen reference.
+- Add bounded rank-local native AMR input/BVH/population ownership, streaming target batches and native ionic columns, fixed-size hashed checkpoints, and measured MPI scaling/I/O/RSS receipts.
+- Local 36/288 mixed-level and retained 64-cell physical-kit MPI parity, intermediate and cross-rank replay pass. Larger actual raw-snapshot staging and workstation performance remain pending; no full-native calculation required.
+
 ## 0.6.11 — M12.11.6 adaptive production integration candidate (2026-12-26)
 
 - Freeze accepted M12.11.5 evidence and connect the M12.11.3 bounded equilibrium solver to the A64 full-33 renderer.

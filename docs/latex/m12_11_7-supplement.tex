@@ -1,0 +1,40 @@
+\section{M12.11.7: Native AMR performance and checkpointing}
+\label{sec:m12117}
+\noindent\textbf{Candidate, 27 December 2026.}
+M12.11.6 is accepted within its demonstrated scope. The existing atomic
+data, equilibrium and RT kernels, the A64 33-line products and the radial
+superwind comparison are retained. No previous scientific campaign was
+rerun.
+A complete root-aligned native subdomain of the export is staged into
+fixed-size, hash-identified chunks. Each MPI rank owns its local geometry,
+hydro state and ionic populations. Target batches are broadcast and a
+native sparse BVH yields rank-local ray segments. Geometry batches are
+cached on disk and replayed; the ionic columns reduce across ranks:
+\begin{equation}
+N_{is}=\sum_r\sum_{j\in r} n_{\mathrm H,j}A_s f_{js}\Delta\ell_{ij},
+\qquad \tau_{ig}=\sum_s N_{is}\sigma_{sg}.
+\end{equation}
+For a prescribed local source, the attenuated group photon flux and the
+adjacent photoionization rate are
+\begin{equation}
+\phi_{ig}=\Phi_g(R/d_i)^2\exp(-\tau_{ig}),\qquad
+\Gamma_{is}=\sum_g\phi_{ig}\sigma^{\rm adj}_{sg}.
+\end{equation}
+The accepted jump branches and fixed-temperature charge-neutral
+equilibrium are reused; no new atomic fits or diffuse field are introduced.
+The damped iteration uses
+\begin{equation}
+f^{k+1}=(1-\omega)f^k+\omega\mathcal E(T,n_{\mathrm H},\Gamma[f^k]).
+\end{equation}
+The checkpoint is committed only after all rank-owned shards are written;
+the same fixed chunks can be restored under a different rank count.
+The local mixed 288-leaf workload required 4.755, 2.845, 2.125 and
+1.544 s on 1, 2, 4 and 8 ranks. All converged in 22 iterations, with
+the maximum ionic fraction difference below $7\times10^{-16}$.
+The retained actual 64-leaf box required 0.992, 0.585 and 0.383 s on
+1, 2 and 4 ranks (six iterations). These are local small-workload
+measurements, not full-native performance estimates. Peak rank RSS,
+phase-sampled RSS, disk-cache and checkpoint I/O, CPU and elapsed
+times are separately recorded. Actual larger native staging, scaling
+and restart remain workstation gates. The source is a controlled
+local point source rather than a physical global BHW AGN field.
