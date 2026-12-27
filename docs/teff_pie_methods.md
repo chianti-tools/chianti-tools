@@ -6,13 +6,13 @@ helpers.  The goal is to estimate a blackbody-equivalent ionizing temperature
 from the observed excitation-sensitive flux ratios
 
 $$
-R_{\rm O3} = I([O\,{\sc iii}]\,5007)/I(H\beta),
+R_{\mathrm{O3}} = I([\mathrm{O\,III}]\,5007)/I(\mathrm{H}\beta),
 $$
 
 and
 
 $$
-R_{\rm He2} = I({\rm He\,{\sc ii}}\,4686)/I(H\beta).
+R_{\mathrm{He2}} = I(\mathrm{He\,II}\,4686)/I(\mathrm{H}\beta).
 $$
 
 The default benchmark estimator is a flux-proxy PIE estimator.  It uses only
