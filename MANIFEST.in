@@ -187,3 +187,6 @@ exclude RELEASE-M12.10.9-SHA256SUMS.json
 exclude M12.11.*-CANDIDATE-SHA256SUMS.json M12.11.*-SOURCE-DELTA.json RELEASE-M12.11.8-SHA256SUMS.json
 exclude docs/M12.11.*-workstation.md
 
+
+exclude M12.12.*-CANDIDATE-SHA256SUMS.json M12.12.*-SOURCE-DELTA.json
+exclude docs/M12.12.*-workstation.md

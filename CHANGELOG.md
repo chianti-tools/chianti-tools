@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.12 — M12.12.1 intrinsic emission candidate (2026-12-27)
+
+- Freeze the final v0.6.11 documentation revisions and preserve all prior accepted scientific references.
+- Add local mass/charge and selected-line/free-free source ledgers from converged fixed-temperature populations with explicit support masks and no double counting.
+- Seven focused tests and archived 64-cell full-33 accounting audit PASS locally; physical checkpoint reevaluation pending. No new observer transfer or thermal balance.
+
 ## 0.6.11 — M12.11.8 scoped scientific freeze / public-source candidate (2026-12-27)
 
 - Preserve all accepted numerical references; authenticate the 1,602-entry preceding candidate and 396 historical manifest entries.

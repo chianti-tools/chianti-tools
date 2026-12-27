@@ -42,7 +42,7 @@ Prioritize A64 bounded runtime and manageable leaf/group budgets. Do not require
 
 | Milestone | Objective | Focused gate |
 |---|---|---|
-| M12.12.1 | Consistent emissivity from converged local populations (CEL, ORL, qualified X-ray and continuum) | Local mass/charge/energy, support/provenance, 33-line regressions and no double counting |
+| M12.12.1 | Consistent emissivity from converged local populations (CEL, ORL, qualified X-ray and continuum) | Local mass/charge/energy, support/provenance, 33-line regressions and no double counting; local tests and archived ledger PASS; physical rerun pending |
 | M12.12.2 | Native/adaptive observer transfer; ordered emission, BF/BB extinction, source functions and foreground handling | Analytic thick emitting slabs, thin-limit recovery, conservative footprints, formal energy ledger |
 | M12.12.3 | Velocity-dependent line synthesis, absorption, continuum and blending on common observer paths | Static/moving fixtures, line identity, finite-window EW, thermal/turbulent broadening and opacity support |
 | M12.12.4 | PPV/PV, analytic moments, spectra, angular/aperture sampling and conservative response | Marginals, tails, moment parity, spatial and frequency convergence separately; explicit angular diagnostics |

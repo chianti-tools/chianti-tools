@@ -164,3 +164,7 @@ from .amr_scattering import (VoigtLine, AdvancedOpacity, prepare_advanced_opacit
     direct_beam_force, angular_quadrature, solve_scattering_slab)
 __all__ += ['VoigtLine','AdvancedOpacity','prepare_advanced_opacity','direct_beam_force',
     'angular_quadrature','solve_scattering_slab']
+
+# M12.12.1 intrinsic (not observer-transferred) direct source terms.
+from .local_emission import LocalState, line_ledger, evaluate_lines, continuum_ledger
+__all__ += ["LocalState","line_ledger","evaluate_lines","continuum_ledger"]
