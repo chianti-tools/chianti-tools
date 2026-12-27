@@ -1992,3 +1992,9 @@ chianti_tools.rt.observer_transfer
 
 .. automodule:: chianti_tools.rt.observer_transfer
    :members: ObserverSources, ObserverExtinction, observer_ray, observer_map, bound_free_samples, static_bb_samples, intrinsic_observer_sources
+
+chianti_tools.rt.observer_spectrum
+----------------------------------
+
+.. automodule:: chianti_tools.rt.observer_spectrum
+   :members:

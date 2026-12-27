@@ -1,7 +1,6 @@
 # M12.12.2 — Native/adaptive observer transfer (v0.6.12)
 
-**Candidate: implementation and focused manufactured gates PASS; physical
-workstation observer gate PENDING.** M12.12.1 is accepted and frozen.
+**Accepted: implementation, focused manufactured and physical workstation direct observer gates PASS.** M12.12.1 is accepted and frozen.
 No earlier scientific campaign has been rerun. All previous frozen
 references are byte-identical to the preceding source candidate.
 
@@ -77,7 +76,7 @@ frequency convergence and physical BB blending belong to M12.12.3/4.
 | Pinned native BF and native/reference BVH parity | PASS |
 | 33+3 bridge, support and no double counting | PASS |
 | Manufactured 64 and 512-row adapter end-to-end; tampered shard rejected | PASS |
-| Original physical 64/512 raw emission SHA verification and six axial BF-only/grey-FF observer runs | PENDING — workstation |
+| Original physical 64/512 raw emission SHA verification and six axial BF-only/grey-FF observer runs | PASS — workstation |
 | Velocity-dependent full profiles and accurate broad-band transfer | DEFERRED |
 
 Twelve focused unittest cases pass with a newly built unchanged native
@@ -92,5 +91,9 @@ Actual 512-leaf input has only level-zero leaves within its retained box;
 mixed-level adaptive gate is manufactured. No full simulation or globally
 self-consistent 3D transfer, physical BB population coupling, scattering
 redistribution, photon-count detector output, frequency convergence, or
-new scaling claims. After scoped workstation acceptance, M12.12.3 adds
+new scaling claims. Following scoped workstation acceptance, M12.12.3 adds
 velocity-sensitive transfer on common observer paths.
+
+## Accepted workstation record
+
+12/12 tests, two physical models, six views each, 36 channels; maximum relative closure 9.2172e-16 / 5.2398e-16. Frozen compact evidence: `frozen-references/v0.6.12-M12.12.2/`. Raw maps audited on workstation; not included in compact archive.

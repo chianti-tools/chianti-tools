@@ -179,3 +179,9 @@ __all__ += ["ObserverSources", "ObserverExtinction", "observer_ray", "observer_m
             "bound_free_samples", "static_bb_samples"]
 from .observer_transfer import intrinsic_observer_sources
 __all__ += ["intrinsic_observer_sources"]
+
+# M12.12.3 common-path direct moving spectra.
+from .observer_spectrum import (SpectralSources, SpectralExtinction, spectral_sources, bin_names, free_free_groups,
+    refine_bb_grid, moving_bb_samples, spectral_observer_ray, spectral_observer_map, finite_window_ew)
+__all__ += ["SpectralSources","SpectralExtinction","spectral_sources","bin_names","free_free_groups","refine_bb_grid",
+            "moving_bb_samples","spectral_observer_ray","spectral_observer_map","finite_window_ew"]

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.12 — M12.12.3 moving observer spectrum candidate (2026-12-27)
+
+- Freeze accepted M12.12.2 compact direct observer evidence, preserve prior numerical references, no earlier campaign repeated.
+- Add finite-window Doppler/thermal/turbulent line sources, component-resolved blending, explicit Voigt BB, threshold-node BF, actual-bin nonrelativistic free-free, signed EW and support ledgers on common observer paths.
+- Local focused qualification passes; physical legacy-static and native512 moving selected windows pending. No all-frequency or global diffuse feedback claim.
+- README: Athena++/AthenaK/AthenaPK readers, including AthenaPK-derived BlackHoleWeather RHDF data.
+
 ## 0.6.12 — M12.12.2 direct observer candidate (2026-12-27)
 
 - Accept and freeze M12.12.1 physical 64/512-cell compact evidence, with exact legacy 33-line ledgers and source-manifest match.
