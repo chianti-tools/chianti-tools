@@ -32,7 +32,7 @@ def build(snapshot, sed, chianti, atomic, library, output, ionizing_luminosity, 
     from chianti_tools.rt.charge_exchange import ChargeExchangeFits
     from chianti_tools.rt.native import native_rt_status, _load
     from line_coefficients import regenerate, verify_cloudy, verify_xray, recipe
-    from chianti_tools.cloudy_data import get_cloudy_root
+    from chianti_tools.supplemental_data import get_hydrogenic_root
     import numpy as np
     def check(ok,msg):
         if not ok:raise ValueError(msg)
@@ -54,10 +54,10 @@ def build(snapshot, sed, chianti, atomic, library, output, ionizing_luminosity, 
     lib.ct_rt_bhw_h4_version.restype=ctypes.c_int
     check(lib.ct_rt_bhw_h4_version()==1,"H4 ABI")
     check(math.isfinite(ionizing_luminosity) and ionizing_luminosity>0,"positive finite ionizing luminosity (erg/s)")
-    cloudy=cloudy if cloudy is not None else get_cloudy_root()
+    cloudy=cloudy if cloudy is not None else get_hydrogenic_root()
     if cloudy is None:
         raise FileNotFoundError("Install verified Cloudy C25.00 supplementary data: "
-            "python -c 'from chianti_tools.cloudy_data import download_cloudy_data; download_cloudy_data()' "
+            "python -c 'from chianti_tools import download_hydrogenic_data; download_hydrogenic_data()' "
             "or provide --cloudy-root to an existing C25 data directory.")
     verify_cloudy(cloudy);verify_xray(chianti,recipe())
     print("Validate complete CHIANTI rate inventory",flush=True)

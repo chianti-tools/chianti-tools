@@ -15,6 +15,10 @@ from . import synth, rt
 from .cloudy_data import (download_cloudy_data, bundled_cloudy_path, get_cloudy_root, set_cloudy_root,
                           cloudy_data_path, verify_cloudy_data, resolve_cloudy_archive,
                           prompt_download_cloudy_if_missing)
+from .supplemental_data import (DATA_VERSION, DATA_DOI, DATA_CONCEPT_DOI, DATA_ARCHIVES,
+    download_hydrogenic_data, download_heliumlike_data, get_hydrogenic_root, get_heliumlike_root,
+    set_hydrogenic_root, set_heliumlike_root, hydrogenic_data_path, heliumlike_data_path,
+    prompt_download_hydrogenic_if_missing)
 from .data import CHIANTI_DATABASE_URLS, CHIANTI_VERSION_ALIASES, resolve_chianti_version
 from .backend_status import compiled_backend_status
 
@@ -117,7 +121,7 @@ __version__ = "0.6.12"
 # CHIANTI_TOOLS_NO_PROMPT=1.
 prompt_download_chianti_if_missing()
 prompt_download_rc_if_missing()
-prompt_download_cloudy_if_missing()
+prompt_download_hydrogenic_if_missing()
 
 __all__ = [
     "synth",
@@ -145,6 +149,10 @@ __all__ = [
     "available_ions",
     "bundled_chianti_path",
     "clean_chianti_folder",
+    "DATA_VERSION", "DATA_DOI", "DATA_CONCEPT_DOI", "DATA_ARCHIVES",
+    "download_hydrogenic_data", "download_heliumlike_data",
+    "get_hydrogenic_root", "get_heliumlike_root", "set_hydrogenic_root", "set_heliumlike_root",
+    "hydrogenic_data_path", "heliumlike_data_path", "prompt_download_hydrogenic_if_missing",
     "download_cloudy_data",
     "bundled_cloudy_path",
     "get_cloudy_root",

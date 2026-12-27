@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.12 — M12.12.2 direct observer candidate (2026-12-27)
+
+- Accept and freeze M12.12.1 physical 64/512-cell compact evidence, with exact legacy 33-line ledgers and source-manifest match.
+- Add ordered axial transfer with explicit BF/BB/scattering-out removal, separate boundary and local emission, prescribed source functions, foreground and conservative footprints. Preserve known partial source contributions without claiming completeness.
+- Authenticate frozen raw emission and geometry shards for six axial BF-only static-line/grey-FF observer diagnostics, with native BVH parity. Local focused qualification passes; original workstation observer gate pending. No new local ionization, full diffuse transfer, frequency-converged spectra or thermal balance.
+
+## 0.6.12 — supplementary data acquisition integration (2026-12-27)
+
+- Pin four independently installable data archives to Zenodo 1.0.0 (10.5281/zenodo.25700590), verify sizes and SHA-256 manifests, and support offline installation.
+- Keep legacy Cloudy and rc2atomneb/CDS access explicit; default to the small hydrogenic archive and base optical O II cache. Preserve the full optional O II table across base updates.
+- Fix the full SSB17 coefficient header and long-wavelength metadata field parsing; preserve optical Case-B coefficients. No new plasma-physics qualification.
+
 ## 0.6.12 — M12.12.1 intrinsic emission candidate (2026-12-27)
 
 - Freeze the final v0.6.11 documentation revisions and preserve all prior accepted scientific references.

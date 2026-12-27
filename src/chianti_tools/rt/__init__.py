@@ -168,3 +168,14 @@ __all__ += ['VoigtLine','AdvancedOpacity','prepare_advanced_opacity','direct_bea
 # M12.12.1 intrinsic (not observer-transferred) direct source terms.
 from .local_emission import LocalState, line_ledger, evaluate_lines, continuum_ledger
 __all__ += ["LocalState","line_ledger","evaluate_lines","continuum_ledger"]
+
+from ..supplemental_data import (download_hydrogenic_data, download_heliumlike_data, get_hydrogenic_root, get_heliumlike_root, set_hydrogenic_root, set_heliumlike_root, hydrogenic_data_path, heliumlike_data_path)
+__all__ += ["download_hydrogenic_data", "download_heliumlike_data", "get_hydrogenic_root", "get_heliumlike_root", "set_hydrogenic_root", "set_heliumlike_root", "hydrogenic_data_path", "heliumlike_data_path"]
+
+# Scoped M12.12.2 direct, mechanism-resolved observer integration.
+from .observer_transfer import (ObserverSources, ObserverExtinction, observer_ray,
+    observer_map, bound_free_samples, static_bb_samples)
+__all__ += ["ObserverSources", "ObserverExtinction", "observer_ray", "observer_map",
+            "bound_free_samples", "static_bb_samples"]
+from .observer_transfer import intrinsic_observer_sources
+__all__ += ["intrinsic_observer_sources"]

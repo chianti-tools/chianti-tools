@@ -33,3 +33,4 @@ chianti-tools
    amr_rt_methods
    amr_integrated_rt
    amr_native_scale_m12_11
+   amr_observer_transfer_m12_12_2

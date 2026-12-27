@@ -202,25 +202,23 @@ ct.download_chianti("10", overwrite=True)
 ct.update_chianti()  # reinstall qualified 11.0.2
 ```
 
-Recombination-line calculations use AtomNeb/rc2atomneb-style `rc_data` tables:
+Recombination-line calculations use AtomNeb/rc2atomneb-style tables from the
+version-pinned supplementary data release:
 
 ```python
+import chianti_tools as ct
 from chianti_tools import rc
 
-ct.download_rc()
-# or
-rc.download_rc()
+ct.download_rc()      # base data, including the compact Case-B optical O II cache
+ct.download_rc_oii()  # optional full Storey et al. (2017) O II Cases A, B, C
+# The same functions are available as rc.download_rc() and rc.download_rc_oii().
 ```
 
-The full Storey et al. (2017) O II recombination-line file `OIIlines_ABC` is large and optional. It is not downloaded by `download_rc()`. Download it explicitly when you need the SSB17 O II ORL workflow:
-
-```python
-ct.download_rc_oii()
-# or
-rc.download_rc_oii()
-```
-
-This downloads the file from the CDS/VizieR VI/150 catalogue into `rc_data/rc_o_iii_SSB17/OIIlines_ABC`. The source file is available at `https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC`. The downloader also builds a compact `OIIlines_ABC_ORL_b` cache containing Case-B optical lines.  The default `SSB17` source uses this fast cache when available; use `o_ii_source="SSB17_full"` to force the full `OIIlines_ABC` table.  The short `OIIlines_ABC.txt` file is only a parser-test fixture.
+The base archive includes `rc_o_iii_SSB17/OIIlines_ABC_ORL_b`. The optional
+archive adds the original CDS/VizieR VI/150 `OIIlines_ABC` table to the same
+directory, without duplicating the cache. Use `o_ii_source="SSB17_full"` for
+the full table. The small `OIIlines_ABC.txt` is a parser-test fixture only.
+The default download source is Zenodo, not the live GitHub or CDS server.
 
 Downloaded roots are saved in the package `datapath` file.  For scripts, CI, and batch jobs, disable interactive download prompts with:
 
@@ -240,62 +238,66 @@ A cleaned/minimal CHIANTI tree is enough for `chianti-tools` CEL calculations.  
 Cleaned CHIANTI downloads retain `chianti/abundance/` and all nested abundance tables and references (v0.5.7 onward). Previously removed files must be restored from the original database. Use an explicit mixture for synthetic observations.
 
 
-### Optional Cloudy atomic data for RT/photoionization
+### Supplementary atomic and recombination-line data
 
-Cloudy C25.00 supplementary atomic data are only needed for the relevant
-hydrogenic RT/photoionization, recombination, cascade and continuum workflows.
-They are not required by ordinary CHIANTI CEL diagnostics or the standard
-recombination-line APIs. Install the selected C25.00 files from its versioned
-[Zenodo record](https://doi.org/10.5281/zenodo.16946071):
+The external dataset **chianti-tools: Supplementary Atomic and Recombination-Line Data**
+is independently versioned. The installers pin release 1.0.0,
+[version DOI 10.5281/zenodo.25700590](https://doi.org/10.5281/zenodo.25700590).
+The [concept DOI](https://doi.org/10.5281/zenodo.25700589) identifies the
+collection across versions; it is not used as a mutable download target.
+
+| Archive | Approximate download | Purpose |
+|---|---:|---|
+| `hydrogenic_data.tar.gz` | 11.29 MB | Six hydrogenic tables |
+| `heliumlike_data.tar.gz` | 2.91 MB | Six helium-like reference tables |
+| `rc_data.tar.gz` | 7.83 MB | Base recombination-line tables and optical O II cache |
+| `rc_oii.tar.gz` | 29.95 MB | Complete SSB17 O II coefficient source |
 
 ```python
 import chianti_tools as ct
-ct.download_cloudy_data()
+
+ct.download_hydrogenic_data()
+ct.download_heliumlike_data()
+ct.download_rc()
+ct.download_rc_oii()
 ```
 
-The full release archive is approximately 1 GB over the network. The installer
-verifies the Zenodo archive size/checksum, retains only the 43 selected files
-and two n=100 aliases from the accepted inventory (about 110 MB plus alias
-copies), verifies their pinned SHA-256 hashes, and deletes the temporary archive.
-It never compiles or executes Cloudy. The installed directory is
-`cloudy_data/`, alongside `chianti/` and `rc_data/`, unless you specify
-`dest=...`. The two known symlinks become regular copies for portability.
-No data are bundled or redistributed by chianti-tools.
+Each download is independent. The installers check pinned archive size and
+SHA-256, safely extract regular files, and validate the included checksum
+manifest. Data citations, formats and provenance are documented in the
+archive READMEs. No external archives are bundled in the Python distribution.
+Explicit `archive="/path/to/archive.tar.gz"` enables offline installation
+with the same integrity checks. Existing compatible data are reused; conflicting
+files require explicit `overwrite=True`. Installing the two recombination
+archives in either order preserves the other archive's data.
 
-If you already possess the selected `data.tar.gz` or original
-`c25.00.tar.gz`, avoid the network transfer:
-
-```python
-ct.download_cloudy_data(archive="../data.tar.gz")
-# or configure already unpacked files:
-# ct.set_cloudy_root("/path/to/cloudy_data")
-```
-
-`get_cloudy_root()` returns the verified root or None; `cloudy_data_path(name)`
-returns a verified selected file path. For example:
+Configure existing data with `ct.set_hydrogenic_root(...)`,
+`ct.set_heliumlike_root(...)` and `rc.set_rc_root(...)`. Sequence roots are
+resolved from explicit configuration, `CHIANTI_TOOLS_HYDROGENIC_DATA` or
+`CHIANTI_TOOLS_HELIUMLIKE_DATA`, saved datapath entries and the conventional
+directories. Compatible previously installed Cloudy sequence tables remain
+usable. Use `ct.hydrogenic_data_path(name)` or
+`ct.heliumlike_data_path(name)` for verified member paths.
 
 ```python
 from chianti_tools.rt import hydrogenic_data
-rr = hydrogenic_data.read_rr(ct.cloudy_data_path("h_iso_recomb.dat"), sequence="H")
+rr = hydrogenic_data.read_rr(ct.hydrogenic_data_path("h_iso_recomb.dat"), sequence="H")
 ```
 
-The root is resolved from an explicit `set_cloudy_root()`, then
-`CHIANTI_TOOLS_CLOUDY_DATA`, then `CLOUDY_DATA`, then saved
-`cloudy_data=...` in `datapath`, otherwise the conventional directory.
-Interactive imports offer the optional transfer with default No.
-`CHIANTI_TOOLS_NO_PROMPT=1` disables the offer; noninteractive jobs never
-download automatically. A nonempty incompatible directory is never overwritten.
-A command-line alternative is:
+CLI equivalents are `chianti-tools download-hydrogenic`,
+`download-heliumlike`, `download-rc` and `download-rc-oii` (each supports
+`--archive`). Noninteractive jobs never download implicitly; set
+`CHIANTI_TOOLS_NO_PROMPT=1` to suppress interactive offers.
+The historical `ct.download_cloudy_data()` and `ct.cloudy_data_path()`
+remain available for explicit legacy workflows requiring the larger C25.00
+inventory. There is no need to download the approximately 1 GB Cloudy
+release for the new hydrogenic workflow.
 
-```bash
-CHIANTI_TOOLS_NO_PROMPT=1 chianti-tools download-cloudy
-# or
-CHIANTI_TOOLS_NO_PROMPT=1 chianti-tools download-cloudy --archive ../data.tar.gz
-```
-
-This is a data acquisition and discovery interface, not a new scientific
-qualification. The subset is not the complete Cloudy runtime database and does
-not include accepted derived private coefficient tables, or substitute for the separately identified supplementary atomic datasets in `atomic/` (FS10, KM93 fluorescence and Badnell high-temperature fits). Existing RT routines still require explicit inputs and scope-specific opt-in.
+These interfaces concern acquisition and provenance, not new scientific
+qualification. The helium-like data are reference tables; they do not
+establish a new helium-like emission or ionization solver. Existing
+scope-specific physical qualifications and the separate atomic tables in
+`atomic/` are unchanged.
 
 ## Quick start
 

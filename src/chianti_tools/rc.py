@@ -10,9 +10,13 @@ import os
 import sys
 import urllib.request
 import zipfile
+import tarfile
+import tempfile
 import re
 
 import numpy as np
+
+from . import supplemental_data as _supp
 
 
 RC_SUBDIRS = {
@@ -32,7 +36,9 @@ _ANNOUNCED_RC_ROOTS: set[str] = set()
 
 RC_DATA_REPOSITORY = "https://github.com/atomneb/rc2atomneb"
 RC_DATA_ZIP_URL = "https://github.com/atomneb/rc2atomneb/archive/refs/heads/main.zip"
-OII_SSB17_URL = "https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC"
+OII_SSB17_CDS_URL = "https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC"
+RC_DATA_URL = _supp.DATA_ARCHIVES["rc_data"].url
+OII_SSB17_URL = _supp.DATA_ARCHIVES["rc_oii"].url
 
 
 def _parse_float_token(x: Any, default: float = np.nan) -> float:
@@ -255,7 +261,7 @@ def prompt_download_rc_if_missing(*, enabled: bool | None = None) -> Path | None
     try:
         ans = input(
             "chianti-tools: recombination rc_data were not found. "
-            "Download AtomNeb/rc2atomneb rc_data now? [y/N] "
+            "Download Zenodo rc_data v1.0.0 now? [y/N] "
         ).strip().lower()
     except (EOFError, KeyboardInterrupt):
         print("chianti-tools: recombination data download skipped.")
@@ -304,140 +310,118 @@ def _find_extracted_rc_data(parent: Path) -> Path:
     )
 
 
+def _has_base_rc_data(root):
+    """Recognize existing full base layout, not an optional-only SSB17 folder."""
+    return all((root / RC_SUBDIRS[k]).is_dir() and
+               any((root / RC_SUBDIRS[k]).glob("*.dat"))
+               for k in RC_SUBDIRS if k != "ssb17")
+
+
 def download_rc(
-    *,
-    dest: str | Path | None = None,
-    overwrite: bool = False,
-    url: str = RC_DATA_ZIP_URL,
+    *, dest: str | Path | None = None, overwrite: bool = False,
+    url: str = RC_DATA_URL, archive: str | Path | None = None,
 ) -> Path:
-    """Download AtomNeb/rc2atomneb ``rc_data`` into ``<package>/rc_data``.
+    """Install pinned Zenodo rc_data v1.0.0 (includes the optical Case B cache).
 
-    The source repository is ``https://github.com/atomneb/rc2atomneb``.  The
-    function downloads the repository ZIP archive, extracts its ``rc_data``
-    directory, moves it to the destination, sets it as the active rc root, and
-    returns the destination path.
-
-    Parameters
-    ----------
-    dest:
-        Destination directory. Defaults to the saved ``datapath`` entry when
-        valid, otherwise ``<package>/rc_data``.  In interactive sessions,
-        ``dest=None`` asks for the destination and Enter accepts the default.
-    overwrite:
-        Replace an existing destination when ``True``. When ``False`` and the
-        destination already exists, no download is performed.
-    url:
-        ZIP archive URL. Defaults to the main branch of atomneb/rc2atomneb.
+    Local archive= uses the same pinned SHA-256. Existing complete legacy roots
+    are reused without overwrite; partial roots are merged transactionally.
+    overwrite=True replaces only conflicting base members, preserving full O II
+    and unrelated local data. An explicit legacy ZIP URL remains supported.
     """
-
     if dest is None:
-        default_dest = _saved_rc_path() or bundled_rc_path()
-        dest = _prompt_download_destination("rc_data", default_dest)
-    else:
-        dest = Path(dest).expanduser()
-
-    if _is_rc_data_root(dest) and not overwrite:
+        default = _find_default_rc_root() or bundled_rc_path()
+        dest = _prompt_download_destination("rc_data", default)
+    dest = Path(dest).expanduser().absolute()
+    if dest.is_symlink():
+        raise ValueError(f"rc_data destination may not be a symlink: {dest}")
+    if _has_base_rc_data(dest) and not overwrite and archive is None:
         print(f"chianti-tools: recombination line data already exists at {dest}; not downloading again.")
-        set_rc_root(dest)
-        return dest
-
+        return set_rc_root(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmpdir = dest.parent / ".rc_data_download"
-    if tmpdir.exists():
-        shutil.rmtree(tmpdir)
-    tmpdir.mkdir(parents=True)
-
-    archive = tmpdir / "rc2atomneb-main.zip"
-    print(f"chianti-tools: downloading recombination line data from {url}")
-    _download_with_progress(url, archive, label="downloading rc_data")
-
-    print(f"chianti-tools: unpacking {archive}")
-    with zipfile.ZipFile(archive, "r") as z:
-        z.extractall(tmpdir)
-
-    extracted = _find_extracted_rc_data(tmpdir)
-    if dest.exists():
-        shutil.rmtree(dest)
-    shutil.copytree(extracted, dest)
-
-    shutil.rmtree(tmpdir, ignore_errors=True)
-    set_rc_root(dest)
-    return dest
-
+    with tempfile.TemporaryDirectory(prefix=".rc_data_download_", dir=dest.parent) as work:
+        work = Path(work)
+        if archive is not None or url == RC_DATA_URL:
+            staged = _supp.stage_archive("rc_data", work, archive=archive, url=url,
+                                         downloader=_download_with_progress)
+        else:
+            # Explicit compatibility path for legacy repository ZIP or a pinned mirror.
+            local = work / "legacy_download"
+            _download_with_progress(url, local, label="downloading rc_data")
+            if tarfile.is_tarfile(local):
+                staged = _supp.stage_archive("rc_data", work, archive=local)
+            else:
+                unpack = work / "legacy"
+                unpack.mkdir()
+                with zipfile.ZipFile(local) as z:
+                    seen = set()
+                    for member in z.infolist():
+                        rel = _supp._safe_relative(member.filename)
+                        if rel in seen or ((member.external_attr >> 16) & 0o170000) == 0o120000:
+                            raise ValueError(f"Unsafe or duplicate legacy ZIP member: {member.filename}")
+                        seen.add(rel)
+                        target = unpack.joinpath(*rel.parts)
+                        if member.is_dir():
+                            target.mkdir(parents=True, exist_ok=True)
+                        else:
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            with z.open(member) as src, target.open("xb") as dst:
+                                shutil.copyfileobj(src, dst)
+                staged = _find_extracted_rc_data(unpack)
+        if not _is_rc_data_root(staged):
+            raise ValueError("Invalid recombination data archive")
+        _supp.install_tree(staged, dest, work, overwrite=overwrite)
+    return set_rc_root(dest)
 
 
 def download_rc_oii(
-    *,
-    dest: str | Path | None = None,
-    rc_root: str | Path | None = None,
-    overwrite: bool = False,
-    url: str = OII_SSB17_URL,
-    build_orl_b: bool = True,
+    *, dest: str | Path | None = None, rc_root: str | Path | None = None,
+    overwrite: bool = False, url: str = OII_SSB17_URL, build_orl_b: bool = True,
+    archive: str | Path | None = None,
 ) -> Path:
-    """Download the optional SSB17 O II recombination-line data file.
+    """Install pinned full SSB17 O II table, separately from the base data.
 
-    This downloads the large Storey et al. (2017) O II recombination-line
-    table ``OIIlines_ABC`` from the CDS/VizieR catalogue VI/150 and places it
-    in the AtomNeb/rc2atomneb-style folder ``rc_o_iii_SSB17``.  The file is
-    intentionally **not** downloaded by :func:`download_rc`, because it is a
-    large optional dataset used only by the SSB17 O II ORL workflow.
-
-    Parameters
-    ----------
-    dest:
-        Full destination file path.  If omitted, the file is written to
-        ``<rc_root>/rc_o_iii_SSB17/OIIlines_ABC``.
-    rc_root:
-        AtomNeb ``rc_data`` root used when ``dest`` is omitted.  Defaults to
-        the configured rc root, or ``<package>/rc_data`` if no root is
-        configured yet.
-    overwrite:
-        Replace an existing destination file when ``True``.
-    url:
-        Download URL.  Defaults to the CDS/VizieR VI/150 ``OIIlines_ABC``
-        file.
-    build_orl_b:
-        When ``True`` (default), also build the compact Case-B optical cache
-        ``OIIlines_ABC_ORL_b`` used by the default SSB17 reader.
-
-    Returns
-    -------
-    pathlib.Path
-        Path to the downloaded or already-existing ``OIIlines_ABC`` file.
+    archive= accepts the exact Zenodo tarball offline. Explicit legacy raw CDS
+    URLs are supported; no automatic fallback to CDS. A pre-existing optical
+    cache is preserved, and a missing one can be generated locally.
     """
-
     if dest is None:
         root = Path(rc_root).expanduser() if rc_root is not None else (get_rc_root() or bundled_rc_path())
         dest = root / "rc_o_iii_SSB17" / "OIIlines_ABC"
-    else:
-        dest = Path(dest).expanduser()
-
+    dest = Path(dest).expanduser()
+    if dest.is_symlink() or (dest.exists() and not dest.is_file()):
+        raise ValueError(f"O II destination must be a regular file: {dest}")
     dest.parent.mkdir(parents=True, exist_ok=True)
-
-    if dest.exists() and not overwrite:
+    if not dest.exists() or overwrite or archive is not None:
+        with tempfile.TemporaryDirectory(prefix=".rc_oii_download_", dir=dest.parent.parent) as work:
+            work = Path(work)
+            staged = None
+            if archive is not None or url == OII_SSB17_URL:
+                staged = _supp.stage_archive("rc_oii", work, archive=archive, url=url,
+                                             downloader=_download_with_progress)
+            else:
+                source = work / "legacy_download"
+                _download_with_progress(url, source, label="downloading OIIlines_ABC")
+                if tarfile.is_tarfile(source):
+                    staged = _supp.stage_archive("rc_oii", work, archive=source)
+            if staged is not None:
+                group = staged / "rc_o_iii_SSB17"
+                if dest.name == "OIIlines_ABC" and dest.parent.name == "rc_o_iii_SSB17":
+                    _supp.install_tree(group, dest.parent, work, overwrite=overwrite)
+                else:
+                    source = group / "OIIlines_ABC"
+                    if dest.exists() and not overwrite and _supp.sha256(dest) != _supp.sha256(source):
+                        raise ValueError(f"Existing data differ: {dest}; use overwrite=True")
+                    source.replace(dest)
+            else:
+                source.replace(dest)
+    else:
         print(f"chianti-tools: optional SSB17 O II data already exists at {dest}; not downloading again.")
-        if build_orl_b:
-            try:
-                build_o_ii_ssb17_orl_b_cache(source=dest, overwrite=False)
-            except Exception as exc:
-                print(f"chianti-tools: warning: could not build OIIlines_ABC_ORL_b cache: {exc}")
-        return dest
-
-    tmp = dest.with_name(dest.name + ".download")
-    if tmp.exists():
-        tmp.unlink()
-
-    print("chianti-tools: downloading optional Storey et al. (2017) O II recombination-line data")
-    print(f"chianti-tools: source: {url}")
-    _download_with_progress(url, tmp, label="downloading OIIlines_ABC")
-    tmp.replace(dest)
-    if build_orl_b:
+    if build_orl_b and not (dest.parent / "OIIlines_ABC_ORL_b").exists():
         try:
-            build_o_ii_ssb17_orl_b_cache(source=dest, overwrite=True)
+            build_o_ii_ssb17_orl_b_cache(source=dest, dest=dest.parent / "OIIlines_ABC_ORL_b", overwrite=False)
         except Exception as exc:
             print(f"chianti-tools: warning: could not build OIIlines_ABC_ORL_b cache: {exc}")
     return dest
-
 
 
 def set_rc_root(rc_root: str | Path) -> Path:
@@ -1199,7 +1183,7 @@ def _parse_o_ii_ssb17_text_source(path: str | Path, case: str = "B", optical_onl
     # The full SSB17 file contains a metadata table plus coefficient blocks.
     # Short unit-test fixtures may only contain coefficient headers; retain the
     # wavelength from those headers so wavelength matching still works.
-    header_re = re.compile(r"Line\s+(\d+)\s+Wavelength\s+\[A\]\s+([0-9.Ee+\-]+).*Case\s+([ABC])", re.I)
+    header_re = re.compile(r"Line\s+(\d+)\s+Wavelength\s+\[A\]\s*([0-9.Ee+\-]+).*Case\s+([ABC])", re.I)
     for line in lines:
         m = header_re.search(line)
         if m:
@@ -1322,7 +1306,7 @@ def build_o_ii_ssb17_orl_b_cache(
     default for ``o_ii_source=\"SSB17\"``.
     """
 
-    folder = rc_path(rc_root, "ssb17")
+    folder = rc_path(rc_root, "ssb17") if source is None or dest is None else Path(dest).expanduser().parent
     if dest is None:
         dest = folder / "OIIlines_ABC_ORL_b"
     else:
@@ -1379,7 +1363,7 @@ def find_ssb17_oii_lines(
             return compact
         if build_orl_b and full.exists():
             return build_o_ii_ssb17_orl_b_cache(rc_root=rc_root, source=full, dest=compact, overwrite=False)
-        if prompt_download and sys.stdin is not None and sys.stdin.isatty():
+        if prompt_download and _interactive_download_prompts_enabled():
             print("chianti-tools: compact Storey et al. (2017) O II Case-B optical cache OIIlines_ABC_ORL_b was not found.")
             if full.exists():
                 print(f"chianti-tools: found full OIIlines_ABC file: {full}")
@@ -1393,13 +1377,13 @@ def find_ssb17_oii_lines(
             else:
                 if fixture.exists():
                     print(f"chianti-tools: found short parser-test fixture instead: {fixture}")
-                print("chianti-tools: download the full 127 MB CDS/VizieR OIIlines_ABC file and build OIIlines_ABC_ORL_b now? [y/N] ", end="")
+                print("chianti-tools: install the base Zenodo recombination archive (~8 MB compressed), including OIIlines_ABC_ORL_b, replacing conflicting base files if needed? [y/N] ", end="")
                 try:
                     ans = input().strip().lower()
                 except EOFError:
                     ans = ""
                 if ans in {"y", "yes"}:
-                    download_rc_oii(dest=full, build_orl_b=True)
+                    download_rc(dest=folder.parent, overwrite=True)
                     if compact.exists():
                         return compact
         # Non-interactive parser-test fallback.
@@ -1409,9 +1393,9 @@ def find_ssb17_oii_lines(
     if src in {"ssb17_full", "full", "oiilines_abc"}:
         if full.exists():
             return full
-        if prompt_download and sys.stdin is not None and sys.stdin.isatty():
+        if prompt_download and _interactive_download_prompts_enabled():
             print("chianti-tools: full Storey et al. (2017) O II file OIIlines_ABC was not found.")
-            print("chianti-tools: download the full 127 MB CDS/VizieR OIIlines_ABC file now? [y/N] ", end="")
+            print("chianti-tools: download the full OIIlines_ABC table from the pinned Zenodo archive (~30 MB compressed) now? [y/N] ", end="")
             try:
                 ans = input().strip().lower()
             except EOFError:
@@ -1422,7 +1406,7 @@ def find_ssb17_oii_lines(
             return fixture
 
     raise FileNotFoundError(
-        "SSB17 O II data not found. Download OIIlines_ABC from "
+        "SSB17 O II data not found. Use download_rc() for the compact cache or download_rc_oii() for the full table. Original source: "
         "https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines_ABC "
         "or https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/150 and place it in "
         f"{folder}/OIIlines_ABC. The default fast source uses "
@@ -1542,7 +1526,7 @@ def _parse_ssb17_metadata_line(line: str):
         return None
     wave = np.nan
     try:
-        wave = float(sl(91, 102).replace("D", "E"))
+        wave = float(sl(90, 102).replace("D", "E"))
     except Exception:
         # small fixture fallback: first two numeric values are often IND wave
         nums=[]
@@ -1569,7 +1553,7 @@ def _parse_ssb17_coefficients(lines: list[str]) -> dict[tuple[int, str], np.ndar
     """
 
     blocks: dict[tuple[int, str], np.ndarray] = {}
-    header_re = re.compile(r"Line\s+(\d+)\s+Wavelength\s+\[A\]\s+([0-9.Ee+\-]+).*Case\s+([ABC])", re.I)
+    header_re = re.compile(r"Line\s+(\d+)\s+Wavelength\s+\[A\]\s*([0-9.Ee+\-]+).*Case\s+([ABC])", re.I)
     i = 0
     while i < len(lines):
         m = header_re.search(lines[i])

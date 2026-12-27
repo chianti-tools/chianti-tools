@@ -11,12 +11,12 @@ def test_download_rc_oii_writes_expected_default_path(monkeypatch, tmp_path: Pat
         Path(destination).write_text("fake OIIlines_ABC\n")
 
     monkeypatch.setattr(rc, "_download_with_progress", fake_download)
-    out = rc.download_rc_oii(rc_root=tmp_path / "rc_data")
+    out = rc.download_rc_oii(rc_root=tmp_path / "rc_data", url=rc.OII_SSB17_CDS_URL, build_orl_b=False)
 
     assert out == tmp_path / "rc_data" / "rc_o_iii_SSB17" / "OIIlines_ABC"
     assert out.exists()
     assert calls
-    assert calls[0][0] == rc.OII_SSB17_URL
+    assert calls[0][0] == rc.OII_SSB17_CDS_URL
     assert calls[0][2] == "downloading OIIlines_ABC"
 
 

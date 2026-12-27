@@ -190,3 +190,7 @@ exclude docs/M12.11.*-workstation.md
 
 exclude M12.12.*-CANDIDATE-SHA256SUMS.json M12.12.*-SOURCE-DELTA.json
 exclude docs/M12.12.*-workstation.md
+
+prune hydrogenic_data
+prune heliumlike_data
+exclude hydrogenic_data.tar.gz heliumlike_data.tar.gz rc_data.tar.gz rc_oii.tar.gz

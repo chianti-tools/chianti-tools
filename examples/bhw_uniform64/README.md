@@ -49,7 +49,7 @@ emission and line products use eight ranks.
 Install supplementary C25.00 atomic data once, if not already installed:
 
 ```bash
-python -c 'from chianti_tools.cloudy_data import download_cloudy_data; download_cloudy_data()'
+python -c 'import chianti_tools as ct; ct.download_hydrogenic_data()'
 ```
 
 An existing original C25 data directory can be supplied using

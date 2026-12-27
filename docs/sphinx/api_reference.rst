@@ -17,6 +17,25 @@ chianti_tools
 Top-level convenience imports are available from ``chianti_tools``.
 The implementation objects are documented in the module-specific sections below.
 
+chianti_tools.supplemental_data
+-------------------------------
+
+.. autofunction:: chianti_tools.supplemental_data.download_hydrogenic_data
+
+.. autofunction:: chianti_tools.supplemental_data.download_heliumlike_data
+
+.. autofunction:: chianti_tools.supplemental_data.get_hydrogenic_root
+
+.. autofunction:: chianti_tools.supplemental_data.get_heliumlike_root
+
+.. autofunction:: chianti_tools.supplemental_data.set_hydrogenic_root
+
+.. autofunction:: chianti_tools.supplemental_data.set_heliumlike_root
+
+.. autofunction:: chianti_tools.supplemental_data.hydrogenic_data_path
+
+.. autofunction:: chianti_tools.supplemental_data.heliumlike_data_path
+
 chianti_tools.cel
 -----------------
 
@@ -1967,3 +1986,9 @@ Functions
 .. autofunction:: chianti_tools.synth.readers.blackholeweather.iter_blackholeweather
 
 .. autofunction:: chianti_tools.synth.readers.blackholeweather.read_blackholeweather
+
+chianti_tools.rt.observer_transfer
+----------------------------------
+
+.. automodule:: chianti_tools.rt.observer_transfer
+   :members: ObserverSources, ObserverExtinction, observer_ray, observer_map, bound_free_samples, static_bb_samples, intrinsic_observer_sources

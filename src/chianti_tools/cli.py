@@ -40,6 +40,19 @@ def doctor(argv=None) -> int:
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    commands = {"download-hydrogenic": "download_hydrogenic_data",
+                "download-heliumlike": "download_heliumlike_data",
+                "download-rc": "download_rc", "download-rc-oii": "download_rc_oii"}
+    if argv and argv[0] in commands:
+        import chianti_tools as ct
+        parser = argparse.ArgumentParser(prog="chianti-tools " + argv[0],
+            description="Install version-pinned supplementary atomic data from Zenodo.")
+        parser.add_argument("--dest", help="Local destination (file path for download-rc-oii)")
+        parser.add_argument("--archive", help="Exact local Zenodo tar.gz archive")
+        parser.add_argument("--overwrite", action="store_true")
+        args = parser.parse_args(argv[1:])
+        getattr(ct, commands[argv[0]])(dest=args.dest, archive=args.archive, overwrite=args.overwrite)
+        return 0
     if argv[:1] == ["download-cloudy"]:
         from .cloudy_data import download_cloudy_data
         parser = argparse.ArgumentParser(prog="chianti-tools download-cloudy",
@@ -51,7 +64,7 @@ def main(argv=None) -> int:
         return 0
     if argv[:1] == ["doctor"]:
         return doctor(argv[1:])
-    ap = argparse.ArgumentParser(description="Inspect raw CHIANTI atomic data.", epilog="Use chianti-tools doctor [--json] to validate native libraries; chianti-tools download-cloudy for supplementary RT atomic data.")
+    ap = argparse.ArgumentParser(description="Inspect raw CHIANTI atomic data.", epilog="Use chianti-tools doctor [--json] to validate native libraries; chianti-tools download-hydrogenic, download-heliumlike, download-rc, or download-rc-oii for supplementary data.")
     ap.add_argument("chianti_root", help="Path to CHIANTI data root")
     ap.add_argument("--atom", help="Element symbol, e.g. o")
     ap.add_argument("--ion", help="Ion stage, e.g. iii or 3")

@@ -328,37 +328,27 @@ ionization-potential tables. Use a full database for
 
 \subsection{Recombination rc\_data}\label{recombination-rc_data}
 
-The \passthrough{\lstinline!chianti\_tools.rc!} module uses
-AtomNeb/rc2atomneb-style ASCII/TEXT recombination data. Download it
-with:
+Recombination-line calculations use AtomNeb/rc2atomneb-style tables from
+the version-pinned supplementary data release:
 
 \begin{lstlisting}[language=Python]
-ct.download_rc()
-# or
-rc.download_rc()
+import chianti_tools as ct
+from chianti_tools import rc
+
+ct.download_rc()      # base data, including the compact Case-B optical O II cache
+ct.download_rc_oii()  # optional full Storey et al. (2017) O II Cases A, B, C
+# The same functions are available as rc.download_rc() and rc.download_rc_oii().
 \end{lstlisting}
 
-The large Storey et al.~(2017) O II recombination-line file
-\passthrough{\lstinline!OIIlines\_ABC!} is optional and is not
-downloaded by the normal \passthrough{\lstinline!download\_rc()!} call.
-This keeps the standard recombination-data download lightweight.
-Download the O II file explicitly when you need the SSB17 O II ORL data:
-
-\begin{lstlisting}[language=Python]
-ct.download_rc_oii()
-# or
-rc.download_rc_oii()
-\end{lstlisting}
-
-By default, the file is written to
-\passthrough{\lstinline!rc\_data/rc\_o\_iii\_SSB17/OIIlines\_ABC!}. The
-source file is the CDS/VizieR VI/150 table at
-\passthrough{\lstinline!https://cdsarc.cds.unistra.fr/ftp/VI/150/DataFiles/OIIlines\_ABC!}.
-The reader prefers the full \passthrough{\lstinline!OIIlines\_ABC!} file
-over any short \passthrough{\lstinline!OIIlines\_ABC.txt!} parser-test
-fixture; if the full file is missing in an interactive session, it can
-prompt to download it with
-\passthrough{\lstinline!download\_rc\_oii()!}.
+The base archive includes
+\passthrough{\lstinline!rc\_o\_iii\_SSB17/OIIlines\_ABC\_ORL\_b!}. The
+optional archive adds the original CDS/VizieR VI/150
+\passthrough{\lstinline!OIIlines\_ABC!} table to the same directory,
+without duplicating the cache. Use
+\passthrough{\lstinline!o\_ii\_source="SSB17\_full"!} for the full
+table. The small \passthrough{\lstinline!OIIlines\_ABC.txt!} is a
+parser-test fixture only. The default download source is Zenodo, not the
+live GitHub or CDS server.
 
 \subsection{Datapath file and environment
 variables}\label{datapath-file-and-environment-variables}
@@ -370,7 +360,9 @@ automatically. The default locations are:
 \begin{lstlisting}
 chianti-tools/chianti
 chianti-tools/rc_data
-chianti-tools/cloudy_data  (optional RT)
+chianti-tools/hydrogenic_data  (optional RT)
+chianti-tools/heliumlike_data  (optional reference)
+chianti-tools/cloudy_data  (legacy optional RT)
 \end{lstlisting}
 
 Interactive imports can offer to download missing data. Disable
@@ -411,77 +403,101 @@ The complete tree is preserved without a cleaning prompt by default. Use
 \passthrough{\lstinline!clean=True!} for a reduced diagnostics-only
 tree, or \passthrough{\lstinline!clean=None!} to ask.
 
-\subsection{Optional Cloudy atomic data for
-RT/photoionization}\label{optional-cloudy-atomic-data-for-rtphotoionization}
+\subsection{Supplementary atomic and recombination-line
+data}\label{supplementary-atomic-and-recombination-line-data}
 
-Cloudy C25.00 supplementary atomic data are only needed for the relevant
-hydrogenic RT/photoionization, recombination, cascade and continuum
-workflows. They are not required by ordinary CHIANTI CEL diagnostics or
-the standard recombination-line APIs. Install the selected C25.00 files
-from its versioned \href{https://doi.org/10.5281/zenodo.16946071}{Zenodo
-record}:
+The external dataset \textbf{chianti-tools: Supplementary Atomic and
+Recombination-Line Data} is independently versioned. The installers pin
+release 1.0.0, \href{https://doi.org/10.5281/zenodo.25700590}{version
+DOI 10.5281/zenodo.25700590}. The
+\href{https://doi.org/10.5281/zenodo.25700589}{concept DOI} identifies
+the collection across versions; it is not used as a mutable download
+target.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3000}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Archive
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Approximate download
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Purpose
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!hydrogenic\_data.tar.gz!} & 11.29 MB & Six
+hydrogenic tables \\
+\passthrough{\lstinline!heliumlike\_data.tar.gz!} & 2.91 MB & Six
+helium-like reference tables \\
+\passthrough{\lstinline!rc\_data.tar.gz!} & 7.83 MB & Base
+recombination-line tables and optical O II cache \\
+\passthrough{\lstinline!rc\_oii.tar.gz!} & 29.95 MB & Complete SSB17 O
+II coefficient source \\
+\end{longtable}
 
 \begin{lstlisting}[language=Python]
 import chianti_tools as ct
-ct.download_cloudy_data()
+
+ct.download_hydrogenic_data()
+ct.download_heliumlike_data()
+ct.download_rc()
+ct.download_rc_oii()
 \end{lstlisting}
 
-The full release archive is approximately 1 GB over the network. The
-installer verifies the Zenodo archive size/checksum, retains only the 43
-selected files and two n=100 aliases from the accepted inventory (about
-110 MB plus alias copies), verifies their pinned SHA-256 hashes, and
-deletes the temporary archive. It never compiles or executes Cloudy. The
-installed directory is \passthrough{\lstinline!cloudy\_data/!},
-alongside \passthrough{\lstinline!chianti/!} and
-\passthrough{\lstinline!rc\_data/!}, unless you specify
-\passthrough{\lstinline!dest=...!}. The two known symlinks become
-regular copies for portability. No data are bundled or redistributed by
-chianti-tools.
+Each download is independent. The installers check pinned archive size
+and SHA-256, safely extract regular files, and validate the included
+checksum manifest. Data citations, formats and provenance are documented
+in the archive READMEs. No external archives are bundled in the Python
+distribution. Explicit
+\passthrough{\lstinline!archive="/path/to/archive.tar.gz"!} enables
+offline installation with the same integrity checks. Existing compatible
+data are reused; conflicting files require explicit
+\passthrough{\lstinline!overwrite=True!}. Installing the two
+recombination archives in either order preserves the other archive's
+data.
 
-If you already possess the selected
-\passthrough{\lstinline!data.tar.gz!} or original
-\passthrough{\lstinline!c25.00.tar.gz!}, avoid the network transfer:
-
-\begin{lstlisting}[language=Python]
-ct.download_cloudy_data(archive="../data.tar.gz")
-# or configure already unpacked files:
-# ct.set_cloudy_root("/path/to/cloudy_data")
-\end{lstlisting}
-
-\passthrough{\lstinline!get\_cloudy\_root()!} returns the verified root
-or None; \passthrough{\lstinline!cloudy\_data\_path(name)!} returns a
-verified selected file path. For example:
+Configure existing data with
+\passthrough{\lstinline!ct.set\_hydrogenic\_root(...)!},
+\passthrough{\lstinline!ct.set\_heliumlike\_root(...)!} and
+\passthrough{\lstinline!rc.set\_rc\_root(...)!}. Sequence roots are
+resolved from explicit configuration,
+\passthrough{\lstinline!CHIANTI\_TOOLS\_HYDROGENIC\_DATA!} or
+\passthrough{\lstinline!CHIANTI\_TOOLS\_HELIUMLIKE\_DATA!}, saved
+datapath entries and the conventional directories. Compatible previously
+installed Cloudy sequence tables remain usable. Use
+\passthrough{\lstinline!ct.hydrogenic\_data\_path(name)!} or
+\passthrough{\lstinline!ct.heliumlike\_data\_path(name)!} for verified
+member paths.
 
 \begin{lstlisting}[language=Python]
 from chianti_tools.rt import hydrogenic_data
-rr = hydrogenic_data.read_rr(ct.cloudy_data_path("h_iso_recomb.dat"), sequence="H")
+rr = hydrogenic_data.read_rr(ct.hydrogenic_data_path("h_iso_recomb.dat"), sequence="H")
 \end{lstlisting}
 
-The root is resolved from an explicit
-\passthrough{\lstinline!set\_cloudy\_root()!}, then
-\passthrough{\lstinline!CHIANTI\_TOOLS\_CLOUDY\_DATA!}, then
-\passthrough{\lstinline!CLOUDY\_DATA!}, then saved
-\passthrough{\lstinline!cloudy\_data=...!} in
-\passthrough{\lstinline!datapath!}, otherwise the conventional
-directory. Interactive imports offer the optional transfer with default
-No. \passthrough{\lstinline!CHIANTI\_TOOLS\_NO\_PROMPT=1!} disables the
-offer; noninteractive jobs never download automatically. A nonempty
-incompatible directory is never overwritten. A command-line alternative
-is:
+CLI equivalents are
+\passthrough{\lstinline!chianti-tools download-hydrogenic!},
+\passthrough{\lstinline!download-heliumlike!},
+\passthrough{\lstinline!download-rc!} and
+\passthrough{\lstinline!download-rc-oii!} (each supports
+\passthrough{\lstinline!--archive!}). Noninteractive jobs never download
+implicitly; set \passthrough{\lstinline!CHIANTI\_TOOLS\_NO\_PROMPT=1!}
+to suppress interactive offers. The historical
+\passthrough{\lstinline!ct.download\_cloudy\_data()!} and
+\passthrough{\lstinline!ct.cloudy\_data\_path()!} remain available for
+explicit legacy workflows requiring the larger C25.00 inventory. There
+is no need to download the approximately 1 GB Cloudy release for the new
+hydrogenic workflow.
 
-\begin{lstlisting}[language=bash]
-CHIANTI_TOOLS_NO_PROMPT=1 chianti-tools download-cloudy
-# or
-CHIANTI_TOOLS_NO_PROMPT=1 chianti-tools download-cloudy --archive ../data.tar.gz
-\end{lstlisting}
-
-This is a data acquisition and discovery interface, not a new scientific
-qualification. The subset is not the complete Cloudy runtime database
-and does not include accepted derived private coefficient tables, or
-substitute for the supplementary atomic files in
-\passthrough{\lstinline!atomic/!} (FS10, KM93 fluorescence or Badnell
-high-temperature fits). Existing RT routines still require explicit
-inputs and scope-specific opt-in.
+These interfaces concern acquisition and provenance, not new scientific
+qualification. The helium-like data are reference tables; they do not
+establish a new helium-like emission or ionization solver. Existing
+scope-specific physical qualifications and the separate atomic tables in
+\passthrough{\lstinline!atomic/!} are unchanged.
 
 \section{Quick Start}\label{quick-start}
 
@@ -2013,10 +2029,9 @@ sources}\label{o-ii-and-n-ii-optical-recombination-line-sources}
 
 \passthrough{\lstinline!chianti-tools!} can use the larger
 AtomNeb/rc2atomneb recombination-line data families for O II and N II
-optical recombination-line work. The O II Storey, Sochi \& Bastin (2017)
-data are optional because the full CDS
-\passthrough{\lstinline!OIIlines\_ABC!} file is large; download it
-explicitly with:
+optical recombination-line work. The base recombination archive includes
+the optical Case-B cache. Download the optional full Storey, Sochi
+\& Bastin (2017) Cases A/B/C source explicitly with:
 
 \begin{lstlisting}[language=Python]
 import chianti_tools as ct
@@ -2048,9 +2063,9 @@ abund_n2_orl = rc.calc_abund_n_ii_rl(
 
 By default, the SSB17 O II implementation reads the compact
 \passthrough{\lstinline!rc\_o\_iii\_SSB17/OIIlines\_ABC\_ORL\_b!} Case-B
-optical cache for speed. This cache is built from the full
-\passthrough{\lstinline!OIIlines\_ABC!} table by
-\passthrough{\lstinline!download\_rc\_oii()!} or
+optical cache for speed. This cache is included in
+\passthrough{\lstinline!download\_rc()!} and can be regenerated
+from the full table by
 \passthrough{\lstinline!build\_o\_ii\_ssb17\_orl\_b\_cache()!}. Use
 \passthrough{\lstinline!o\_ii\_source="SSB17\_full"!} to force the full
 table. The interpolation follows the AtomNeb/proEQUIB
