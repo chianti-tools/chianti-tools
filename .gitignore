@@ -152,3 +152,9 @@ portable-evidence/
 /qualification/synth/M11_4_EVIDENCE_SHA256.txt
 /qualification/synth/M11_5_EVIDENCE_SHA256.txt
 /RELEASE-M12.10.9-SHA256SUMS.json
+
+# M12.11 release evidence (retained in private freeze only)
+/M12.11.*-CANDIDATE-SHA256SUMS.json
+/M12.11.*-SOURCE-DELTA.json
+/RELEASE-M12.11.8-SHA256SUMS.json
+/docs/M12.11.*-workstation.md

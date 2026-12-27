@@ -1,6 +1,6 @@
 # chianti-tools
 
-Python/C++/Fortran tools for CHIANTI atomic data, astrophysical plasma diagnostics, ionization equilibrium and synthetic spectroscopy.
+**Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database**
 
 [![PyPI](https://img.shields.io/pypi/v/chianti-tools.svg)](https://pypi.org/project/chianti-tools/)
 [![Documentation](https://readthedocs.org/projects/chianti-tools/badge/?version=latest)](https://chianti-tools.readthedocs.io/en/latest/)

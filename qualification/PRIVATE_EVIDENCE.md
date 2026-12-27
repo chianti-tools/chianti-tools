@@ -33,3 +33,11 @@ historical evidence checksum lists are private, while acceptance summaries
 remain public. The private-only manifest auditor requires the restored
 private frozen-references tree. Public tests needing those receipts may
 skip rather than regenerate them. No earlier science is requalified.
+
+## M12.11.8 public source closeout
+
+Keep all public qualification Python/shell programs, release and portable
+checks, license notices, public status summaries and the pinned M0 baseline.
+Exclude ignored historical checksums, source deltas, raw evidence, generated
+outputs; these remain in
+the private freeze. The compact M12.11.7 receipt audit passed without reruns.

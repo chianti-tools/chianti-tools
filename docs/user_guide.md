@@ -1,5 +1,7 @@
 # chianti-tools user guide
 
+**Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database**
+
 `chianti-tools` reads raw CHIANTI atomic data, solves compact n-level atoms,
 computes collisionally excited line (CEL) and recombination-line (RL)
 emissivities, and provides PyNeb/pyEQUIB-style diagnostics, validation examples,

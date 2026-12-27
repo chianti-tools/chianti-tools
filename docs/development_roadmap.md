@@ -1,11 +1,11 @@
 # chianti-tools — RT/PIE development roadmap (v0.6.10–v0.6.15)
 
-**Revision:** 27 December 2026. **Baseline:** M12.11.6 scoped workstation acceptance; M12.11.7 reported workstation acceptance; M12.11.8 scoped freeze candidate, compact receipt and distribution closeout pending. Preserve the M12.10.9 scientific baseline. This replaces future sequencing in the M12.10.7b and M12.11 drafts, not their historical evidence. No previously accepted campaign is to be repeated.
+**Revision:** 27 December 2026. **Baseline:** M12.11.6 scoped workstation acceptance; M12.11.7 reported workstation acceptance; M12.11.8 scoped scientific freeze accepted, compact receipt audit PASS; public distribution closeout remains separate. Preserve the M12.10.9 scientific baseline. This replaces future sequencing in the M12.10.7b and M12.11 drafts, not their historical evidence. No previously accepted campaign is to be repeated.
 
 | Version | Milestone | Development objective | Status |
 |---|---|---|---|
 | v0.6.10 | M12.10 | Frequency-dependent direct RT, bound-bound/bound-free opacity and first absorption spectra on fixed populations | Scoped scientific freeze; final release checks |
-| v0.6.11 | M12.11 | Self-consistent attenuated PIE, coupled opacity and optional thermal balance; distributed direct RT | M12.11.8 scoped freeze candidate; final receipt and release checks pending |
+| v0.6.11 | M12.11 | Self-consistent attenuated PIE, coupled opacity and optional thermal balance; distributed direct RT | M12.11.8 scoped scientific freeze accepted; distribution checks remain separate |
 | v0.6.12 | M12.12 | 3D RT-PIE emission and direct emergent spectra; combined emission and absorption on qualified pathways | Planned |
 | v0.6.13 | M12.13 | Advanced absorption, resonant/electron scattering development, emergent radiation and radiation-force diagnostics within qualified approximations | Planned |
 | v0.6.14 | M12.14 | BlackHoleWeather and superwind scientific applications and independent comparisons | Planned |
@@ -33,8 +33,8 @@ The version objectives describe the **increment over the frozen baseline**, not 
 | M12.11.4 | Iterative opacity/PIE feedback, convergence control, global deposition where explicitly implemented; optional scoped thermal balance pilot | Fixed-T thin/thick slabs and fronts, damping/restart, independently verified reaction and radiation budgets; optional thermal root with cooling/heating/validity audit |
 | M12.11.5 | Targeted warm PIE spatial sensitivity and atomic-support ledger | Locate [O III] 5007/4363 excess and Fe XXVI sensitivity with identical radiation and source mask; no indiscriminate atomic requalification |
 | M12.11.6 | Integrate adaptive production BHW and superwind | 33 lines, coverage, PV/moments and direct spectra as regression products; radial comparison on common domain, distinct Athena++ inputs. Scoped accepted, 27 Dec 2026 |
-| M12.11.7 | Native-scale pilot, restart, performance/memory | Subdomain pilot before extrapolation; matched strong/weak scaling, rank-local RSS, I/O and restart; complete native snapshot optional. Reported workstation PASS: 512-leaf strong and 4096-leaf weak scaling, actual restart; compact receipt audit pending |
-| M12.11.8 | Scientific qualification and scoped freeze | Preserve previous references; acceptance of new integration only, explicit remaining limitations, private/public package checks; scoped freeze candidate |
+| M12.11.7 | Native-scale pilot, restart, performance/memory | Subdomain pilot before extrapolation; matched strong/weak scaling, rank-local RSS, I/O and restart; complete native snapshot optional. Reported workstation PASS: 512-leaf strong and 4096-leaf weak scaling, actual restart; compact receipt audit PASS |
+| M12.11.8 | Scientific qualification and scoped freeze | Preserve previous references; acceptance of new integration only, explicit remaining limitations, private/public package checks; scoped scientific freeze accepted |
 
 Prioritize A64 bounded runtime and manageable leaf/group budgets. Do not require Uniform128 or all 20,447,232 native cells as default tests. Increase scale only after measured estimates and convergence diagnostics. Full native MPI ownership is an implementation goal, not a performance guarantee. If an optional thermal pilot is not ready, retain an explicit deferred gate and fixed-temperature default rather than delaying or mislabeling direct PIE.
 

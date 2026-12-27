@@ -1,5 +1,7 @@
 # chianti-tools documentation build checklist
 
+**Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database**
+
 The documentation uses generated text-output blocks and generated figures.
 Those files live in `docs/generated/` and are included by both the Sphinx/MyST
 Markdown guide and the LaTeX guide.

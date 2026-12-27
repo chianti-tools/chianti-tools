@@ -1,9 +1,9 @@
 # Changelog
 
-## 0.6.11 — M12.11.8 scoped scientific freeze / release candidate (2026-12-27)
+## 0.6.11 — M12.11.8 scoped scientific freeze / public-source candidate (2026-12-27)
 
 - Preserve all accepted numerical references; authenticate the 1,602-entry preceding candidate and 396 historical manifest entries.
-- Freeze the M12.11.7 reported workstation results: 512 native leaves, 5.06x eight-rank speedup, weak scaling to 4,096 leaves, two restart comparisons and five tests PASS. Independent compact receipt audit pending.
+- Freeze the M12.11.7 reported workstation results: 512 native leaves, 5.06x eight-rank speedup, weak scaling to 4,096 leaves, two restart comparisons and five tests PASS. Independent compact workstation receipt audit PASS; raw NPZ payloads were not included in the compact receipt.
 - Add final evidence-only verifier, scoped scientific documentation and release instructions; no physics changes or previous campaigns rerun.
 
 ## 0.6.11 — M12.11.7 native-scale performance candidate (2026-12-27)

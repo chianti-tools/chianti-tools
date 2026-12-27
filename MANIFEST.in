@@ -186,3 +186,4 @@ exclude RELEASE-M12.10.9-SHA256SUMS.json
 # v0.6.11 private milestone evidence and original workstation instructions.
 exclude M12.11.*-CANDIDATE-SHA256SUMS.json M12.11.*-SOURCE-DELTA.json RELEASE-M12.11.8-SHA256SUMS.json
 exclude docs/M12.11.*-workstation.md
+
