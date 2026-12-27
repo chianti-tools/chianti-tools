@@ -73,6 +73,7 @@
   filecolor={Maroon},
   citecolor={Blue},
   urlcolor={Blue},
+  pdftitle={chianti-tools},
   pdfcreator={LaTeX via pandoc}}
 
 
@@ -124,8 +125,9 @@
 }
 \lstset{style=ctpython,literate={×}{{$\times$}}1 {λ}{{$\lambda$}}1 {β}{{$\beta$}}1 {−}{{$-$}}1 {Å}{{\AA}}1}
 
-\title{\texttt{chianti-tools} User Guide}
-\author{Documentation for \texttt{chianti-tools}}
+\title{\texttt{chianti-tools}\\[0.6em]
+  {\large\parbox{0.88\textwidth}{\centering Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database}}}
+\author{}
 \date{v0.6.11}
 
 \begin{document}
@@ -139,15 +141,15 @@
 \tableofcontents
 \clearpage
 
-\textbf{Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database}
-
 \passthrough{\lstinline!chianti-tools!} reads raw CHIANTI atomic data,
 solves compact n-level atoms, computes collisionally excited line (CEL)
 and recombination-line (RL) emissivities, and provides
 PyNeb/pyEQUIB-style diagnostics, validation examples, extinction
 utilities, X-ray helpers, and classical ICF post-processing. It also
-provides numerical ionization, cooling, radial-transfer and optically
-thin simulation post-processing APIs.
+provides ionization equilibrium, radiative heating and cooling, spherical
+radial and bounded 3D direct transfer, and optically thin and partially
+optically thick hybrid PIE+CIE post-processing of HD/MHD simulations.
+Global, self-consistent full-native 3D transfer remains under development.
 
 \begin{lstlisting}[language=Python]
 import chianti_tools as ct

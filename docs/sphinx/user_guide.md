@@ -1,11 +1,9 @@
-# chianti-tools user guide
-
-**Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database**
+# chianti-tools
 
 `chianti-tools` reads raw CHIANTI atomic data, solves compact n-level atoms,
 computes collisionally excited line (CEL) and recombination-line (RL)
 emissivities, and provides PyNeb/pyEQUIB-style diagnostics, validation examples,
-extinction utilities, X-ray helpers, and classical ICF post-processing. It also provides numerical ionization, cooling, radial-transfer and optically thin simulation post-processing APIs.
+extinction utilities, X-ray helpers, and classical ICF post-processing. It also provides ionization equilibrium, radiative heating and cooling, spherical radial and bounded 3D direct transfer, and optically thin and partially optically thick hybrid PIE+CIE post-processing of HD/MHD simulations. Global, self-consistent full-native 3D transfer remains under development.
 
 ```python
 import chianti_tools as ct

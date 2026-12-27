@@ -1,13 +1,11 @@
-chianti-tools documentation
-===========================
-
-**Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database**
+chianti-tools
+=============
 
 .. toctree::
    :maxdepth: 2
    :caption: Contents:
 
-   user_guide
+   User Guide <user_guide>
    api_reference
    validation_report
    teff_pie_methods
