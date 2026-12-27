@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.11 — M12.11.6 adaptive production integration candidate (2026-12-26)
+
+- Freeze accepted M12.11.5 evidence and connect the M12.11.3 bounded equilibrium solver to the A64 full-33 renderer.
+- Add a retained local-feedback-to-emission bridge, common-domain superwind native/split-shell comparison, and independent product regression gates.
+- Nine focused tests and read-only archive audit pass locally. Actual A64, controlled checkpoint emission and superwind execution require workstation inputs. No full native snapshot, global coupling, or scientific refreeze.
+
 ## 0.6.11 — M12.11.5 targeted warm PIE spatial sensitivity candidate (2026-12-26)
 
 - Accept and freeze scoped 64-cell M12.11.4b native 3D direct feedback, exact MPI restart.
