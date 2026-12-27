@@ -37,6 +37,7 @@ for m in reversed(list(re.finditer(r'\\lstinputlisting\[style=ctterminal\]\{../g
     if start<0 or not body[start:].startswith('\\begin{lstlisting}[language=Python]'):
         raise ValueError('No preceding Python listing for '+m[1])
     body=body[:start]+'% chianti-tools-doc-output: '+m[1]+'\n'+body[start:]
+body=body.replace('\\appendix','\\input{m12_11_7-supplement.tex}\n\\appendix',1)
 # Preserve the established project template (including listings and EPS logo).
 template=(LATEX/'user_guide_template.tex').read_text()
 (LATEX/'user_guide.tex').write_text(template+body+'\n\\end{document}\n')

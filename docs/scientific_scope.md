@@ -13,7 +13,7 @@ The private numerical qualification is not a new public package-wide or five-pla
 
 CHIANTI and recombination data are obtained separately. See the atomic-data inventory (`atomic/README.md` in the source tree). The original KM93 fluorescence, FS10, charge-exchange, GF2012 cooling, XSTAR-derived Compton and high-temperature fit/capture files are restored in atomic/. The high-temperature manifest is unchanged; its model remains explicit opt-in, and its rights status remains unchanged. No automatic substitution or new third-party licensing determination is implied. Redistribution clearance is still required before public publication of this candidate.
 
-No shielding, adaptive 3D radiative-transfer solve, complete absorption spectrum, scattering, radiation pressure, or production activation is certified.
+No unrestricted production-scale shielding, adaptive 3D transfer, complete absorption spectrum, scattering, radiation pressure, or thermal/hydrodynamic activation is certified; the later explicitly scoped milestones below extend the earlier baseline.
 
 The optional Cloudy C25.00 selected-file downloader uses the pinned Zenodo release and verifies the accepted source-file byte identities. It does not bundle the files, regenerate coefficients, or qualify additional physics. See the user guide for installation and discovery.
 
@@ -44,3 +44,7 @@ claimed. Public distribution qualification remains separate.
 ## v0.6.10 integrated RT freeze
 
 Scoped direct-frequency ten-element shielding and full-33 adaptive/uniform post-processing are accepted. No global spatial convergence, complete atomic support, full native-scale self-consistent PIE, diffuse transport or resonant redistribution claim. Superwind prefixes are different radial extents. See the integrated RT guide.
+
+## v0.6.11 / M12.11.8 scoped freeze
+
+M12.11.1–7 retain their demonstrated scope. M12.11.7 reported workstation tests and actual controlled native 512–4096-leaf performance and restart gates pass; independent compact receipt audit remains pending. Rank-local geometry/state and direct fixed-temperature PIE are established within those subdomains, not full global AGN shielding. Existing approximate atomic support, incomplete native emission convergence, diffuse radiation, resonant redistribution, thermal/hydro feedback and the superwind provenance limitation remain explicit. No prior campaigns repeated. Public build and rights clearance are separate.

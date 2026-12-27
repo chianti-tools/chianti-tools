@@ -31,3 +31,7 @@ claimed. Public distribution qualification remains separate.
 Scoped integrated scientific acceptance, 110 focused release tests PASS locally. See docs/M12.10.9-Technical-Development-Record.md. No global spatial/angular convergence or native-scale PIE, diffuse radiation, or resonant redistribution acceptance. Preserve all historical evidence; workstation documentation/build confirmation pending.
 
 Documentation-only closeout: M12.9/M12.10 mathematical methods, public/private qualification boundary and roadmap through v0.6.15. Scientific runtime/data and frozen references are unchanged.
+
+## v0.6.11 / M12.11.8 scoped freeze
+
+M12.11.1–7 retain their demonstrated scope. M12.11.7 reported workstation tests and actual controlled native 512–4096-leaf performance and restart gates pass; independent compact receipt audit remains pending. Rank-local geometry/state and direct fixed-temperature PIE are established within those subdomains, not full global AGN shielding. Existing approximate atomic support, incomplete native emission convergence, diffuse radiation, resonant redistribution, thermal/hydro feedback and the superwind provenance limitation remain explicit. No prior campaigns repeated. Public build and rights clearance are separate.

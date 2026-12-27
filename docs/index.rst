@@ -33,3 +33,4 @@ chianti-tools documentation
    sphinx/amr_moving_absorption_m12_10_5
    sphinx/amr_rt_methods
    sphinx/amr_integrated_rt
+   sphinx/amr_native_scale_m12_11

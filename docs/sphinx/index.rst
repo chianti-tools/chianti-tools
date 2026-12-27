@@ -32,3 +32,4 @@ chianti-tools documentation
    amr_moving_absorption_m12_10_5
    amr_rt_methods
    amr_integrated_rt
+   amr_native_scale_m12_11

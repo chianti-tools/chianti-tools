@@ -1,6 +1,6 @@
 \section{M12.11.7: Native AMR performance and checkpointing}
 \label{sec:m12117}
-\noindent\textbf{Candidate, 27 December 2026.}
+\noindent\textbf{Scoped workstation report, 27 December 2026.}
 M12.11.6 is accepted within its demonstrated scope. The existing atomic
 data, equilibrium and RT kernels, the A64 33-line products and the radial
 superwind comparison are retained. No previous scientific campaign was
@@ -36,5 +36,7 @@ The retained actual 64-leaf box required 0.992, 0.585 and 0.383 s on
 measurements, not full-native performance estimates. Peak rank RSS,
 phase-sampled RSS, disk-cache and checkpoint I/O, CPU and elapsed
 times are separately recorded. Actual larger native staging, scaling
-and restart remain workstation gates. The source is a controlled
+and restart were subsequently reported below. The source is a controlled
 local point source rather than a physical global BHW AGN field.
+
+The reported workstation 512-leaf pilot converged in nine iterations on 1, 2, 4 and 8 ranks, in 5.091, 2.762, 1.570 and 1.006 s respectively. Weak scaling to 4096 leaves on eight ranks took 7.657 s. Same-rank and cross-rank restart comparisons passed. The detailed compact receipt review remains separate from the reported validation.
