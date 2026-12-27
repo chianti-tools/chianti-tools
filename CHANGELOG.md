@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.11 — M12.11.5 targeted warm PIE spatial sensitivity candidate (2026-12-26)
+
+- Accept and freeze scoped 64-cell M12.11.4b native 3D direct feedback, exact MPI restart.
+- Authenticate existing four-line phase/path ledgers; add conservative common-parent localization and bounded matched-local-field control using retained geometries and shield.
+- Local diagnostic tests and archived aggregate PASS; workstation spatial/control gates pending. No complete native snapshot or prior scientific campaigns.
+
 ## 0.6.11 — M12.11.4b spatially coupled feedback candidate (2026-12-26)
 
 - Freeze M12.11.4a scoped native boundary-ray acceptance; do not promote its optically thin result to 3D feedback.
