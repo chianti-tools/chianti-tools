@@ -1998,3 +1998,9 @@ chianti_tools.rt.observer_spectrum
 
 .. automodule:: chianti_tools.rt.observer_spectrum
    :members:
+
+chianti_tools.rt.observer_products
+----------------------------------
+
+.. automodule:: chianti_tools.rt.observer_products
+   :members:

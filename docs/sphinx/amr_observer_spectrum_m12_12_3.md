@@ -1,6 +1,6 @@
 # M12.12.3 — Velocity-dependent line synthesis, absorption, continuum and blending (v0.6.12)
 
-**Local candidate: 12/12 focused qualification tests PASS. Physical workstation window gate PENDING.**
+**Accepted: 12/12 focused tests and physical workstation window gate PASS.**
 M12.12.2 is accepted and frozen without rerunning M12.12.1/2. Its original
 compact receipt is preserved with exact report and manifest identities.
 The 12 workstation tests, 64/512 cell results (six directions each), 36
@@ -107,9 +107,13 @@ silently to a complete qualification.
 | Unknown velocity/source/opacity and strict versus known support | PASS |
 | Reintegrated constant-Gaunt fixture, temperature-cap support and hash | PASS |
 | Native velocity stage provenance and tamper rejection; native window adapter with pinned BF, manufactured FF/BB and reference/native geometry parity | PASS |
-| Actual legacy static and native velocity-dependent finite windows | PENDING workstation |
+| Actual legacy static and native velocity-dependent finite windows | PASS — workstation |
 
 M12.12.4 remains separate: PPV/PV, analytic moments, angular/aperture
 sampling, instrument response, independent spatial and frequency
 convergence. No full native simulation, globally coupled diffuse PIE,
 scattering redistribution, or modified thermal/ionic populations.
+
+## Accepted workstation record
+
+All 12 windows complete; 1668/1696 groups, zero tails/unresolved, maximum direct closure 7.446674216402627e-16 / 1.0907808363793659e-15. Frozen compact report and manifest identities in `frozen-references/v0.6.12-M12.12.3/`. Raw windows audited on workstation.

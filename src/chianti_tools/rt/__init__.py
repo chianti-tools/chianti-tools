@@ -185,3 +185,11 @@ from .observer_spectrum import (SpectralSources, SpectralExtinction, spectral_so
     refine_bb_grid, moving_bb_samples, spectral_observer_ray, spectral_observer_map, finite_window_ew)
 __all__ += ["SpectralSources","SpectralExtinction","spectral_sources","bin_names","free_free_groups","refine_bb_grid",
             "moving_bb_samples","spectral_observer_ray","spectral_observer_map","finite_window_ew"]
+
+# M12.12.4 directional PPV/PV products and conservative idealized response.
+from .observer_products import (line_ppv, grouped_moments, field_spectrum, intrinsic_moment_maps,
+    conservative_rebin, aperture_spectrum, instrument_response, orthographic_frame,
+    sampled_spectral_map, angular_diagnostics, axial_directions)
+__all__ += ["line_ppv","grouped_moments","field_spectrum","intrinsic_moment_maps","conservative_rebin",
+            "aperture_spectrum","instrument_response","orthographic_frame","sampled_spectral_map",
+            "angular_diagnostics","axial_directions"]

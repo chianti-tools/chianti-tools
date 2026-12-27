@@ -35,3 +35,4 @@ chianti-tools
    amr_native_scale_m12_11
    amr_observer_transfer_m12_12_2
    amr_observer_spectrum_m12_12_3
+   amr_observer_products_m12_12_4

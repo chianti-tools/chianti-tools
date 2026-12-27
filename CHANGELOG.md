@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.12 — M12.12.4 observer products candidate (2026-12-27)
+
+- Freeze M12.12.3 selected moving line/continuum window evidence, no prior campaign rerun.
+- Add direct PPV/PV, full analytic intrinsic and finite grouped moments, strict support, exact axial aperture and independent spatial/frequency checks.
+- Add bounded sampled oblique observer footprints and explicit angular diagnostic weights; conservative idealized energy/sky response with disjoint losses. Local focused tests PASS; physical products pending.
+
 ## 0.6.12 — M12.12.3 moving observer spectrum candidate (2026-12-27)
 
 - Freeze accepted M12.12.2 compact direct observer evidence, preserve prior numerical references, no earlier campaign repeated.
