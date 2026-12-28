@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.13 — M12.13.1 C II bound-threshold correction
+
+- Preserve the original reported successful workstation gates and the original physical failure. Add strict opt-in threshold-only bound network and retain rejected channel ledger. C II 53-level conditional physical resume pending; four new correction tests pass locally. No earlier build or scientific campaign repeated.
+
 ## 0.6.13 — M12.13.1 private candidate (2026-12-28)
 
 - Add opt-in shared ion-level populations, exact absorber transition identity, bounded stationary electron/radiative network and direct moving Voigt screen analysis. Existing default APIs and native kernels unchanged.

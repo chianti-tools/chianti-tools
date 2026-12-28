@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from collections import Counter
 import hashlib
+import json
 import numpy as np
 from .state import _integer
 from .amr_geometry import _readonly
@@ -208,20 +209,71 @@ class ChiantiAbsorberModel:
     transitions: tuple
     provenance: str
     _model: object
+    network_policy: str
+    _network_audit_json: str
+
+    @property
+    def network_audit(self):
+        """Full exclusion ledger, returned as a fresh JSON-compatible mapping."""
+        return json.loads(self._network_audit_json)
 
 
-def chianti_absorber_model(root, Z, q):
+def _require_threshold_only(levels, rows, collisions, ip_eV, audit):
+    """Fail closed unless the retained network is exactly the bound set.
+
+    No internal bound-state channel may have been discarded, including a
+    zero-A record. Excluded unbound channels remain explicitly unmodeled.
+    """
+    from .chianti_cooling import _CM_EV
+    by_id = {r.level:r for r in levels}
+    if audit["auto_upper_ids"] or audit["inverted_radiative_count"] or audit["preferred_inversions"]:
+        raise ValueError("autoionizing or inverted network not supported by bound-threshold policy")
+    def preferred(r):
+        if not np.isfinite(r.energy_obs) or r.energy_obs < 0 or (r.level != 1 and r.energy_obs == 0):
+            return r.energy_theory
+        return r.energy_obs
+    # The original selector uses preferred energies for membership even when
+    # it selects a theoretical map to orient retained transitions.
+    energy = {i:preferred(r) for i,r in by_id.items()}
+    if not np.isfinite(list(energy.values())).all():
+        raise ValueError("invalid bound-threshold energies")
+    kept = set(audit["retained_level_ids"])
+    excluded = set(audit["excluded_level_ids"])
+    bound = {i for i,e in energy.items() if (e-energy[1])*_CM_EV < ip_eV}
+    if kept != bound or excluded != set(by_id)-bound or 1 not in kept or not excluded:
+        raise ValueError("exclusions not exactly the ionization-threshold complement")
+    # Compare the complete actual exclusion list with the provider's ledger,
+    # not just counts. No unidentified endpoints are permitted.
+    if any(r.lower not in by_id or r.upper not in by_id for r in (*rows,*collisions)):
+        raise ValueError("unidentified bound-threshold channel")
+    rad = [[r.lower,r.upper,r.a_value,r.wavelength] for r in rows
+           if r.lower in excluded or r.upper in excluded]
+    col = [[r.lower,r.upper,r.delta_e_ryd] for r in collisions
+           if r.lower in excluded or r.upper in excluded]
+    if rad != audit["excluded_radiative"] or col != audit["excluded_collision"]:
+        raise ValueError("excluded channel within retained bound network or audit mismatch")
+    if audit["original_radiative_count"] != len(rows) or audit["original_collision_count"] != len(collisions):
+        raise ValueError("bound-threshold record count mismatch")
+    return kept
+
+
+def chianti_absorber_model(root, Z, q, *, network_policy="strict"):
     """Pinned CHIANTI bound electron-impact + spontaneous radiative network.
 
-    Strict opt-in: no autoionizing/otherwise excluded states, no inverted
-    radiative repair. A missing or partial network is rejected. Positive
-    observed vacuum WGFA wavelengths <2000 A only; no air conversion.
-    Returns the unchanged existing rate model and explicit transition list.
+    Strict default rejects any partial network. Explicit "bound_threshold"
+    permits only an exact ionization-threshold truncation; all internal
+    bound channels must remain. The fixed ion density is assigned to that
+    conditional bound-only model, with no continuum coupling or cascades
+    from excluded levels. Autoionizing networks and inverted radiative
+    repairs remain rejected. Positive vacuum WGFA wavelengths <2000 A only.
+    Returns the existing rate model, exact transition list and audit.
     """
     from ._cooling_cache_reference import REFERENCE
     from .electron_rates import _SYMBOLS, ChiantiElectronRates
     from .cooling_compat import (_modern_levels, _modern_radiative, _diagnostic_scups,
                                 prepare_bound_cooling_model)
+    if network_policy not in ("strict","bound_threshold"):
+        raise ValueError("unknown absorber network policy")
     z, q = map(_integer, (Z, q))
     if not 1 <= z <= 30 or not 0 <= q < z:
         raise ValueError("CHIANTI H-Zn bound ion required")
@@ -239,17 +291,30 @@ def chianti_absorber_model(root, Z, q):
         raise ValueError("autoionizing network not supported")
     levels = _modern_levels(root/names[0])
     rows = _modern_radiative(root/names[1])
-    model, audit = prepare_bound_cooling_model(levels, rows, _diagnostic_scups(root/names[2]),
-                                              ChiantiElectronRates(root)._ip[z, q])
-    if audit["partial_network"]:
-        raise ValueError("partial CHIANTI level network not supported")
+    collisions = _diagnostic_scups(root/names[2])
+    ip = ChiantiElectronRates(root)._ip[z, q]
+    model, audit = prepare_bound_cooling_model(levels, rows, collisions, ip)
     ids = tuple(audit["retained_level_ids"])
+    kept = set(ids)
+    if audit["partial_network"]:
+        if network_policy != "bound_threshold":
+            raise ValueError("partial CHIANTI level network not supported")
+        kept = _require_threshold_only(levels, rows, collisions, ip, audit)
+        if model.n != len(kept) or len(model.a) != len(rows)-len(audit["excluded_radiative"]) or len(model.rows) != len(collisions)-len(audit["excluded_collision"]):
+            raise ValueError("retained bound model channel count mismatch")
+    retained_rows = [r for r in rows if r.lower in kept and r.upper in kept]
     lookup = {r.level: r for r in levels}
     provenance = "pinned CHIANTI electron-only CR; " + "; ".join(f"{k}={v}" for k,v in hashes.items())
+    if audit["partial_network"]:
+        provenance += (f"; explicit conditional bound_threshold model: IP={ip:.17g} eV; "
+                       f"{len(ids)}/{audit['original_levels']} levels; "
+                       f"{len(audit['excluded_radiative'])} radiative and "
+                       f"{len(audit['excluded_collision'])} collision records excluded; "
+                       "fixed ion abundance assigned to retained bound levels; no continuum coupling")
     catalog = []
     seen = set()
-    counts = Counter((r.lower,r.upper) for r in rows)
-    for r in rows:
+    counts = Counter((r.lower,r.upper) for r in retained_rows)
+    for r in retained_rows:
         if not (0 < r.wavelength < 2000 and r.gf > 0 and r.a_value > 0):
             continue
         if not 1 <= r.lower < r.upper or (r.lower,r.upper) in seen:
@@ -259,7 +324,7 @@ def chianti_absorber_model(root, Z, q):
             raise ValueError("ambiguous WGFA absorber identity")
         seen.add((r.lower,r.upper))
         gl, gu = lookup[r.lower].g, lookup[r.upper].g
-        gamma = sum(x.a_value for x in rows if x.upper in (r.lower,r.upper))
+        gamma = sum(x.a_value for x in retained_rows if x.upper in (r.lower,r.upper))
         t = AbsorptionTransition(r.wavelength, r.gf/gl, gl, gu, provenance, z,q,r.lower,r.upper)
         catalog.append(AbsorberTransition(t,gamma,provenance+"; sum of downward A from both levels"))
     if not catalog:
@@ -267,7 +332,8 @@ def chianti_absorber_model(root, Z, q):
     # Recheck all source bytes after parsing, before returning a usable model.
     if any(hashlib.sha256((root/k).read_bytes()).hexdigest()!=h for k,h in hashes.items()):
         raise ValueError("CHIANTI input changed during parsing")
-    return ChiantiAbsorberModel(z, q, ids, tuple(catalog), provenance, model)
+    return ChiantiAbsorberModel(z, q, ids, tuple(catalog), provenance, model, network_policy,
+                                json.dumps(audit,sort_keys=True,allow_nan=False))
 
 
 def chianti_absorber_levels(state, catalog):
@@ -275,6 +341,8 @@ def chianti_absorber_levels(state, catalog):
 
     Temperature scope 100..1e8 K; ne=0 and out-of-scope rows unavailable.
     No proton collisions, photon pumping, recombination cascades or LTE.
+    For a threshold-truncated catalog, unit-sum fractions are conditional
+    on the fixed ion being represented entirely by the retained bound levels.
     """
     if not isinstance(state, FixedIonicState) or not isinstance(catalog, ChiantiAbsorberModel):
         raise TypeError("fixed state and pinned CHIANTI absorber model required")
