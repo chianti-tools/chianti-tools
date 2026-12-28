@@ -17,6 +17,8 @@
 
 The package supports both optically thin and partially optically thick hybrid PIE+CIE post-processing through frequency-dependent direct attenuation and bounded opacity–ionization feedback. It does not yet establish globally self-consistent, full-native 3D transfer. The adaptive BlackHoleWeather 33-line reference uses a prescribed radiation field, while coupled native PIE has been qualified on controlled 512–4096-leaf subdomains. Diffuse radiation, resonant redistribution, fully coupled moving-line feedback, and full native-scale thermal or hydrodynamic feedback remain outside the integrated scientific qualification.
 
+An optional native axial observer batch operator integrates ordered direct emission and extinction with bounded ray workspaces, component-resolved ledgers and field-only or spatial outputs. It shares group opacity across line and continuum tracers; it does not include foreground screens, diffuse reinjection or population feedback.
+
 The core package is lightweight; additional data and optional dependencies are required for some workflows. Experimental pathways have explicit scope and data-coverage limitations. No private workstation evidence or frozen population checkpoints are bundled. The restored supplementary atomic-data candidate retains the original source-specific terms; redistribution clearance remains pending.
 
 ## Installation

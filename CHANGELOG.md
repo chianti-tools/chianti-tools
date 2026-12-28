@@ -1,9 +1,19 @@
 # Changelog
 
-## 0.6.12 — M12.12.5 bounded diffuse source candidate (2026-12-28)
+## 0.6.12 — M12.12.6 scoped scientific freeze (2026-12-28)
+
+- Workstation 1,747-entry manifest, 4 focused tests, authenticated physical A64/A128 geometry with archived emissivity and prescribed grey attenuation, effective-depth radial replay, and native512 O VIII direct-window parity all PASS. Compact receipts independently audited. No earlier campaigns or physical implementation changes.
+- Freeze exact workstation evidence privately. Correct copy-and-paste workstation instructions to authenticate original input, safely resume and package only after all gates pass. Distribution clearance and portable qualification remain separate.
+
+## 0.6.12 — M12.12.6 scalable observer integration candidate (2026-12-28)
+
+- Add opt-in native OpenMP axial observer ray batches, shared spectral opacity, exact adaptive footprints, component/support ledgers and field-only output. Existing observer APIs remain unchanged.
+- Focused manufactured tests, archived A64/A128 matched topology and four-line power checks in a normalized domain with prescribed grey opacity, and superwind effective-depth radial replay pass locally. One authenticated physical native512 O VIII window, workstation gate and distribution closeout remain pending. No earlier campaigns repeated.
+
+## 0.6.12 — M12.12.5 scoped manufactured diffuse source freeze (2026-12-28)
 
 - Opt-in six-axis exact-footprint manufactured elastic source generations with separate true absorption, escaping and pending power, strict support, and resource controls.
-- Ten local focused tests and five independent manufactured cases PASS; workstation manufactured gate pending. No prior scientific replay, physical diffuse PIE, resonant redistribution or feedback.
+- Ten focused tests and five independent manufactured cases PASS locally and on workstation; accepted compact evidence frozen. No prior scientific replay, physical diffuse PIE, resonant redistribution or feedback.
 
 ## 0.6.12 — M12.12.4 scoped observer products freeze (2026-12-27)
 

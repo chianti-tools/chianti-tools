@@ -37,3 +37,4 @@ chianti-tools
    amr_observer_spectrum_m12_12_3
    amr_observer_products_m12_12_4
    amr_diffuse_source_m12_12_5
+   amr_observer_stream_m12_12_6

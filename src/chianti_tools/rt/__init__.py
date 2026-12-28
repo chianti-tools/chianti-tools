@@ -197,3 +197,7 @@ __all__ += ["line_ppv","grouped_moments","field_spectrum","intrinsic_moment_maps
 # M12.12.5: opt-in bounded manufactured diffuse source operator.
 from .diffuse_source import AxialDiffuseOperator, bounded_diffuse_source
 __all__ += ["AxialDiffuseOperator","bounded_diffuse_source"]
+
+# M12.12.6 opt-in streamed direct axial observer.
+from .observer_stream import stream_observer_map
+__all__ += ["stream_observer_map"]

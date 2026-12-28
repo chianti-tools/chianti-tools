@@ -194,3 +194,8 @@ exclude docs/M12.12.*-workstation.md
 prune hydrogenic_data
 prune heliumlike_data
 exclude hydrogenic_data.tar.gz heliumlike_data.tar.gz rc_data.tar.gz rc_oii.tar.gz
+
+# M12.12.6 private reference-dependent campaigns are not portable tests.
+exclude M12.12.*-FROZEN-SHA256SUMS.json
+exclude qualification/amr/qualify_m12_12_6.py
+exclude examples/bhw_uniform64/observer_m12_12_6.py

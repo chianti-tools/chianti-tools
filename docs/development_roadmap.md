@@ -1,12 +1,12 @@
 # chianti-tools — RT/PIE development roadmap (v0.6.10–v0.6.15)
 
-**Revision:** 27 December 2026. **Baseline:** M12.11.6 scoped workstation acceptance; M12.11.7 reported workstation acceptance; M12.11.8 scoped scientific freeze accepted, compact receipt audit PASS; public distribution closeout remains separate. Preserve the M12.10.9 scientific baseline. This replaces future sequencing in the M12.10.7b and M12.11 drafts, not their historical evidence. No previously accepted campaign is to be repeated.
+**Revision:** 28 December 2026. **Baseline:** M12.11.6 scoped workstation acceptance; M12.11.7 reported workstation acceptance; M12.11.8 scoped scientific freeze accepted, compact receipt audit PASS; public distribution closeout remains separate. Preserve the M12.10.9 scientific baseline. This replaces future sequencing in the M12.10.7b and M12.11 drafts, not their historical evidence. No previously accepted campaign is to be repeated.
 
 | Version | Milestone | Development objective | Status |
 |---|---|---|---|
 | v0.6.10 | M12.10 | Frequency-dependent direct RT, bound-bound/bound-free opacity and first absorption spectra on fixed populations | Scoped scientific freeze; final release checks |
 | v0.6.11 | M12.11 | Self-consistent attenuated PIE, coupled opacity and optional thermal balance; distributed direct RT | M12.11.8 scoped scientific freeze accepted; distribution checks remain separate |
-| v0.6.12 | M12.12 | 3D RT-PIE emission and direct emergent spectra; combined emission and absorption on qualified pathways | Planned |
+| v0.6.12 | M12.12 | 3D RT-PIE emission and direct emergent spectra; combined emission and absorption on qualified pathways | M12.12.1–6 scoped scientific freeze accepted; public distribution closeout pending |
 | v0.6.13 | M12.13 | Advanced absorption, resonant/electron scattering development, emergent radiation and radiation-force diagnostics within qualified approximations | Planned |
 | v0.6.14 | M12.14 | BlackHoleWeather and superwind scientific applications and independent comparisons | Planned |
 | v0.6.15 | M12.15 | Integrated scientific freeze, documentation and release qualification | Planned |
@@ -42,12 +42,12 @@ Prioritize A64 bounded runtime and manageable leaf/group budgets. Do not require
 
 | Milestone | Objective | Focused gate |
 |---|---|---|
-| M12.12.1 | Consistent emissivity from converged local populations (CEL, ORL, qualified X-ray and continuum) | Local mass/charge/energy, support/provenance, 33-line regressions and no double counting; local tests and archived ledger PASS; physical rerun pending |
-| M12.12.2 | Native/adaptive observer transfer; ordered emission, BF/BB extinction, source functions and foreground handling | Analytic thick emitting slabs, thin-limit recovery, conservative footprints, formal energy ledger |
-| M12.12.3 | Velocity-dependent line synthesis, absorption, continuum and blending on common observer paths | Static/moving fixtures, line identity, finite-window EW, thermal/turbulent broadening and opacity support |
-| M12.12.4 | PPV/PV, analytic moments, spectra, angular/aperture sampling and conservative response | Marginals, tails, moment parity, spatial and frequency convergence separately; explicit angular diagnostics |
-| M12.12.5 | Bounded diffuse/source-term feasibility or operator interface | Manufactured source-term checks only; no assertion of full diffuse PIE or resonant redistribution |
-| M12.12.6 | Scalable observer integration and scoped release | Matched A64/A128 if practicable, superwind radial parity, bounded memory, focused qualification |
+| M12.12.1 | Consistent emissivity from converged local populations (CEL, ORL, qualified X-ray and continuum) | Local mass/charge/energy, support/provenance, 33-line regressions and no double counting; accepted and frozen |
+| M12.12.2 | Native/adaptive observer transfer; ordered emission, BF/BB extinction, source functions and foreground handling | Analytic thick emitting slabs, thin-limit recovery, conservative footprints, formal energy ledger; accepted and frozen |
+| M12.12.3 | Velocity-dependent line synthesis, absorption, continuum and blending on common observer paths | Static/moving fixtures, line identity, finite-window EW, thermal/turbulent broadening and opacity support; accepted and frozen |
+| M12.12.4 | PPV/PV, analytic moments, spectra, angular/aperture sampling and conservative response | Marginals, tails, moment parity, spatial and frequency convergence separately; explicit angular diagnostics; accepted and frozen |
+| M12.12.5 | Bounded diffuse/source-term feasibility or operator interface | Manufactured source-term checks only; no assertion of full diffuse PIE or resonant redistribution; accepted and frozen |
+| M12.12.6 | Scalable observer integration and scoped release | Matched A64/A128 if practicable, superwind radial parity, bounded memory, focused qualification; physical-geometry archived-power scaling, radial effective-depth replay and native512 O VIII direct-window parity PASS; compact receipt audit PASS |
 
 This version combines emission and absorption consistently on qualified *direct* pathways; do not silently apply scattering-out as thermal absorption or claim that selected BB profiles have already modified local ion fractions. A broader diffuse-feedback solution is a future gate.
 

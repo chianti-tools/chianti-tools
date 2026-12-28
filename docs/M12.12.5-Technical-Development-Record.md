@@ -1,6 +1,6 @@
 # M12.12.5 — Bounded diffuse/source-term feasibility
 
-**v0.6.12 local candidate: 10/10 focused tests and five manufactured audit cases PASS. Workstation manufactured qualification pending.**
+**v0.6.12 scoped freeze: 10/10 focused tests and five manufactured audit cases PASS locally and on workstation.**
 
 M12.12.1–M12.12.4 remain accepted. The M12.12.4 frozen 1,719-entry
 manifest was checked before development; no previous scientific campaign
@@ -162,3 +162,39 @@ global native 3D PIE, gas energy feedback, calibrated instrument response,
 or production-scale performance. The currently qualified direct observer
 products are unchanged. M12.12.6 is the scalable observer integration and
 scoped release gate.
+
+## Final workstation acceptance
+
+
+**Accepted and frozen — manufactured bounded diffuse/source-term feasibility.**
+The workstation source scan reports 1,727 entries; the submitted manifest
+matches the delivered candidate and every entry has been independently
+checked against the private source tree. The previous M12.12.4 manifest
+and acceptance hashes also match. Ten focused tests and five manufactured
+cases PASS. The submitted group-wise external input, escaped, absorbed,
+and pending power ledgers were independently checked without replaying
+any scientific campaign.
+
+| Case | Orders | Status | Max cumulative relative closure |
+|---|---:|---|---:|
+| Transparent/thin/thick | 1 | BOUNDED_TOLERANCE | 1.1102230e-16 |
+| Elastic finite truncation | 7 | BOUNDED_TRUNCATION | 6.9388939e-17 |
+| Elastic tolerance | 73 | BOUNDED_TOLERANCE | 4.0450053e-16 |
+| Two-cell dense reference | 45 | BOUNDED_TOLERANCE | 9.1035311e-17 |
+| Adaptive two-group boundary | 36 | BOUNDED_TOLERANCE | 5.0529596e-16 |
+
+The deliberate seven-order test retains 0.06952043158 of the initial
+input as pending power. At 73 orders the remaining fraction is
+8.41176397e-13; both elastic cases have zero true absorption.
+Two-cell escaped-power relative discrepancy is 5.65730775e-14.
+Adaptive pending fractions are 5.29304103e-19 and 7.08674555e-12.
+The largest reported local, generation and cumulative closure errors
+are below the 2e-12 gate. All results reproduce the local reported
+values. The exact workstation evidence is retained in this directory.
+
+The opt-in six-axial-direction operator is only manufactured feasibility.
+Neither globally self-consistent diffuse PIE, resonant redistribution,
+angular convergence, nor production-scale diffuse transport is claimed.
+No direct observer or PIE input, implementation or previous frozen
+reference was modified. M12.12.6 remains the scoped scalable observer
+integration and release gate.
