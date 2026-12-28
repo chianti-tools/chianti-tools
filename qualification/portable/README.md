@@ -1,3 +1,9 @@
+# v0.6.12 portable release gate
+
+See ../release/README.md. The current gate verifies binary/RECORD/dependencies and manufactured native ABI smoke without external data or a scientific replay. The 29-case captured comparator described below is historical, not a claim of new wheel equivalence. The old packaging development harness is archived privately.
+
+## Historical record
+
 # M5 portable wheel distribution (v0.3.132.1)
 
 Accepted development base: v0.3.131.1, Git commit

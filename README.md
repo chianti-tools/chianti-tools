@@ -19,7 +19,7 @@ The package supports both optically thin and partially optically thick hybrid PI
 
 An optional native axial observer batch operator integrates ordered direct emission and extinction with bounded ray workspaces, component-resolved ledgers and field-only or spatial outputs. It shares group opacity across line and continuum tracers; it does not include foreground screens, diffuse reinjection or population feedback.
 
-The core package is lightweight; additional data and optional dependencies are required for some workflows. Experimental pathways have explicit scope and data-coverage limitations. No private workstation evidence or frozen population checkpoints are bundled. The restored supplementary atomic-data candidate retains the original source-specific terms; redistribution clearance remains pending.
+The core package is lightweight; additional data and optional dependencies are required for some workflows. Experimental pathways have explicit scope and data-coverage limitations. No private workstation evidence or frozen population checkpoints are bundled. Supplementary atomic files without established redistribution clearance are external; only provenance and checksum metadata are shipped.
 
 ## Installation
 
@@ -74,7 +74,7 @@ compiler/flag environment variables are supported.
 
 Local wheels use `py3-none-<host platform>` (no CPython ABI dependency);
 Python-only wheels use `py3-none-any`. These locally built native wheels are not repaired portable release wheels; the published PyPI wheels are repaired by the release workflow. External CHIANTI/RC
-databases are not bundled. This candidate installs the restored supplementary atomic-data inventory from `atomic/` (see its README and hash manifest). Review individual data rights before public distribution.
+databases are not bundled. Supplementary rate-fit and opacity/cooling data are also external. See [atomic data inventory](atomic/README.md). Set `CHIANTI_TOOLS_ATOMIC_ROOT` to an authorized local atomic directory or pass the applicable explicit API path; a metadata-only installation does not provide rate fits.
 
 Check compiled backend status with:
 
@@ -173,10 +173,7 @@ Reinstall after changing C++/Fortran sources or adding Python modules.
 Do not delete the editable link tree under `build/` while using this install.
 For source-tree native regression tests, run the qualification scripts
 rather than relying on editable installation (the test suite intentionally
-imports the source tree). For installed-package qualification run
-`python qualification/packaging/qualify_packaging.py <new-output-directory>`.
-Set `SOURCE_DATE_EPOCH` to a fixed Unix timestamp for reproducible archives;
-the qualification script does so automatically.
+imports the source tree). For installed-package qualification use the manual **PyPI cross-platform release** workflow and [release qualification guide](qualification/release/README.md). The v0.6.12 release check exercises manufactured rates, not historical scientific campaigns. Set `SOURCE_DATE_EPOCH` to a fixed Unix timestamp for reproducible archives.
 
 Optional plotting examples use Matplotlib:
 
@@ -298,8 +295,7 @@ release for the new hydrogenic workflow.
 These interfaces concern acquisition and provenance, not new scientific
 qualification. The helium-like data are reference tables; they do not
 establish a new helium-like emission or ionization solver. Existing
-scope-specific physical qualifications and the separate atomic tables in
-`atomic/` are unchanged.
+scope-specific physical qualifications and the separate external atomic tables are unchanged.
 
 ## Quick start
 
@@ -351,7 +347,7 @@ explicitly in addition to the snapshot and databases.
 - [Development history](docs/development_history.md) and [changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md) and [release tooling](qualification/release/README.md)
 
-Run the public source-tree regression tests with the test and science dependencies installed. The optional native RT library is required for the RT numerical regression tests; it is not built by the default CEL/PIE make target or bundled in the default wheels. For Linux with GNU compilers:
+Run the research source-tree regression tests with test/science dependencies and authorized external input files installed in their expected source-tree locations. These are not the data-free release gate; some tests require private reference receipts and are retained only where reusable. For packaging-only checks see qualification/release/README.md. Do not repeat the accepted milestone campaigns for release closeout. The optional native RT library is required for the RT numerical regression tests; it is not built by the default CEL/PIE make target or bundled in the default wheels. For Linux with GNU compilers:
 
 ```bash
 export PYTHONPATH="$PWD/src"
@@ -359,7 +355,7 @@ make -C src/chianti_tools/cpp -f Makefile.radial rt-radial OPENMP=1
 python -m pytest -v tests
 ```
 
-Use the appropriate compiler/OpenMP flags on other platforms (or `OPENMP=0` for a serial RT build). The native RT tests deliberately fail if a required library cannot load. The original-data FS10 radial replay test uses the restored tables in `atomic/sec/x_int_tables/`; it reports an explicit skip if they are absent, and partial or invalid tables remain errors. Synthetic tests of FS10 deposition remain available. Acquire external data according to their source terms. The private numerical freezes and historical workstation evidence are maintained separately from the public package.
+Use the appropriate compiler/OpenMP flags on other platforms (or `OPENMP=0` for a serial RT build). The native RT tests deliberately fail if a required library cannot load. The original-data FS10 radial replay test uses externally supplied tables in `atomic/sec/x_int_tables/`; it reports an explicit skip if they are absent, and partial or invalid tables remain errors. Synthetic tests of FS10 deposition remain available. Acquire external data according to their source terms. The private numerical freezes and historical workstation evidence are maintained separately from the public package.
 
 ## License
 

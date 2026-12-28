@@ -1,80 +1,47 @@
-# M9 — PyPI release-candidate qualification (v0.3.137)
+# v0.6.12 release-candidate qualification
 
-Development base v0.3.134 technically accepted on all five platforms (run
-48592782029, commit f72f2f45b92e0483cd6922ec7d2a3872c83d9a2b).
-See M5_ACCEPT_v0.3.132.1.json for independently verified wheel hashes and
-frozen scientific comparisons.
+The scientific M12.12.1–6 freeze is accepted and kept private. The existing
+historical 29-case frozen comparator and its baseline hash are retained as
+historical scientific evidence, not rerun in this public closeout. The earlier
+portable science gate is not claimed to have passed for the new wheels.
 
-Run **PyPI cross-platform release** manually. The single
-`.github/workflows/pypi-release.yml` workflow integrates the M5 portable
-wheel build and consumer jobs directly, with versioned release-wheel artifact
-names and no dependency on other workflow YAML files. Scientific consumer
-qualification is unchanged. It builds five repaired wheels and runs the full 29-case,
-596-value Python 3.12 frozen qualification, including the sole authorized
-ARM64 exception. Each repaired wheel is then installed via pip's local
-index selection on Python 3.10, 3.11, 3.12 and 3.13 on its native host
-(20 combinations). Compatibility smoke checks exercise both CEL native
-solvers and native PIE against Python, the atomic table payload, package
-metadata, and console doctor. This is a compatibility smoke, not a new
-scientific freeze for each NumPy release. The Linux consumer job tests a clean
-compiler-free container; other compatibility jobs do not compile.
+## Portable release gate
 
-The source job builds an isolated PEP 517 sdist, inspects its boundary and
-metadata, checks it with Twine, then installs it with pip in two independent
-environments: native required and explicit CHIANTI_TOOLS_NATIVE=off.
-The assembly job independently replays both frozen captures from every portable
-qualification artifact, verifies exact repeatability, wheel RECORD and bundled runtime
-hashes, matching run and commit, and every compatibility/source test.
-It stages exactly five platform wheels and one sdist, plus SHA256SUMS and
-qualification evidence. No py3-none-any fallback wheel is staged.
+Run **PyPI cross-platform release** (manual workflow_dispatch) on the exact
+public candidate commit. It builds and repairs native wheels for Linux x86_64
+and aarch64, macOS x86_64 and arm64 (15.0+), and Windows x86_64; verifies
+wheel tags, RECORD, architecture, vendored-library hashes, native symbol
+loading and dependency resolution. The consumer test uses manufactured
+population-rate and adjacent-chain ABI probes and verifies absence of external
+atomic payloads. It runs the same native smoke on CPython 3.10–3.13 on all
+five targets (20 combinations). Linux consumer runs without compiler tools.
+Source installs exercise native-required and explicit Python-only modes.
+The same-run assembly checks all artifacts, receipts and hashes.
+The summary explicitly records science_cases=0. No scientific campaigns
+are repeated.
 
-**No upload to PyPI or TestPyPI is performed by the build workflow.** The build and assembly jobs have read-only permissions; only the cleanup
-job has actions:write. There is no publishing action or publishing credential. Candidate artifact
-contains NOT_FOR_UPLOAD.txt. Before any public distribution, inspect precise
-runtime source provenance, obtain or retain corresponding sources including
-distribution patches/build scripts and review redistribution obligations.
-The M5 notices are not a certification of those obligations. The macOS
-minimum remains 15.0; only advertised CPython 3.10–3.13 are smoke-tested.
-Conda-forge follows manual public release.
+Download five versioned release-wheel artifacts, release-sdist, consolidated
+release-qualification evidence, and assembled candidate. Require same commit
+and run ID and successful source, five portable and 20 compatibility receipts.
+No automatic publication is enabled. Follow RUNTIME_REVIEW.md and TESTPYPI.md:
+complete actual binary runtime-source review and explicit approval before
+upload. NOT_FOR_UPLOAD.txt must remain until the reviewed artifact is approved.
 
-## Downloadable artifacts
+## Local installation check
 
-- `chianti-tools-0.3.137-pypi-release`: the verified candidate, with five
-  repaired wheels, one sdist, SHA256SUMS, qualification.json and
-  NOT_FOR_UPLOAD.txt. Available only after successful assembly and Twine checks.
-- `release-qualification-0.3.137`: available diagnostic evidence
-  in its original directory, without duplicate distributions, plus job outcomes, commit and run ID.
-  Collection runs even if qualification fails; missing/failed job evidence
-  is not treated as a pass. Individual wheel/sdist artifacts remain available; redundant evidence artifacts remain on failed runs.
+From the clean checkout, using Python 3.12, NumPy and SciPy, and installed
+setuptools/wheel, build an off-mode wheel (not a release native wheel):
 
-The release artifact follows the XSTAR-tools naming convention, but remains
-an unpublished candidate until runtime redistribution obligations are reviewed.
+```bash
+CHIANTI_TOOLS_NATIVE=off python -m pip wheel --no-deps --no-build-isolation . -w wheelhouse
+python -m venv /tmp/ct-off
+/tmp/ct-off/bin/python -m pip install wheelhouse/chianti_tools-0.6.12-py3-none-any.whl
+/tmp/ct-off/bin/python qualification/release/pip_smoke.py 0.6.12 off.json --mode off --distribution wheelhouse/chianti_tools-0.6.12-py3-none-any.whl
+/tmp/ct-off/bin/python qualification/release/test_external_atomic_path.py
+python qualification/release/test_pip_smoke_isolation.py
+```
 
-## M7 release consolidation (v0.3.137)
-
-The successful run retains five release-wheel-* artifacts, release-sdist,
-release-qualification and the versioned PyPI release. Five platform jobs
-each run all four Python versions in independent venvs. The native consumer
-science gates and frozen comparator remain unchanged. The aggregate accepts
-only matching same-run evidence and wheel hashes.
-
-The diagnostic bundle contains no duplicate wheels/sdist. Eleven intermediate
-evidence artifacts are removed ONLY after all upstream jobs pass, the
-consolidated download is byte-verified, and the current-run exact allowlist
-is checked. Failed runs retain staging evidence; no deletion of other run
-artifacts. Cleanup has job-local actions:write permission; if it is denied,
-the run fails safely with evidence retained. After successful cleanup,
-rerun all jobs rather than only a subset (intermediate artifacts are gone).
-
-See RUNTIME_REVIEW.md. The technical runtime inventory is not a legal
-approval; publication is intentionally disabled.
-
-## M9 — Manual publication
-
-See TESTPYPI.md and the README for the manual TestPyPI/PyPI procedure.
-The sole workflow is `.github/workflows/pypi-release.yml`. The former
-development workflows are not required for this release workflow. There is no
-automated publishing workflow. Existing v0.3.135 distributions can be
-reviewed and published unchanged; a source-only v0.3.137 update does not
-establish a v0.3.137 binary release. All prepublication scientific and
-compatibility gates remain unchanged.
+Source structural guard: `python qualification/release/check_sdist.py 0.6.12 dist/chianti_tools-0.6.12.tar.gz`.
+No external data or scientific campaign is needed for these checks. Research
+tests requiring authorized source files or private scientific receipts are
+separate from release CI. The full historical freeze remains untouched.

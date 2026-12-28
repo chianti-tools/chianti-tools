@@ -45,92 +45,25 @@ prune .cloudy_download_*
 exclude datapath
 exclude c25.00.tar.gz data.tar.gz
 
-# Explicit maintainer-supplied atomic inventory; no arbitrary data directories.
+# Public metadata only, even if the maintainer has populated atomic/.
+prune atomic
+include atomic/EXTERNAL-DATA-SHA256.json
 include atomic/README.md
 include atomic/RESTORED-DATA-SHA256.json
 include atomic/auger/README.md
-include atomic/auger/ReadMe
-include atomic/auger/table2
-include atomic/auger/table3
 include atomic/col/README.md
-include atomic/col/cfit.dat
-include atomic/col/cfit.f
-include atomic/col/cfit.txt
-include atomic/col/high_temperature_scaling.dat
 include atomic/compton/README.md
-include atomic/compton/coheat.dat
 include atomic/cooling/README.md
-include atomic/cooling/ReadMe
-include atomic/cooling/datafile1A.txt
-include atomic/cooling/datafile1AA.txt
-include atomic/cooling/datafile1AB.txt
-include atomic/cooling/datafile1AC.txt
-include atomic/cooling/datafile1AD.txt
-include atomic/cooling/datafile1B.txt
-include atomic/cooling/datafile1C.txt
-include atomic/cooling/datafile1D.txt
-include atomic/cooling/datafile1E.txt
-include atomic/cooling/datafile1F.txt
-include atomic/cooling/datafile1G.txt
-include atomic/cooling/datafile1H.txt
-include atomic/cooling/datafile1I.txt
-include atomic/cooling/datafile1J.txt
-include atomic/cooling/datafile1K.txt
-include atomic/cooling/datafile1L.txt
-include atomic/cooling/datafile1M.txt
-include atomic/cooling/datafile1N.txt
-include atomic/cooling/datafile1O.txt
-include atomic/cooling/datafile1P.txt
-include atomic/cooling/datafile1Q.txt
-include atomic/cooling/datafile1R.txt
-include atomic/cooling/datafile1S.txt
-include atomic/cooling/datafile1T.txt
-include atomic/cooling/datafile1U.txt
-include atomic/cooling/datafile1V.txt
-include atomic/cooling/datafile1W.txt
-include atomic/cooling/datafile1X.txt
-include atomic/cooling/datafile1Y.txt
-include atomic/cooling/datafile1Z.txt
-include atomic/cx/CHXDAT.txt
 include atomic/cx/README.md
 include atomic/die/README.md
-include atomic/die/badnell_dr_2023.dat
-include atomic/die/hdr.dat
-include atomic/die/hdr.txt
-include atomic/die/ldr.dat
-include atomic/die/ldr.txt
 include atomic/manifests/README.md
 include atomic/manifests/high_temperature_v1.json
 include atomic/photo/README.md
 include atomic/photo/verner95/README.md
-include atomic/photo/verner95/table1.dat
-include atomic/photo/verner95/table1.txt
 include atomic/photo/verner96/README.md
-include atomic/photo/verner96/photo.dat
-include atomic/photo/verner96/photo.txt
 include atomic/rec/README.md
-include atomic/rec/ReadMe.txt
-include atomic/rec/badnell_rr_2023.dat
-include atomic/rec/table1.dat
 include atomic/sec/README.md
-include atomic/sec/elec_interp.c
-include atomic/sec/elec_interp.h
 include atomic/sec/x_int_tables/README.md
-include atomic/sec/x_int_tables/log_xi_-1.0.dat
-include atomic/sec/x_int_tables/log_xi_-1.3.dat
-include atomic/sec/x_int_tables/log_xi_-1.6.dat
-include atomic/sec/x_int_tables/log_xi_-2.0.dat
-include atomic/sec/x_int_tables/log_xi_-2.3.dat
-include atomic/sec/x_int_tables/log_xi_-2.6.dat
-include atomic/sec/x_int_tables/log_xi_-3.0.dat
-include atomic/sec/x_int_tables/log_xi_-3.3.dat
-include atomic/sec/x_int_tables/log_xi_-3.6.dat
-include atomic/sec/x_int_tables/log_xi_-4.0.dat
-include atomic/sec/x_int_tables/xi_0.500.dat
-include atomic/sec/x_int_tables/xi_0.900.dat
-include atomic/sec/x_int_tables/xi_0.990.dat
-include atomic/sec/x_int_tables/xi_0.999.dat
-include atomic/sec/xray_interp.c
 include examples/bhw_uniform64/reference_inputs.json
 include examples/bhw_uniform64/line_support_recipe.json
 
@@ -199,3 +132,19 @@ exclude hydrogenic_data.tar.gz heliumlike_data.tar.gz rc_data.tar.gz rc_oii.tar.
 exclude M12.12.*-FROZEN-SHA256SUMS.json
 exclude qualification/amr/qualify_m12_12_6.py
 exclude examples/bhw_uniform64/observer_m12_12_6.py
+
+# Withhold third-party spectrum and private evidence.
+exclude examples/sed/pg1211_spectrum.dat
+prune qualification/amr/evidence
+exclude qualification/release/M12.12.1-Zenodo-data-qualification.log
+exclude docs/M12*Technical-Development-Record.md docs/M12*workstation.md docs/M12*roadmap.md
+exclude qualification/amr/M12_*_STATUS.md qualification/amr/M12_*_WORKSTATION.md qualification/amr/M12_9_7_FINAL_SOURCE_DELTA.json
+prune qualification/packaging
+prune qualification/conda
+
+# Full private reference-dependent gate scripts, not imported by reusable tests.
+exclude qualification/amr/qualify_m12_10_4.py
+exclude qualification/amr/qualify_m12_11_6.py
+exclude qualification/amr/qualify_m12_12_1.py
+exclude qualification/amr/qualify_m12_12_3.py
+exclude qualification/amr/qualify_m12_12_5.py

@@ -2,9 +2,9 @@ schema_version: 1
 
 context:
   name: chianti-tools
-  # Published source pin supplied by the maintainer; update after uploading a new sdist.
-  version: "0.6.3"
-  sha256: "7b2003fc586a12ca0db0a075370167be683e8140d8bb72d2935c79b71fee840f"
+  # v0.6.12 draft: replace the placeholder with the exact qualified PyPI sdist SHA256 after publication.
+  version: "0.6.12"
+  sha256: "REPLACE_WITH_QUALIFIED_PYPI_SDIST_SHA256"
 
 package:
   name: ${{ name }}
@@ -69,7 +69,7 @@ about:
       magnetohydrodynamic simulations and provides native C++ and Fortran
       backends for computationally intensive calculations.
       Full CHIANTI and recombination-line databases remain external;
-      compact supplementary atomic rate-fit tables are included.
+      supplementary atomic rate-fit tables are external; provenance metadata is included.
 
 extra:
   recipe-maintainers:

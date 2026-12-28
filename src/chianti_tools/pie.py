@@ -339,23 +339,9 @@ def find_file(root: Path, candidates: Sequence[str]) -> Path:
 
 
 def bundled_atomic_path() -> Path:
-    """Return the nearest bundled PIE atomic-data directory.
-
-    Source-tree installs keep the PIE atomic data at ``<project-root>/atomic``.
-    Editable/source users may call this helper explicitly, but the public APIs
-    also use it as a fallback when ``atomic_data_root`` is not provided.
-    """
-    here = Path(__file__).resolve()
-    candidates = [
-        here.parents[2] / "atomic" if len(here.parents) > 2 else None,
-        here.parents[1] / "atomic" if len(here.parents) > 1 else None,
-        Path.cwd() / "atomic",
-        Path(__file__).absolute().parent / "atomic",
-    ]
-    for cand in candidates:
-        if cand is not None and cand.exists():
-            return cand
-    return Path("atomic")
+    """Compatibility name for locating external PIE atomic rate data."""
+    from ._atomic_path import locate_atomic_root
+    return locate_atomic_root()
 
 
 def find_ctpie_library(pie_cpp_lib: Optional[str | Path] = None) -> Optional[Path]:

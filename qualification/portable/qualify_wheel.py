@@ -84,6 +84,11 @@ def inspect(wheel):
         assert plats == {"win_amd64"}, plats
     with zipfile.ZipFile(wheel) as z:
         names = set(z.namelist())
+        inventory = json.loads(z.read("chianti_tools/atomic/EXTERNAL-DATA-SHA256.json"))
+        assert not any("chianti_tools/"+name in names for name in inventory["files"])
+        assert {n for n in names if n.startswith("chianti_tools/atomic/") and not n.endswith("/")} == {'chianti_tools/atomic/manifests/high_temperature_v1.json', 'chianti_tools/atomic/sec/README.md', 'chianti_tools/atomic/col/README.md', 'chianti_tools/atomic/README.md', 'chianti_tools/atomic/sec/x_int_tables/README.md', 'chianti_tools/atomic/photo/README.md', 'chianti_tools/atomic/EXTERNAL-DATA-SHA256.json', 'chianti_tools/atomic/RESTORED-DATA-SHA256.json', 'chianti_tools/atomic/cooling/README.md', 'chianti_tools/atomic/die/README.md', 'chianti_tools/atomic/photo/verner96/README.md', 'chianti_tools/atomic/compton/README.md', 'chianti_tools/atomic/manifests/README.md', 'chianti_tools/atomic/rec/README.md', 'chianti_tools/atomic/auger/README.md', 'chianti_tools/atomic/cx/README.md', 'chianti_tools/atomic/photo/verner95/README.md'} 
+        assert not any(n.startswith("chianti_tools/"+d+"/") for n in names
+                       for d in ("chianti","rc_data","hydrogenic_data","heliumlike_data","cloudy_data"))
         assert len(names) == len(z.namelist())
         dist = next(n.rsplit("/", 1)[0] for n in names if n.endswith(".dist-info/WHEEL"))
         wheel_meta = z.read(dist + "/WHEEL").decode()
@@ -203,50 +208,15 @@ def main():
         # Caller supplies clean venv or compiler-free container; never compile.
         run([py, "-m", "pip", "install", "--no-deps", "--only-binary=:all:", wheel],
             env, cwd, out / "install.log")
-        probe = """import chianti_tools as c, json, pathlib, sys
-from chianti_tools import pie, cie
-p = pathlib.Path(c.__file__).absolute().parent
-assert c.__version__ == sys.argv[1]
-assert pathlib.Path(sys.prefix) in p.parents
-assert (p / 'atomic/auger/table2').is_file()
-assert pie.load_atomic_rate_data() is not None and cie.default_atomic_path().is_dir()
-s = c.compiled_backend_status()
-assert all(x['usable'] and pathlib.Path(x['path']).is_relative_to(p) for x in s.values()), s
-print(json.dumps({'package': str(p), 'status': s}, indent=2))
-"""
-        run([py, "-c", probe, VERSION], env, cwd, out / "smoke.json")
-        info = json.loads((out / "smoke.json").read_text())
-        site = Path(info["package"]).parent
+        run([py, ROOT/"qualification/release/pip_smoke.py", VERSION, out/"smoke.json",
+             "--distribution", wheel], env, cwd, out/"smoke.log")
+        info = json.loads((out/"smoke.json").read_text())
+        site = Path(info["installed_package"]).parent
         dependency_audit(paths, site, out, env)
-        run([py, "-m", "chianti_tools.cli", "doctor", "--json"], env, cwd, out / "doctor.json")
-        # Copy the unchanged frozen capture and fixtures, and use the wheel's
-        # installed atomic tables rather than the checkout's copies.
-        fixture = cwd / "fixture"
-        scripts = fixture / "qualification/baseline"
-        scripts.mkdir(parents=True)
-        shutil.copyfile(ROOT / "qualification/baseline/capture_science.py", scripts / "capture_science.py")
-        shutil.copytree(ROOT / "tests", fixture / "tests")
-        shutil.copytree(Path(info["package"]) / "atomic", fixture / "atomic")
-        captures = []
-        for i in (1, 2):
-            capture = out / f"science-{i}.json"
-            run([py, scripts / "capture_science.py", capture],
-                env | {"PYTHONPATH": str(fixture / "tests")}, cwd, out / f"capture-{i}.log")
-            code = run([py, ROOT / "qualification/baseline/compare_science.py", BASE, capture],
-                       env, cwd, out / f"strict-{i}.log", expected=None)
-            if SYSTEM == "Linux" and MACHINE == "aarch64":
-                run([py, ROOT / "qualification/native/compare_linux_arm64_exception.py", BASE, capture, out / "doctor.json"],
-                    env, cwd, out / f"exception-{i}.json")
-            else:
-                assert code == 0, "Strict comparison failed"
-            data = json.loads(capture.read_text())
-            assert data["version"] == VERSION
-            assert all(s["usable"] for s in data["backend_status"].values())
-            captures.append(data["science"])
-        assert captures[0] == captures[1] and len(captures[0]) == 29
+        run([py, "-m", "chianti_tools.cli", "doctor", "--json"], env, cwd, out/"doctor.json")
     (out / "summary.json").write_text(json.dumps(dict(status="PASS", version=VERSION, system=SYSTEM,
         architecture=MACHINE, wheel=wheel.name, sha256=hashlib.sha256(wheel.read_bytes()).hexdigest(),
-        science_cases=29, exact_repeat=True, run_id=os.getenv("GITHUB_RUN_ID"), commit=os.getenv("GITHUB_SHA")), indent=2))
+        science_cases=0, qualification_scope="installed-backend-packaging-smoke", run_id=os.getenv("GITHUB_RUN_ID"), commit=os.getenv("GITHUB_SHA")), indent=2))
 
 
 if __name__ == "__main__":

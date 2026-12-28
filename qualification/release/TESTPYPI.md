@@ -1,8 +1,8 @@
 # Manual TestPyPI/PyPI and runtime redistribution review
 
 Only one expensive native build is needed. The existing **PyPI cross-platform
-release** action builds/repairs all five wheels, runs the unchanged scientific
-and 20 compatibility gates, builds the sdist, and produces the existing eight
+release** action builds/repairs all five wheels, runs the manufactured installed-backend smoke
+and 20 compatibility gates (no scientific campaign replay), builds the sdist, and produces the existing eight
 artifacts. It does NOT publish. Keep that successful run and its artifacts.
 
 ## 1. Review and preserve exact source

@@ -27,23 +27,25 @@ with tarfile.open(source,"r:gz") as archive:
             assert not (name.startswith("qualification/") and name.endswith((".tar.gz", ".zip", ".fits", ".fits.gz", ".npz", ".npy", ".h5", ".hdf5", ".rhdf", ".phdf", ".athdf"))), name
             files[name]=m
     for name in ("pyproject.toml","setup.py","build_support.py","LICENSE","README.md","PKG-INFO",
-                 "src/chianti_tools/cpp/Makefile","src/chianti_tools/f90/Makefile","atomic/auger/table2",
+                 "src/chianti_tools/cpp/Makefile","src/chianti_tools/f90/Makefile","atomic/README.md",
                  "qualification/baseline/scientific-baseline-full.json"):
         assert name in files,name
-    # The restored archive includes the exact 56 data/provenance files.
-    # This is an integrity requirement, not redistribution clearance.
+    # Historical inventory is preserved without redistributing its payload.
     path = "atomic/RESTORED-DATA-SHA256.json"
     assert path in files
     inventory_bytes = archive.extractfile(files[path]).read()
     assert hashlib.sha256(inventory_bytes).hexdigest() == "6cdcaf762477b8ef707e82d004d4223e7ac991be12643c1d120f77ffa575dd0c"
     inventory = json.loads(inventory_bytes)
     assert inventory["restored_count"] == len(inventory["files"]) == 56
-    for rel, identity in inventory["files"].items():
-        name = "atomic/" + rel
-        assert name in files, name
-        raw = archive.extractfile(files[name]).read()
-        assert len(raw) == identity["bytes"] and hashlib.sha256(raw).hexdigest() == identity["sha256"], name
-    assert not any(name.startswith("atomic/") and name.endswith(".pdf") for name in files)
+    external_bytes = archive.extractfile(files["atomic/EXTERNAL-DATA-SHA256.json"]).read()
+    assert hashlib.sha256(external_bytes).hexdigest() == "da59d4439a7742eb8b6c5a17d51cfeb7bd0139fb9affbc18668d006852272c44"
+    external = json.loads(external_bytes)
+    assert external["withheld_count"] == len(external["files"]) == 70
+    assert all(name not in files for name in external["files"]), "External payload leaked"
+    assert all("atomic/"+rel in external["files"] or rel=="manifests/high_temperature_v1.json" for rel in inventory["files"])
+    permitted = {'atomic/RESTORED-DATA-SHA256.json', 'atomic/col/README.md', 'atomic/sec/README.md', 'atomic/compton/README.md', 'atomic/die/README.md', 'atomic/auger/README.md', 'atomic/cooling/README.md', 'atomic/EXTERNAL-DATA-SHA256.json', 'atomic/sec/x_int_tables/README.md', 'atomic/cx/README.md', 'atomic/manifests/README.md', 'atomic/README.md', 'atomic/manifests/high_temperature_v1.json', 'atomic/photo/README.md', 'atomic/rec/README.md', 'atomic/photo/verner96/README.md', 'atomic/photo/verner95/README.md'}
+    assert {name for name in files if name.startswith("atomic/")} == permitted
+    assert "examples/sed/pg1211_spectrum.dat" not in files
     # M12.1 source/ABI is opt-in, but header and implementation must ship.
     if tuple(int(x) for x in version.split('.')[:2]) >= (0,6):
         for name in ("src/chianti_tools/cpp/ct_rt_backend.hpp", "src/chianti_tools/cpp/ct_rt_backend.cpp",

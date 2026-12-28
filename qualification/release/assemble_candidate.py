@@ -20,6 +20,7 @@ for target,(system,machine) in TARGETS.items():
         assert not (grouped.exists() and legacy.exists())
         d=json.loads((grouped if grouped.exists() else legacy).read_text())
         assert d["status"]=="PASS" and d["version"]==version and d["mode"]=="wheel"
+        assert d["qualification_scope"]=="installed-backend-packaging-smoke" and d["science_cases"]==0
         assert d["platform"]==system and d["architecture"]==machine
         assert d["python"].startswith(py+".") and d["native"]
         assert d["commit"]==commit and d["run_id"]==run_id
@@ -33,6 +34,7 @@ source={}
 for mode in ("source","off"):
     d=json.loads((root/"candidate-source-evidence"/f"{mode}.json").read_text())
     assert d["status"]=="PASS" and d["version"]==version and d["mode"]==mode
+    assert d["qualification_scope"]=="installed-backend-packaging-smoke" and d["science_cases"]==0
     assert d["native"]==(mode=="source") and all(x["usable"]==(mode=="source") for x in d["backend_status"].values())
     assert d["commit"]==commit and d["run_id"]==run_id
     assert d["distribution"]==sdist.name and d["sha256"]==hashlib.sha256(sdist.read_bytes()).hexdigest()

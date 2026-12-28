@@ -1,50 +1,16 @@
 # Changelog
 
-## 0.6.12 — M12.12.6 scoped scientific freeze (2026-12-28)
+## 0.6.12 (2026-12-28) — scoped scientific freeze; public release candidate
 
-- Workstation 1,747-entry manifest, 4 focused tests, authenticated physical A64/A128 geometry with archived emissivity and prescribed grey attenuation, effective-depth radial replay, and native512 O VIII direct-window parity all PASS. Compact receipts independently audited. No earlier campaigns or physical implementation changes.
-- Freeze exact workstation evidence privately. Correct copy-and-paste workstation instructions to authenticate original input, safely resume and package only after all gates pass. Distribution clearance and portable qualification remain separate.
-
-## 0.6.12 — M12.12.6 scalable observer integration candidate (2026-12-28)
-
-- Add opt-in native OpenMP axial observer ray batches, shared spectral opacity, exact adaptive footprints, component/support ledgers and field-only output. Existing observer APIs remain unchanged.
-- Focused manufactured tests, archived A64/A128 matched topology and four-line power checks in a normalized domain with prescribed grey opacity, and superwind effective-depth radial replay pass locally. One authenticated physical native512 O VIII window, workstation gate and distribution closeout remain pending. No earlier campaigns repeated.
-
-## 0.6.12 — M12.12.5 scoped manufactured diffuse source freeze (2026-12-28)
-
-- Opt-in six-axis exact-footprint manufactured elastic source generations with separate true absorption, escaping and pending power, strict support, and resource controls.
-- Ten focused tests and five independent manufactured cases PASS locally and on workstation; accepted compact evidence frozen. No prior scientific replay, physical diffuse PIE, resonant redistribution or feedback.
-
-## 0.6.12 — M12.12.4 scoped observer products freeze (2026-12-27)
-
-- Freeze M12.12.3 selected moving line/continuum window evidence, no prior campaign rerun.
-- Add direct PPV/PV, full analytic intrinsic and finite grouped moments, strict support, exact axial aperture and independent spatial/frequency checks.
-- Add bounded sampled oblique observer footprints and explicit angular diagnostic weights; conservative idealized energy/sky response with disjoint losses. Local and physical workstation gates PASS; corrected signed-centroid audit, 13 focused plus 3 regression tests. Raw product audit passed; no physical replay.
-
-## 0.6.12 — M12.12.3 moving observer spectrum candidate (2026-12-27)
-
-- Freeze accepted M12.12.2 compact direct observer evidence, preserve prior numerical references, no earlier campaign repeated.
-- Add finite-window Doppler/thermal/turbulent line sources, component-resolved blending, explicit Voigt BB, threshold-node BF, actual-bin nonrelativistic free-free, signed EW and support ledgers on common observer paths.
-- Local focused qualification passes; physical legacy-static and native512 moving selected windows pending. No all-frequency or global diffuse feedback claim.
-- README: Athena++/AthenaK/AthenaPK readers, including AthenaPK-derived BlackHoleWeather RHDF data.
-
-## 0.6.12 — M12.12.2 direct observer candidate (2026-12-27)
-
-- Accept and freeze M12.12.1 physical 64/512-cell compact evidence, with exact legacy 33-line ledgers and source-manifest match.
-- Add ordered axial transfer with explicit BF/BB/scattering-out removal, separate boundary and local emission, prescribed source functions, foreground and conservative footprints. Preserve known partial source contributions without claiming completeness.
-- Authenticate frozen raw emission and geometry shards for six axial BF-only static-line/grey-FF observer diagnostics, with native BVH parity. Local focused qualification passes; original workstation observer gate pending. No new local ionization, full diffuse transfer, frequency-converged spectra or thermal balance.
-
-## 0.6.12 — supplementary data acquisition integration (2026-12-27)
-
-- Pin four independently installable data archives to Zenodo 1.0.0 (10.5281/zenodo.25700590), verify sizes and SHA-256 manifests, and support offline installation.
-- Keep legacy Cloudy and rc2atomneb/CDS access explicit; default to the small hydrogenic archive and base optical O II cache. Preserve the full optional O II table across base updates.
-- Fix the full SSB17 coefficient header and long-wavelength metadata field parsing; preserve optical Case-B coefficients. No new plasma-physics qualification.
-
-## 0.6.12 — M12.12.1 intrinsic emission candidate (2026-12-27)
-
-- Freeze the final v0.6.11 documentation revisions and preserve all prior accepted scientific references.
-- Add local mass/charge and selected-line/free-free source ledgers from converged fixed-temperature populations with explicit support masks and no double counting.
-- Seven focused tests and archived 64-cell full-33 accounting audit PASS locally; physical checkpoint reevaluation pending. No new observer transfer or thermal balance.
+- Compute intrinsic CEL, ORL, qualified X-ray and continuum emission from accepted local populations; retain 33-line support and accounting.
+- Add ordered direct observer transport, selected bound-free/bound-bound extinction, foreground handling, velocity-dependent line/continuum synthesis and common-path blending.
+- Add PPV/PV, analytic/grouped moments, finite-window tails, aperture/angular diagnostics, and conservative idealized response.
+- Add opt-in bounded six-direction manufactured diffuse-source feasibility with separate absorption, escape and pending power; no full diffuse PIE or resonant redistribution.
+- Add native batched axial direct observer integration; matched A64/A128 prescribed-grey tests, superwind effective-depth replay and retained native512 O VIII direct window passed in the frozen scientific scope.
+- Add independently downloadable, pinned Zenodo hydrogenic, helium-like, base RC and optional O II archives; preserve original source identities and existing optical coefficients.
+- Support Athena++/AthenaK/AthenaPK simulation inputs, including AthenaPK-derived BlackHoleWeather RHDF; maintain scope of earlier partially optically thick hybrid PIE+CIE post-processing.
+- Public distribution excludes private receipts/checkpoints, uncleared supplementary atomic payloads and PG 1211+143 SED. Provenance and checksums are retained; use explicit external data paths or CHIANTI_TOOLS_ATOMIC_ROOT. No scientific kernels or accepted numerical tolerances changed.
+- Portable packaging qualification uses native ABI and manufactured-rate smoke checks, without repeating accepted scientific campaigns. Five-platform/20-combination CI and runtime source review remain required before publication.
 
 ## 0.6.11 — M12.11.8 scoped scientific freeze / public-source candidate (2026-12-27)
 
