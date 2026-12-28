@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.13 — M12.13.5 private candidate
+
+- Retain exact frozen M12.13.4 scientific evidence. Add static slab group and bolometric moments, Cartesian pressure tensors and signed process-resolved momentum diagnostics for Thomson, isolated resonance and prescribed noncoherent transfer. Ten focused tests and ten new cases pass locally; workstation pending. No native changes or hydro backreaction.
+
 ## 0.6.13 — M12.13.4 private candidate
 
 - Freeze scoped M12.13.3 static resonance acceptance; preserve exact predecessor evidence.

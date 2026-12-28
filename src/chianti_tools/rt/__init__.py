@@ -221,3 +221,7 @@ from .frequency_redistribution import (RedistributionKernel,frequency_redistribu
     redistribution_radiation_field,assess_redistribution_pie)
 __all__ += ["RedistributionKernel","frequency_redistribution_slab",
     "redistribution_radiation_field","assess_redistribution_pie"]
+
+# M12.13.5: static slab energy moments and process-resolved force diagnostics.
+from .radiation_force import electron_slab_force, resonance_slab_force, redistribution_slab_force
+__all__ += ["electron_slab_force", "resonance_slab_force", "redistribution_slab_force"]
