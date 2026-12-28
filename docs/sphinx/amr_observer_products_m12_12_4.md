@@ -1,6 +1,6 @@
 # M12.12.4 — PPV/PV, analytic moments, spectra, angular/aperture sampling and conservative response
 
-**v0.6.12 local candidate: 13/13 focused tests PASS; physical workstation gate pending.**
+**v0.6.12 scoped freeze: 13/13 focused tests, 3/3 centroid regression tests, both physical runs and corrected workstation audit PASS.**
 
 M12.12.3 is accepted and frozen. The original workstation compact receipt,
 manifest and two report byte identities are preserved under
@@ -126,7 +126,7 @@ one base energy group width, not an instrument-specific choice.
 | Angular weights and incomplete sample handling | PASS |
 | Native/reference axial and oblique product parity | PASS |
 | Native manufactured window integration with pinned BF and synthetic Gaunt table; independent manufactured raw-product audit | PASS |
-| Actual legacy64 and native512 three-window products with separate spatial/frequency checks, O VIII angular diagnostics | PENDING workstation |
+| Actual legacy64 and native512 three-window products with separate spatial/frequency checks, O VIII angular diagnostics | PASS workstation |
 
 Physical workstation uses the original authenticated intrinsic and
 native velocity stage. Legacy64 is explicit static control. Selected
@@ -146,3 +146,33 @@ spectral march, all-line physical opacity, diffuse scattering or
 broadband angular/frequency convergence. M12.12.5 remains bounded
 manufactured diffuse/source-term feasibility; M12.12.6 is scalability
 and scoped release.
+
+## Final workstation acceptance
+
+
+**Accepted and frozen (2026-12-27).** Original physical 64/512-cell reports and angular
+receipts are byte-identical in both submissions. Original source scan
+1,704 entries and corrected 1,706-entry manifest match. Thirteen focused
+tests, three centroid regression tests and the corrected independent
+raw-product workstation audit PASS.
+
+The correction uses abs(sum(P v)/sum(P) - stored centroid) <= 2e-12
+times sum(P abs(v))/sum(P); zero-power centroids remain undefined.
+Power, dispersion, spatial, frequency, and response gates are unchanged.
+No physical runs were repeated. Both compact receipts are preserved,
+including the initial audit failure for provenance.
+
+| Metric | legacy64 | strong8 |
+|---|---:|---:|
+| Cells | 64 | 512 |
+| Windows | 3 | 3 |
+| Max relative spatial L1 | 2.6133357664e-17 | 1.0161838549e-16 |
+| Max relative frequency L1 | 5.9427714225e-06 | 2.6348857375e-05 |
+| Max audited response closure | 4.2024428612e-16 | 4.9842921600e-16 |
+| Max scaled centroid difference | 1.9121457054e-16 | 1.0248785184e-15 |
+
+Actual raw NPZ files are retained on workstation, not this compact receipt.
+Six axial directions and two antipodal oblique directions are diagnostic
+sampling only, not a demonstrated converged angular quadrature. The
+instrument operator is idealized. No new local PIE, diffuse feedback or
+resonant redistribution claims are made.

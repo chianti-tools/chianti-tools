@@ -2004,3 +2004,9 @@ chianti_tools.rt.observer_products
 
 .. automodule:: chianti_tools.rt.observer_products
    :members:
+
+chianti_tools.rt.diffuse_source
+--------------------------------
+
+.. automodule:: chianti_tools.rt.diffuse_source
+   :members: AxialDiffuseOperator, bounded_diffuse_source

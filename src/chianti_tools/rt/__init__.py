@@ -193,3 +193,7 @@ from .observer_products import (line_ppv, grouped_moments, field_spectrum, intri
 __all__ += ["line_ppv","grouped_moments","field_spectrum","intrinsic_moment_maps","conservative_rebin",
             "aperture_spectrum","instrument_response","orthographic_frame","sampled_spectral_map",
             "angular_diagnostics","axial_directions"]
+
+# M12.12.5: opt-in bounded manufactured diffuse source operator.
+from .diffuse_source import AxialDiffuseOperator, bounded_diffuse_source
+__all__ += ["AxialDiffuseOperator","bounded_diffuse_source"]
