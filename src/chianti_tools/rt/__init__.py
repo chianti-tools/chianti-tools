@@ -211,3 +211,7 @@ __all__ += ["AbsorberLevels","AbsorberTransition","solve_absorber_network",
 # M12.13.2: bounded static Thomson angular transfer.
 from .electron_scattering import electron_scattering_slab, electron_angular_convergence
 __all__ += ["electron_scattering_slab","electron_angular_convergence"]
+
+# M12.13.3: isolated static resonant photon redistribution.
+from .resonant_scattering import resonance_profile_kernel, resonant_scattering_slab
+__all__ += ["resonance_profile_kernel","resonant_scattering_slab"]

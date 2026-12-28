@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.13 — M12.13.3 private candidate
+
+- Freeze scoped M12.13.2 static Thomson acceptance; preserve exact predecessor evidence.
+- Add opt-in isolated static line photon-number CRD and coherent-group limit, finite-window profile audit and fail-closed support. Eight focused tests and ten benchmark cases PASS locally; workstation pending. Native C++ unchanged.
+
 ## 0.6.13 — M12.13.2 private candidate
 
 - Accept scoped M12.13.1 conditional C II bound-state qualification; preserve prior compact evidence.
