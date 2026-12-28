@@ -34,3 +34,8 @@ chianti-tools
    sphinx/amr_rt_methods
    sphinx/amr_integrated_rt
    sphinx/amr_native_scale_m12_11
+   sphinx/amr_observer_transfer_m12_12_2
+   sphinx/amr_observer_spectrum_m12_12_3
+   sphinx/amr_observer_products_m12_12_4
+   sphinx/amr_diffuse_source_m12_12_5
+   sphinx/amr_observer_stream_m12_12_6
