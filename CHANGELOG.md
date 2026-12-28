@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.13 — M12.13.4 private candidate
+
+- Freeze scoped M12.13.3 static resonance acceptance; preserve exact predecessor evidence.
+- Add prescribed static noncoherent scattering, passive reprocessing yields, separate photon and energy ledgers, and one-way existing primary PIE rate-kernel moment bridge. Eight focused tests and ten benchmark cases pass locally; workstation pending. Native C++ unchanged.
+
 ## 0.6.13 — M12.13.3 private candidate
 
 - Freeze scoped M12.13.2 static Thomson acceptance; preserve exact predecessor evidence.

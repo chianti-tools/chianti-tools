@@ -215,3 +215,9 @@ __all__ += ["electron_scattering_slab","electron_angular_convergence"]
 # M12.13.3: isolated static resonant photon redistribution.
 from .resonant_scattering import resonance_profile_kernel, resonant_scattering_slab
 __all__ += ["resonance_profile_kernel","resonant_scattering_slab"]
+
+# M12.13.4: explicit noncoherent photon/energy ledgers and one-way PIE diagnostics.
+from .frequency_redistribution import (RedistributionKernel,frequency_redistribution_slab,
+    redistribution_radiation_field,assess_redistribution_pie)
+__all__ += ["RedistributionKernel","frequency_redistribution_slab",
+    "redistribution_radiation_field","assess_redistribution_pie"]
