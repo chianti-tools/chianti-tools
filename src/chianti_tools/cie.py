@@ -130,9 +130,24 @@ def _method_name(method: str) -> str:
 
 
 def default_atomic_path(path: str | Path | None = None) -> Path:
-    """Locate externally supplied rate fits (explicit path or environment)."""
-    from ._atomic_path import locate_atomic_root
-    return locate_atomic_root(path)
+    """Return the default bundled atomic rate-fit data folder.
+
+    The source tree stores the folder at ``<project-root>/atomic``.  A custom
+    path can be supplied with ``atomic_path=...`` in the fit-based CIE routines.
+    """
+
+    if path is not None:
+        out = Path(path).expanduser()
+    else:
+        out = Path(__file__).resolve().parents[2] / "atomic"
+        if not out.exists():
+            out = Path(__file__).absolute().parent / "atomic"
+    if not out.exists():
+        raise FileNotFoundError(
+            f"Atomic rate-fit folder not found: {out}. "
+            "Pass atomic_path=... or include the project-root atomic/ folder."
+        )
+    return out
 
 
 def _find_atomic_file(root: Path, candidates: tuple[str, ...]) -> Path:

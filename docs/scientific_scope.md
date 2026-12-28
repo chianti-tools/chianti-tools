@@ -9,9 +9,9 @@
 
 ## Data and release boundaries
 
-The private numerical qualification is not a new public package-wide or five-platform release qualification. Raw reference checkpoints, private workstation artifacts, qualification scripts are excluded. The maintainer-supplied supplementary atomic files are retained privately; public distributions contain provenance and hashes only. The public source includes the numerical kernels and reusable public tests; certain research paths need external input data acquired under appropriate terms. Unavailable data must be reported as missing, not treated as zero. Do not infer physical agreement with Cloudy/XSTAR or complete optical/X-ray coverage from numerical accounting.
+The private numerical qualification is not a new public package-wide or five-platform release qualification. Raw reference checkpoints, private workstation artifacts, qualification scripts are excluded. The maintainer-supplied supplementary atomic files are restored in this source candidate. The public source includes the numerical kernels and reusable public tests; certain research paths need external input data acquired under appropriate terms. Unavailable data must be reported as missing, not treated as zero. Do not infer physical agreement with Cloudy/XSTAR or complete optical/X-ray coverage from numerical accounting.
 
-CHIANTI and recombination data are obtained separately. See the atomic-data inventory (`atomic/README.md` in the source tree). The original KM93 fluorescence, FS10, charge-exchange, GF2012 cooling, XSTAR-derived Compton and high-temperature fit/capture files are external; their provenance is recorded in atomic/. The high-temperature manifest is unchanged; its model remains explicit opt-in, and its rights status remains unchanged. No automatic substitution or new third-party licensing determination is implied. Redistribution clearance for the withheld files is not established; they are excluded from this public candidate. Runtime binary review and portable CI remain separate.
+CHIANTI and recombination data are obtained separately. See the atomic-data inventory (`atomic/README.md` in the source tree). The original KM93 fluorescence, FS10, charge-exchange, GF2012 cooling, XSTAR-derived Compton and high-temperature fit/capture files are restored in atomic/. The high-temperature manifest is unchanged; its model remains explicit opt-in, and its rights status remains unchanged. No automatic substitution or new third-party licensing determination is implied. Redistribution clearance is still required before public publication of this candidate.
 
 No unrestricted production-scale shielding, adaptive 3D transfer, complete absorption spectrum, scattering, radiation pressure, or thermal/hydrodynamic activation is certified; the later explicitly scoped milestones below extend the earlier baseline.
 
@@ -48,3 +48,8 @@ Scoped direct-frequency ten-element shielding and full-33 adaptive/uniform post-
 ## v0.6.11 / M12.11.8 scoped freeze
 
 M12.11.1–7 retain their demonstrated scope. M12.11.7 reported workstation tests and actual controlled native 512–4096-leaf performance and restart gates pass; independent compact workstation receipt audit passed. Rank-local geometry/state and direct fixed-temperature PIE are established within those subdomains, not full global AGN shielding. Existing approximate atomic support, incomplete native emission convergence, diffuse radiation, resonant redistribution, thermal/hydro feedback and the superwind provenance limitation remain explicit. No prior campaigns repeated. Public build and rights clearance are separate.
+
+
+## M12.13.1 private candidate
+
+Opt-in coherent level populations and direct moving Voigt profiles. Local manufactured qualification only; external pinned CHIANTI selected-ion gate pending. No resonant redistribution, force, pumping, or radiation feedback. See [technical record](M12.13.1-Technical-Development-Record.md).

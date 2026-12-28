@@ -1,6 +1,5 @@
 """Packaging/data-reader regression for original restored atomic files."""
 import hashlib
-import os
 import json
 from pathlib import Path
 import unittest
@@ -8,13 +7,11 @@ import unittest
 from chianti_tools import rt
 from chianti_tools.rt import high_temperature_data
 
-SOURCE_ROOT = Path(__file__).resolve().parents[1] / "atomic"
-ROOT = Path(os.environ.get("CHIANTI_TOOLS_ATOMIC_ROOT", str(SOURCE_ROOT)))
-MANIFEST = SOURCE_ROOT / "RESTORED-DATA-SHA256.json"
+ROOT = Path(__file__).resolve().parents[1] / "atomic"
+MANIFEST = ROOT / "RESTORED-DATA-SHA256.json"
 MANIFEST_SHA256 = "6cdcaf762477b8ef707e82d004d4223e7ac991be12643c1d120f77ffa575dd0c"
 
 
-@unittest.skipUnless((ROOT/"col/cfit.dat").is_file(), "authorized external atomic payload required")
 class TestRestoredAtomicData(unittest.TestCase):
     def test_original_bytes(self):
         raw = MANIFEST.read_bytes()

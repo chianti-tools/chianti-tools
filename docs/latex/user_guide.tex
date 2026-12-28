@@ -128,7 +128,7 @@
 \title{\texttt{chianti-tools}\\[0.6em]
   {\large\parbox{0.88\textwidth}{\centering Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database}}}
 \author{}
-\date{v0.6.12}
+\date{v0.6.11}
 
 \begin{document}
 \maketitle
@@ -2777,7 +2777,8 @@ print(result.two_zone.weight_high)
 
 The \passthrough{\lstinline!atomic\_data\_root!} argument is optional in
 a source-tree or installed-package workflow. If it is omitted,
-\passthrough{\lstinline!pie.py!} searches for an external rate-fit directory (environment variable \texttt{CHIANTI\_TOOLS\_ATOMIC\_ROOT} or source-tree/local data). A provenance-only directory is not usable input. The optional C++ backend is
+\passthrough{\lstinline!pie.py!} searches for the bundled/source-tree
+\passthrough{\lstinline!atomic/!} directory. The optional C++ backend is
 \passthrough{\lstinline!libctpie.so!}, built from
 \passthrough{\lstinline!ct\_pie\_backend.cpp!}; with
 \passthrough{\lstinline!solver="cpp"!} and
@@ -7333,7 +7334,9 @@ identity.
 \subsection{GF2012 ion-by-ion cooling}\label{gf2012-ion-by-ion-cooling}
 
 The original GF2012 tables, KM93 fluorescence, FS10 and XSTAR-derived
-Compton files are external supplementary data. The public atomic inventory contains provenance and checksums only; source terms, restricted scope and opt-in requirements remain unchanged.
+Compton files are restored in the supplementary atomic inventory
+(atomic/). Their source terms, restricted scope and opt-in requirements
+remain unchanged; redistribution clearance remains pending.
 
 The original Gnat \& Ferland (2012, ApJS 199, 20,
 \href{https://doi.org/10.1088/0067-0049/199/1/20}{DOI}) tables are
@@ -8384,7 +8387,9 @@ self-consistent 3D transfer, complete spectrum or production activation
 is claimed.
 
 Private checkpoint files and original workstation campaigns are not
-shipped. Only supplementary atomic-data provenance and checksum metadata are included. Authorized external data must be supplied separately. Explicit
+shipped. The restored supplementary atomic-data inventory is included in
+this maintainer candidate with its original bytes and source-specific
+terms; review redistribution rights before public release. Explicit
 provider APIs and existing validity policies remain unchanged.
 
 \section{Validation and Benchmarks}\label{validation-and-benchmarks}

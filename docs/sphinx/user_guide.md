@@ -220,7 +220,7 @@ ct.download_rc_oii()
 Each download is independent. The installers check pinned archive size and
 SHA-256, safely extract regular files, and validate the included checksum
 manifest. Data citations, formats and provenance are documented in the
-archive READMEs. No external archives or rate-fit payloads are bundled in the Python distribution. Use CHIANTI_TOOLS_ATOMIC_ROOT or explicit provider paths for separately acquired rate fits. The PG 1211+143 example SED must also be supplied separately.
+archive READMEs. No external archives are bundled in the Python distribution.
 Explicit `archive="/path/to/archive.tar.gz"` enables offline installation
 with the same integrity checks. Existing compatible data are reused; conflicting
 files require explicit `overwrite=True`. Installing the two recombination
@@ -1962,7 +1962,7 @@ print(result.two_zone.logu_high)
 print(result.two_zone.weight_high)
 ```
 
-The `atomic_data_root` argument selects externally acquired atomic data. If omitted, `pie.py` uses `CHIANTI_TOOLS_ATOMIC_ROOT` or searches for an existing rate-fit directory in the source tree or working directory; provenance-only directories are not rate data.  The optional C++ backend is `libctpie.so`, built from `ct_pie_backend.cpp`; with `solver="cpp"` and `pie_cpp_lib="auto"` or `None`, the package searches for the library beside `chianti_tools.pie` and then in the current working directory.  If the compiled backend is unavailable, the API falls back to the pure-Python implementation.
+The `atomic_data_root` argument is optional in a source-tree or installed-package workflow.  If it is omitted, `pie.py` searches for the bundled/source-tree `atomic/` directory.  The optional C++ backend is `libctpie.so`, built from `ct_pie_backend.cpp`; with `solver="cpp"` and `pie_cpp_lib="auto"` or `None`, the package searches for the library beside `chianti_tools.pie` and then in the current working directory.  If the compiled backend is unavailable, the API falls back to the pure-Python implementation.
 
 The PIE rate solver uses adjacent ion-stage balance.  Internally, ion arrays are indexed by bound-electron number `N`, where `N=Z` is neutral and `N=0` is fully stripped.  For adjacent stages the balance can be written schematically as
 
@@ -5111,7 +5111,7 @@ Heating and cooling are evaluated for explicitly supplied states or with a coupl
 
 ### GF2012 ion-by-ion cooling
 
-The original GF2012 tables, KM93 fluorescence, FS10 and XSTAR-derived Compton files are external supplementary inputs. The public atomic inventory contains provenance and SHA-256 metadata only. Obtain source files under their terms; restricted scope and opt-in requirements remain unchanged.
+The original GF2012 tables, KM93 fluorescence, FS10 and XSTAR-derived Compton files are restored in the supplementary atomic inventory (atomic/). Their source terms, restricted scope and opt-in requirements remain unchanged; redistribution clearance remains pending.
 
 The original Gnat & Ferland (2012, ApJS 199, 20, [DOI](https://doi.org/10.1088/0067-0049/199/1/20)) tables are externally supplied under `atomic/cooling/`. All H–Zn stages (495), including bare ions, are retained. The tabulated domain is 10,000–100,000,000 K (189 printed nodes per element). Coefficients are in erg cm^3 s^-1. The last column is the original elemental CIE coefficient, exposed separately as a diagnostic and never used to weight arbitrary PIE populations.
 
@@ -5593,7 +5593,7 @@ The BlackHoleWeather workflow is a fixed-temperature research pilot combining an
 
 The reference used a 64^3 coarse grid, 259,244 solved warm PIE rows and 2,900 excluded rows; 304,575 native hot CIE cells are separate. The 105,334-cell residual H/He inventory is diagnostic, not a complete hot solution. Selected 33 lines and three Cartesian sight lines retain Newtonian and finite-window limits. Strict contributions, conditional ceilings and residual diagnostics must remain separate. Unsupported channels remain unavailable, not physical zero. Differential electron-ion free-free is not a complete continuum. Selections are coarse-grid aligned, projected windows full-depth, and ideal Gaussian PSF/LSF are not telescope calibrations. No full absorption, shielding, self-consistent 3D transfer, complete spectrum or production activation is claimed.
 
-Private checkpoint files and original workstation campaigns are not shipped. Only supplementary atomic-data provenance and checksum metadata are included. Authorized external data must be supplied separately; see atomic/README.md. Explicit provider APIs and existing validity policies remain unchanged.
+Private checkpoint files and original workstation campaigns are not shipped. The restored supplementary atomic-data inventory is included in this maintainer candidate with its original bytes and source-specific terms; review redistribution rights before public release. Explicit provider APIs and existing validity policies remain unchanged.
 
 ## 13. Validation and Benchmarks
 

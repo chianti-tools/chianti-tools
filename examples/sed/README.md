@@ -9,7 +9,7 @@ photoionization and radiative-transfer examples.
 relative spectral shape used in the frozen BlackHoleWeather reference
 calculation. The first line is the sample count; subsequent rows contain
 frequency (Hz) and frequency times flux density (nu F_nu, arbitrary
-normalization). The frozen file is byte-identical to the original, but is excluded from the public release. Supply an authorized local copy or your own SED.
+normalization). The file is intentionally byte-identical to the original.
 
 SHA-256: `ff15f3dcb89b8109436a136ef770d76dc09b4c3f6aca41e7dab0c466c144e75f`.
 

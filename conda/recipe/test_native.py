@@ -21,9 +21,7 @@ assert ct.__version__ == importlib.metadata.version("chianti-tools") == sys.argv
 assert importlib.metadata.metadata("chianti-tools")["License-Expression"] == "GPL-3.0-only"
 p = Path(ct.__file__).resolve().parent
 assert p.is_relative_to(Path(sys.prefix).resolve()), p
-assert (p / "atomic/RESTORED-DATA-SHA256.json").is_file()
-withheld=json.loads((p/"atomic/EXTERNAL-DATA-SHA256.json").read_text())
-assert not any((p/rel).exists() for rel in withheld["files"] if rel.startswith("atomic/"))
+assert (p / "atomic/auger/table2").is_file()
 status = ct.compiled_backend_status()
 assert set(status) == {"cpp", "f90", "pie"}
 for backend in status.values():
@@ -33,15 +31,15 @@ ref = _solve_populations_numpy_from_rates(matrix)
 assert np.isfinite(ref).all() and np.isclose(ref.sum(), 1.)
 for module in (cpp_backend, f90_backend):
     np.testing.assert_allclose(module.solve_populations_from_rates(matrix), ref, rtol=1e-11, atol=1e-13)
-import ctypes
-fn=ctypes.CDLL(status["pie"]["path"]).pieicf_solve_adjacent_chain
-ptr=ctypes.POINTER(ctypes.c_double)
-fn.argtypes=[ctypes.c_int,ctypes.c_double,ptr,ptr,ptr,ptr]
-fn.restype=ctypes.c_int
-pair=lambda x: (ctypes.c_double*2)(0.,x)
-out=pair(0.)
-assert fn(1,1.,pair(1.),pair(1.),pair(1.),out)==0
-np.testing.assert_allclose(list(out),[2./3.,1./3.],rtol=1e-13)
+rates = pie.load_atomic_rate_data(p / "atomic")
+assert rates is not None and cie.default_atomic_path().is_dir()
+args = dict(teff=103000., te=11300., ne=1800., n_h=1800., rate_data=rates)
+reference = pie.HHeOPIEBackend(**args, backend="python").fractions_for(-3.5, ["H", "He", "O"])
+cpp = pie.HHeOPIEBackend(**args, backend="cpp")
+actual = cpp.fractions_for(-3.5, ["H", "He", "O"])
+assert cpp.cpp_eval_count > 0
+for key in reference:
+    np.testing.assert_allclose(list(actual[key].values()), list(reference[key].values()), rtol=1e-11, atol=1e-13)
 with tempfile.TemporaryDirectory() as tmp:
     doctor = subprocess.run([sys.executable, "-m", "chianti_tools.cli", "doctor", "--json"],
                             cwd=tmp, capture_output=True, text=True, check=True)

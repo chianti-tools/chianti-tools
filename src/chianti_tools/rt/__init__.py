@@ -201,3 +201,9 @@ __all__ += ["AxialDiffuseOperator","bounded_diffuse_source"]
 # M12.12.6 opt-in streamed direct axial observer.
 from .observer_stream import stream_observer_map
 __all__ += ["stream_observer_map"]
+
+# M12.13.1 opt-in coherent bound-level absorption.
+from .absorber_levels import (AbsorberLevels, AbsorberTransition, solve_absorber_network,
+    build_absorber_lines, chianti_absorber_model, chianti_absorber_levels, absorber_profile)
+__all__ += ["AbsorberLevels","AbsorberTransition","solve_absorber_network",
+    "build_absorber_lines","chianti_absorber_model","chianti_absorber_levels","absorber_profile"]

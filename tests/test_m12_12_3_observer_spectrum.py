@@ -143,7 +143,6 @@ class SpectrumTest(unittest.TestCase):
         import json
         from pathlib import Path
         f=Path(__file__).resolve().parents[1]/"frozen-references/v0.6.12-M12.12.2/legacy64-REPORT.json"
-        if not f.is_file(): self.skipTest("private frozen receipt not distributed")
         old=json.loads(f.read_text());names=tuple(old["channels"][:33]);wave=HC_EV_A/np.array(old["energy_samples_eV"][:33])
         m=mesh();g=EnergyGrid(np.geomspace(1.,10000.,201));power=FOURPI*np.arange(1,67,dtype=float).reshape(2,33)
         src=ObserverSources(m,names,power,np.ones((2,33),bool),"manufactured 33 distinct powers")
