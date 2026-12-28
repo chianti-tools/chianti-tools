@@ -207,3 +207,7 @@ from .absorber_levels import (AbsorberLevels, AbsorberTransition, solve_absorber
     build_absorber_lines, chianti_absorber_model, chianti_absorber_levels, absorber_profile)
 __all__ += ["AbsorberLevels","AbsorberTransition","solve_absorber_network",
     "build_absorber_lines","chianti_absorber_model","chianti_absorber_levels","absorber_profile"]
+
+# M12.13.2: bounded static Thomson angular transfer.
+from .electron_scattering import electron_scattering_slab, electron_angular_convergence
+__all__ += ["electron_scattering_slab","electron_angular_convergence"]

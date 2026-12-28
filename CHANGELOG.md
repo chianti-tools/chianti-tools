@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.13 — M12.13.2 private candidate
+
+- Accept scoped M12.13.1 conditional C II bound-state qualification; preserve prior compact evidence.
+- Add opt-in static, elastic Thomson slab and angular convergence ledgers; unchanged native C++ kernels. Eight new tests and six independent scoped qualification cases pass locally; workstation review pending.
+
 ## 0.6.13 — M12.13.1 C II bound-threshold correction
 
 - Preserve the original reported successful workstation gates and the original physical failure. Add strict opt-in threshold-only bound network and retain rejected channel ledger. C II 53-level conditional physical resume pending; four new correction tests pass locally. No earlier build or scientific campaign repeated.
