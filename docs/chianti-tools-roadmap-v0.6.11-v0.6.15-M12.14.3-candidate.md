@@ -101,3 +101,22 @@ pair deferred. M12.14.3 implements matched fixed-T H/He/O thin and slab diagnost
 Local tests and preparation do not constitute independent-code acceptance.
 Workstation Cloudy/XSTAR actual input and numerical comparison pending.
 M12.14.4 and later gates unchanged.
+
+### M12.14.3 workstation correction 1
+
+One-zone triad completed; native chianti slab and 35-zone Cloudy slab completed.
+Cloudy repeated bin export caused reader failure; all 35 identical blocks
+replayed with a bounded reader and unchanged scientific gates. XSTAR slab
+and integrated qualification pending. Original individual 1 GiB RSS goal
+exceeded by failed workstation run; parent gate unchanged and optional
+4 GiB external-only diagnostic ceiling requires explicit operator opt-in,
+with original target retained as nonpassing if exceeded. M12.14.4 not started.
+
+### M12.14.3 correction 2
+
+Second workstation run confirmed the Cloudy parser correction and parent RSS
+target. XSTAR full-column slab had one finite cell, correctly rejected.
+Numerical XSTAR step refinement and authenticated targeted continuation
+implemented; actual refined slab results pending. Original external memory
+target remains NOT MET despite operator-approved 4 GiB diagnostic ceiling.
+M12.14.4 and later unchanged, no hydrodynamic or diffuse-equivalence claims.
