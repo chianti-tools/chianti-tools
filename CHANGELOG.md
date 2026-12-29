@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.14 — M12.14.1 private candidate
+
+- Preserve the scoped v0.6.13 scientific freeze. Add the BHW application suite: frozen 33-line reconciliation, authenticated common-parent hydro geometry and source masks, bounded native512 intrinsic product audit, and a new fixed-temperature, frozen-global-shield PG1211+143 native pilot. No new native code or rerun of M12.13 campaigns. Local compact/fixture qualification; physical workstation gates pending.
+
 ## 0.6.13 — M12.13.6 private candidate
 
 - Add opt-in bounded independent static slab-column batches, compact force/spectral ledgers and content-checked POSIX restart. New convergence, matched scaling and failure/restart qualification; retain frozen M12.13.1–5 evidence and unchanged native code. No cross-column diffuse transfer, MPI or radiation-hydrodynamic feedback. Workstation review pending.
