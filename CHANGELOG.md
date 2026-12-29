@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.13 — M12.13.6 private candidate
+
+- Add opt-in bounded independent static slab-column batches, compact force/spectral ledgers and content-checked POSIX restart. New convergence, matched scaling and failure/restart qualification; retain frozen M12.13.1–5 evidence and unchanged native code. No cross-column diffuse transfer, MPI or radiation-hydrodynamic feedback. Workstation review pending.
+
 ## 0.6.13 — M12.13.5 private candidate
 
 - Retain exact frozen M12.13.4 scientific evidence. Add static slab group and bolometric moments, Cartesian pressure tensors and signed process-resolved momentum diagnostics for Thomson, isolated resonance and prescribed noncoherent transfer. Ten focused tests and ten new cases pass locally; workstation pending. No native changes or hydro backreaction.

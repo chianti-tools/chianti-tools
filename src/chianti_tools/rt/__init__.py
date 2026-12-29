@@ -225,3 +225,7 @@ __all__ += ["RedistributionKernel","frequency_redistribution_slab",
 # M12.13.5: static slab energy moments and process-resolved force diagnostics.
 from .radiation_force import electron_slab_force, resonance_slab_force, redistribution_slab_force
 __all__ += ["electron_slab_force", "resonance_slab_force", "redistribution_slab_force"]
+
+# M12.13.6 independent static slab batches, compact authenticated restart receipts.
+from .slab_batch import SlabColumn, run_slab_columns
+__all__ += ["SlabColumn", "run_slab_columns"]
