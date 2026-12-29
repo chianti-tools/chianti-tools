@@ -69,7 +69,7 @@ Actual release scope depends on evidence; general moving resonance redistributio
 | Milestone | Objective | Focused gate |
 |---|---|---|
 | M12.14.1 | BHW production suite, use existing hydro snapshot and PG1211+143 | ACCEPTED scoped: frozen 33 lines, matched physical U64/A64/A128 masks and bounded native512 one-way physical AGN pilot; independent compact audit PASS |
-| M12.14.2 | Superwind NEI/PIE/RT benchmark, matched Athena++ snapshots and stellar SED | Local compact/fixture PASS; two pinned PRIM/UOV pairs, common 1–16.5625 pc domain, independent RT1D and prescribed NEI/equilibrium distinction; dual physical workstation pending |
+| M12.14.2 | Superwind NEI/PIE/RT benchmark, matched Athena++ snapshots and stellar SED | Local compact/fixture PASS; two pinned PRIM/UOV pairs, common 1–16.5625 pc domain, independent RT1D and prescribed NEI/equilibrium distinction; single archive-identity physical workstation pending; unavailable historical workstation-identity comparison deferred |
 | M12.14.3 | Independent Cloudy/XSTAR one-zone/slab comparisons and appropriate emissivity references | Same input ionizing band, SED, abundance, density and T; document physical/numerical differences, no forced agreement |
 | M12.14.4 | Scientific observables: maps, line ratios, X-ray/optical spectra, absorption, PV and moments | Convergence, support fraction, uncertainties and predicted observable budgets |
 | M12.14.5 | Resource-qualified targeted larger runs and application freeze | Explicit time/RSS/scaling estimates and user approval for many-hour runs; no mandatory hydro rerun |

@@ -10,6 +10,28 @@ class Suite(unittest.TestCase):
     def test_both_matched_identities(self):
         for name,pair in [('workstation',q.WORKSTATION_PAIR),('archive',q.ARCHIVE_PAIR)]:
             self.assertEqual(q.classify_superwind(dict(q.COMMON_INPUTS,prim=pair[0],uov=pair[1]),name),name)
+    def test_identify_independently_of_directory(self):
+        for name,pair in [('archive',q.ARCHIVE_PAIR),('workstation',q.WORKSTATION_PAIR)]:
+            self.assertEqual(q.identify_pair(dict(q.COMMON_INPUTS,prim=pair[0],uov=pair[1])),name)
+    def test_auto_identity_rejects_mixed_and_bad_sed(self):
+        with self.assertRaises(ValueError):
+            q.identify_pair(dict(q.COMMON_INPUTS,prim=q.ARCHIVE_PAIR[0],uov=q.WORKSTATION_PAIR[1]))
+        with self.assertRaises(ValueError):
+            q.identify_pair(dict(q.COMMON_INPUTS,prim=q.ARCHIVE_PAIR[0],uov=q.ARCHIVE_PAIR[1],sed='wrong'))
+    def test_single_and_optional_dual_selection(self):
+        from types import SimpleNamespace
+        a=SimpleNamespace(**{k:Path(k) for k in ('prim','uov','input','abundance','sed','atomic_root','library')},second_prim=None,second_uov=None)
+        self.assertEqual(q.requested_pairs(a),[(a.prim,a.uov)])
+        a.second_prim=Path('second_prim')
+        with self.assertRaises(ValueError):q.requested_pairs(a)
+        a.second_uov=Path('second_uov')
+        self.assertEqual(len(q.requested_pairs(a)),2)
+    def test_single_comparison_explicitly_deferred(self):
+        c=q.comparison_state(['archive'])
+        self.assertFalse(c['performed']);self.assertEqual(c['missing_identity'],'workstation')
+        self.assertEqual(c['status'],'DEFERRED_SECOND_DISTINCT_PAIR_NOT_SUPPLIED')
+        self.assertFalse(q.comparison_state(['archive','workstation'])['performed'])
+        with self.assertRaises(ValueError):q.comparison_state(['archive','archive'])
     def test_mixed_pair_rejected(self):
         with self.assertRaises(ValueError):q.classify_superwind(dict(q.COMMON_INPUTS,prim=q.WORKSTATION_PAIR[0],uov=q.ARCHIVE_PAIR[1]),'workstation')
     def test_common_input_rejected(self):
