@@ -33,4 +33,32 @@ class ResourceTests(unittest.TestCase):
         np.testing.assert_array_equal(f.sum((1,2)),np.full((3,33),4095))
         np.testing.assert_array_equal(k.sum((1,2)),np.full((3,33),4095))
         np.testing.assert_array_equal(v.sum((1,2)),np.full(3,4096))
+    def test_rebuilt_identity_and_forecast(self):
+        old='a'*64;new='b'*64
+        self.assertEqual(w.binary_identity(old,old),'EXACT_ACCEPTED_BINARY')
+        self.assertEqual(w.binary_identity(new,old,new),'REBUILT_BINARY_BRIDGE_REQUIRED')
+        for req in (None,old,'wrong'):
+            with self.assertRaises(ValueError):w.binary_identity(new,old,req)
+        f=w.forecast(requalify=True);self.assertEqual(f['binary_bridge_rows'],64)
+        self.assertEqual(f['max_evaluated_rows'],3648);self.assertLess(f['forecast_seconds'],w.WALL)
+    def test_bridge_stratified_indices(self):
+        take=w.bridge_indices(self.base);self.assertEqual(len(take),64)
+        self.assertTrue(np.all(self.base['indices'][take]%2==0))
+    def bridge_fixture(self):
+        return dict(electron_density_cm3=np.ones(64),fractions=np.full((64,112),.01),
+                    line_power_erg_s=np.ones((64,33)),line_code=np.ones((64,33),dtype=np.uint8),
+                    photon_flux_cm2_s=np.ones(64),energy_flux_erg_cm2_s=np.ones(64))
+    def test_bridge_accept_small_differences(self):
+        b=self.bridge_fixture();a={k:v.copy() for k,v in b.items()};a['fractions']*=1+1e-8;a['line_power_erg_s']*=1+1e-8
+        m=w.compare_bridge(a,b);self.assertTrue(m['line_code']['exact'])
+        self.assertLess(m['line_power_erg_s']['max_line_normalized_l1'],1e-5)
+    def test_bridge_reject_perturbation_support_and_nonfinite(self):
+        b=self.bridge_fixture()
+        for k,val in [('line_code',2),('line_power_erg_s',1.1),('fractions',.02),('electron_density_cm3',1.1),('photon_flux_cm2_s',1.1),('energy_flux_erg_cm2_s',np.nan)]:
+            a={k:v.copy() for k,v in b.items()};a[k].flat[0]=val
+            with self.assertRaises(ValueError):w.compare_bridge(a,b)
+    def test_bridge_reject_zero_reference_fabrication(self):
+        b=self.bridge_fixture();b['line_power_erg_s'][:,0]=0
+        a={k:v.copy() for k,v in b.items()};a['line_power_erg_s'][0,0]=1e-30
+        with self.assertRaises(ValueError):w.compare_bridge(a,b)
 if __name__=='__main__':unittest.main()
