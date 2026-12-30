@@ -3,8 +3,8 @@
 **Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database**
 
 [![PyPI](https://img.shields.io/pypi/v/chianti-tools.svg)](https://pypi.org/project/chianti-tools/)
-[![Conda-forge version](https://anaconda.org/conda-forge/chianti-tools/badges/version.svg)](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview)
-[![Conda-forge platforms](https://anaconda.org/conda-forge/chianti-tools/badges/platforms.svg)](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview)
+[![Conda Version](https://img.shields.io/conda/vn/conda-forge/chianti-tools.svg)](https://anaconda.org/conda-forge/chianti-tools)
+[![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/chianti-tools.svg)](https://anaconda.org/conda-forge/chianti-tools)
 [![Documentation](https://readthedocs.org/projects/chianti-tools/badge/?version=latest)](https://chianti-tools.readthedocs.io/en/latest/)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
