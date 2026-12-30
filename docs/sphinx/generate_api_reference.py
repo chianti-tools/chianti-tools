@@ -12,6 +12,7 @@ from pathlib import Path
 
 MODULE_ORDER = [
     "chianti_tools",
+    "chianti_tools.supplemental_data",
     "chianti_tools.cel",
     "chianti_tools.rc",
     "chianti_tools.cloudy_data",
@@ -61,6 +62,10 @@ MODULE_ORDER = [
     "chianti_tools.rt.cooling_evaluation",
     "chianti_tools.rt.cooling_native",
     "chianti_tools.rt.cooling_total",
+    "chianti_tools.rt.observer_transfer",
+    "chianti_tools.rt.observer_spectrum",
+    "chianti_tools.rt.observer_products",
+    "chianti_tools.rt.diffuse_source",
 
     "chianti_tools.synth.regions",
     "chianti_tools.synth.leaf",

@@ -194,3 +194,7 @@ is frozen; public source clearance, normal portable wheel/CI checks and
 publication remain separate.
 
 Frozen-tree source distribution structural check also PASS (1,102 files; private evidence and workstation adapters excluded). No publishing, portable wheel qualification or redistribution clearance was performed.
+
+## v0.6.14 / M12.14.5 public source scope
+
+See [M12.14.5 acceptance](docs/M12.14.5-acceptance.md). M12.14.1–5 scoped private acceptance is complete; M12.15 remains pending. Native4096 extends spatial extent at fixed native cell size; 512 prior outputs preserved exactly and 3584 newly solved; rebuilt binary bridge64 passed. No general 1D/3D diffuse PIE, whole-domain resolution convergence, or hydrodynamic backreaction. Prior small-case speedup NOT MET, second superwind identity deferred, and Cloudy/XSTAR external RSS exception remain. No fresh public platform qualification or redistribution clearance is implied.

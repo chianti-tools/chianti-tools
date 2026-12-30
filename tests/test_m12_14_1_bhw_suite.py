@@ -8,6 +8,8 @@ q=importlib.util.module_from_spec(spec);spec.loader.exec_module(q)
 
 class Suite(unittest.TestCase):
     def test_frozen_compact_33(self):
+        if not (Path(__file__).resolve().parents[1]/"frozen-references").is_dir():
+            self.skipTest("private frozen evidence not distributed")
         with tempfile.TemporaryDirectory(dir=ROOT) as td:
             out=Path(td); r=q.frozen_compact(out)
             self.assertEqual(r['status'],'PASS_M12141_COMPACT')

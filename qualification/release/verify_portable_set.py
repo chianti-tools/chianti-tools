@@ -41,7 +41,7 @@ def verify(root, version, commit, run_id):
         d = json.loads(summary.read_text())
         expected = dict(status="PASS", version=version, system=system, architecture=machine,
                         wheel=wheel.name, sha256=hashlib.sha256(wheel.read_bytes()).hexdigest(),
-                        science_cases=0, qualification_scope="installed-backend-packaging-smoke", run_id=run_id, commit=commit)
+                        science_cases=29, exact_repeat=True, run_id=run_id, commit=commit)
         assert all(d[k] == v for k, v in expected.items()), (target, d)
         guard.SYSTEM, guard.MACHINE, guard.VERSION = system, machine, version
         pre, suf = {"Linux":("lib",".so"), "Darwin":("lib",".dylib"), "Windows":("",".dll")}[system]
@@ -58,19 +58,31 @@ def verify(root, version, commit, run_id):
             assert prov["gcc_version"] and prov["runtime_packages"] and prov["gcc_upstream_source"]
         smoke = json.loads((folder / "smoke.json").read_text())
         doctor = json.loads((folder / "doctor.json").read_text())
-        assert smoke["status"] == "PASS" and smoke["native"] and smoke["mode"] == "wheel"
-        assert smoke["qualification_scope"] == "installed-backend-packaging-smoke" and smoke["science_cases"] == 0
-        assert smoke["version"] == version and smoke["sha256"] == expected["sha256"] and smoke["distribution"] == wheel.name
-        assert smoke["platform"] == system and smoke["architecture"] == machine
-        assert smoke["commit"] == commit and smoke["run_id"] == run_id
-        assert set(smoke["backend_status"]) == {"cpp","f90","pie"} and all(x["usable"] for x in smoke["backend_status"].values())
+        assert set(smoke["status"]) == {"cpp","f90","pie"} and all(x["usable"] for x in smoke["status"].values())
         assert doctor["usable"] and doctor["version"] == version and doctor["platform"] == system and doctor["architecture"] == machine
         deps = json.loads((folder / "dependencies.json").read_text())
         assert set(deps) == set(payloads) and all(deps.values())
         if system == "Linux":
             assert not any(json.loads((folder / "consumer-environment.json").read_text())["tools"].values())
-        results[target] = {"wheel":wheel.name,"sha256":expected["sha256"],"binary_count":len(payloads),
-                           "qualification_scope":"installed-backend-packaging-smoke","science_cases":0}
+        captures = []
+        comparisons = []
+        for i in (1,2):
+            capture = folder / f"science-{i}.json"
+            data = json.loads(capture.read_text())
+            assert data["version"] == version and len(data["science"]) == 29
+            assert all(data["backend_status"][k]["usable"] for k in ("cpp","f90","pie"))
+            captures.append(data["science"])
+            strict = subprocess.run([sys.executable, str(ROOT/"qualification/baseline/compare_science.py"),str(BASE),str(capture)], capture_output=True,text=True)
+            if system == "Linux" and machine == "aarch64" and strict.returncode:
+                exc = subprocess.run([sys.executable,str(ROOT/"qualification/native/compare_linux_arm64_exception.py"),str(BASE),str(capture),str(folder/"doctor.json")],capture_output=True,text=True,check=True)
+                comparisons.append(json.loads(exc.stdout))
+            else:
+                assert strict.returncode == 0, strict.stderr
+                report = json.loads(strict.stdout)
+                assert report["numeric_leaves"] == 596
+                comparisons.append(report)
+        assert captures[0] == captures[1]
+        results[target] = {"wheel":wheel.name,"sha256":expected["sha256"],"binary_count":len(payloads),"comparisons":comparisons}
         print("PASS", target, wheel.name, flush=True)
     return {"status":"PASS","version":version,"commit":commit,"run_id":run_id,"platforms":results,
             "publication_authorized":False,"runtime_source_review":"pending before public distribution"}

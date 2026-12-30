@@ -6,6 +6,8 @@ import qualify_m12_14_2 as q
 
 class Suite(unittest.TestCase):
     def test_frozen_provenance(self):
+        if not (Path(__file__).resolve().parents[1]/"frozen-references").is_dir():
+            self.skipTest("private frozen evidence not distributed")
         r=q.compact();self.assertFalse(r['actual_pairs_read']);self.assertEqual(r['domain_pc'],[1.,16.5625])
     def test_both_matched_identities(self):
         for name,pair in [('workstation',q.WORKSTATION_PAIR),('archive',q.ARCHIVE_PAIR)]:

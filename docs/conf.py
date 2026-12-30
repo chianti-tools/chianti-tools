@@ -42,7 +42,9 @@ exclude_patterns = [
     "README.md", "development_history.md", "scientific_scope.md", "user_guide.md", "user_guide_.md", "teff_pie_methods.md",
     "validation_report.md", "generated", "generated/**", "latex", "latex/**",
     "validation", "validation/**",
-    "M12*.md", "development_roadmap.md", "Thumbs.db", ".DS_Store",
+    "M12*.md", "development_roadmap.md",
+    "chianti-tools-roadmap-*.md", "amr_observer_stream_m12_12_6.md",
+    "Thumbs.db", ".DS_Store",
 ]
 
 html_theme = "sphinx_rtd_theme"

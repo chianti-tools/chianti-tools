@@ -15,6 +15,8 @@ class ResourceTests(unittest.TestCase):
         for n in (512,8192,20447232):
             with self.assertRaises(ValueError):w.forecast(n)
     def test_frozen_stage(self):
+        if not (Path(__file__).resolve().parents[1]/"frozen-references").is_dir():
+            self.skipTest("private frozen evidence not distributed")
         _,s=w.receipt();self.assertEqual(s['rows'],4096);self.assertEqual(len(s['shards']),64);self.assertEqual(s['root'],[16]*3)
     def test_overlap_permutation(self):
         p=np.random.default_rng(4).permutation(4096);i=w.select_overlap(self.ids[p],self.idx[p],self.T[p],self.nh[p],self.base)

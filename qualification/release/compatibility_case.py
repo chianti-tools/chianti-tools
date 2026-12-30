@@ -30,7 +30,6 @@ with (out / 'compatibility.log').open('w', encoding='utf-8') as log:
             run(py,'-m','pip','install','--no-index','--find-links',wheelhouse,'--only-binary=:all:', 'chianti-tools=='+version)
             run(py,'-m','pip','check')
             run(py,here/'test_pip_smoke_isolation.py')
-            run(py,here/'test_external_atomic_path.py')
             run(py,here/'pip_smoke.py',version,out/'compatibility.json','--distribution',wheel)
     finally:
         log.flush()

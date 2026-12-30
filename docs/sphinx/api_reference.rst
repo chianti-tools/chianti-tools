@@ -20,6 +20,25 @@ The implementation objects are documented in the module-specific sections below.
 chianti_tools.supplemental_data
 -------------------------------
 
+.. automodule:: chianti_tools.supplemental_data
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.supplemental_data.DataArchive
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.supplemental_data.sha256
+
+.. autofunction:: chianti_tools.supplemental_data.stage_archive
+
+.. autofunction:: chianti_tools.supplemental_data.install_tree
+
 .. autofunction:: chianti_tools.supplemental_data.download_hydrogenic_data
 
 .. autofunction:: chianti_tools.supplemental_data.download_heliumlike_data
@@ -35,6 +54,8 @@ chianti_tools.supplemental_data
 .. autofunction:: chianti_tools.supplemental_data.hydrogenic_data_path
 
 .. autofunction:: chianti_tools.supplemental_data.heliumlike_data_path
+
+.. autofunction:: chianti_tools.supplemental_data.prompt_download_hydrogenic_if_missing
 
 chianti_tools.cel
 -----------------
@@ -1485,6 +1506,121 @@ Functions
 
 .. autofunction:: chianti_tools.rt.cooling_total.evaluate_modern_cooling_total
 
+chianti_tools.rt.observer_transfer
+----------------------------------
+
+.. automodule:: chianti_tools.rt.observer_transfer
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.observer_transfer.ObserverSources
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.observer_transfer.ObserverExtinction
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.observer_transfer.observer_ray
+
+.. autofunction:: chianti_tools.rt.observer_transfer.observer_map
+
+.. autofunction:: chianti_tools.rt.observer_transfer.bound_free_samples
+
+.. autofunction:: chianti_tools.rt.observer_transfer.static_bb_samples
+
+.. autofunction:: chianti_tools.rt.observer_transfer.intrinsic_observer_sources
+
+chianti_tools.rt.observer_spectrum
+----------------------------------
+
+.. automodule:: chianti_tools.rt.observer_spectrum
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.observer_spectrum.SpectralSources
+   :members:
+   :show-inheritance:
+
+.. autoclass:: chianti_tools.rt.observer_spectrum.SpectralExtinction
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.observer_spectrum.spectral_sources
+
+.. autofunction:: chianti_tools.rt.observer_spectrum.bin_names
+
+.. autofunction:: chianti_tools.rt.observer_spectrum.free_free_groups
+
+.. autofunction:: chianti_tools.rt.observer_spectrum.refine_bb_grid
+
+.. autofunction:: chianti_tools.rt.observer_spectrum.moving_bb_samples
+
+.. autofunction:: chianti_tools.rt.observer_spectrum.spectral_observer_ray
+
+.. autofunction:: chianti_tools.rt.observer_spectrum.spectral_observer_map
+
+.. autofunction:: chianti_tools.rt.observer_spectrum.finite_window_ew
+
+chianti_tools.rt.observer_products
+----------------------------------
+
+.. automodule:: chianti_tools.rt.observer_products
+   :no-members:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.observer_products.grouped_moments
+
+.. autofunction:: chianti_tools.rt.observer_products.line_ppv
+
+.. autofunction:: chianti_tools.rt.observer_products.field_spectrum
+
+.. autofunction:: chianti_tools.rt.observer_products.intrinsic_moment_maps
+
+.. autofunction:: chianti_tools.rt.observer_products.conservative_rebin
+
+.. autofunction:: chianti_tools.rt.observer_products.aperture_spectrum
+
+.. autofunction:: chianti_tools.rt.observer_products.instrument_response
+
+.. autofunction:: chianti_tools.rt.observer_products.orthographic_frame
+
+.. autofunction:: chianti_tools.rt.observer_products.sampled_spectral_map
+
+.. autofunction:: chianti_tools.rt.observer_products.angular_diagnostics
+
+.. autofunction:: chianti_tools.rt.observer_products.axial_directions
+
+chianti_tools.rt.diffuse_source
+-------------------------------
+
+.. automodule:: chianti_tools.rt.diffuse_source
+   :no-members:
+
+Classes
+~~~~~~~
+
+.. autoclass:: chianti_tools.rt.diffuse_source.AxialDiffuseOperator
+   :members:
+   :show-inheritance:
+
+Functions
+~~~~~~~~~
+
+.. autofunction:: chianti_tools.rt.diffuse_source.bounded_diffuse_source
+
 chianti_tools.synth.regions
 ---------------------------
 
@@ -1986,27 +2122,3 @@ Functions
 .. autofunction:: chianti_tools.synth.readers.blackholeweather.iter_blackholeweather
 
 .. autofunction:: chianti_tools.synth.readers.blackholeweather.read_blackholeweather
-
-chianti_tools.rt.observer_transfer
-----------------------------------
-
-.. automodule:: chianti_tools.rt.observer_transfer
-   :members: ObserverSources, ObserverExtinction, observer_ray, observer_map, bound_free_samples, static_bb_samples, intrinsic_observer_sources
-
-chianti_tools.rt.observer_spectrum
-----------------------------------
-
-.. automodule:: chianti_tools.rt.observer_spectrum
-   :members:
-
-chianti_tools.rt.observer_products
-----------------------------------
-
-.. automodule:: chianti_tools.rt.observer_products
-   :members:
-
-chianti_tools.rt.diffuse_source
---------------------------------
-
-.. automodule:: chianti_tools.rt.diffuse_source
-   :members: AxialDiffuseOperator, bounded_diffuse_source

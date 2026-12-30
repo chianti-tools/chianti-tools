@@ -21,6 +21,10 @@ An optional native axial observer batch operator integrates ordered direct emiss
 
 The core package is lightweight; additional data and optional dependencies are required for some workflows. Experimental pathways have explicit scope and data-coverage limitations. No private workstation evidence or frozen population checkpoints are bundled. The restored supplementary atomic-data candidate retains the original source-specific terms; redistribution clearance remains pending.
 
+## v0.6.14 scientific status
+
+The M12.14.5 scoped application freeze accepts the 4096-cell fixed-temperature BlackHoleWeather pilot using a frozen coarse shielding field, including 512 exact retained cells and 3584 new solutions. See [scientific acceptance](docs/M12.14.5-acceptance.md) and [public/private qualification boundary](qualification/PRIVATE_EVIDENCE.md). General coupled diffuse RT–PIE and hydrodynamic feedback are not qualified.
+
 ## Installation
 
 Python 3.10 or newer is required; CPython 3.10–3.13 are the release qualification targets. NumPy (>=1.22) and SciPy (>=1.14.1) are core runtime dependencies and are installed automatically by pip. Python 3.9 is no longer supported.

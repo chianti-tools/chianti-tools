@@ -10,7 +10,10 @@ class BatchTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(dir=os.getcwd());self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name);self.k,self.c=fixture(4,16,3)
-        self.lib=os.environ["CHIANTI_M12136_LIBRARY"]
+        explicit=os.environ.get("CHIANTI_M12136_LIBRARY")
+        self.lib=explicit or str(Path(__file__).resolve().parents[1]/"src/chianti_tools/cpp/libctrt.so")
+        if explicit is None and not Path(self.lib).is_file():
+            self.skipTest("build libctrt.so or set CHIANTI_M12136_LIBRARY")
     def runbatch(self,d=None,**kw):
         return run_slab_columns(d or self.root/"run",self.k,self.c,**(dict(library=self.lib,order=8)|kw))
     def test_immutable_input_and_invalid(self):

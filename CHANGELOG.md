@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.14 — M12.14.5 scoped application freeze / public source candidate
+
+- M12.14.1–5 scoped scientific applications accepted: BlackHoleWeather matched 33-line geometries and native512/native4096 fixed-temperature, frozen-coarse-shield pilots; single-provenance superwind direct RT; matched-input Cloudy/XSTAR comparisons with external RSS exception; scoped intrinsic observables. No general diffuse RT–PIE, full-domain convergence or hydrodynamic feedback.
+- Public source cleanup retains scientific kernels, atomic input inventory, reusable qualification code and frozen compact M0 baseline; private receipts, checkpoints, historical manifests and superseded workstation files are excluded. Read the Docs navigation restored. Public release and redistribution clearance are separate.
+
 ## 0.6.14 — M12.14.1 private candidate
 
 - Preserve the scoped v0.6.13 scientific freeze. Add the BHW application suite: frozen 33-line reconciliation, authenticated common-parent hydro geometry and source masks, bounded native512 intrinsic product audit, and a new fixed-temperature, frozen-global-shield PG1211+143 native pilot. No new native code or rerun of M12.13 campaigns. Local compact/fixture qualification; physical workstation gates pending.
