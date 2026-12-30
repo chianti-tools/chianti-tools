@@ -199,3 +199,15 @@ exclude hydrogenic_data.tar.gz heliumlike_data.tar.gz rc_data.tar.gz rc_oii.tar.
 exclude M12.12.*-FROZEN-SHA256SUMS.json
 exclude qualification/amr/qualify_m12_12_6.py
 exclude examples/bhw_uniform64/observer_m12_12_6.py
+
+# Feedstock recipe is delivered with GitHub source; its sdist checksum cannot be self-referential.
+prune conda
+include RELEASE-READINESS.md
+include docs/build_print_pdf.sh
+include docs/generated/m12153-scoped-example.pdf
+include M12.15.1-PUBLIC-BASELINE.json
+prune private-documentation
+prune private-release
+prune qualification/amr/receipts
+prune qualification/amr/evidence
+global-exclude *.log

@@ -2,8 +2,8 @@ schema_version: 1
 
 context:
   name: chianti-tools
-  version: "0.6.10"
-  sha256: "5f72d2fa381e6699b1f1f3f864f00dbb0e487792d932ef2caea6295541fd19e8"
+  version: "0.6.15"
+  sha256: "6b8850bc1a07631cbaef4cc715f1e1cb4ac3dee227af73cbd7a80435c954aef2"
 
 package:
   name: ${{ name }}
@@ -14,7 +14,7 @@ source:
   sha256: ${{ sha256 }}
 
 build:
-  number: 2
+  number: 0
   python:
     entry_points:
       - chianti-tools = chianti_tools.cli:main

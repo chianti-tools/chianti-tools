@@ -1,4 +1,6 @@
-# M9 — PyPI release-candidate qualification (v0.3.137)
+# PyPI release-candidate qualification
+
+**v0.6.15:** M12.15.4 is provisional. Do not publish before M12.15.5 and explicit maintainer approval. The manual workflow is unchanged, including archive + SHA-256 evidence transport. The technical checks described below originated in M9; previous results do not qualify new builds.
 
 Development base v0.3.134 technically accepted on all five platforms (run
 48592782029, commit f72f2f45b92e0483cd6922ec7d2a3872c83d9a2b).

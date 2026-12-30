@@ -78,3 +78,10 @@ references and atomic kernels are unchanged.
 ## v0.6.10 / M12.10.9
 
 Scoped scientific qualification: 110 focused local tests and available frozen manifests passed. Integrated M12.10.8 workstation results retained; earlier NOT_MET convergence gates preserved. v0.6.11 will target production distributed fixed-temperature self-consistent PIE.
+
+## v0.6.12–v0.6.15 (2026-12-27–30)
+
+- v0.6.12: observer transport, spectra, products, diffuse-source diagnostics and streaming.
+- v0.6.13: selected line/scattering/redistribution and static independent-column slab physics, convergence, restart and matched resource tests; not a general 3D diffuse PIE solver.
+- v0.6.14: BHW and Superwind application suites, independent Cloudy/XSTAR comparisons with discrepancies and resource exceptions retained, scoped observables and targeted native pilot (4096 leaves).
+- v0.6.15: M12.15.1 compact cross-version precision audit and M12.15.2 independent evidence/scope review accepted; M12.15.3 documentation and reproducible example candidate. No historical campaign repeated; final release and publication pending.

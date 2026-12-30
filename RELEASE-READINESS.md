@@ -1,0 +1,6 @@
+# v0.6.15 release candidate — NOT FOR UPLOAD
+M12.15.4 is release engineering, not a scientific freeze. M12.15.1–3 remain accepted within their original scope. Original scientific kernels and committed figures are unchanged. The supplied M12.15.3 manifest verified except README.md; reconciliation remains required before final freeze. This staging tree is for private review only, not authorization to distribute.
+ 
+The 56 supplementary third-party atomic files are required by current packaging checks and retained with explicit source provenance for qualification. Redistribution clearance is **pending**. Full CHIANTI/RC data remain external. Do not publish the source, sdist, wheels or Conda package before source-specific terms and vendored runtime obligations have been reviewed. See atomic/README.md and qualification/release/RUNTIME_REVIEW.md.
+ 
+The optional native RT library is built separately using GNU Make as documented; required packaged native backends are C++ CEL, Fortran CEL, C++ PIE. Python 3.10–3.13 and five native OS/architecture targets remain qualification targets, not fresh passes. All previously qualified physical scope and limitations remain unchanged. No live build, index publication, upload or tag is authorized by this candidate.

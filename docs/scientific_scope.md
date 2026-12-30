@@ -9,7 +9,7 @@
 
 ## Data and release boundaries
 
-The private numerical qualification is not a new public package-wide or five-platform release qualification. Raw reference checkpoints and private workstation artifacts are excluded; reusable qualification scripts and portable tests are retained. The maintainer-supplied supplementary atomic files are restored in this source candidate. The public source includes the numerical kernels and reusable public tests; certain research paths need external input data acquired under appropriate terms. Unavailable data must be reported as missing, not treated as zero. Do not infer physical agreement with Cloudy/XSTAR or complete optical/X-ray coverage from numerical accounting.
+The private numerical qualification is not a new public package-wide or five-platform release qualification. Raw reference checkpoints, private workstation artifacts, qualification scripts are excluded. The maintainer-supplied supplementary atomic files are restored in this source candidate. The public source includes the numerical kernels and reusable public tests; certain research paths need external input data acquired under appropriate terms. Unavailable data must be reported as missing, not treated as zero. Do not infer physical agreement with Cloudy/XSTAR or complete optical/X-ray coverage from numerical accounting.
 
 CHIANTI and recombination data are obtained separately. See the atomic-data inventory (`atomic/README.md` in the source tree). The original KM93 fluorescence, FS10, charge-exchange, GF2012 cooling, XSTAR-derived Compton and high-temperature fit/capture files are restored in atomic/. The high-temperature manifest is unchanged; its model remains explicit opt-in, and its rights status remains unchanged. No automatic substitution or new third-party licensing determination is implied. Redistribution clearance is still required before public publication of this candidate.
 
@@ -54,6 +54,19 @@ M12.11.1–7 retain their demonstrated scope. M12.11.7 reported workstation test
 
 Opt-in coherent level populations and direct moving Voigt profiles. Local manufactured qualification only; external pinned CHIANTI selected-ion gate pending. No resonant redistribution, force, pumping, or radiation feedback. See [technical record](M12.13.1-Technical-Development-Record.md).
 
-## v0.6.14 / M12.14.5 scoped application freeze
+## v0.6.15 / M12.15.2 independent scientific scope review (2026-12-30)
 
-The accepted BlackHoleWeather native4096 fixed-temperature pilot used the frozen coarse global shield with 934 groups; 512 prior targets were reused exactly and 3584 were newly solved. The 33-line intrinsic outputs have complete support in this selected box; the larger physical extent is not a spatial-resolution refinement. Superwind is qualified on the supplied single PRIM/UOV identity; second provenance deferred. Cloudy/XSTAR matched-input diagnostics retain signed discrepancies and the external RSS exception. Earlier small-case speedup NOT MET remains. No general diffuse RT–PIE, full-domain native solution or hydrodynamic backreaction is claimed. Public platform qualification and data redistribution clearance are separate.
+The accepted evidence review retained 44 receipts and 50 checks, including
+all previous nonpassing and deferred gates. This verifies the recorded
+scopes, not complete atomic accuracy or a new production campaign.
+Distinguish spherical direct RT, independent static diffuse slab columns,
+and 3D direct rays with scoped fixed-temperature PIE. General 3D diffuse
+PIE, time-dependent NEI integration, and hydro backreaction remain outside
+the accepted capabilities. The second Superwind pair, larger native BHW
+domains, incomplete atomic support and external XSTAR memory exception
+remain explicitly bounded or deferred. Publication and final release
+require maintainer approval; numerical acceptance is not a license review.
+
+M12.15.3 adds reproducible manufactured examples and documents the physical
+input requirements, scopes, units, and limitations. It does not alter the
+accepted physics or expand these claims.

@@ -22,13 +22,29 @@ def figure(m):
         path=str(Path(path).with_suffix('.eps'))
     elif not source.is_file():
         raise FileNotFoundError(f'Missing EPS figure: {source}')
-    content=m[2];caption=' '.join(l.strip() for l in content.splitlines() if l.strip() and not l.startswith(':'))
+    content=m[2]
+    caption=' '.join(l.strip() for l in content.splitlines() if l.strip() and not l.startswith(':'))
     width=re.search(r':width:\s*(\d+)%',content)
-    return '!['+caption+']('+path+'){width='+str(width[1] if width else 80)+'%}\n'
+    label=re.search(r'^:name:\s*([\w:-]+)\s*$',content,re.M)
+    # Convert caption separately without listings: inline code in a moving
+    # argument becomes ordinary escaped texttt, and dollar math stays math.
+    caption_tex=subprocess.run(
+        ['pandoc','-f','markdown+raw_tex+tex_math_dollars','-t','latex'],
+        input=caption,text=True,capture_output=True,check=True).stdout.strip()
+    scale=int(width[1] if width else 80)/100
+    return ('\n\n\\begin{figure}[htbp]\n\\centering\n'
+            f'\\includegraphics[width={scale:.2f}\\textwidth,height=0.8\\textheight]{{{path}}}\n'
+            f'\\caption{{{caption_tex}}}\n'
+            + (f'\\label{{{label[1]}}}\n' if label else '')
+            + '\\end{figure}\n\n')
 text=re.sub(r'^'+ticks+r'\{figure\} ([^\n]+)\n(.*?)^'+ticks+r'\s*$',figure,text,flags=re.M|re.S)
 text=re.sub(r'^# [^\n]+\n','',text,count=1,flags=re.M)
 text=re.sub(r'^(#{2,3}) (?:\d+\.)+\d*\.?\s+',r'\1 ',text,flags=re.M)
-text=text.replace('## Appendix A.','\\appendix\n\n##').replace('## Appendix B.','##')
+# MyST numbered figure references must stay LaTeX cross-references.
+text=re.sub(r'\{numref\}`Figure %s <([\w:-]+)>`',lambda m:r'Figure \ref{'+m[1]+'}',text)
+text=re.sub(r'\{numref\}`([\w:-]+)`',lambda m:r'Figure \ref{'+m[1]+'}',text)
+text=text.replace('## Appendix A.','\\appendix\n\n##')
+text=re.sub(r'^## Appendix [B-Z]\.\s+', '## ', text, flags=re.M)
 # Pandoc automatically enumerates headings through LaTeX counters.
 body=subprocess.run(['pandoc','-f','markdown+raw_tex+tex_math_dollars','-t','latex','--listings','--shift-heading-level-by=-1'],input=text,text=True,capture_output=True,check=True).stdout
 # Preserve the tagged examples and live output references.
@@ -37,7 +53,6 @@ for m in reversed(list(re.finditer(r'\\lstinputlisting\[style=ctterminal\]\{../g
     if start<0 or not body[start:].startswith('\\begin{lstlisting}[language=Python]'):
         raise ValueError('No preceding Python listing for '+m[1])
     body=body[:start]+'% chianti-tools-doc-output: '+m[1]+'\n'+body[start:]
-body=body.replace('\\appendix','\\input{m12_11_7-supplement.tex}\n\\appendix',1)
 # Preserve the established project template (including listings and EPS logo).
 template=(LATEX/'user_guide_template.tex').read_text()
 (LATEX/'user_guide.tex').write_text(template+body+'\n\\end{document}\n')

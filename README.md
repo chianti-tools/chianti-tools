@@ -8,7 +8,7 @@
 [![Documentation](https://readthedocs.org/projects/chianti-tools/badge/?version=latest)](https://chianti-tools.readthedocs.io/en/latest/)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
-[Documentation](https://chianti-tools.readthedocs.io/) · [Download PDF](https://chianti-tools.readthedocs.io/_/downloads/en/latest/pdf/) · [PyPI](https://pypi.org/project/chianti-tools/) · [Conda-forge](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview) · [Source repository](https://github.com/chianti-tools/chianti-tools
+[Documentation](https://chianti-tools.readthedocs.io/) · [Download PDF](https://chianti-tools.readthedocs.io/_/downloads/en/latest/pdf/) · [PyPI](https://pypi.org/project/chianti-tools/) · [Conda-forge](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview) · [Source repository](https://github.com/chianti-tools/chianti-tools)
 
 ## Capabilities
 
@@ -27,8 +27,8 @@ The core package is lightweight; additional data and optional dependencies are r
 ## Development status
 
 v0.6.15 is a private development candidate: cross-version and scientific scope
-reviews are accepted; documentation qualification is in progress. Public
-distribution qualification and publication remain separate. See the
+reviews and corrected documentation are accepted within scope. Release
+engineering is provisional; publication is not authorized. See [release readiness](RELEASE-READINESS.md). See the
 [scientific scope and reproducible examples](docs/sphinx/scoped_workflows.md).
 
 ## Installation
@@ -64,9 +64,8 @@ chianti-tools doctor --json
 | Windows x86-64 (MinGW UCRT64) | Accepted | Available (`win-64`) |
 
 The native/PyPI column refers to previously accepted platform qualification,
-not a fresh five-platform qualification of v0.6.15. Conda-forge lists v0.6.10
-on all five platforms as of 2026-12-29; the channel version may differ from
-the latest source or PyPI version. See the [release qualification notes](qualification/release/README.md),
+not a fresh five-platform qualification of v0.6.15. The five Conda platforms were previously supported; the channel version may differ from
+the latest source or PyPI version. Verify current platform files before installation. See the [release qualification notes](qualification/release/README.md),
 [Conda package files](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview), [feedstock](https://github.com/conda-forge/chianti-tools-feedstock),
 and [Conda packaging](docs/developer/conda_packaging.md).
 

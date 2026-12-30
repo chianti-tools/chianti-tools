@@ -41,7 +41,3 @@ checks, license notices, public status summaries and the pinned M0 baseline.
 Exclude ignored historical checksums, source deltas, raw evidence, generated
 outputs; these remain in
 the private freeze. The compact M12.11.7 receipt audit passed without reruns.
-
-## v0.6.14 / M12.14.5 public source candidate
-
-All historical private frozen references, root candidate/freeze manifests, qualification receipt/evidence directories, generated logs, and obsolete baseline diagnostics remain solely in the maintainer archive. The compact M0 numerical baseline and public milestone status, release scripts, reusable qualification code, mathematical fixtures and tests are kept. Historical physical campaign drivers are retained as reproducibility source, not standalone CI commands; they require the exact private source and receipts plus external inputs. Public-only tests explicitly skip private-receipt gates when the entire private reference tree is absent; an incomplete or corrupt supplied private tree still fails. No private physical gate has been replaced by a synthetic PASS.

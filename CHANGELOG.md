@@ -7,6 +7,7 @@ Release-oriented summary; dates below are documented development/acceptance date
 - Cross-version precision and scoped regression audit (M12.15.1, accepted 2026-12-30); preserve the previous numerical baseline.
 - Independent internal scientific scope review (M12.15.2, accepted 2026-12-30), retaining all deferred/nonpassing gates and discrepancies.
 - Documentation and reproducible examples (M12.15.3, 2026-12-30): concise README and changelog, synchronized LaTeX/Sphinx guides, manufactured-data examples and explicit external-data acquisition instructions. Release engineering and publication approval pending.
+- Release engineering (M12.15.4, provisional): split private evidence from the lean source candidate, validate packaging boundaries and preserve the five-platform qualification workflow; no publication or new scientific freeze.
 
 ## 0.6.14 (2026-12-28–29)
 

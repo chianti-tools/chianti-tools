@@ -890,9 +890,7 @@ python examples/ic4997_cross_diagnostic_plot.py tablea1.dat \
     --recombination-abundance 1e-4
 ```
 
-The generic script writes `diagnostic_grid_plot.png`, `diagnostic_grid_plot.eps`,
-`diagnostic_grid_overlay.png`, and `diagnostic_grid_overlay.eps` (see
-{numref}`fig-diagnostic-grid-plot` and {numref}`fig-diagnostic-grid-overlay`).
+The generic script creates {numref}`Figure %s <fig-diagnostic-grid-plot>` and {numref}`Figure %s <fig-diagnostic-grid-overlay>`.
 ```{figure} ../generated/diagnostic_grid_plot.png
 :name: fig-diagnostic-grid-plot
 :width: 95%
@@ -2157,7 +2155,7 @@ python examples/o_pie_ion_fractions_plot.py \
 :alt: Oxygen PIE ion fractions versus log U and effective temperature
 :width: 95%
 
-Oxygen one-zone photoionization-equilibrium fractions for O I--O IX from `examples/o_pie_ion_fractions_plot.py`. The top panel shows the ion fractions versus `log U` for `T_e=10000 K`, `n_e=1000 cm^-3`, and `T_{\rm eff}=100000 K`. The bottom panel shows the same ion fractions versus `T_{\rm eff}` for `T_e=10000 K`, `n_e=1000 cm^-3`, and `log U=-3`.
+Oxygen one-zone photoionization-equilibrium fractions for O I--O IX from `examples/o_pie_ion_fractions_plot.py`. The top panel shows the ion fractions versus $\log U$ for $T_{\rm e}=10000$ K, $n_{\rm e}=1000$ cm$^{-3}$, and $T_{\rm eff}=100000$ K. The bottom panel shows the same ion fractions versus $T_{\rm eff}$ for $T_{\rm e}=10000$ K, $n_{\rm e}=1000$ cm$^{-3}$, and $\log U=-3$.
 ```
 
 Alternatively, supply `q_h`, `radius`, and `n_h`; the code computes `U = Q(H)/(4*pi*r**2*n_H*c)`.  The main atomic data used by `pie.py` are Voronov-style collisional ionization fits, Badnell radiative recombination fits, high- and low-temperature dielectronic recombination fits from the Verner atomic-data pages, Verner & Yakovlev partial/subshell photoionization cross sections, and Verner et al. total ground-state photoionization cross sections.  The expected Verner data paths are `atomic/photo/verner96/` and `atomic/photo/verner95/`; older `atomic/heating/` paths are retained as backward-compatible fallbacks.
@@ -2626,14 +2624,13 @@ A practical choice of law depends on the goal.  Use `GAL` for the standard Galac
 python examples/extinction_law_plot.py
 ```
 
-The script writes `extinction_law_plot.png` and `extinction_law_plot.eps`
-(see {numref}`fig-extinction-law-plot`).
+The script creates {numref}`Figure %s <fig-extinction-law-plot>`.
 
 ```{figure} ../generated/extinction_law_plot.png
 :name: fig-extinction-law-plot
-:width: 82%
+:width: 75%
 
-Selected extinction laws plotted as `X(lambda) = A(lambda) / E(B-V)` by `examples/extinction_law_plot.py`.
+Selected extinction laws plotted as $X(\lambda) = A(\lambda) / E(B-V)$ by `examples/extinction_law_plot.py`.
 ```
 
 ### 6.2 c(Hβ) from Balmer decrement
@@ -6555,7 +6552,7 @@ separate; original hydro temperatures are never silently replaced.
 The M12.10.6 approximate integration uses its own frozen ledger and
 support policy, not blanket Maxwell--Jüttner activation.
 
-#### Targeted recovery equations (M12.10.6)
+#### Targeted recovery equations
 
 The finite-cascade X-ray coefficient recovery samples actual-temperature classical models at nodes, retaining separate coefficient and charge-population provenance. Between positive finite endpoint coefficients $K_0,K_1$ and temperatures $T_0,T_1$, use
 
@@ -6615,7 +6612,7 @@ For running the two applications, see the integrated RT guide and
 `examples/run_bhw_rt.py` / `examples/run_superwind_rt.py`.
 
 
-## Integrated frequency-dependent RT applications (v0.6.10)
+## Integrated frequency-dependent RT applications
 
 The M12.10.8 workflow is the qualified **scoped** reference for post-processing
 BlackHoleWeather (BHW) and Athena++ superwind outputs. It preserves hydrodynamic
@@ -6748,6 +6745,233 @@ Diffuse radiation, full angular convergence, resonant scattering and
 frequency redistribution are not qualified for these integrated applications.
 
 
+## Reproducible ionization and radiative transfer workflows
+
+The v0.6.15 scientific baseline is a **post-processing** toolkit. Choose a model
+and report its support separately from numerical convergence. All examples
+below keep hydrodynamic density, temperature, and velocity fixed unless an
+explicit local thermal equilibrium pathway is selected.
+
+### Governing equations and units
+
+For element $Z$, charge $q$ and abundance $A_Z=n_Z/n_H$, use ionic number
+fractions $f_{Zq}$ (not mass fractions). Populations and electron density obey
+
+$$
+\sum_{q=0}^{Z}f_{Zq}=1,\qquad
+n_e=n_H\sum_Z A_Z\sum_{q=0}^{Z}q f_{Zq}.
+$$
+
+At fixed temperature, stationary populations obey a rate network
+
+$$
+0=\sum_{p\ne q} f_{Zp}R_{p\to q}-f_{Zq}\sum_{p\ne q}R_{q\to p}.
+$$
+
+Adjacent ionization rates are $n_e C_q+\Gamma_q$ and recombination rates
+$n_e\alpha_q$. CIE uses zero external photoionization; PIE includes a specified
+radiation field and may also include collisional processes. The explicit
+branch-aware network supports selected multielectron jumps and supplied
+charge exchange/secondary terms. Do not count a multielectron jump as a
+second absorbed photon. Prescribed NEI instead reads snapshot fractions;
+it does **not** integrate this time-dependent network.
+
+| Quantity | CGS unit |
+|---|---|
+| Temperature, density | K, cm$^{-3}$ |
+| Collisional / recombination coefficients | cm$^3$ s$^{-1}$ |
+| Ionization frequency | s$^{-1}$ |
+| Length, cross section, opacity | cm, cm$^2$, cm$^{-1}$ |
+| Photon rate, energy luminosity | photons s$^{-1}$, erg s$^{-1}$ |
+| Volumetric heating / cooling, emissivity integrated over angles | erg cm$^{-3}$ s$^{-1}$ |
+| Frequency, velocity | Hz, cm s$^{-1}$ |
+
+The local photoionization frequency for cross section $\sigma_q$ and
+angle-integrated photon field is
+
+$$
+\Gamma_q=\int_{\nu_q}^{\infty}\frac{4\pi J_\nu}{h\nu}\sigma_q(\nu)\,d\nu.
+$$
+
+Here $J_\nu$ is angle-averaged energy intensity, per steradian. Direct
+radial photon luminosity $Q_g$ in group $g$ follows
+
+$$
+Q_{g,i+1}=Q_{g,i}\exp(-\tau_{g,i}),\qquad
+\tau_{g,i}=\kappa_{g,i}\Delta r_i.
+$$
+
+For a spherical surface at positive radius, the direct flux is
+$Q_g/(4\pi r^2)$; shell absorption is the luminosity difference, divided
+by the shell volume for a volumetric rate. Per-group incident equals
+escaped plus absorbed in the direct-only case. Carry the energy moment
+separately: photon closure does not prove energy closure or atomic accuracy.
+
+For a ray segment with constant coefficients, the formal intensity solution is
+
+$$
+I_{\rm out}=I_{\rm in}e^{-\tau}+j\,\Delta s\frac{1-e^{-\tau}}{\tau}.
+$$
+
+The zero-opacity limit is $I_{\rm in}+j\Delta s$. Here $j$ is an emission
+coefficient in intensity units per cm, not automatically the angle-integrated
+volume emissivity. Geometry, spectral and support masks are part of the result.
+Thermal balance, when requested and within its supplied rate domain, solves
+$\mathcal H-\mathcal C=0$ locally. This does not advance hydro or guarantee
+a stable or unique equilibrium.
+
+### Small runnable examples
+
+From a source checkout with NumPy and Matplotlib installed:
+
+```bash
+make -C src/chianti_tools/cpp -f Makefile.radial rt-radial OPENMP=1
+export PYTHONPATH="$PWD/src"
+export CHIANTI_TOOLS_NO_PROMPT=1 MPLBACKEND=Agg
+export LIB="$PWD/src/chianti_tools/cpp/libctrt.so"
+python examples/scoped_rt_workflows.py --library "$LIB" --out-dir example-scoped
+```
+
+The script uses a manufactured hydrogen-only rate network and fixed
+opacities, not a CHIANTI atomic-data validation or a hydrodynamic input.
+It exercises the actual APIs: `IonLayout`, `solve_equilibrium` (CIE and
+PIE), `PlasmaState` (prescribed NEI), `SphericalShellGrid` and
+`transport_photons` (1D radial direct), and `LeafMesh`, `LeafIndex`,
+`trace_ray`, `CellField`, `formal_transfer` (a direct ray in 3D).
+It checks analytic stationary H fractions, charge, attenuation and budgets,
+then writes JSON and EPS/PDF/PNG. No external atomic files are required.
+For a database CIE example, see `examples/cie_ion_fraction.py`; obtain
+CHIANTI data first and use the version appropriate to the comparison.
+
+```{figure} ../generated/m12153-scoped-example.png
+:width: 100%
+:alt: Manufactured CIE PIE NEI fractions and radial and Cartesian direct attenuation.
+
+Illustrative supplied-rate hydrogen fractions, radial photon transmission and
+a Cartesian direct ray with two opacity groups. NEI is prescribed, not evolved.
+```
+
+### Simulation acquisition and production workflows
+
+**BlackHoleWeather (BHW).** Obtain the original, authorized RHDF output
+`high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf` from the
+simulation owner/maintainer. No public download location is established
+here. Do not replace it with an unrelated snapshot or redistribute it.
+The expected SHA-256 is
+`ba35219f3352d3ecfa1ca2b365a385f102a4110d21c9c79ccdb206a56dffda0a`.
+Use the bundled shape `examples/sed/pg1211_spectrum.dat` with the
+documented 1–1000 Ryd luminosity normalization, the original mixture, and
+CHIANTI 11.0.2 for the historical reference. Follow
+`examples/bhw_uniform64/README.md` and `reference_inputs.json` in that
+directory for exact files, checksums, frozen full-33 lines, installation
+and preflight. For example, inspect inputs before starting any computation:
+
+```bash
+export SNAP="$PWD/../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf"
+export SED="$PWD/examples/sed/pg1211_spectrum.dat"
+sha256sum "$SNAP" "$SED"
+```
+
+Retain known/approximate/unsupported emission and nuclear-source masks;
+do not silently set missing support to zero. Reuse existing hydro and
+authenticated stage files. Larger jobs require a fresh resource forecast
+and prior authorization for many-hour runs. No full native snapshot RT
+completion is implied by the 4096-leaf targeted pilot.
+
+**Superwind.** Acquire the matched Athena++ PRIM/UOV outputs, original
+Athena++ input, abundance table and stellar SED from the benchmark
+maintainer. Use a single directory, e.g. `../superwind-1d-benchmark`.
+For the accepted M12.14.2 case, the expected files and identity checks are:
+
+```bash
+export WORKSTATION="$PWD/../superwind-1d-benchmark"
+D=runs/production/nei_pie_rt
+sha256sum "$WORKSTATION/$D/superwind.prim.00020.athdf" \
+  "$WORKSTATION/$D/superwind.uov.00020.athdf" \
+  "$WORKSTATION/inputs/nei_pie_rt.in" \
+  "$WORKSTATION/atomic/abundances.dat" \
+  "$WORKSTATION/atomic/pie_rates/fixed_pie_sed_slice.spectrum1"
+```
+
+The accepted primary pair is identified by content, not directory name:
+PRIM `9cdebc0ed2d92058a602c68165351e9f389b9f8920f373f56ffd9aa3b466c501`
+and UOV `f36ed3a5b3596d0137e70a818a5b3eb6fcab3522f993da5a7343b3f256c112f0`.
+The expected configuration, abundance and SED hashes are in
+`chianti_tools.rt.application_integration.COMMON_INPUTS`.
+The other known pair is distinct; never mix outputs. The second-pair
+comparison is deferred. The matched reference used 128 shells over
+1–16.5625 pc, ten-element prescribed NEI and H/He/O equilibrium comparisons
+at fixed hydro temperature. No NEI evolution was performed.
+Use the documented reader `chianti_tools.rt.superwind_state.read_superwind_state`
+and explicit prescribed state or direct radial workflows. The private
+M12.14.2 qualification is historical evidence, not a required example run.
+
+### Display labels and observer products
+
+Use `chianti_tools.synth.line_labels.format_line_label(identifier)` for
+registered line display names and `format_line_text(text)` for labels in
+plots or legends. Unknown IDs are unchanged. These helpers never modify
+scientific wavelengths, file keys, powers or support masks. Keep line ratios
+undefined when the denominator is zero or unsupported; report support
+fractions, missing emission budgets and uncertainty separately. PV and
+moment maps have finite velocity-window and geometric support limitations.
+
+### Validity and nonpassing gates
+
+The independent M12.15.2 scope review accepted the evidence chain, not
+arbitrary parameter coverage. The following distinctions matter:
+
+- **1D direct RT**: radial spherical attenuation plus scoped fixed-temperature
+  coupled PIE; separately, manufactured static plane-parallel columns
+  support selected diffuse/scattering processes. Independent columns are
+  not a general multidimensional diffuse field.
+- **3D direct RT**: ray geometry and direct frequency-dependent transfer,
+  fixed-temperature PIE and observer diagnostics within qualified domains.
+  General self-consistent multidimensional diffuse PIE/RT, radiation
+  hydrodynamics and hydrodynamic backreaction are not implemented/qualified.
+- Spatial, angular and spectral refinement results are case-specific.
+  Earlier nonpassing global convergence gates remain nonpassing.
+  A production-proxy speedup is not universal parallel scaling; resource
+  envelopes and restart evidence apply only to their tested workload.
+- Rate support, missing recombination links, approximate high-temperature
+  continuations, limited line/cascade coverage and model-specific channels
+  are not eliminated by arithmetic closure. Cloudy/XSTAR discrepancies
+  and the external XSTAR RSS exception remain explicit; independent-code
+  comparisons are not forced agreement.
+- The Superwind second-pair comparison and larger BHW production runs are
+  deferred. Publication of the bounded scientific methods is distinct
+  from final maintainer approval, data rights and package release gates.
+
+The private M12.15.2 acceptance inventory remains the authoritative
+quantitative record. See the scientific scope page and the API reference
+for additional context; no previously accepted numerical campaigns are
+required to reproduce the manufactured example above.
+
+## Native AMR performance
+
+Version 0.6.11 adds a rank-local, bounded native-leaf pilot for complete Cartesian subdomains. The existing point-source solver is retained as a reference. The native path stages authenticated source rows into fixed-size Morton-ordered chunks; rank-local BVH and ionic state avoid replicating the full native mesh. Read-only rate/cross-section tables remain replicated.
+
+For target cell $i$, ion $s$ and MPI rank $r$, the ionic column is
+
+$$N_{is}^{(r)}=\sum_{j\in r} n_{\mathrm H,j}A_s f_{js}\Delta\ell_{ij},\qquad N_{is}=\sum_r N_{is}^{(r)}.$$
+
+The target owner evaluates frequency-dependent attenuation and photoionization rates using the reduced columns:
+
+$$\tau_{ig}=\sum_s N_{is}\sigma_{sg},\qquad \phi_{ig}=\Phi_g(R/d_i)^2\exp(-\tau_{ig}),\qquad \Gamma_{is}=\sum_g\phi_{ig}\sigma^{\rm adj}_{sg}.$$
+
+The coupled fixed-temperature population update uses the existing charge-neutral equilibrium solver and damping,
+
+$$f^{k+1}=(1-\omega)f^k+\omega\mathcal E(T,n_{\mathrm H},\Gamma[f^k]),\qquad n_e=n_{\mathrm H}\sum_Z A_Z\sum_q qf_{Zq}.$$
+
+Native geometry and ionic-column kernels use the consolidated C++17/OpenMP library. The Python orchestration broadcasts target batches and reduces local columns, while preserving fixed shard boundaries across MPI rank counts. Geometry batches are stored on disk and rebuilt on restart. Checkpoint commits include a signed-by-digest manifest of shard hashes, stage identity, and convergence history. A budget violation or missing native material fails explicitly.
+
+The reported workstation benchmark used a complete 512-native-leaf corner box, with 1/2/4/8 ranks and one OpenMP thread per rank; elapsed solver times 5.091/2.762/1.570/1.006 s, nine iterations each. Peak rank RSS increased from 296 to 337 MiB. Weak scaling retained 512 leaves per rank to 4,096 leaves; eight-rank solver time 7.657 s. Same-rank and cross-rank checkpoint comparisons passed. The independent compact receipt audit passed; raw NPZ payloads remain outside the compact archive.
+
+These are controlled local point-source subdomains, not complete global BHW AGN illumination. Per-ray photon and energy closure are not a global volume-deposition budget. No complete native 33-line synthesis, spatial/angular convergence, diffuse field, resonant redistribution or thermal feedback is implied. The prior BHW and superwind application workflows remain documented in the integrated RT guide. Large external hydro snapshots are not included.
+
+The retained local mixed 288-leaf workload required 4.755, 2.845, 2.125 and 1.544 s on 1, 2, 4 and 8 ranks. All converged in 22 iterations, with maximum ionic fraction difference below $7\times10^{-16}$. A retained actual 64-leaf box required 0.992, 0.585 and 0.383 s on 1, 2 and 4 ranks (six iterations). These are small controlled workloads, not full-native performance forecasts.
+
+
 ## Appendix A. Package Layers and Design Notes
 
 The main guide is organized around workflows, but the package layers are useful when navigating the source tree or deciding where to add new functionality.
@@ -6809,3 +7033,1986 @@ The package intentionally keeps heavy optional comparisons in `examples/` and `d
 Some external tools need a full uncleaned CHIANTI database.  In particular, `examples/benchmark_chiantipy.py` requires a full ChiantiPy-compatible database through `XUVTOP`, including auxiliary files such as ionization-potential and abundance tables.  Do not point ChiantiPy at a cleaned/minimal `chianti-tools` database unless those extra files are still present.
 
 The saved `datapath` file is used only to remember local CHIANTI and `rc_data` roots for convenience.  Examples should not normally call `ct.set_root(...)` or `rc.set_rc_root(...)` unless the user intentionally wants to override the saved data paths for that Python process.
+
+
+## Appendix C. Direct radiation transport and convergence
+
+These detailed methods and historical qualification procedures retain the original numerical scope and evidence. Milestone identifiers in commands, paths and provenance are intentional; historical candidate or pending language refers to the original stage, not a new requirement. See the current scientific scope inventory for accepted and deferred gates. No previous campaign is required to run the reproducible examples.
+
+
+### Cartesian AMR geometry and fixed-state transfer
+
+**v0.6.9 candidate.** This is a serial Python/NumPy reference for native
+Cartesian leaves, uniform meshes and explicitly specified dyadic adaptive
+meshes. The accepted v0.6.8 atomic kernels, temperatures, populations,
+scientific references and Uniform64 workflow are unchanged. This stage
+does not solve new physical spectral opacity or self-consistent 3D PIE.
+
+#### Geometry and conservation
+
+The mesh has a signed Cartesian domain, a level-zero root shape
+$(N_x,N_y,N_z)$, and integer per-level xyz indices. At maximum level $L$,
+a leaf at level $\ell_i$ accounts for $8^{L-\ell_i}$ finest lattice cells.
+Complete coverage requires
+
+$$
+\sum_i 8^{L-\ell_i}=N_xN_yN_z8^L.
+$$
+
+A sorted Morton ancestor check also rejects duplicates and overlapping
+parents/children; the volume identity alone is not sufficient. Physical
+faces in cm are reconstructed from the domain and level-index lattice.
+Native volume and coordinates are checked against that geometry.
+Native block/local IDs and stable leaf IDs are retained and the geometry
+hash identifies the ordered mesh (not the full source snapshot).
+If the root lattice is not declared, the adapter derives it only from
+native widths and verifies consistency across the supplied rows;
+an exported uniform grid cannot restore lost AMR refinement.
+Holes are rejected by default; explicitly allowed holes represent geometric
+vacuum, not unknown material. Non-Cartesian and non-dyadic geometry is out
+of scope. Native chunks must come from one snapshot and together describe
+the declared domain. The index remains resident in memory.
+
+`select_volume` computes exact box-intersection volumes, including partial
+cells; `projected_volume` uses a sky rectangle and optional depth along the
+specified LOS axis. For source and target meshes, `overlap_receipt` records
+sparse intersection volumes $V_{ij}$ and checks both source and target budgets.
+A piecewise constant supported density $q_i$ contributes $q_i V_{ij}$;
+unknown support and uncovered target volume are carried separately.
+There is no automatic density renormalization, spatial interpolation,
+temperature averaging, or population recomputation.
+
+#### Ray intersections
+
+For a finite directed ray, $\mathbf{x}(s)=\mathbf{o}+s\hat{\mathbf{d}}$,
+the slab method intersects the requested path interval with each cell.
+The resulting positive chord lengths are
+
+$$
+\Delta s_i=s_{i,\rm exit}-s_{i,\rm enter}.
+$$
+
+The output is sorted along the ray and includes separate material, in-domain
+vacuum and outside-domain length ledgers. Cells are half-open on each axis;
+a parallel ray lying on a shared face belongs to the high-side cell. The
+global upper face is excluded for parallel rays. Tangencies have zero
+length; no artificial epsilon advances the origin. A balanced bounding-volume
+hierarchy prunes candidates without constructing a dense finest grid.
+This is not an MPI, OpenMP, C++ or full native BHW performance qualification.
+
+#### Columns and analytic fixed-coefficient transfer
+
+A mesh-aligned `CellField` supplies fixed densities or opacities for each
+leaf and independent channel, with an explicit boolean support mask.
+For number density in cm$^{-3}$ and absorption coefficient in cm$^{-1}$,
+
+$$
+N=\sum_i n_i\Delta s_i,\qquad
+\tau_g=\sum_i \kappa_{i,g}\Delta s_i.
+$$
+
+A known partial column and its missing material length are reported
+separately; the complete column is NaN if any material is unsupported.
+Unknown opacity is not transparent vacuum. Physical atomic opacity
+construction, spectral thresholds and photon/energy group integration
+will be developed in M12.9.2.
+
+For prescribed, nonnegative, piecewise constant absorption $\kappa_g$
+and emission $j_g$ (intensity per cm), the independent channel equation is
+
+$$
+\frac{dI_g}{ds}=-\kappa_g I_g+j_g,
+\qquad
+I_{g,\mathrm{out}}=I_{g,\mathrm{in}}e^{-\Delta\tau_g}
++j_g\Delta s\frac{1-e^{-\Delta\tau_g}}{\Delta\tau_g}.
+$$
+
+Use the continuous zero-opacity limit $I_{\rm out}=I_{\rm in}+j\Delta s$;
+the implementation uses a stable exponential difference and small-depth
+series for absorbed local emission. For each complete channel the total
+incident plus generated intensity equals the outgoing plus absorbed
+intensity. A missing emission or opacity channel gives an unavailable
+emergent intensity, rather than a silent zero. The ledger distinguishes
+absorption of entering radiation and of locally generated emission.
+There is no scattering, angle/frequency redistribution, geometrical
+dilution of a point source within this formal intensity solver, velocity
+line profile, or coupling back to temperature and populations.
+
+#### Minimal example
+
+```python
+import numpy as np
+from chianti_tools.rt.amr_geometry import LeafMesh, LeafIndex
+from chianti_tools.rt.amr_rays import Ray, trace_ray
+from chianti_tools.rt.amr_transfer import CellField, integrate_column, formal_transfer
+
+mesh = LeafMesh.uniform([0, 0, 0], [2, 1, 1], [2, 1, 1])
+index = LeafIndex(mesh)
+path = trace_ray(index, Ray([-1, 0.5, 0.5], [1, 0, 0], 4))
+column = integrate_column(path, CellField(mesh, [3, 3]))
+opacity = CellField(mesh, [0.5, 0.5])
+transfer = formal_transfer(path, opacity, 1.0)
+assert np.allclose(column.total, [6])
+assert np.allclose(transfer.outgoing, [np.exp(-1)])
+```
+
+For native snapshots, use `LeafMesh.from_hydro_cells` or
+`LeafMesh.from_hydro_chunks` with the existing `iter_snapshot` reader.
+The optional `examples/m12_9_1_native_geometry.py` reads geometry and reports
+three central chords; see its help. Athena input needs explicit code units;
+BHW is already cgs. Set a deliberate cell budget; collecting chunks does
+not make the BVH out-of-core. The smoke script defaults to one million
+cells and the mesh constructor to ten million. Large native snapshots
+need further memory/performance work.
+
+#### Qualification
+
+Run from the package root:
+
+```bash
+export PYTHONPATH="$PWD/src"
+export CHIANTI_TOOLS_NO_PROMPT=1
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+python -u qualification/amr/qualify_m12_9_1.py --out-dir m12_9_1-workstation
+```
+
+The new driver executes only the focused M12.9.1 tests and manufactured
+Uniform64 fixture; it records source hashes and error/candidate counts.
+Current local results: 41 tests, 320 randomized independent ray-oracle
+comparisons and 32 additional analytic Uniform64 rays; maximum relative
+transfer intensity error $3.89\times10^{-15}$, exact fixture volume closure.
+A tiny real AthenaK legacy VTK reader/CLI fixture also passed (exported
+uniform grid, not recovered native refinement). Actual BHW/Athena++/AthenaPK
+snapshot smoke and workstation acceptance remain pending; no inherited
+atomic or scientific campaign was repeated.
+
+
+### Direct fixed-state spectral absorption
+
+Local candidate (v0.6.9), following scoped M12.9.1 workstation acceptance.
+The original v0.6.8 scientific references and M12.9.1 geometry kernels are
+unchanged. No ionization, thermal, emission or scattering solve occurs.
+
+#### Bound-free opacity
+
+Use the accepted Verner 1995/1996 data through PreparedIonicOpacity; their
+exact SHA-256 identities are required. The energy grid inserts all relevant
+thresholds and hybrid switches before grouping the source (up to 100 keV).
+For each intersected cell the packed supplied ionic population provides
+the number density n(Z,q) = nH A(Z) f(Z,q). The opacity is the sum of
+n(Z,q) times its accepted ground-state cross section at the geometric
+group midpoint. The source photon and energy moments are independently
+integrated from the SED, not inferred from midpoint photon energy.
+Both are attenuated by exp(-kappa ds). Absorbed moments use -expm1(-tau)
+for numerical stability. Spectral relaxation and spectral hardening emerge
+between groups, but intragroup spectral redistribution is not solved.
+Only intersected rows are contracted; the mesh and ionic state are
+resident in memory. The direct source-to-target helper applies isotropic
+geometric dilution at the target. Beam fractions are explicit solid-angle
+fractions; a single ray's isotropic-equivalent luminosity is not a global
+multi-ray luminosity. Continuum opacities are evaluated in the static frame.
+
+#### Optional bound-bound absorption
+
+The DopplerLine API uses explicitly supplied lower and upper level densities,
+statistical weights, oscillator strength, vacuum wavelength and velocity
+width b (Gaussian 1/e width). Net density is n_l - (g_l/g_u)n_u; inversions
+are rejected. The integrated cross section is pi e^2 f/(m_e c), with a
+unit-integral Gaussian in frequency. The lab center is shifted by
+E0 (1+v_parallel/c) in the propagation direction. The nonrelativistic
+approximation requires speed and b <= 0.01c. Refine the actual ray's group
+edges before preparing the BF table and binning the SED. The core
+resolution guard rejects underresolved profiles. The equivalent width is
+the energy integral of 1-exp(-tau_line), relative to the continuum
+(including overlapping lines), in eV. Test convergence for each strong
+line. No damping wings, line scattering, stimulated emission inversion,
+or relativistic line transport. The pin-checked CHIANTI loader accepts
+positive vacuum wavelengths below 2000 Angstrom and requires exact
+previously recorded elvlc and wgfa identity. Supplied level densities
+are never automatically inferred. Actual CHIANTI file smoke is optional
+in the driver and was not run locally; Gaussian line fixtures passed.
+
+#### Support and qualification
+
+Unknown material is not vacuum: unsupported rows yield unavailable
+emergent spectra and a missing path-length ledger; known partial optical
+depth remains accessible. Fixed PlasmaState must have normalized complete
+charge chains for its declared elements, with a separate boolean support
+mask; no temperature coverage cut is applied to supplied populations.
+No missing population is inferred. Use the NPZ example CLI for one
+bound-free ray; the API also accepts adaptive mesh and line inputs.
+No full BHW native snapshot, MPI/OpenMP scaling, or new scientific
+campaign was run.
+
+From the package root:
+```bash
+export PYTHONPATH="$PWD/src" CHIANTI_TOOLS_NO_PROMPT=1
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+make -C src/chianti_tools/cpp rt OPENMP=1
+python -u qualification/amr/qualify_m12_9_2.py \
+    --library "$PWD/src/chianti_tools/cpp/libctrt.so" \
+    --out-dir m12_9_2-workstation
+```
+
+Add --chianti-root /path/to/chianti for a pinned H I Ly-alpha actual file
+smoke (manufactured fixed level populations). The expected local gate is
+30 focused tests and real PG1211 SED/Verner tables with manufactured
+ten-element plasma and radial parity. This is not a prediction of the
+actual BHW spectrum.
+
+
+### Direct self-consistent Cartesian PIE
+
+M12.9.2 workstation evidence (including the actual pinned CHIANTI Ly-alpha
+transition) is accepted and preserved in frozen-references/v0.6.9-M12.9.2.
+This additive stage uses existing qualified atomic kernels; no previous
+atomic-physics or scientific qualification campaign is reopened.
+
+#### Coupled equations and discretization
+
+For each leaf center x and point source at x0, trace the directed ray from x0
+to x using M12.9.1 geometry. The number density of charge stage (Z,q)
+is nH A(Z) f(Z,q). The group optical depth is the exact path integral for
+that piecewise-constant state:
+
+$$
+\tau_g(\mathbf{x})=\sum_{i\in{\rm ray}}\Delta s_i
+  \sum_{Z,q}n_{\mathrm{H},i}A_Z f_{i,Z,q}\sigma_{Z,q,g}.
+$$
+
+Column contraction is performed before the group contraction; no
+cell-by-ion-by-group tensor or all-cell opacity cube is needed in each
+iteration. With r=|x-x0| and isotropic incident photon and energy luminosities
+Q_g and L_g, the direct scalar field is
+
+$$
+\Phi_g=\frac{Q_g e^{-\tau_g}}{4\pi r^2},\quad
+F_g=\frac{L_g e^{-\tau_g}}{4\pi r^2}.
+$$
+
+These are energy-integrated group moments, not flux densities per eV. They
+are integrated against the same accepted Verner cross sections at group
+midpoints. PreparedBranchRadial reuses V95 subshell absorption, accepted
+Auger charge branches and optional FS10 primary/mean-Auger secondary
+feedback; the accepted missing-branch single-ionization approximation is
+explicit. The existing CHXDAT CX provider can be selected with explicit
+validity policies. In adjacent-only H the accepted native equilibrium
+kernel is used; adjacent-only multi-element runs require opt-in. Prepared
+ElectronRateTable determines the actual temperature support; no hidden
+clipping, table extrapolation or thermal change is made.
+
+Each outer iteration computes a fresh field from the old global state,
+solves local coupled equilibrium, and damps the candidate fractions.
+The final returned state must satisfy its own recomputed field, maximum
+relative fraction update (floor 1e-14 for the diagnostic only), and
+independent normalized reaction residual. Charge neutrality is imposed
+by the accepted solver and the final electron density is derived from
+the returned ion fractions. Vacuum has zero density and electrons; its
+placeholder fractions are retained. Unsupported material fails closed.
+A point source at a target center is rejected: define explicit inner
+geometry. Nonconvergence raises, not a successful partial output.
+
+#### Distributed execution
+
+Cyclic leaf ownership assigns one center ray and local equilibrium solve
+to exactly one MPI rank. Rays and local spectral fields are rank-local;
+packed fractions are exchanged once per iteration. Nonlinear secondary/CX
+inner convergence is cell-local, so rank/batch composition cannot change
+its stopping criterion. Geometry, packed populations, and final outputs
+remain replicated. There is no distributed spatial tree or boundary
+packet exchange yet. The memory cap estimates dominant output/state
+arrays, not total RSS; the separate local segment cap bounds stored paths.
+Checkpoint files store the next iterate, input identity, payload checksum
+and iteration history, written atomically by rank zero. Rank count may
+change on restart. The converged output is separate from the last checkpoint.
+A collective error exchange handles Python-side validation/solver failures;
+hard process death still needs MPI/job-manager handling.
+
+Each directed ray closes independently in photon and energy moments. The
+optional angular escape audit transports explicit solid-angle weights
+summing to one and closes the angularly discretized total source luminosity.
+**Center rays are not a globally photon-conservative volume deposition
+scheme:** their overlapping sightlines cannot be summed as independent
+physical beams. The angular audit does not certify volume-integrated
+ionization/recombination or angular quadrature convergence. A globally
+conservative volume coupling, nonreplicated spatial decomposition,
+thermal roots, diffuse radiation, scattering and true production-scale
+BHW evaluation require further integration. No source population or
+hydrodynamic temperature is mutated.
+
+#### Usage and qualification
+
+Use examples/m12_9_3_pie.py with the explicit geometry/state NPZ schema of
+M12.9.2 and an accepted ElectronRateTable exported as NPZ with
+atomic_numbers, temperature_K, collisional_cm3_s, rr_cm3_s, dr_cm3_s,
+provenance (scalar string), and optionally total_recombination_cm3_s.
+The example requires explicit acknowledgment of missing Auger single
+ionization. It defaults to FS10, leaves CX opt-in and requires a new
+output path. It is a resident-mesh pilot, not a BHW production CLI.
+
+Build the existing radial ABI for the independent radial reference and
+thread checks:
+
+```bash
+make -C src/chianti_tools/cpp -f Makefile.radial rt-radial OPENMP=1
+export PYTHONPATH="$PWD/src" CHIANTI_TOOLS_NO_PROMPT=1
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+LIB="$PWD/src/chianti_tools/cpp/libctrt.so"
+python -u qualification/amr/qualify_m12_9_3.py --library "$LIB" \
+    --chianti-root "$PWD/chianti" --out-dir m12_9_3-serial
+mpiexec -n 2 python -u qualification/amr/qualify_m12_9_3.py --mpi \
+    --library "$LIB" --reference m12_9_3-serial/result.npz --out-dir m12_9_3-mpi2
+mpiexec -n 4 python -u qualification/amr/qualify_m12_9_3.py --mpi \
+    --library "$LIB" --reference m12_9_3-serial/result.npz \
+    --restart-from m12_9_3-serial/restart_seed.npz --out-dir m12_9_3-mpi4-restart
+```
+
+The local driver uses packaged legacy electron rates on H/He/O and
+explicit historical missing-DR/CX-disabled approximations, real Verner,
+Auger and FS10 data; actual CHIANTI electron-provider smoke is selected
+by --chianti-root on the workstation. The test suite covers analytic
+charge/thin/dark limits, AMR invariance, source geometry guards,
+restart, nonlinear feedback, native thread and angular conservation
+checks. Radial and frequency refinement gates reuse the previous
+reference solver without reopening its scientific qualification.
+
+The additional cross-owner shielding gate explicitly traces rays through
+leaves owned by other MPI ranks (not just rank-local center chords):
+
+```bash
+mpiexec -n 4 python -u qualification/amr/qualify_m12_9_3_mpi_shielding.py \
+    --library "$LIB" --out-dir m12_9_3-mpi-shielding
+```
+
+
+### Direct emergent spectra at fixed state
+
+This observer-side reference consumes the accepted M12.9.3 `AMRPIEResult.fixed_state`
+(or a supplied `FixedIonicState`) and qualified emissivities. Neither ionic
+fractions nor hydrodynamic temperature is changed. Use a separately prepared
+ionic-opacity grid if needed for optical, UV or X-ray observer frequencies.
+The source-to-cell PIE illumination grid and observer energy grid need not
+coincide. No previous scientific campaign was repeated.
+
+#### Formal solution and units
+
+Each group carries integrated energy intensity, not intensity per eV.
+Emission inputs are angle-integrated volume powers
+(erg s^-1 cm^-3 per group or per line). Isotropic emission has
+$j_g = \epsilon_g/(4\pi)$. For each ordered leaf segment:
+
+$$
+I_{g,\mathrm{out}}=I_{g,\mathrm{in}}e^{-\tau_g}
++\frac{\epsilon_g\Delta s}{4\pi}
+\frac{1-e^{-\tau_g}}{\tau_g},\quad
+\tau_g=\alpha_g\Delta s.
+$$
+
+The code uses expm1 and a stable small-optical-depth loss formula. At zero
+opacity the factor is one; in the thick limit the source is $j_g/\alpha_g$.
+Boundary background is a separate spectrum of intensity, not a point-source
+luminosity spread over the image. For a pencil-beam point source use the
+accepted M12.9.2 `direct_spectrum`, separately; avoid double counting its
+luminosity when adding extended emission. Foreground pure absorption applies
+after the in-medium transfer, separately to each component. For complete
+groups, intrinsic plus incident equals outgoing plus internal and foreground
+absorption. This is a directional energy-intensity ledger, not total absorbed
+energy or photon deposition in the 3D gas.
+
+`emergent_ray` returns component x energy arrays in erg s^-1 cm^-2 sr^-1.
+`emergent_cube` integrates areas over exact axial subrays. It partitions each
+sky pixel by intersecting leaf boundaries, retaining attenuation order and
+the projected aperture/depth. The arrays are (component, vertical,
+horizontal, energy) in erg s^-1 sr^-1, **not pixel-average intensity**.
+Divide by pixel area for intensity and by actual group width for spectral
+density. Component zero is boundary background; remaining components are
+supplied in order. `observer_spectrum` sums the finite field:
+$L_{\rm iso}=4\pi\,dL/d\Omega$,
+$F=(dL/d\Omega)/D^2$, for distant observers without cosmological effects.
+This is isotropic-equivalent power in that direction, not true total escaping
+luminosity.
+
+#### Emissivity providers and support
+
+- `GroupedEmission`: qualified per-leaf grouped power from continuum or
+  other already computed microscopic processes. Exact energy grid required.
+- `LineEmission`: integrated power, matched vacuum wavelength, xyz bulk
+  velocity in km/s, and 1-D Gaussian dispersion in km/s (not FWHM or Doppler b).
+  Supplies exact Gaussian bin energy fractions and lower/upper intrinsic
+  finite-window tails. Positive velocity toward the observer blueshifts the
+  energy. First-order nonrelativistic line scope is explicitly limited to
+  |v|, sigma <= 0.01c; no relativistic transfer is claimed.
+- `qualified_power_field`: accepts the existing BHW coefficient power/status
+  arrays with verified stable IDs; only status 1 is complete. Status 4
+  partial free-free power is conservatively excluded by the adapter, not
+  relabeled complete. `free_free_emission` wraps the existing FreeFreeBands
+  Gaunt quadrature with exact group edges and records the table checksum.
+- CEL can be supplied directly from CollisionalGroup with actual matched
+  wavelength and provenance; RR/ORL can be supplied from the accepted
+  hydrogenic/SH95 or other qualified coefficient products. Free-bound and
+  fluorescence use supplied qualified grouped/line powers; no new automatic
+  free-bound spectrum or vacancy-rate/fluorescence solver is implemented.
+  Missing processes must be declared by the caller; omitted components do not
+  assert total physical spectral coverage.
+- Opacity comes either from an explicit nonnegative `CellField` or the
+  previously qualified `PreparedIonicOpacity` / `FixedIonicState` and optional
+  `DopplerLine` transitions. The existing path-local transition density,
+  supported-state and line-resolution checks are retained.
+
+Unknown emission is not an opacity failure; background attenuation stays
+available when all its opacities are known. Unknown opacity blocks inference
+of the upstream contribution, but subsequent known emission remains a lower
+bound for pure absorption. The strict outputs are NaN if any requested
+component or opacity is missing; known contributions, missing lengths/volumes,
+and support masks accompany them. Unknown foreground opacity likewise marks
+the strict outgoing group unavailable. These are not artificial temperature
+cuts or a reason to remove gray masks by imputing zero.
+
+#### Spectral and kinematic products
+
+`velocity_products(cube,component,wavelength_A)` applies only to an isolated
+line component; energy bins are reversed onto the recession velocity axis
+$v=c(1-E/E_0)$. It produces an integrated line profile, two full-width PV
+diagrams per actual spatial and velocity widths, moment 0, and moment 1/2
+computed from velocity-bin centers over the archived finite group window.
+No continuum subtraction or out-of-window renormalization. Moments of
+unsupported or zero-intensity groups remain unavailable as appropriate.
+The old optically thin analytic moments remain the reference for untruncated
+thermal profiles. `equivalent_width_eV` requires a specified positive
+continuum and returns positive absorption / negative emission EW.
+
+`energy_response` wraps the accepted Gaussian bin-overlap matrix, propagating
+support through nonzero response weights and recording escaped tails.
+It redistributes **energy**, not photon counts; an effective-area/detector
+response and exact emitted photon-number group moments are not part of this
+candidate. For broad spectral groups with sharp absorption/emissivity structure,
+refine the energy grid; the grouped transfer uses the accepted opacity
+quadrature, not intra-group line-profile redistribution.
+
+#### Initial usage
+
+```python
+from chianti_tools.rt import (LeafIndex, CellField, LineEmission,
+                              emergent_cube, observer_spectrum)
+# mesh, pie_result, observer_opacity, line_power, velocity, sigma are
+# supplied by the caller from the accepted geometry/PIE/emissivity workflow.
+line = LineEmission("OIII_5007", matched_vacuum_A,
+                    CellField(mesh, line_power, line_supported),
+                    velocity, sigma, line_provenance)
+cube = emergent_cube(LeafIndex(mesh), observer_opacity.grid,
+                     horizontal_edges_cm, vertical_edges_cm,
+                     axis=0, sign=1, emissions=[line],
+                     state=pie_result.fixed_state, prepared=observer_opacity)
+spectrum = observer_spectrum(cube, distance_cm=distance_cm)
+```
+
+#### Qualification and limitations
+
+Run `qualification/amr/qualify_m12_9_4.py --library LIB --chianti-root CHIANTI
+--out-dir NEW_DIRECTORY`. The new 23 tests exercise slab transfer, an
+independent optically thin BHW profile reference, native/uniform/adaptive
+aperture volume conservation, finite velocity windows, line/continuum opacity
+parity, unsupported masks, component ordering, foreground, response and flux.
+The qualification produces an NPZ cube, spectra CSV/NPZ, PV/moments and
+PNG/PDF plots, hashes and JSON report. Actual database CEL and free-free smoke
+is requested by supplying `--chianti-root`; not run in local sandbox.
+
+This is a bounded serial **axial observer reference**, not a production
+arbitrary-inclination 20-million-cell AMR renderer. Single arbitrary pencil
+rays are supported, but non-axial area quadrature, spatially distributed
+observer rays, ray-cache performance, global volume-conservative diffuse
+coupling, thermal coupling, polarization, scattering, natural damping,
+radiation forces and exact detector spectroscopy remain open. The default
+memory and subray limits fail explicitly instead of coarsening or masking.
+M12.9.5–7 remain planned. No new atomic-data files or changes to the
+M12.8 accepted science baseline.
+
+
+### Extinction, scattering and radiation force
+
+This milestone accepts and freezes M12.9.4 workstation evidence. It adds a
+bounded observer/column reference to the fixed-state transfer architecture,
+without reopening the earlier atomic and equilibrium science campaigns.
+Use the frozen M12.9.3 fixed ionic state or another explicitly supplied
+qualified state. No plasma feedback is performed.
+
+#### Extinction and damped lines
+
+The path coefficient is kept as three nonnegative mechanisms, each in cm^-1:
+true absorption, electron scattering, and resonant scattering. For a line,
+the supplied lower/upper densities and signed LOS velocity use the existing
+DopplerLine conventions. The integrated oscillator strength is unchanged,
+but the Gaussian profile is generalized to a Voigt profile:
+
+$$
+\alpha_E = \frac{n_l - (g_l/g_u)n_u}{\sqrt{\pi}\Delta E_D}
+ f_{lu}\frac{\pi e^2 h}{m_e c}
+ \operatorname{Re} w(x+ia),\qquad
+ x=\frac{E-E_c}{\Delta E_D},\quad
+ a=\frac{h\Gamma}{4\pi\Delta E_D}.
+$$
+
+Here $h$ must be in eV s for $E$ in eV; $\Gamma$ [s^-1] is the supplied
+total Lorentz damping rate, not the Doppler width or FWHM. For radiative
+damping it can be computed from the sum of downward spontaneous rates from
+the two levels in the pinned WGFA transition list. No new collision/pressure
+broadening calculation is included. At $\Gamma=0$ the earlier Gaussian is
+recovered. A user-supplied albedo $\omega_l$ partitions the net extinction
+into $\omega_l\alpha_E$ (scattering) and $(1-\omega_l)\alpha_E$ (true
+destruction). This is an explicit model assumption, not an automatically
+computed photon-destruction probability.
+
+VoigtLine uses the group geometric midpoint, preserves the previous resolved
+core rule and retains Lorentzian wings. Refine wings and the energy window
+for convergence. Group opacity is not an exact intra-group profile average.
+The accepted M12.9.2 bound-free model and line level-identity/density bounds
+are used unchanged. An explicit supplied CellField provides additional
+opacity in a declared scope. Unknown contributions are never treated as
+transparent in reported strict results.
+
+#### Direct beam and directional momentum
+
+For an incident spectrum of normal beam flux [erg s^-1 cm^-2 group^-1],
+
+$$
+F_{g,i+1}=F_{g,i}e^{-\tau_{g,i}},\qquad
+\Delta F_{g,i,p}=F_{g,i}(1-e^{-\tau_{g,i}})
+  \frac{\alpha_{g,i,p}}{\alpha_{g,i}},\quad
+\tau_{g,i}=\alpha_{g,i}\Delta s_i.
+$$
+
+For each mechanism, the first-interaction force density (dyn cm^-3) is
+
+$$
+\boldsymbol f_{g,i,p}=\frac{\Delta F_{g,i,p}}{c\Delta s_i}
+ \hat{\boldsymbol n}.
+$$
+
+This is the removed beam momentum in a pure absorption or zero-first-moment
+scattering approximation. Scattered-out beam energy is **not** thermal
+deposition; the beam-only force omits the force from photons that re-enter
+other rays. Do not add this beam force to the slab total force for the same
+radiation: the slab already includes incident and diffuse contributions.
+Line velocity shifts are first-order Doppler only; aberration and scattering
+recoil terms of order v/c are not included. Flux is not scalar intensity or
+luminosity. Convert to acceleration only after dividing by the supplied
+physical mass density in g cm^-3.
+
+#### Static plane-parallel elastic multiple scattering
+
+Each ordered material segment from an AMR path becomes one layer of an
+infinite plane-parallel column. Its normal is the original ray direction,
+not necessarily a Cartesian axis. Vacuum gaps have no effect on this
+infinite-plane transfer. This is NOT a 3D diffuse transport algorithm: photons
+do not travel between different AMR columns, geometric dilution in the
+column is not modeled and tangential momentum is zero by azimuthal symmetry.
+
+Even Gauss–Legendre ordinates $\mu_j$ and weights $w_j$ integrate axial angles,
+with $\sum_j w_j=2$. Each angular direction contains group-integrated energy
+intensity. For static unpolarized Thomson scattering the azimuth-averaged
+phase function is
+
+$$
+P(\mu,\mu')=\frac{3}{4}\left[
+ 1+\mu^2\mu'^2+\frac{1}{2}(1-\mu^2)(1-\mu'^2)\right].
+$$
+
+The resonant phase is explicitly isotropic or the same unpolarized dipole
+model. Both obey $\sum_j w_j P(\mu_j,\mu')/2=1$ and zero first moment,
+so scattering source emission has zero integrated axial momentum.
+Scattering is coherent in the observer group (no inter-group exchange).
+This approximates static resonance transfer without thermal frequency
+redistribution; it is not a full coherent-in-atom-frame resonance model.
+
+The grouped transfer equation is
+
+$$
+\mu_j \partial_z I_{j,g} =
+ -(\alpha_a+\alpha_e+\alpha_r)I_{j,g}
+ + \epsilon_g/(4\pi)
+ +\frac{\alpha_e}{2}\sum_k w_k P^e_{jk}\overline I_{k,g}
+ +\frac{\alpha_r}{2}\sum_k w_k P^r_{jk}\overline I_{k,g}.
+$$
+
+The bar is the exact path-average angular intensity for the piecewise
+constant source during a sweep. Each source iteration uses the ordered
+formal solution for both signs of mu, with exact cell-integrated intensities.
+The source update is ordinary Lambda iteration (not acceleration or
+diffusion approximation). Optical thickness can slow convergence; failure
+at the iteration or memory budget is explicit, not acceptance of a partial
+solution. Spatial subdivision and angular order must be converged for each
+application. The solver prohibits moving Voigt populations in this
+angle-independent slab approximation.
+
+Physical Thomson uses the charge-neutral density of the **supplied** ionic
+species and the existing sigma_T constant:
+$\alpha_e=n_e\sigma_T$. It is an elastic, static-electron, nonrelativistic
+approximation. For active electrons it explicitly requires photon energy
+and $kT_e$ no larger than 0.01 of the electron rest energy. This is a
+model validity gate (raise, no clipping), not an atomic temperature
+coverage mask. Higher energies/temperatures require Compton energy-angle
+redistribution. Omitting physical Thomson or supplying an explicitly
+qualified coefficient is a caller decision; artificial manufactured
+coefficients are for numerical fixtures only.
+
+#### Energy and momentum diagnostics
+
+The flux and pressure moments of group intensities are
+
+$$
+ F_g=2\pi\sum_j w_j\mu_j \overline{I}_{j,g},\qquad
+ P_g=\frac{2\pi}{c}\sum_j w_j \mu_j^2 I_{j,g}.
+$$
+
+For the zero-first-moment scattering kernels and isotropic spontaneous
+emission, the signed axial force density is
+
+$$
+ \boldsymbol f_g =
+  \frac{(\alpha_a+\alpha_e+\alpha_r)F_g}{c}\hat{\boldsymbol n}.
+$$
+
+Each mechanism is returned separately. The independent local momentum
+ledger compares $P_{\rm left}-P_{\rm right}$ to the integrated force,
+and the energy ledger compares signed flux differences, true absorption
+$4\pi\alpha_a J_g$ and supplied intrinsic emission. Scattering-event energy
+rate $4\pi\alpha_s J_g$ counts repeated interactions and is not heating or
+net energy loss. The elastic model conserves group energy; no exact emitted
+photon-number moment or Compton redistribution ledger is asserted.
+
+Outputs: process x segment x group x xyz force density, segment x group
+net flux and mean intensity J, ordinate x face x group intensity, reflected/
+transmitted boundary flux, true absorbed energy and scattering-event rate,
+missing-material lengths and independent local conservation residuals.
+Unsupported groups are marked NaN in strict results. This reference is
+serial NumPy/SciPy; the accepted C++ opacity ABI is unchanged.
+
+#### API example
+
+Use a qualified fixed state and prepared observer grid (not necessarily the
+PIE irradiation grid) and an existing ray path. Boundary arrays are energy
+intensities per group and angular ordinate, and outgoing entries must be zero.
+
+~~~python
+from chianti_tools.rt import (prepare_advanced_opacity, direct_beam_force,
+    angular_quadrature, solve_scattering_slab)
+import numpy as np
+
+op = prepare_advanced_opacity(path, observer_grid,
+    state=pie_result.fixed_state, prepared=observer_opacity,
+    include_thomson=True, lines=qualified_voigt_lines)
+beam = direct_beam_force(op, incident_group_flux)
+mu, w, _ = angular_quadrature(16, "isotropic")
+norm = 2*np.pi*np.sum(w[mu > 0]*mu[mu > 0])
+left = (mu > 0)[:, None]*incident_group_flux[None, :]/norm
+right = np.zeros_like(left)
+slab = solve_scattering_slab(op, left_intensity=left,
+    right_intensity=right, order=16, tolerance=1e-10)
+# The two force estimates are alternatives, not additive.
+~~~
+
+Use an explicit supplied emissivity CellField for added isotropic intrinsic
+emission. For actual finite AMR observer images, the accepted M12.9.4
+pure-absorption solver remains the qualified method; this static column
+solver cannot be used as a true 3D scattered image renderer.
+
+#### Scoped qualification
+
+Run qualification/amr/qualify_m12_9_5.py with --library, --chianti-root and a
+fresh --out-dir. Twenty-two focused tests cover Voigt Gaussian limit, line
+strength and wings, fixed-state Verner and Thomson integration, directed
+force and process splitting, analytic pure absorption and two-stream
+scattering, phase normalization, multiple scattering energy/momentum
+closure, finite AMR leaf order, support masks, vacuum, source convergence
+and memory limits. The driver produces an actual PG1211 spectrum through
+manufactured static plasma, static resonance fixture spectra, force
+profiles and spatial and angular convergence records, with PNG/PDF and
+NPZ/CSV products. The actual external CHIANTI Ly-alpha smoke uses a pinned
+transition and radiative damping from its WGFA file; this is a new transfer
+integration smoke, not an atomic requalification.
+
+Not yet implemented: Compton/recoil frequency exchange, thermal resonance
+redistribution, polarization, moving angle-dependent scattering, complete
+frequency redistribution, diffuse 3D angular transport, radiation-feedback
+hydrodynamics, general line driving with repeated resonance coupling,
+production arbitrary-inclination images or MPI observer scattering.
+The next application milestone may use only the qualified pathways and
+must preserve these limitations in reports.
+
+
+### Adaptive emission refinement and spatial convergence
+
+**Version:** 0.6.10 candidate • **Status:** local manufactured fixtures PASS; actual workstation convergence pending (2026-12-25).
+
+The accepted v0.6.9 full-33 result remains immutable. The new driver separates the emission partition (Uniform32/64/128 or Adaptive32/64/128) from the original 8³ H/He/O shielding calculation and common 64³ observer grid. It streams native phase-separated extensive moments; all resolution choices retain volume, mass, mass-weighted temperature numerator and momentum. Dyadic leaves form a disjoint complete partition. The source exclusion is fixed to the eight central Uniform32 cells for the five-way comparison (the earlier reference excluded the smaller Uniform64 cells). Accordingly, comparisons to the frozen result are descriptive, not isolated resolution differences. A Uniform64/128-only comparison can instead use mask side 64.
+
+The selected-parent refinement priority combines weighted logarithmic density/temperature contrasts, phase-fraction contrasts and optional gradients of actual matched Uniform64 reference emissivity maps. The default weights are 1, 1, 1, 0. The proposed workstation sweep enables all four; [O III] 5007, S XV z and Fe XXVI Lyα1 drive the emissivity term by default; change the line subset with `--refine-lines`. The Uniform64 field is used as a guide, not as a replacement for independently recalculated emission. Refinement is budgeted, stable, and distributed across levels; this is an engineering strategy, not an error-controlled adaptive RT solver. Observer redistribution uses exact aligned overlap and conserves integrated power. Fine comparisons measure convergence on the fixed 64³ observer grid, not convergence of arbitrary viewing angles or subpixel detail.
+
+All existing rate, line, and transfer pathways are retained: coarse directly coupled H/He/O shielding, one-way full-layout warm branch-only PIE, extended residual cold/hot CIE, approximate line recovery, and continuum line-center absorption. This does not establish production optically thick all-element PIE+CIE, resonance scattering, diffuse radiation or native-grid convergence. Kinematic exclusions remain explicit. Native-scale processing is not requested.
+
+#### Workstation procedure
+
+Extract the candidate in a new directory; retain the entire v0.6.9 folder and workstation outputs. Supply the exact accepted prepared inputs (adjust the path if kept in v0.6.8 instead). Use the original atomic and CHIANTI data roots; do not regenerate the coefficients or replay the accepted campaigns.
+
+```bash
+export PYTHONPATH="$PWD/src" CHIANTI_TOOLS_NO_PROMPT=1 MPLBACKEND=Agg
+export OMP_NUM_THREADS=1 OMP_DYNAMIC=FALSE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+set -o pipefail
+make -C src/chianti_tools/cpp -f Makefile.radial rt-radial OPENMP=1
+LIB="$PWD/src/chianti_tools/cpp/libctrt.so"
+SNAP="$PWD/../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf"
+INPUTS="$PWD/../chianti-tools-v0.6.9/bhw-uniform64-full33-inputs"
+REF="$PWD/../chianti-tools-v0.6.9/m12_9_7-bhw64-uniform"
+test -f "$SNAP" && test -f "$INPUTS/prepared.json" && test -f "$REF/REPORT.json"
+python -m pytest -v tests/test_m12_10_1.py 2>&1 | tee m12_10_1-focused.log
+```
+
+Run the following sequentially, stopping if any run fails. The output directories must not exist. Uniform64 must complete before emissivity-guided adaptive runs. PNG only and compact PV/moments avoid writing sparse PPV cubes; omit `--compact-ppv` if the full cubes are needed, or use `--formats png pdf` for both formats.
+
+```bash
+COMMON=(--snapshot "$SNAP" --inputs "$INPUTS"
+        --chianti-root "$PWD/chianti" --atomic-root "$PWD/atomic"
+        --library "$LIB" --shield-side 8 --groups 64
+        --source-mask-side 32 --compact-ppv --formats png
+        --reference-spectrum "$REF/selected_line_spectrum.csv")
+run_emission() {
+    local label="$1"; shift
+    mpiexec -n 8 python -u examples/bhw_uniform64/run_m12_10_1.py \
+        "${COMMON[@]}" "$@" --out-dir "m12_10_1-$label" \
+        2>&1 | tee "m12_10_1-$label.log"
+}
+run_emission u64 --geometry uniform --finest 64 &&
+run_emission u32 --geometry uniform --finest 32 &&
+run_emission a64 --geometry adaptive --base 32 --finest 64 \
+    --max-leaves 131072 --refine-weights 1 1 1 1 \
+    --emissivity-reference-run "$PWD/m12_10_1-u64" &&
+run_emission a128 --geometry adaptive --base 32 --finest 128 \
+    --max-leaves 131072 --refine-weights 1 1 1 1 \
+    --emissivity-reference-run "$PWD/m12_10_1-u64"
+```
+
+Uniform128 (2,097,152 emission cells) is a separate heavy reference run, not a prerequisite for the four-run exploratory comparison. Check available RAM and runtime first: dense phase moments, replicated geometry/thermal fields and per-line observer calculations can substantially exceed Uniform64. Adaptive128 also constructs a dense finest-level moment table on rank zero, so similar leaf count alone does not promise a speedup.
+
+```bash
+run_emission u128 --geometry uniform --finest 128
+```
+
+Audit the completed five runs; if Uniform128 is deferred, omit its argument (use a different fresh audit directory for the later five-run comparison).
+
+```bash
+python -u qualification/amr/qualify_m12_10_1.py \
+    --uniform32 m12_10_1-u32 --uniform64 m12_10_1-u64 \
+    --adaptive64 m12_10_1-a64 --adaptive128 m12_10_1-a128 \
+    --uniform128 m12_10_1-u128 --frozen-uniform64 "$REF" \
+    --out-dir m12_10_1-audit 2>&1 | tee m12_10_1-audit.log
+```
+
+The audit independently validates the saved shielding state hashes, partition, native extensive totals, per-line coverage, energy and all 99 directional velocity ledgers. It compares all 33 lines, intrinsic and emergent luminosity, three LOS maps, normalized voxel power, two PV orientations per LOS, profiles (including tails/unprofiled), and full centroid and dispersion moments. The full frozen reference directory enables spatial comparisons against v0.6.9 too; missing frozen map or PPV data are left blank in the CSV and counted in the report. Only matched new runs enter the fine-resolution gate.
+
+Proposed internal acceptance limits (configurable, not scientific accuracy claims): 5% symmetric luminosity relative difference; 2% profile total variation; 5% voxel/LOS/PV total variation; 0.001 coverage absolute or normalized volume difference; 20 km/s common-power-weighted centroid/dispersion RMS. Both U64–U128 and A128–U128 must qualify, with every line and moment axis supported. The audit writes `NOT_MET` and exits 2 if the fine pair limits fail; a four-run audit records `NOT_EVALUATED_NO_UNIFORM128`. A failed limit is useful evidence, not a reason to relax the limit after seeing results. No formal order-of-convergence claim is made.
+
+#### Compact review upload
+
+Retain all full run directories locally. Collect the new audit, logs, per-run reports, spectra and selected figures:
+
+```bash
+files=(m12_10_1-audit m12_10_1-*.log)
+for d in m12_10_1-{u32,u64,a64,a128,u128}; do
+    if [[ -f "$d/REPORT.json" ]]; then
+        files+=("$d/REPORT.json" "$d/selected_line_spectrum.csv"
+                "$d/velocity_profiles.npz"
+                "$d/figures/SXV_z.png" "$d/figures/FeXXVI_Lyalpha1.png"
+                "$d/figures/SXV_z_kinematics.png" "$d/figures/FeXXVI_Lyalpha1_kinematics.png")
+    fi
+done
+tar -czf m12_10_1-workstation-review.tar.gz "${files[@]}"
+du -h m12_10_1-workstation-review.tar.gz
+```
+
+Review the full all-line CSV and report before any freeze or M12.10.2 work. No previous atomic-physics qualification is rerun.
+
+
+### Independent adaptive shielding and conservative ray traversal
+
+**Version 0.6.10 candidate.** M12.10.1 accepted only within its demonstrated
+adaptive-reference scope. The original full convergence gate remains NOT_MET.
+Adaptive 32/64/128 reproduces Uniform128 within all previous tolerances; the
+Uniform64 versus Uniform128 convergence failure remains recorded. The original
+review archive is retained separately and authenticated in
+`frozen-references/v0.6.10-M12.10.1/ACCEPTANCE.json`. Full historical run
+directories are not included in the source package.
+
+#### Implementation and scope
+
+The emission partition is loaded from the actual accepted A128 workstation run:
+131,069 leaves, native extensive moments, exact source exclusion, 33 transitions.
+It is never reselected. Its REPORT.json must match the frozen bytes; geometry
+and shielding file hashes are recorded and the original shielding state digest,
+phase totals, leaf inventory, mask and volume are checked. The compact freeze
+did not include geometry.npz, so its original byte identity cannot be checked
+against that archive; retain the original workstation file.
+
+Independent shielding moments are streamed from native cells to the historical
+Uniform64 hydro moment table and restricted to the requested finest shield
+scale (at most 64). This retains exact legacy Uniform8 seed order and conserves
+phase volumes, mass, mass-weighted temperature numerator and momentum. Uniform8
+reuses its converged state; no old PIE iteration or Uniform128 emission rerun.
+
+At each refinement stage a local estimate of the photon-weighted absorbed
+fraction is evaluated from the converged non-grey opacity, cell width and
+maximum prospective child/parent density ratio. The second indicator is the
+maximum absolute ionic-stage fraction jump across neighboring leaf faces.
+A leaf is eligible if either indicator reaches its configured threshold.
+Budgeted stable priority selects eligible splits, with a shared budget reserved
+for subsequent levels; no artificial refinement of transparent regions.
+Recompute the existing fixed-temperature H/He/O coupled solution after each
+actual split stage. No child ionization is imputed as a final solution from
+the parent. The default thresholds 0.02 and 0.05 are engineering indicators,
+not guaranteed error estimators. A no-split result is explicitly reported.
+
+For the source-to-emitter radiation, an integer finest-lattice owner map
+(at most 64³ int32 entries) indexes the actual adaptive shielding leaves.
+Trace each straight characteristic by sorted lattice-plane intersections
+and integrate the ionic column over each interval. Coincident zero-length
+intervals carry no material. This is an exact cellwise-constant column
+integration for aligned dyadic leaves, not a new dense radiation solve.
+An independent check compares the new traversal to the existing BVH center
+rays for every shielding leaf. Spectral optical depth is
+`tau = column @ sigma`; photon and energy group moments use the same
+attenuation. A fixed set of 4096 source-to-target probes and 48 equal-weight
+angular directions are retained in the diagnostic arrays. Discrete angular
+absorption plus escape closes, but this is **not global volume-deposition
+conservation**. The existing solver uses MPI cyclic target ownership, with
+replicated states and spectra at final gathering. Completed adaptive stages
+are checksummed and can be resumed; unfinished iterations within a stage
+are recomputed. The new MPI fixture independently tests the existing
+iteration-checkpoint pathway on the new mixed-level mesh.
+
+The optional full-33 renderer uses exact source rays to each warm emitter,
+rather than inheriting the shielding center attenuation. For the observer,
+integrate the mixed-emitter attenuation analytically over longitudinal
+shielding intervals for each aligned sky tile; this supports emitters spanning
+several shielding cells. Three axial viewing directions, fixed 64³ observer
+resolution, velocity tails and unprofiled power are retained. This changes
+the previous emitter-center approximation even at Uniform8; render U8
+with the new traversal once if comparing against adaptive shielding. No new
+atomic rates, CX, secondary-ionization feedback, resonance/diffuse transfer,
+thermal update or global volume coupling are implemented.
+
+#### Workstation procedure
+
+Run from the candidate root. Keep the original M12.10.1 A128 directory (with
+REPORT.json, geometry.npz and shielding.npz) and the exact prepared inputs.
+Adjust paths below to your actual location. Use a fresh output directory.
+Uniform32 shielding-only can be more expensive (replicated spectral arrays,
+many center rays); no Uniform128 emission run is requested.
+
+```bash
+export PYTHONPATH="$PWD/src" CHIANTI_TOOLS_NO_PROMPT=1 MPLBACKEND=Agg
+export OMP_NUM_THREADS=1 OMP_DYNAMIC=FALSE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+set -o pipefail
+make -C src/chianti_tools/cpp -f Makefile.radial rt-radial OPENMP=1
+LIB="$PWD/src/chianti_tools/cpp/libctrt.so"
+SNAP="$PWD/../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf"
+INPUTS="$PWD/../chianti-tools-v0.6.9/bhw-uniform64-full33-inputs"
+EMIT="$PWD/m12_10_1-a128"  # or previous candidate directory
+test -f "$EMIT/geometry.npz" && test -f "$EMIT/shielding.npz"
+python -m pytest -v tests/test_m12_10_2.py 2>&1 | tee m12_10_2-focused.log
+python -u qualification/amr/qualify_m12_10_2_mpi.py \
+    --library "$LIB" --atomic-root "$PWD/atomic" \
+    --out-dir m12_10_2-fixture-serial 2>&1 | tee m12_10_2-fixture-serial.log
+mpiexec -n 2 python -u qualification/amr/qualify_m12_10_2_mpi.py \
+    --mpi --restart --reference m12_10_2-fixture-serial/result.npz \
+    --library "$LIB" --atomic-root "$PWD/atomic" \
+    --out-dir m12_10_2-fixture-mpi2 2>&1 | tee m12_10_2-fixture-mpi2.log
+```
+
+##### Shielding-only (no line emission or plots)
+
+```bash
+COMMON=(--snapshot "$SNAP" --inputs "$INPUTS" --emission-reference "$EMIT"
+        --chianti-root "$PWD/chianti" --atomic-root "$PWD/atomic" --library "$LIB")
+run_shield() {
+    local label="$1"; shift
+    mpiexec -n 8 python -u examples/bhw_uniform64/run_m12_10_2.py \
+        "${COMMON[@]}" "$@" --out-dir "m12_10_2-$label" \
+        2>&1 | tee "m12_10_2-$label.log"
+}
+run_shield u8 --shield-geometry uniform --shield-finest 8 &&
+run_shield u16 --shield-geometry uniform --shield-finest 16 &&
+run_shield a32 --shield-geometry adaptive --shield-finest 32 \
+    --shield-max-leaves 8192 --tau-threshold 0.02 --front-threshold 0.05
+```
+
+If interrupted after a completed adaptive stage, rerun that same command with
+`--resume` and identical controls and MPI size. If the original directory
+already has a final REPORT.json, it is complete; do not resume it.
+
+The bounded Uniform32 **shielding-only** reference is necessary for the
+predeclared fine-mesh application convergence gate. It does not generate
+emission, PV or moments. Run it after reviewing costs of the first three:
+
+```bash
+run_shield u32 --shield-geometry uniform --shield-finest 32
+```
+
+Optional higher adaptive shielding, not needed for the primary gate:
+
+```bash
+run_shield a64 --shield-geometry adaptive --shield-finest 64 \
+    --shield-max-leaves 16384 --tau-threshold 0.02 --front-threshold 0.05
+```
+
+##### Convergence audit
+
+```bash
+python -u qualification/amr/qualify_m12_10_2.py \
+    --uniform8 m12_10_2-u8 --uniform16 m12_10_2-u16 \
+    --adaptive32 m12_10_2-a32 --uniform32 m12_10_2-u32 \
+    --out-dir m12_10_2-audit 2>&1 | tee m12_10_2-audit.log
+```
+
+Omit Uniform32 if deferred; the gate becomes NOT_EVALUATED_NO_UNIFORM32.
+Without a higher reference, no claim of application shielding convergence.
+Optional `--adaptive64` adds a descriptive comparison. Proposed limits:
+5% mean absolute transmission fraction difference (photon and energy
+weighted; common probes and discrete directions), 0.1 weighted mean absolute
+log(1+tau) difference, 0.05 maximum-stage volume-mean fraction difference and
+0.05 HII front volume disagreement at threshold 0.5. The A32 result must
+meet these limits vs Uniform32 and be nonworse than Uniform8 at each gated
+metric, with a genuinely refined leaf partition smaller than Uniform32.
+These numerical limits are declared before the run; do not relax them
+after seeing results. If the source is nearly transparent and no cells
+qualify, report no refinement needed for the chosen thresholds; this is
+not a demonstration of adaptive improvement on this snapshot. Record
+NOT_MET if the actual gate fails, without discarding useful diagnostics.
+A zero or tiny transmitted/absorbed difference is not proof of independent
+physical accuracy. Local maximum fraction differences are descriptive.
+
+##### Selected full-33 endpoint rendering (only after reviewing shield results)
+
+```bash
+run_shield render-u8 --render-from "$PWD/m12_10_2-u8" --formats png &&
+run_shield render-a32 --render-from "$PWD/m12_10_2-a32" --formats png
+```
+
+These two new renders use the same fixed A128 geometry and segment radiation
+sampling, so the comparison isolates shielding. Optional `--save-ppv` keeps
+sparse PPV cubes; the compact default retains PV, profiles and analytic
+moments. Use a new audit output directory and add
+`--render-uniform8 m12_10_2-render-u8 --render-adaptive32 m12_10_2-render-a32`
+to the audit command, producing the all-line descriptive emission comparison.
+Do not demand identical emission when shielding is deliberately changed.
+
+##### Compact review
+
+```bash
+files=(m12_10_2-*.log)
+for d in m12_10_2-{fixture-serial,fixture-mpi2,u8,u16,a32,u32,a64,render-u8,render-a32,audit,audit-render}; do
+    if [[ -f "$d/REPORT.json" ]]; then
+        files+=("$d/REPORT.json")
+        for f in comparison.csv emission_comparison.csv selected_line_spectrum.csv velocity_profiles.npz; do
+            [[ ! -f "$d/$f" ]] || files+=("$d/$f")
+        done
+        for f in SXV_z.png FeXXVI_Lyalpha1.png OIII_5007.png SXV_z_kinematics.png; do
+            [[ ! -f "$d/figures/$f" ]] || files+=("$d/figures/$f")
+        done
+    fi
+done
+tar -czf m12_10_2-workstation-review.tar.gz "${files[@]}"
+du -h m12_10_2-workstation-review.tar.gz
+```
+
+Keep diagnostics.npz, actual final/state.npz, stage checkpoints and full
+emission arrays on the workstation; they are intentionally not in the compact
+archive. Actual workstation qualification is pending. No previous accepted
+campaign is replayed.
+
+
+### Frequency-group refinement and spectral convergence
+
+**v0.6.10 candidate, 2026-12-25.** M12.10.2 is accepted in its demonstrated scope by the maintainer. Its original adaptive-split gate remains NOT_MET: both adaptive configurations retained 512 leaves. The actual U8 reference report and checksums are frozen. No prior campaign is repeated.
+
+#### Numerical design
+
+Hold fixed A32/64/128 emission (131,069 leaves, maps at Uniform64) and Uniform8 shielding (512 leaves). The 64-group run reuses the frozen U8 state. Other grids independently solve fixed-temperature H/He/O PIE with existing direct attenuation and branch kernels. The all-element warm emitter consumes the local attenuated field one-way. All-element opacity feedback is M12.10.4, not this milestone.
+
+The logarithmic PG1211 grids cover 13.6–13,600 eV. Retain full warm-layout subshell thresholds, H/He/O FS10 boundaries and all baseline edges.
+
+| Requested | Actual |
+|---:|---:|
+| 64 | 486 |
+| 128 | 550 |
+| 256 | 678 |
+| 512 | 934 |
+| 1024 | 1446 |
+
+Adaptive refinement inserts represented SED knots, then bisects intervals geometrically using 64 fixed interior pilot probes, 48 boundary directions and zero-column control. The indicator is the maximum normalized coarse-versus-two-half difference of transmitted/absorbed photon/energy contributions, ionic photoionization and primary electron kinetic excess rates. Normalize by each channel total, not tiny per-bin values. Choose largest indicators above tolerance, subject to added-group budget. Budget/tolerance stopping is reported, not a global accuracy guarantee.
+
+For each group, exact integrals of the declared SED interpolant give Qg = integral L_E/(E eV_erg) dE and Lg = integral L_E dE. Existing midpoint opacity gives tau_g = sum_i N_i sigma_i(midpoint). Transmission and absorption are Qg exp(-tau_g) and Qg[-expm1(-tau_g)], with the same identity for Lg. Primary excess rates use shell thresholds and integrated photon and energy moments. Local FS10 modeled heat is bounded by primary kinetic power. This is not a global deposited-energy ledger, thermal equilibrium or applied secondary feedback.
+
+The auditor reintegrates the same SED over the union of each pair of energy grids; attenuation is constant within each original interval. Report source-normalized transmitted spectral L1, maximum ray error, absorption-relative L1, absorbed fraction and closure. Also compare final local photo/adjacent/jump and primary excess rates stage-by-stage, modeled heat and primary power by volume, and H/He/O fractions. Exact-zero channels are recorded separately. Small absolute transmission error can coexist with large relative absorbed error.
+
+#### Predeclared workstation gates
+
+- Source and per-ray photon/energy closure; center-ray consistency; coupled residual <= 1e-7.
+- Pairwise comparisons 256/512, 512/1024 and adaptive/1024: transmitted spectral L1 and worst ray <= 1% of incident, absorption-relative L1 <= 5%, rate channel and volume heat/primary-power L1 <= 3%, stage mean fraction absolute error <= 0.01; adaptive must perform real splits.
+- Full-33 emission render pair 512/1024: intrinsic and directional emergent luminosity differences <= 5%; profile TV <= 2%; voxel, LOS and PV TV <= 5%; coverage difference and volume L1 <= 0.001; shared-support velocity centroid and dispersion RMS <= 20 km/s in all axes.
+- Numerical conservation, bounded spectral and emergent convergence status reported separately. If configurations are omitted or a gate is not met, do not claim acceptance. Do not relax limits post hoc.
+
+#### Local qualification
+
+14 new tests PASS under Python 3.12 and 3.13. Independent 16-point Gauss–Legendre integration of restored H/He/O Verner kernels over 2048 log intervals plus exact thresholds and SED knots for three fixed ionic columns from 1e17 to 1e21 cm^-2 H I; shaped SED with sharp feature. Coarse 140, fixed fine 639, adaptive 207 groups. Adaptive improves all five aggregate quadrature errors in tighter-budget fixture; smaller budgets need not improve all signed integrals. Serial and two-rank local FS10 parity PASS. Actual PG1211 threshold counts checked. Manufactured fixed-column results, not coupled actual BHW convergence.
+
+#### Workstation
+
+See companion M12_10_3_WORKSTATION.md. Keep full prior A128 and U8 directories; compact review is not a restart checkpoint. New outputs independent. No Uniform128 emission sweep or prior qualification replay.
+
+
+### Ten-element bound-free opacity and shielding feedback
+
+Candidate, 2026-12-25. M12.10.3 accepted and frozen in its fixed A128/U8 scope. All four workstation conservation/spectral/emergent/integrated gates passed, including the 33-line audit. Earlier M12.10.1/2 scoped gates remain unchanged.
+
+#### Frozen frequency-refinement evidence
+
+64/128/256/512/1024 requested groups produced 486/550/678/934/1446 actual groups; adaptive 559. Fine 512/1024 maximum photo stage L1 = 5.922e-5, local modeled heat volume L1 = 4.072e-5, angular absorbed photon spectral L1 about 0.7%, and maximum intrinsic/emergent luminosity difference = 1.193e-4 (O III 4363). Max velocity centroid and dispersion RMS 0.000426 and 0.000531 km/s. All 33 have matched moment support. Workstation spectral runs 1.26–3.40 s (excluding emission), full render endpoints separately. Actual BHW weak absorption does not qualify global thermal or volume absorption balance.
+
+#### Scientific scope and algorithm
+
+Use exactly the ten priority elements H, He, C, N, O, Ne, Mg, Si, S, Fe (112 packed ionic stages). All stages contribute according to abundances and fractions, including bare nuclei with physically zero bound-free cross section. No opacity floor and no omission of metal ions. All cross sections are the existing restored Verner subshell data and existing Auger branching (explicit missing-shell single-ionization approximation).
+
+For every group midpoint, local bound-free opacity is the sum of nH times abundance per H times ionic fraction times ion cross section. Direct long-characteristic optical depth is the path integral, evaluated from exact segment lengths and cell states. Positive additive element optical depths sum to the full optical depth. Both photon and energy moments use the same attenuation exp(-tau); absorption uses -expm1(-tau). No proportional species-absorbed energy attribution is asserted: the species ledger is optical depth, and a separate metal removal counterfactual evaluates the difference in absorbed fractions with unchanged ionic populations.
+
+Keep the accepted A128 emission geometry, U8 shielding (512 cells), PG1211 SED and g512 spectral grid (934 groups). At the same hydro temperature and density as the M12.10.3 control:
+1. Reuse the archived H/He/O center field; solve a one-way all-element state using its actual attenuated radiation.
+2. Evaluate fixed-state all-element absorption and independent probe/boundary ray optical depths.
+3. Iterate all ten ionic charge chains with the previous AMR direct-source solver (damped fixed point) and electron charge closure until final-state residual and fractional iteration change <= 1e-7, or fail after 512 iterations.
+4. Audit 4096 interior and 48 boundary probes, all center rays, element/charge conservation, and photon/energy closure. Compare control/fixed, control/coupled, fixed/coupled using the exact same energy edges.
+5. Render full-33 once from the converged all-element shielding and line-center opacity, retaining existing one-way warm emitter and residual CIE. Compare old g512 products without requiring small changes from adding physical opacity.
+
+Rate policy: H/He/O retains exact previous temperature-specific extended rates. Metals reuse frozen 801-node table in its domain. Outside this domain, use explicitly counted approximate endpoint **coefficients** (not endpoint temperature or populations); complete D5e6e chains use previous DI/RR/HDR bridge above 1e8 K and D5e6e continuation above seam, capped at the previous limit. Incomplete chains (e.g. Fe when missing links) retain endpoint coefficients, not invented rates. Report per-element counts of table/endpoint/analytical/capped/bridge. No claim of qualified hot relativistic total rates. Primary-only branch preparation intentionally avoids FS10 deposition grids so exact g512 spectral edges remain matched. No secondaries, CX, diffuse field, thermal update, bound-bound, scattering or force changes. Full native self-consistent PIE is a v0.6.11 objective.
+
+#### Qualification
+
+11 focused tests PASS on Python 3.12 and 3.13. Manufactured metal-enhanced thick fixture with actual restored Verner/Auger and numerical positive electron-rate stress coefficients (not astrophysical metal-rate validation) PASS serial and MPI2. 205 iterations, maximum optical depth 305.29, max metal contribution 37.60, chemical relative error 2.22e-15, electron-charge error 4.65e-16, per-ray moment closure 1.11e-16, residual 4.98e-8. Outputs of both ranks checked against serial. Actual BHW feedback and full-33 sensitivity pending.
+
+Workstation gate: complete state/element inventories, chemical and charge relative error <= 2e-10, stationarity and iterate change <= 1e-7, per-ray moment closure <= 2e-12, independent center optical depth consistency <= 2e-10, conserved full-33 product ledgers. Differences from H/He/O are reported as new-model sensitivity, not convergence failure; no arbitrary cap on physical metal effect. The compact archive cannot independently recompute full maps/columns, so full local diagnostics and prior checkpoint must be retained.
+
+
+### Velocity-dependent bound-bound absorption
+
+#### Direct transfer
+
+This milestone extends the accepted M12.9.2/4/5 and M12.10.4 direct
+bound-free and Voigt kernels. No previous rate or transfer kernel is changed.
+For each ordered conservative AMR ray segment, the direct solution is
+
+$$
+I_{\nu,\mathrm{out}}=I_{\nu,\mathrm{in}}e^{-\tau_\nu}
+ + j_\nu\Delta s\,\frac{1-e^{-\tau_\nu}}{\tau_\nu},
+\qquad
+\tau_\nu=(\kappa_\nu^{\rm bf}+\kappa_\nu^{\rm bb})\Delta s .
+$$
+
+The factor tends to one as optical depth tends to zero. The application
+uses zero local emissivity for transmitted central-source absorption.
+The formal path routine also accepts explicitly supplied segment-integrated
+emissivity in matching radiation units. It does not infer an emission source
+function, scatter removed photons into the beam, or couple the solution back
+to the ions or temperature. Removed direct-beam energy is not necessarily
+gas heating.
+
+For a transition with positive oscillator strength and explicit lower and
+upper level densities,
+
+$$
+\kappa_\nu^{\rm bb}=\frac{\pi e^2}{m_ec}f_{lu}
+ (n_l-n_u g_l/g_u)\,\frac{\Re[w(x+ia)]}{\sqrt{\pi}\Delta\nu_D},
+\quad
+x=\frac{\nu-\nu_c}{\Delta\nu_D},\quad
+a=\frac{\Gamma}{4\pi\Delta\nu_D}.
+$$
+
+Here the ray direction points from source to observer, so
+$\nu_c=\nu_0(1+\boldsymbol{v}\cdot\hat{\boldsymbol{n}}/c)$ and
+$\Delta\nu_D=\nu_0 b/c$ with $b^2=2k_BT/m+b_{\rm turb}^2$.
+The turbulent parameter is the Gaussian 1/e velocity width, not the
+one-dimensional RMS (multiply RMS by sqrt(2)). The Lorentz damping rate is
+the sum of the pinned CHIANTI WGFA radiative downward rates from the upper
+and lower levels, excluding collisions and additional broadening.
+Only positive published vacuum wavelengths shorter than 2000 Angstrom,
+positive oscillator strengths, and supported level weights are accepted
+from the pinned files. A strongest-ground-component selection is not a
+doublet or blend. Fixed fractional level occupations must sum to at most one;
+stimulated emission is included, inversion rejected. The explicit
+ground-state approximation places all ions in the lower level (ground
+transition only), not statistical equilibrium.
+
+#### Spectral integration
+
+All supplied bound-free thresholds are preserved and the energy grid also
+resolves local shifted Voigt cores and logarithmic wings. Grouped incident
+photon and energy moments are integrated exactly from the existing SED.
+The opacities use group geometric midpoints, so independent frequency
+convergence is required; broadening and shifts are not a group-averaged
+cross section. With zero local source, the normalized line transmission is
+$\exp(-\sum\tau_{\rm bb})$ relative to the bound-free continuum, even if the
+direct continuum becomes very weak. Equivalent widths use actual nonuniform
+energy and wavelength widths and the declared finite window. They are not
+extrapolated to infinite wings.
+
+#### Scope
+
+The inherited first-order nonrelativistic scope is $|v|,b\leq0.01c$;
+unsupported velocity/level states produce a missing-path length and NaN
+combined spectrum instead of transparent substitutions. Bound-free opacity
+remains evaluated in the lab frame as in M12.10.4. No bound-bound population
+feedback, collisional damping, relativistic line shifts, resonant scattering
+or frequency redistribution is claimed. The last two remain M12.13.
+The new BHW preview uses accepted U8 mass-weighted velocities and fixed
+ion populations, not resolved native velocities or emission mesh values.
+It is optional, not a full-33 emission or full native calculation.
+
+#### Qualification
+
+Run the focused suite and the qualification script documented in
+qualification/amr/M12_10_5_WORKSTATION.md. Five independent continuous
+quadrature fixtures test thin static, saturated static, mixed-AMR moving,
+reverse-moving, and synthetic EUV line plus physical Verner continuum.
+The actual CHIANTI smoke uses H I and Fe XXVI ground absorption components,
+with fixed prescribed ionic columns, and checks the pinned source files.
+
+
+## Appendix D. BlackHoleWeather and Superwind application records
+
+These detailed methods and historical qualification procedures retain the original numerical scope and evidence. Milestone identifiers in commands, paths and provenance are intentional; historical candidate or pending language refers to the original stage, not a new requirement. See the current scientific scope inventory for accepted and deferred gates. No previous campaign is required to run the reproducible examples.
+
+
+### BlackHoleWeather and Superwind application pilots
+
+This integration candidate uses the accepted M12.9.1–5 geometry, direct
+frequency-dependent transfer, fixed-temperature charge balance and observer
+emission machinery. It is not a new atomic-data development campaign.
+Existing v0.6.8 full-33-line maps and spectra remain frozen; this is a
+different reduced calculation, not a replacement nor a parity claim.
+
+#### Shared physical scope
+
+H, He and O, same gas temperature and density for CIE, optically thin PIE,
+and self-consistent **direct** PIE. Uses legacy electron fits and the existing
+Verner/subshell Auger backend (missing branches explicitly adjacent-single);
+secondary and CX feedback are disabled for a matched branch-only comparison.
+An external H/He/O electron table may be provided using the M12.9.3 NPZ schema.
+The legacy pilot guard is 10^4–10^8 K; outside it, supply a table with physical
+support or explicitly pass `--allow-legacy-outside` for an **unqualified**
+legacy approximation evaluated at original T. There is no clipping, masking
+of absorbing cells, or hidden zero-opacity replacement. Actual extreme
+temperature conditioning may still fail; do not treat that as PASS.
+
+For an isotropic point source each target has group flux
+`F_g=L_g exp(-tau_g)/(4*pi*r^2)`, with charge-dependent bound-free opacity
+and center-ray optical depth. BHW uses mass-weighted cell averages and
+replicated MPI geometry with distributed target rays. Six axial angular
+rays audit discrete escape, not an all-sky integral convergence claim.
+The spherical superwind uses causal shell transport with the accepted radial
+backend, preserving a contiguous inward-to-outward prefix and the full-sphere
+geometry; an outer prefix face is not the full simulation escape surface.
+Compared archived fractions are projected to H/He/O only.
+
+Absorptive force is `sum_g kappa_g F_g/c` for the BHW target-center field,
+and exact shell-integrated absorbed radial luminosity divided by volume and c
+for superwind. The separate Thomson-band diagnostic is `ne sigma_T sum F_g/c`
+within the M12.9.5 low-energy, cold-electron gate. It is not added to the PIE
+opacity or claimed as total radiation force. The BHW +z representative
+pencil additionally uses the existing direct beam first-interaction
+absorption/Thomson force kernel at normalized incident flux. Unsupported
+groups stay masked. No diffuse/scattered feedback, line driving, Compton,
+hydro update or polarization is claimed.
+
+Actual observer example uses the existing O III 5007 truncated CEL provider;
+manufactured fixtures are explicitly labeled and not an atomic benchmark.
+BHW uses one axial projection and archived nonuniform support semantics;
+superwind uses annular Gauss quadrature in b², exact geometric path lengths,
+piecewise-constant state and midpoint line-of-sight projected radial velocity.
+The finite spectral window is not tail-renormalized. Power, support, intrinsic
+and emergent products are saved independently; unsupported coefficients
+and relativistic velocities remain identified rather than converted to zero.
+The superwind annular PV is impact parameter versus velocity, not a slit PV.
+No full 33-line emission or resonance-scattering map is claimed.
+
+#### Workstation
+
+Run the focused qualifier from the package root:
+```bash
+python -u qualification/amr/qualify_m12_9_6.py --library "$LIB" \
+  --out-dir m12_9_6-workstation --formats png pdf
+```
+
+Actual BHW, start 8³ on eight ranks:
+```bash
+mpiexec -n 8 python -u examples/m12_9_6_applications.py --application bhw \
+  --snapshot "$SNAP" --chianti-root "$PWD/chianti" --library "$LIB" \
+  --n 8 --groups 64 --mpi --out-dir m12_9_6-bhw8 --formats png pdf
+```
+For the actual BHW temperature range, use `--electron-table` when available;
+`--allow-legacy-outside` explicitly denotes a nonqualified approximation.
+Start with 8³ and increase resolution only after reviewing evidence.
+
+Actual spherical superwind:
+```bash
+python -u examples/m12_9_6_applications.py --application superwind \
+  --prim "$PRIM" --uov "$UOV" --input "$ATHINPUT" --abundance "$ABUND" \
+  --sed "$STELLAR_SED" --chianti-root "$PWD/chianti" --library "$LIB" \
+  --shells 32 --groups 64 --out-dir m12_9_6-superwind32 --formats png pdf
+```
+Use the archived paired benchmark configuration and fixed Starburst99
+stellar source; unsupported configurations are rejected by the existing
+reader. No substitution of the AGN template for the stellar source.
+
+Products: REPORT.json, plasma_rt.npz, line.npz, ionization, continuum/force,
+velocity profile and PV figures, and BHW moment maps in the requested
+formats. The source group band can be changed explicitly. The default
+13.6–13600 eV excludes nonionizing stellar photons; it is not a bolometric
+force. Actual BHW and superwind raw snapshots were not available in the
+development environment. Both application fixtures pass; actual application
+review, resolution/angle convergence and scope acceptance remain pending.
+
+#### BHW rate-policy correction
+
+The original workstation fixture qualification passed all five focused tests;
+the actual BHW8 snapshot stopped before charge balance because temperatures
+fell outside the legacy pilot interval. No RT result was produced. For
+actual applications, explicitly add `--extended-rates` to reuse the pinned
+D5e6e/f private approximate rate data. The five saved regime codes in
+`plasma_rt.npz` and counts in REPORT.json distinguish unchanged legacy
+pilot (0), cold legacy evaluation (1), hot legacy DI/RR/HDR-only bridge
+(2), D5e6e analytical rates (3) and above-limit endpoint rate coefficients (4).
+The boundary at 1e9 K is the existing approximate model seam; above 1e10 K,
+only rate coefficients use the model endpoint, not hydrodynamic temperatures
+or populations. This new PIE coefficient bridge is an explicitly approximate
+integration, not a qualified relativistic CIE/PIE model. LDR polynomials are
+not evaluated in hot rows. The strict pilot and external table remain
+available; the choices are mutually exclusive. Line emission and scattering
+retain their own support masks. Seven focused local tests pass, including
+mixed-temperature direct PIE and exact legacy-pilot parity. Actual snapshot
+replay remains required.
+
+
+### Bounded BlackHoleWeather full-33 application
+
+This bounded integration is scientifically accepted and frozen on actual workstation evidence. The accepted v0.6.8 full-33 reference and M12.9.1–6 source-scoped evidence remain immutable.
+
+#### Workstation scope and algorithm
+
+Stream the original native snapshot once into 64³ Cartesian bins with disjoint cold ($<10^4$ K), warm ($10^4$–$10^8$ K), and hot ($>10^8$ K) extensive volume, mass, mass-temperature and momentum. Recover phase temperatures and velocities from the conserved moments. For adaptive emission, begin with 32³ cells and split source-intersecting cells first, then mixed-phase/high octant mass contrast cells up to a requested leaf budget (default 131072; actual leaf count is a multiple of seven above the base 32768). Finest adaptive leaves are 64³ scale; this is not native-level refinement. Uniform and adaptive observer grids both use 64³, with conservative volume/area redistribution. Both use the same shielding mesh, not independently refined shielding.
+
+The default 8³ shielding mesh uses the M12.9.6 extended H/He/O coupled direct PIE solving at original coarse hydro temperature; 64 requested photon groups plus aligned thresholds, not 64 actual groups. At emission leaf center, use the containing coarse-cell optical depth as an approximation, with geometric dilution at the actual leaf center. Warm phase full-layout branch-only fixed-temperature equilibrium uses the original 801-node rate table and Auger transition kernels, without CX or FS10 secondary feedback. Cold/hot phases use the accepted D5e6e/f residual CIE integration (including documented endpoint approximations). Reuse all 33 existing line coefficients, source-domain recovery, and nearest-node fallbacks only for missing line support. Exclude source-intersecting emission leaves, preserve missing support and distinguish calculated zero, and never fill unknown data with fabricated zeros. High-density or source exclusions can still leave gray/partial coverage. No temperature clipping is applied to hydro states.
+
+For an observer at the positive coordinate axis, each emitter uses a piecewise constant coarse H/He/O bound-free coefficient at the line center. The slab attenuation factor is exp(-tau_fore)*(1-exp(-tau_cell))/tau_cell, with exact unit limit at zero optical depth. This is not Doppler-dependent line opacity or diffuse/resonant scattering. Intrinsic slices and emergent LOS maps therefore measure different quantities; report intrinsic and directional isotropic-equivalent power. The PPV bins integrate Gaussian thermal broadening at fixed temperatures, with exact tails, analytic moments, and explicitly unprofiled kinematic power above 0.05c. PPV velocities use recession convention (-velocity along +axis). Unprofiled power remains in the projected intensity and selected-line spectrum, not kinematic moments.
+
+#### Workstation commands
+
+Use previously generated full-33 direct inputs (bhw-uniform64-full33-inputs), original snapshot, restored atomic and CHIANTI roots and ordinary radial RT library. No old H4 input regeneration needed. Set single-thread BLAS/OpenMP and PYTHONPATH as before. Use separate fresh output directories. First run compact PPV (PV, moments, profiles and tails without large full cubes), then optionally rerun without --compact-ppv for sparse thermal cubes. Measured end-to-end workstation times are 207.914 s (Uniform64) and 171.306 s (adaptive). 8³ vs 64³ shielding reduces coupled target count by 512, not a claimed total runtime speedup.
+
+    make -C src/chianti_tools/cpp -f Makefile.radial rt-radial OPENMP=1
+    python -m pytest -v tests/test_m12_9_7.py
+    SNAP="$PWD/../high_turb_large_jet_10lev/snapshot_high_turb_02080.rhdf"
+    INPUTS="$PWD/bhw-uniform64-full33-inputs"
+    LIB="$PWD/src/chianti_tools/cpp/libctrt.so"
+    REF="$PWD/bhw-uniform64-full33-mpi8-integrated/extended_selected_line_spectrum.csv"
+    COMMON=(--snapshot "$SNAP" --inputs "$INPUTS" --atomic-root "$PWD/atomic" --chianti-root "$PWD/chianti" --library "$LIB" --shield-side 8 --groups 64 --compact-ppv --formats png pdf)
+    mpiexec -n 8 python -u examples/bhw_uniform64/run_m12_9_7.py "${COMMON[@]}" --geometry uniform --reference-spectrum "$REF" --out-dir m12_9_7-bhw64-uniform
+    mpiexec -n 8 python -u examples/bhw_uniform64/run_m12_9_7.py "${COMMON[@]}" --geometry adaptive --max-leaves 131072 --reference-spectrum m12_9_7-bhw64-uniform/selected_line_spectrum.csv --out-dir m12_9_7-bhw64-adaptive
+    python qualification/amr/qualify_m12_9_7.py --uniform m12_9_7-bhw64-uniform --adaptive m12_9_7-bhw64-adaptive --out m12_9_7-workstation-audit.json
+
+Omit --reference-spectrum if the old CSV is unavailable. The comparison is descriptive; different phase averaging, coarse shielding and ionic physics scope preclude exact parity. The MPI output audit checks conservation, 33-line identity, PV and profile/moment marginals, common inputs and geometry budget. Review morphology, coverage, reported wall time and approximate components before freezing. Native-scale all-element coupled RT and spatial convergence are future qualification steps, not required workstation gates here.
+
+#### Local integration evidence
+
+Six new focused tests pass. Actual restored Verner/Auger data yield 486 aligned groups and 144 upward jumps with 64 requested groups. A small manufactured full-layout electron-rate fixture using those kernels and coarse H/He/O shielding passes, not an actual full-33 run. A synthetic adaptive S XV z power field produces mapped attenuation, both PV orientations, moments, sparse PPV and explicit unprofiled power with verified closure. No new atomic rate fits or atomic qualification.
+
+
+#### Workstation acceptance and scoped integrated freeze (2026-12-25)
+
+**ACCEPTED — bounded full-33 BHW integration.** Workstation audit PASS, six
+focused tests PASS; two source hashes and common snapshot/SED/input receipts
+verified; no historical campaigns replayed. Uniform64: 262144 leaves,
+207.914 s; adaptive 32/64: 131069 leaves, 171.306 s (1.214× speedup, 17.61%
+elapsed reduction). Both share 8³ shielding, 486 actual threshold-aligned
+groups and 64³ observer grids. All 33 intrinsic luminosities agree within
+0.782%; known geometric coverage 99.996948% on both (same nuclear source
+exclusion). All 99 directional profile power budgets close within 2.88e-15;
+max normalized profile TV 0.593%, binned centroid shift 0.641 km/s and
+binned dispersion difference 1.227%. Original workstation PV/moment audit
+PASS; independent pixel-level arrays not included in compact receipt.
+Representative figures confirm recovered jet regions for S XV z and Fe XXVI
+Lyα1. Exact original hashes and compact numerical receipts frozen in
+frozen-references/v0.6.9-M12.9.7 and separate private workstation bundle.
+Uniform64 remains baseline; adaptive recommended for this bounded workload,
+not proven native convergence. Si XIV/S XVI Lyα recovery dominated;
+Fe XXVI Lyα $\approx 1.85$% recovery. Previous v0.6.8 and M12.9.1–6 references
+untouched; superwind identity limitation retained. No native-level
+all-element RT, diffuse scattering coupling or absolute atomic validation
+claimed. Public distribution qualification remains separate.
+
+
+## Appendix E. Observer transport, spectra and diffuse-source feasibility
+
+These detailed methods and historical qualification procedures retain the original numerical scope and evidence. Milestone identifiers in commands, paths and provenance are intentional; historical candidate or pending language refers to the original stage, not a new requirement. See the current scientific scope inventory for accepted and deferred gates. No previous campaign is required to run the reproducible examples.
+
+
+### Native and adaptive observer transfer
+
+**Accepted: implementation, focused manufactured and physical workstation direct observer gates PASS.** M12.12.1 is accepted and frozen.
+No earlier scientific campaign has been rerun. All previous frozen
+references are byte-identical to the preceding source candidate.
+
+#### Ordered direct transfer
+
+For a constant cell segment of length ds, angle-integrated local power
+density j and total extinction alpha = alpha_BF + alpha_BB + alpha_scat,
+the per-channel directional intensity obeys
+
+$$
+ I_{out}=I_{in}e^{-\tau}+\frac{j\,ds}{4\pi}\phi(\tau),\qquad
+ \tau=\alpha ds,\quad \phi(\tau)=\frac{1-e^{-\tau}}{\tau}.
+$$
+
+Use the continuous limit phi(0)=1 and stable expm1/small-tau series. The
+emitted plus incident ledger is partitioned into outgoing and directional
+removed energy. Each class receives the fraction alpha_k/alpha of the
+segment removal, including internally emitted photons. Foreground has
+a separate three-mechanism screen exactly once after material. Prescribed
+source functions can supply j=4 pi alpha S; independent local emissivity
+is not replaced by a fitted source function. Boundary and local emission
+are transported separately. BB and scattering-out removal are **not**
+thermal absorption, and even BF removal is not an energy deposition ledger.
+
+The new observer layer preserves known positive partial free-free contributions.
+If requested source support is incomplete, strict intensity is unknown.
+If extinction is incomplete, incoming and local known contributions through
+that segment have only a zero lower bound; later well-supported emission is
+retained. NaN strict budgets remain distinct from known zero. No imputed
+opacity, diffuse source, stimulated population change or resonant redistribution.
+
+#### Geometry and channels
+
+Exact Cartesian dyadic leaves, no projected averaging of opacity.
+Split each axial pixel at all intersecting leaf-face footprints and integrate
+ordered subrays with exact area weights. Independent clipped-volume and
+intrinsic-power integrals must close to 2e-12. A computational subray and
+output size cap rejects excessive jobs; no geometry is silently dropped.
+Reference march is used in both modes; native mode uses the existing C++ BVH
+path kernel, not a new native march. Six axis/sign views are directional
+samples, not a quadrature over solid angle or global escaping luminosity.
+
+The intrinsic bridge accepts 33 exclusive line powers plus independent
+free-free band powers (never combined powers, which would double count).
+Line code >0 is known; FF 2 retains partial known emission but is incomplete.
+The selected line-coefficient path provenance is retained in the original
+frozen raw shards.
+
+The physical adapter authenticates exact report bytes, source and stage
+geometry hashes, each original raw emission/stage shard, source IDs,
+temperatures, H densities, volume, mass, line identities and total powers.
+The fixed plasma uses packed converged ionic fractions with no normalization
+or re-solve. BF coefficients are computed with unchanged pinned Verner V95
+subshell cross sections at static line-energy nodes. FF is an explicitly
+opt-in grey diagnostic at the geometric mean of each original band, **not**
+frequency-resolved integration or an accurate thick broadband prediction.
+The physical driver excludes BB and scattering-out; static BB at explicit
+energy nodes is supported from declared noninverted level populations and
+explicit transition/width data with ion-density bounds. No inference of
+excited level densities from ionic fractions. Velocity-dependent synthesis,
+frequency convergence and physical BB blending belong to M12.12.3/4.
+
+#### Qualification
+
+| Gate | Status |
+|---|---|
+| Analytic uniform slab, tau=0 to 2000, emission and boundary closure | PASS |
+| Ordered source/extinction reversal, prescribed source function and screen once | PASS |
+| BF/BB/scattering-out mechanism partition; no heating claim | PASS |
+| Unknown opacity/source/foreground, positive partial source | PASS |
+| Mixed-level clipped footprints, refinement, vacuum and unresolved opacity | PASS |
+| Static explicit BB line-center/width and ion-bound checks | PASS |
+| Pinned native BF and native/reference BVH parity | PASS |
+| 33+3 bridge, support and no double counting | PASS |
+| Manufactured 64 and 512-row adapter end-to-end; tampered shard rejected | PASS |
+| Original physical 64/512 raw emission SHA verification and six axial BF-only/grey-FF observer runs | PASS — workstation |
+| Velocity-dependent full profiles and accurate broad-band transfer | DEFERRED |
+
+Twelve focused unittest cases pass with a newly built unchanged native
+backend. Manufactured end-to-end fixture uses synthetic hydrogen-only plasma
+and synthetic powers (not a physical BHW result). It mimics only input shape
+and authentication contract. Workstation output maps are independently
+audited by qualification/amr/qualify_m12_12_2.py.
+
+#### Scope and subsequent development
+
+Actual 512-leaf input has only level-zero leaves within its retained box;
+mixed-level adaptive gate is manufactured. No full simulation or globally
+self-consistent 3D transfer, physical BB population coupling, scattering
+redistribution, photon-count detector output, frequency convergence, or
+new scaling claims. Following scoped workstation acceptance, M12.12.3 adds
+velocity-sensitive transfer on common observer paths.
+
+#### Accepted workstation record
+
+12/12 tests, two physical models, six views each, 36 channels; maximum relative closure 9.2172e-16 / 5.2398e-16. Frozen compact evidence: `frozen-references/v0.6.12-M12.12.2/`. Raw maps audited on workstation; not included in compact archive.
+
+
+### Velocity-dependent line synthesis, absorption, continuum and blending
+
+**Accepted: 12/12 focused tests and physical workstation window gate PASS.**
+M12.12.2 is accepted and frozen without rerunning M12.12.1/2. Its original
+compact receipt is preserved with exact report and manifest identities.
+The 12 workstation tests, 64/512 cell results (six directions each), 36
+channels, zero missing volume in the qualified scope and maximum
+relative energy closure 9.2172e-16 / 5.2398e-16 were independently
+checked at report level. The original raw map hashes were audited on
+the workstation; the compact receipt does not contain those raw maps.
+The manifest matches the supplied candidate (1667 entries), not an
+independent workstation source scan.
+
+#### Velocity-resolved sources and common paths
+
+For fixed atom/ion identity with rest energy E0 and bulk velocity v, use
+the first-order Doppler center E_c = E0(1 + v dot n / c), where n points
+toward the observer, so positive projection blueshifts. The Gaussian
+Doppler b is sqrt(2 k_B T/m + b_turb^2), with turbulent b a 1/e width,
+not one-dimensional RMS (b_turb = sqrt(2) sigma_turb). The energy
+standard deviation is E0 b/(sqrt(2)c). The integrated power in any
+finite bin is the Gaussian CDF difference times the exclusive
+M12.12.1 line power; no renormalization. Below/above-window tails and
+known intrinsic power with unresolved placement are separate ledgers.
+Unsupported velocity or width is not silently replaced by a static
+profile. The nonrelativistic domain is |v|, b <= 0.01 c. The normalized
+energy profile conserves the supplied angle-integrated energy; no
+Doppler boosting or relativistic emissivity transformation is claimed.
+
+Each emission line and independent continuum source is a separate
+tracer on the *same* energy boundaries, direction, mesh and ordered
+observer segments. Coefficients are repeated across tracers, not
+summed repeatedly: every tracer sees the same total extinction.
+The combined spectrum is the sum of the individually transported
+tracers; this treats overlapping line emission and absorption without
+serially applying overlapping emission profiles. The boundary spectrum
+is inserted once, not once per line. Exact grid/direction identity is
+validated by SpectralExtinction. Mechanism-separated energy ledgers
+reuse the M12.12.2 formal integration. Unknown opacity retains its
+conservative bound; strict completeness propagates independently.
+Memory is bounded by a four-million cell/tracer/group entry cap and
+existing projected subray/output budgets. No new native spectral march.
+
+#### Continuum and opacity
+
+Free-free sources use the same pinned Sutherland Gaunt table and
+nonrelativistic e-ion model as M12.12.1, integrated independently over
+the actual energy groups (no grey band redistribution). Known partial
+contributions remain partial. Charge is derived from the immutable
+local population, T above 1e8 K is unavailable in this branch, and
+no free-bound, two-photon, relativistic or other continuum is fabricated.
+
+BB opacity uses explicit noninverted lower/upper populations, ion
+density bounds, pinned transition identities and Voigt broadening.
+The code validates duplicate transitions and resolves Gaussian cores
+with a bounded refinement grid. Midpoint opacity is a group
+approximation; saturated cores, Voigt wings, and within-bin emitted
+profile/opacity covariance require further frequency-convergence
+qualification. V95 BF is evaluated at threshold-aligned stationary
+group nodes. In this milestone continuum BF/FF are stationary-frame
+approximations; only line positions and widths use bulk velocity.
+Scattering-out is not thermal absorption, BB removal has no resonant
+redistribution, and no BB-induced population update is asserted.
+
+Finite-window EW uses sum[(1 - I/I_cont) dE], or the corresponding
+positive wavelength interval HC(1/E_lo - 1/E_hi). The continuum
+control must be on exactly the same window, path/footprints and
+observer direction; it excludes BB and line emissivity. Absorption
+is positive, emission negative. Unavailable or zero continuum is
+explicitly undefined; no extrapolated EW or tails.
+
+#### Scoped physical workstation pilot
+
+Original legacy64 retained box has **no velocities**; use explicit static
+control. Original native512 stage retains raw AthenaPK-derived
+BlackHoleWeather member velocities in km/s, authenticated by the exact
+stage receipt and shard SHA, row IDs and coordinates. No default
+invented velocity or rescan. Explicit turbulent b defaults to zero;
+no implicit use of uncertain subgrid dispersion.
+
+Three finite windows, two signed x directions per model:
+S II doublet (1.80–1.90 eV), O VIII 18.97 A (635–675 eV), and Fe K six
+qualified selected Fe XXV/XXVI lines (6500–7100 eV). The O VIII window
+includes a pinned positive ground-level CHIANTI transition with the
+explicit all-ion ground-level population approximation; other windows
+are BF only. Other discrete lines are not included; this is a selected
+window pilot, not a complete 33-line observed spectrum. All 33 line
+identities are checked in a manufactured independent-tracer regression.
+There is no incident physical background in these runs; local FF is
+the continuum control. Actual foreground/incident use is exercised in
+manufactured tests. The physical driver authenticates both frozen
+milestone identities, then uses retained intrinsic powers and local ionic
+state without re-solving or rebuilding the accepted emissivity tables.
+A partial physical result must be recorded as such, never promoted
+silently to a complete qualification.
+
+#### Qualification
+
+| Focused gate | Status |
+|---|---|
+| Exact Gaussian source bin/tail and thermal/turbulent b | PASS |
+| Moving sign, line identity, all 33 distinct tracers | PASS |
+| Common-path blending and boundary inserted once | PASS |
+| Ordered emission, foreground and extinction partition | PASS |
+| Explicit moving Voigt/Gaussian BB and ion-density bounds | PASS |
+| Core-grid refinement, finite-window EW and selected fixture convergence | PASS |
+| Unknown velocity/source/opacity and strict versus known support | PASS |
+| Reintegrated constant-Gaunt fixture, temperature-cap support and hash | PASS |
+| Native velocity stage provenance and tamper rejection; native window adapter with pinned BF, manufactured FF/BB and reference/native geometry parity | PASS |
+| Actual legacy static and native velocity-dependent finite windows | PASS — workstation |
+
+M12.12.4 remains separate: PPV/PV, analytic moments, angular/aperture
+sampling, instrument response, independent spatial and frequency
+convergence. No full native simulation, globally coupled diffuse PIE,
+scattering redistribution, or modified thermal/ionic populations.
+
+#### Accepted workstation record
+
+All 12 windows complete; 1668/1696 groups, zero tails/unresolved, maximum direct closure 7.446674216402627e-16 / 1.0907808363793659e-15. Frozen compact report and manifest identities in `frozen-references/v0.6.12-M12.12.3/`. Raw windows audited on workstation.
+
+
+### PPV/PV, analytic moments, sampling and conservative response
+
+**v0.6.12 scoped freeze: 13/13 focused tests, 3/3 centroid regression tests, both physical runs and corrected workstation audit PASS.**
+
+M12.12.3 is accepted and frozen. The original workstation compact receipt,
+manifest and two report byte identities are preserved under
+`frozen-references/v0.6.12-M12.12.3/`. All 1,685 source entries matched.
+Twelve selected physical windows were complete (1,668/1,696 groups in
+legacy64/native512), with maximum direct energy closure 7.45e-16/1.09e-15
+and zero reported unresolved or outside-window line power. The compact
+reports were independently checked; raw NPZ products were checked on the
+workstation. No M12.12.1, M12.12.2 or M12.12.3 qualification is rerun.
+
+#### Product convention
+
+Reuse the fixed-state, direction-dependent spectral sources and exact
+ordered observer segments from M12.12.3. The two sky dimensions are
+vertical, horizontal in ascending transverse Cartesian axes; the third
+axis of a single line product is recession velocity in km/s:
+
+$$
+v_{\rm rec}=c(1-E/E_0).
+$$
+
+Positive recession velocity redshifts. Values are bin- and pixel-integrated
+directional energy (erg/s/sr), not surface brightness or isotropic
+luminosity. Reverse the energy bins for each identified line to retain
+ascending velocity. A PPV is the **individual local emission tracer**,
+not continuum-subtracted blended flux or resonant redistribution. PV
+cuts are exact integrated spatial marginals (not per-width densities).
+The field-integrated profile equals either PV marginal, and its velocity
+integral equals the spatial moment-0 sum. Continuum and the boundary
+source are combined exactly once for energy spectra; optional far-field
+flux is directional power divided by distance squared. Unknown spectra
+retain the nonnegative known lower contribution and an independent
+completeness mask, not imputed zero or renormalized profiles.
+
+#### Analytic and grouped moments
+
+For each line and exact clipped axial pixel, let P_i be the accepted
+angle-integrated local power in the pixel divided by 4pi, u_i the
+recession velocity, and sigma_i=b_i/sqrt(2). Accumulate additive intrinsic
+moments separately:
+
+$$
+L=\sum_i P_i,\quad M=\sum_i P_i u_i,\quad
+Q=\sum_i P_i u_i^2,\quad S=\sum_i P_i\sigma_i^2.
+$$
+
+The full intrinsic centroid is M/L and the full dispersion is the
+square root of (Q+S)/L - (M/L)^2 (computed locally with a stable
+centered variance). A complete zero-power centroid/dispersion is
+undefined. Full moments are not the moments after attenuation.
+The Gaussian integral in each finite selected energy bin, the two
+out-of-window tails, and known unresolved power remain separate,
+with full power conservation. Validate the supplied velocity, thermal
+width and rest-line identities against the actual grouped source, not
+merely total power.
+
+For attenuated finite grouped PPV, compute moments of the explicitly
+piecewise-uniform distribution within each velocity channel: first
+moment uses bin center, second includes width squared / 12. The model
+is not an exact sub-bin reconstruction and cannot extrapolate
+unobserved spectral tails. Full intrinsic analytic versus grouped
+intrinsic moment parity is tested in broad windows with zero
+representable tails; differences in centroid and standard deviation
+are bounded by the maximum velocity bin width. For partial support
+centroid and dispersion are undefined, not lower bounds.
+
+#### Independent spatial, frequency and directional sampling
+
+* Axial observer footprints: exact clipped subrays, no pre-averaging
+  of opacity. Compare 2x2 and 4x4 at the SAME energy boundaries, sum
+  the fine pixels into the coarse pixels. Compare a rectangular
+  aperture aligned with a subset of the 4x4 grid against a separately
+  retraced exact clipped aperture. Fractional pixel overlap on
+  post-processed maps assumes uniform brightness in each pixel; use
+  retracing for exact non-aligned pre-response apertures.
+* Frequency: fix the 4x4 observer grid, insert midpoints in the base
+  threshold- and BB-core-aligned grid, recompute source and extinction,
+  and conservatively regroup to precisely the original boundaries.
+  Measure component-wise relative L1 spectral error both on the field-integrated spectrum and on the entire spatial/spectral cube
+  sum(abs(fine_regrouped-coarse))/sum(abs(coarse)), with zero/zero
+  defined as zero. Tolerance 0.5% for the scoped pair; a larger
+  difference reports PARTIAL rather than adjusting the tolerance.
+  Pair agreement is not global frequency convergence.
+* Angular: six axial directions (equal 4pi/6 solid-angle weights) are
+  explicit coarse quadrature diagnostics. Two antipodal oblique
+  directions +/- (1,2,3)/sqrt(14) use centered orthographic projected
+  bounds, ordered rays, and bounded 2x/4x subpixel midpoint quadrature
+  on a 4x4 map. Keep the actual sampled volume, signed volume error,
+  directional powers and change under footprint refinement; no
+  volume rescaling. Oblique estimates are not added to the six
+  directions with ad-hoc weights. Report weighted luminosity estimate,
+  directional min/max and angular completeness; no demonstrated
+  angular convergence of the physical integral.
+
+#### Conservative idealized response
+
+Use nonnegative Gaussian bin-transfer probabilities integrated over a
+uniform input bin. Zero width uses exact overlap. Apply energy LSF,
+horizontal PSF, then vertical PSF to pixel/bin-integrated powers; no
+periodic wrapping or renormalization. The two low/high energy losses
+are computed first, then horizontal losses from retained energy, then
+vertical losses from retained energy AND horizontal field. These
+losses are disjoint, so retained + all six side losses equals original
+power independently for each component. Retain strict mask propagation
+through any numerically positive transfer coefficient. The final
+rectangular aperture is measured after response; its complement is
+separate from off-grid losses. This is idealized energy redistribution,
+not a calibrated effective area, photon response or Poisson count
+model. Physical pilot uses PSF sigma 0.3 fine pixel width and LSF sigma
+one base energy group width, not an instrument-specific choice.
+
+#### Focused qualification
+
+| Gate | Status |
+|---|---|
+| PPV/PV identity, marginals, moments and absolute flux conventions | PASS |
+| Exact full intrinsic moments, finite-window tails, mismatched velocity rejection | PASS |
+| Thin intrinsic grouped moment convergence | PASS |
+| Strict unknown support and zero-power moment semantics | PASS |
+| Axial nested maps, retraced aperture parity | PASS |
+| Nonuniform rebin, response disjoint losses, aperture and mask checks | PASS |
+| Oblique finite footprint refinement without renormalization | PASS |
+| Angular weights and incomplete sample handling | PASS |
+| Native/reference axial and oblique product parity | PASS |
+| Native manufactured window integration with pinned BF and synthetic Gaunt table; independent manufactured raw-product audit | PASS |
+| Actual legacy64 and native512 three-window products with separate spatial/frequency checks, O VIII angular diagnostics | PASS workstation |
+
+Physical workstation uses the original authenticated intrinsic and
+native velocity stage. Legacy64 is explicit static control. Selected
+S II doublet, O VIII and Fe K windows retain the same fixed-state
+model and O VIII ground-level BB approximation as M12.12.3. Both
+input identities and old original-line powers are checked. One +x view
+per window gets full PPV, 2x2/4x4 spatial refinement, independent
+nested frequency pair, response and aperture. O VIII adds six axial
+and two oblique direction diagnostics. All raw output files remain
+on workstation; a new audit verifies raw hashes and independently
+recomputes marginals, moments, grouped convergence and response
+ledgers. The compact review contains source scan, test log, physical
+reports and angular JSON, not raw arrays.
+
+This adds new observables, not a new ionization/thermal solution, native
+spectral march, all-line physical opacity, diffuse scattering or
+broadband angular/frequency convergence. M12.12.5 remains bounded
+manufactured diffuse/source-term feasibility; M12.12.6 is scalability
+and scoped release.
+
+#### Final workstation acceptance
+
+
+**Accepted and frozen (2026-12-27).** Original physical 64/512-cell reports and angular
+receipts are byte-identical in both submissions. Original source scan
+1,704 entries and corrected 1,706-entry manifest match. Thirteen focused
+tests, three centroid regression tests and the corrected independent
+raw-product workstation audit PASS.
+
+The correction uses abs(sum(P v)/sum(P) - stored centroid) <= 2e-12
+times sum(P abs(v))/sum(P); zero-power centroids remain undefined.
+Power, dispersion, spatial, frequency, and response gates are unchanged.
+No physical runs were repeated. Both compact receipts are preserved,
+including the initial audit failure for provenance.
+
+| Metric | legacy64 | strong8 |
+|---|---:|---:|
+| Cells | 64 | 512 |
+| Windows | 3 | 3 |
+| Max relative spatial L1 | 2.6133357664e-17 | 1.0161838549e-16 |
+| Max relative frequency L1 | 5.9427714225e-06 | 2.6348857375e-05 |
+| Max audited response closure | 4.2024428612e-16 | 4.9842921600e-16 |
+| Max scaled centroid difference | 1.9121457054e-16 | 1.0248785184e-15 |
+
+Actual raw NPZ files are retained on workstation, not this compact receipt.
+Six axial directions and two antipodal oblique directions are diagnostic
+sampling only, not a demonstrated converged angular quadrature. The
+instrument operator is idealized. No new local PIE, diffuse feedback or
+resonant redistribution claims are made.
+
+
+### Bounded diffuse/source-term feasibility
+
+**v0.6.12 scoped freeze: 10/10 focused tests and five manufactured audit cases PASS locally and on workstation.**
+
+M12.12.1–M12.12.4 remain accepted. The M12.12.4 frozen 1,719-entry
+manifest was checked before development; no previous scientific campaign
+was run. No external atomic data or BHW/superwind simulation are needed
+for this milestone. The existing static scattering-slab interface and
+direct observer/PIE machinery are unchanged.
+
+#### Conservative axial source operator
+
+The opt-in module is chianti_tools.rt.diffuse_source, exported through
+chianti_tools.rt. AxialDiffuseOperator constructs six signed Cartesian
+directions with weights 4 pi / 6. Unique transverse leaf faces and domain
+faces partition each projection into disjoint rectangular tubes. A
+midpoint axial ray trace through a tube is exact for its interior ordering.
+Vacuum holes contribute zero opacity/emissivity. For a direction, tube
+area times positive leaf chord length is the actual sampled material volume.
+The sum equals each leaf volume separately for all six directions; no
+volume rescaling. The coarse angular quadrature is not angular convergence.
+
+The implementation uses group-integrated powers (erg/s), with a prescribed
+nonnegative emissivity q in erg/s/cm^3/group. The initial independent
+source P_i = q_i V_i. A boundary intensity in erg/s/cm^2/sr/group is
+uniform across each inward face, and is used only in order zero.
+For a tube of area A crossing cell i over length ds, the directional
+source share is P_i A ds / (6 V_i). Boundary power is I_in A (4 pi/6).
+The two supplied nonnegative coefficients a and s in cm^-1 are exclusively
+true removal by absorption and explicitly declared same-group elastic
+scattering, respectively. They are not inferred from BB or BF line tables.
+
+For each segment and group, define optical depth and escape factor:
+
+$$
+\tau=(a+s)\Delta l, \qquad
+\phi=\frac{1-e^{-\tau}}{\tau},\qquad \phi(0)=1.
+$$
+
+For incoming tube power U and its cell source share E, the formal solution
+and collision power are
+
+$$
+U_{\rm out}=U e^{-\tau}+E\phi,
+\qquad
+D=U(1-e^{-\tau})+E(1-\phi).
+$$
+
+Partition D by a/(a+s) and s/(a+s); a+s=0 produces no collision.
+Small-depth loss factors use expm1 and a series; thick attenuation is
+evaluated with a log-product when needed. The implementation checks
+finite representability and positive tube/source support. Cell transport
+ledgers account for all incoming, outgoing, source, absorbed and scattered
+powers. They close at a 2e-12 relative tolerance. Summing across directions
+and spatial tubes produces cell powers and escaping directional power
+(integrated over its assigned solid angle, not per sr).
+
+#### Finite source iteration
+
+The source expansion starts from independent local emissivity and the
+boundary incident field. Later generations contain only the previous
+elastic collision power in each cell and group, emitted isotropically.
+No additional primary or boundary power is introduced. Groups do not
+exchange energy. This is a finite Neumann expansion in the specified
+discrete geometry, not an accelerated Lambda solver.
+
+After N transported generations, per group:
+
+$$
+P_{\rm primary}+P_{\rm boundary}
+= P_{\rm escape}^{(N)}+P_{\rm abs}^{(N)}+P_{\rm pending}^{(N)}.
+$$
+
+The last term is the next, *untransported* source generation. Cumulative
+scattering event power is diagnostic only, may exceed external input,
+and is never added to the external energy budget. The absorbed quantity
+is a manufactured true-absorption diagnostic, not an applied gas heating
+rate. No term is fed to the equilibrium or thermal solver.
+
+The stopping rule compares pending total to tolerance times original
+external input, independently for each group. Zero-input fully supported
+groups have zero pending fraction. BOUNDED_TOLERANCE means the residual
+power budget meets the requested tolerance on this coarse fixed operator.
+BOUNDED_TRUNCATION is valid finite-order accounting but does not imply
+that the unresolved diffuse contribution is negligible. Unknown groups
+are entirely NaN in all power outputs; their completeness and convergence
+flags are false, and the overall status is INCOMPLETE_SUPPORT. No
+unsupported coefficient or emission is silently treated as zero.
+
+The default controls are six axial directions, 8192 tubes, 200000
+segments, 64 MiB estimated working storage, 64 transport orders and
+1e-8 residual-power tolerance. The tube geometry can grow as the product
+of unique transverse faces. Bounds reject expensive cases prior to or
+during assembly; the memory estimate is not measured RSS and excludes
+existing mesh/interpreter allocations. No scalable physical campaign or
+native C++ implementation is implied.
+
+#### API
+
+Example of manufactured isotropic elastic scattering in a unit cube:
+
+```python
+from chianti_tools.rt import (
+    LeafMesh, CellField, ObserverSources,
+    AxialDiffuseOperator, bounded_diffuse_source,
+)
+
+mesh = LeafMesh.uniform([0, 0, 0], [1, 1, 1], [1, 1, 1])
+src = ObserverSources(mesh, ("g0",), [[1.0]], [[True]], "manufactured")
+geo = AxialDiffuseOperator(mesh)
+result = bounded_diffuse_source(
+    geo, src, CellField(mesh, [[0.0]]), CellField(mesh, [[3.0]]),
+    max_orders=7, tolerance=1e-12,
+)
+# BOUNDED_TRUNCATION; explicitly retain pending_cell_power.
+```
+
+Return arrays preserve input cell and group order. Primary escape is a
+subset of total escape, never an additional term; the caller must not sum
+them. Each history row contains emitted, boundary, escaped, absorbed and
+pending power. The next row's emitted power equals the previous pending
+power. A boundary row after the first must be zero.
+
+#### Qualification
+
+The focused tests require independent closed-form one-cell absorption and
+elastic geometric-series solutions, two-cell dense linear algebra,
+mixed absorption/scattering, boundary exactly once, independent energy
+groups, adaptive and vacuum geometry, zero-power/unknown support,
+unchanged inputs, and resource/validation limits.
+
+The audit additionally reconstructs all five per-order ledger columns
+and cumulative budgets without a physical checkpoint. In the two unit-cell
+dense reference, the encounter matrix H has diagonal 1-phi_i and off-diagonal
+phi_j(1-exp(-tau_i))/6 for adjacent cells. The isotropic elastic operator
+is K_ij=(s_i/(a_i+s_i)) H_ij. The full emitted vector is independently
+computed as (I-K)^(-1) P. Compare absorption, cumulative elastic event
+power and total escape with the bounded expansion.
+
+| Fixture | Orders | Max cumulative relative closure |
+|---|---:|---:|
+| Transparent/thin/thick true absorption | 1 | 1.1102230e-16 |
+| Elastic deliberate truncation | 7 | 6.9388939e-17 |
+| Elastic residual tolerance | 73 | 4.0450053e-16 |
+| Two-cell dense reference | 45 | 9.1035311e-17 |
+| Adaptive two-group boundary | 36 | 5.0529596e-16 |
+
+Seven-order elastic pending fraction 0.06952043158255287 matches the
+analytic geometric series; pure elastic absorption is identically zero.
+At 73 orders the residual fraction is 8.41176397083024e-13. Two-cell
+relative escaped-power difference from the dense reference is
+5.657307745846409e-14. The adaptive fixture has nine leaves, 32 tubes,
+64 segments and independent group pending fractions 5.293041e-19 and
+7.086746e-12 (requested tolerance 1e-11).
+
+#### Scope boundary
+
+These are manufactured source-term feasibility tests only. No claim of
+physical electron or resonance scattering, polarization, frequency
+redistribution, diffuse recombination transfer, angular convergence,
+global native 3D PIE, gas energy feedback, calibrated instrument response,
+or production-scale performance. The currently qualified direct observer
+products are unchanged. M12.12.6 is the scalable observer integration and
+scoped release gate.
+
+#### Final workstation acceptance
+
+
+**Accepted and frozen — manufactured bounded diffuse/source-term feasibility.**
+The workstation source scan reports 1,727 entries; the submitted manifest
+matches the delivered candidate and every entry has been independently
+checked against the private source tree. The previous M12.12.4 manifest
+and acceptance hashes also match. Ten focused tests and five manufactured
+cases PASS. The submitted group-wise external input, escaped, absorbed,
+and pending power ledgers were independently checked without replaying
+any scientific campaign.
+
+| Case | Orders | Status | Max cumulative relative closure |
+|---|---:|---|---:|
+| Transparent/thin/thick | 1 | BOUNDED_TOLERANCE | 1.1102230e-16 |
+| Elastic finite truncation | 7 | BOUNDED_TRUNCATION | 6.9388939e-17 |
+| Elastic tolerance | 73 | BOUNDED_TOLERANCE | 4.0450053e-16 |
+| Two-cell dense reference | 45 | BOUNDED_TOLERANCE | 9.1035311e-17 |
+| Adaptive two-group boundary | 36 | BOUNDED_TOLERANCE | 5.0529596e-16 |
+
+The deliberate seven-order test retains 0.06952043158 of the initial
+input as pending power. At 73 orders the remaining fraction is
+8.41176397e-13; both elastic cases have zero true absorption.
+Two-cell escaped-power relative discrepancy is 5.65730775e-14.
+Adaptive pending fractions are 5.29304103e-19 and 7.08674555e-12.
+The largest reported local, generation and cumulative closure errors
+are below the 2e-12 gate. All results reproduce the local reported
+values. The exact workstation evidence is retained in this directory.
+
+The opt-in six-axial-direction operator is only manufactured feasibility.
+Neither globally self-consistent diffuse PIE, resonant redistribution,
+angular convergence, nor production-scale diffuse transport is claimed.
+No direct observer or PIE input, implementation or previous frozen
+reference was modified. M12.12.6 remains the scoped scalable observer
+integration and release gate.
+
+
+### Bounded native direct observer integration
+
+The opt-in `chianti_tools.rt.stream_observer_map` operator integrates a fixed
+local emissivity and a fixed extinction field along exact Cartesian axial
+observer paths. It accepts the existing `ObserverSources` and
+`ObserverExtinction` types or direction-matched `SpectralSources` and
+`SpectralExtinction`. Build the native C++17/OpenMP RT library before use.
+The existing observer interfaces remain unchanged.
+
+Within each pixel, transverse leaf faces subdivide the footprint into
+rectangles; a midpoint ray has exact piecewise-constant leaf ordering
+throughout its rectangle. Batched native path tracing and the formal
+solution accumulate area-weighted directional powers. In each cell, with
+total extinction depth `tau`, the boundary/local incoming intensity is
+transmitted by `exp(-tau)` and the independent source is multiplied by
+`-expm1(-tau)/tau` (unity at zero depth). BF, selected BB and scattering-out
+removal are separately accounted; the latter is not thermal deposition.
+No source component duplicates the incident continuum.
+
+```python
+from chianti_tools.rt import LeafIndex, stream_observer_map
+
+result = stream_observer_map(
+    LeafIndex(mesh), sources, extinction, h_edges_cm, v_edges_cm,
+    axis=0, sign=1, library="path/to/libctrt.so",
+    threads=2, ray_batch=32, max_bytes=128 * 1024**2,
+    retain_maps=True,
+)
+```
+
+The inputs above are constructed using the existing observer interfaces.
+Returned known powers, strict support masks and mechanism-resolved ledgers
+retain boundary and local source identities separately. For spectral
+inputs the map axes are vertical pixel, horizontal pixel, boundary/local,
+component and energy group. Pass this map to `line_ppv` or `field_spectrum`
+as appropriate. Set `retain_maps=False` for a field-integrated ledger
+without a spatial cube. The caller-owned mesh, Python index, source and
+opacity fields remain in memory; the budget is an estimate of operator-owned
+arrays/index and bounded native ray workspace, not a whole-process RSS limit.
+An infeasible budget or unsupported input raises an error rather than
+silently reducing coverage.
+
+The native path is currently limited to exact axial direct transport.
+It does not support a foreground screen, sampled oblique directions,
+frequency redistribution, diffuse reinjection, thermal deposition
+by scattering-out, or updates of ionic populations. Use established
+observer interfaces for previously qualified foreground and oblique
+diagnostics. Neither this operator nor a passing prescribed-grey scaling
+test establishes full-native 3D radiative transfer.

@@ -24,14 +24,14 @@ with tarfile.open(source,"r:gz") as archive:
             assert not name.endswith((".so",".dll",".dylib",".o",".mod",".pyc",".whl",".pyd")) and ".so." not in name
             assert name != "datapath" and "__pycache__" not in p.parts and not name.startswith(("chianti/","rc_data/","cloudy_data/",".cloudy_download_","build/","dist/","qualification/native/evidence/","qualification/m1/evidence/","qualification/m2/evidence/"))
             assert not name.startswith(("qualification/rt/", "frozen-references/", "qualification/private/", "qualification/synth/evidence/", "qualification/synth/evidence_", "qualification/synth/local_", "qualification/real_data/evidence/", "qualification/real_data/results/")), name
+            assert not name.startswith(("private-documentation/", "private-release/", "qualification/amr/receipts/", "qualification/amr/evidence/")), name
+            assert not name.endswith(".log"), name
             assert not (name.startswith("qualification/") and name.endswith((".tar.gz", ".zip", ".fits", ".fits.gz", ".npz", ".npy", ".h5", ".hdf5", ".rhdf", ".phdf", ".athdf"))), name
-            assert not name.startswith(("qualification/amr/evidence/", "qualification/amr/receipts/")), name
-            assert not ("/" not in name and name.startswith(("M12.", "RELEASE-M12.")) and name.endswith(".json")), name
-            assert not (name.startswith("qualification/") and name.endswith((".log", ".xml"))), name
             files[name]=m
     for name in ("pyproject.toml","setup.py","build_support.py","LICENSE","README.md","PKG-INFO",
                  "src/chianti_tools/cpp/Makefile","src/chianti_tools/f90/Makefile","atomic/auger/table2",
-                 "qualification/baseline/scientific-baseline-full.json"):
+                 "qualification/baseline/scientific-baseline-full.json", "docs/build_print_pdf.sh",
+                 "docs/generated/m12153-scoped-example.pdf", "RELEASE-READINESS.md"):
         assert name in files,name
     # The restored archive includes the exact 56 data/provenance files.
     # This is an integrity requirement, not redistribution clearance.

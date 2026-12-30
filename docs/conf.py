@@ -38,8 +38,8 @@ source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 # The active documentation is in sphinx/. The generated assets are still
 # available to image and literalinclude directives, but are not documents.
 exclude_patterns = [
-    "_build", "sphinx/_build", "sphinx/index.rst", "sphinx/user_guide_.md",
-    "README.md", "development_history.md", "scientific_scope.md", "user_guide.md", "user_guide_.md", "teff_pie_methods.md",
+    "_build", "sphinx/_build", "sphinx/index.rst", "sphinx/user_guide_.md", "sphinx/amr_*.md",
+    "README.md", "CHANGELOG-legacy.md", "development_history.md", "scientific_scope.md", "user_guide.md", "user_guide_.md", "teff_pie_methods.md",
     "validation_report.md", "generated", "generated/**", "latex", "latex/**",
     "validation", "validation/**",
     "M12*.md", "development_roadmap.md",

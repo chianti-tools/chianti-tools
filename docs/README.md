@@ -146,3 +146,8 @@ magick input.png eps3:input.eps
 For a vector reference PDF, use `pdftops -eps input.pdf input.eps`.
 See the archived figure README for provenance and checksums.
 Do not replace the Sphinx PNG paths with EPS paths.
+
+The hosted documentation builds HTML with Sphinx and the PDF with the
+committed `docs/latex/user_guide.tex` and EPS files. The custom Read the Docs
+PDF job invokes `docs/build_print_pdf.sh`, not `generate_doc_outputs.py`.
+The generated PNG and EPS assets must be included in the source repository.
