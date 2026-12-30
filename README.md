@@ -3,14 +3,12 @@
 **Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database**
 
 [![PyPI](https://img.shields.io/pypi/v/chianti-tools.svg)](https://pypi.org/project/chianti-tools/)
-[![Python versions](https://img.shields.io/pypi/pyversions/chianti-tools.svg)](https://pypi.org/project/chianti-tools/)
 [![Conda-forge version](https://anaconda.org/conda-forge/chianti-tools/badges/version.svg)](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview)
 [![Conda-forge platforms](https://anaconda.org/conda-forge/chianti-tools/badges/platforms.svg)](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview)
-[![Conda-forge downloads](https://anaconda.org/conda-forge/chianti-tools/badges/downloads.svg)](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview)
 [![Documentation](https://readthedocs.org/projects/chianti-tools/badge/?version=latest)](https://chianti-tools.readthedocs.io/en/latest/)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
-[Documentation](https://chianti-tools.readthedocs.io/en/latest/) · [PyPI](https://pypi.org/project/chianti-tools/) · [Conda-forge](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview) · [Conda-forge feedstock](https://github.com/conda-forge/chianti-tools-feedstock) · [Source repository](https://github.com/chianti-tools/chianti-tools)
+[Documentation](https://chianti-tools.readthedocs.io/) · [Download PDF](https://chianti-tools.readthedocs.io/_/downloads/en/latest/pdf/) · [PyPI](https://pypi.org/project/chianti-tools/) · [Conda-forge](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview) · [Source repository](https://github.com/chianti-tools/chianti-tools)
 
 ## Capabilities
 
