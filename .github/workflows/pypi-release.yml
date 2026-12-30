@@ -385,36 +385,49 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      actions: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: all-artifacts
       - name: Collect evidence without duplicate distributions
-        if: always()
         shell: bash
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
         run: |
+          set -euo pipefail
           python qualification/release/consolidate_evidence.py all-artifacts consolidated
+      # Package only the generated evidence directory, not the checkout or
+      # raw artifacts. A single archive preserves its directory structure,
+      # hidden files and permissions across GitHub's ZIP transport.
+      - name: Package consolidated evidence and record checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -czf consolidated-evidence.tar.gz -C consolidated .
+          sha256sum consolidated-evidence.tar.gz > consolidated-evidence.tar.gz.sha256
       - name: Upload consolidated evidence
-        if: always()
         id: evidence
         uses: actions/upload-artifact@v4
         with:
           name: release-qualification-${{ needs.release-version.outputs.version }}
-          path: consolidated/
+          path: |
+            consolidated-evidence.tar.gz
+            consolidated-evidence.tar.gz.sha256
           if-no-files-found: error
-      - name: Verify uploaded archive before removing temporary evidence
-        if: ${{ success() && needs.portable.result == 'success' && needs.python-compatibility.result == 'success' && needs.source.result == 'success' && needs.assemble.result == 'success' }}
+          compression-level: 0
+      - name: Download uploaded evidence for verification
         uses: actions/download-artifact@v4
         with:
           name: release-qualification-${{ needs.release-version.outputs.version }}
           path: verified-evidence
-      - name: Remove only redundant current-run staging artifacts
-        if: ${{ success() && needs.portable.result == 'success' && needs.python-compatibility.result == 'success' && needs.source.result == 'success' && needs.assemble.result == 'success' }}
+      - name: Verify uploaded evidence checksum
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python qualification/release/consolidate_evidence.py all-artifacts consolidated --cleanup verified-evidence
+        run: |
+          set -euo pipefail
+          cmp consolidated-evidence.tar.gz.sha256 verified-evidence/consolidated-evidence.tar.gz.sha256
+          (cd verified-evidence && sha256sum -c ../consolidated-evidence.tar.gz.sha256)
+      # Deliberately retain every original wheel, sdist, release candidate
+      # and qualification artifact. Never call consolidate_evidence.py
+      # with --cleanup; no artifact deletion permission is required.

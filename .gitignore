@@ -158,3 +158,35 @@ portable-evidence/
 /M12.11.*-SOURCE-DELTA.json
 /RELEASE-M12.11.8-SHA256SUMS.json
 /docs/M12.11.*-workstation.md
+
+# Private M12.12 candidate evidence
+/M12.12.*-CANDIDATE-SHA256SUMS.json
+/M12.12.*-SOURCE-DELTA.json
+/docs/M12.12.*-workstation.md
+/m12_12_*-workstation*/
+
+/hydrogenic_data/
+/heliumlike_data/
+/hydrogenic_data.tar.gz
+/heliumlike_data.tar.gz
+/rc_data.tar.gz
+/rc_oii.tar.gz
+/.chianti_data_*/
+/.rc_data_download_*/
+/.rc_oii_download_*/
+
+# M12.14.5 public source boundary: maintainer evidence stays private.
+/M12.*-CANDIDATE-SHA256SUMS.json
+/M12.*-FROZEN-SHA256SUMS.json
+/M12.*-CORRECTED-SHA256SUMS.json
+/M12.*-AUDIT-FIX-SHA256SUMS.json
+/M12.*-ZENODO-CANDIDATE-SHA256SUMS.json
+/M12.*-SOURCE-DELTA.json
+/RELEASE-M12.*-SHA256SUMS.json
+/qualification/amr/evidence/
+/qualification/amr/receipts/
+/qualification/amr/*_SOURCE_DELTA.json
+/qualification/amr/*_WORKSTATION.md
+/docs/M12.*-workstation.md
+/docs/M12.*-Technical-Development-Record.md
+/docs/chianti-tools-roadmap-*-candidate.md

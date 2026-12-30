@@ -3,9 +3,14 @@
 **Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database**
 
 [![PyPI](https://img.shields.io/pypi/v/chianti-tools.svg)](https://pypi.org/project/chianti-tools/)
+[![Python versions](https://img.shields.io/pypi/pyversions/chianti-tools.svg)](https://pypi.org/project/chianti-tools/)
+[![Conda-forge version](https://anaconda.org/conda-forge/chianti-tools/badges/version.svg)](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview)
+[![Conda-forge platforms](https://anaconda.org/conda-forge/chianti-tools/badges/platforms.svg)](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview)
+[![Conda-forge downloads](https://anaconda.org/conda-forge/chianti-tools/badges/downloads.svg)](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview)
 [![Documentation](https://readthedocs.org/projects/chianti-tools/badge/?version=latest)](https://chianti-tools.readthedocs.io/en/latest/)
+[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
-[Documentation](https://chianti-tools.readthedocs.io/en/latest/) · [PyPI](https://pypi.org/project/chianti-tools/) · [Source repository](https://github.com/chianti-tools/chianti-tools)
+[Documentation](https://chianti-tools.readthedocs.io/en/latest/) · [PyPI](https://pypi.org/project/chianti-tools/) · [Conda-forge](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview) · [Conda-forge feedstock](https://github.com/conda-forge/chianti-tools-feedstock) · [Source repository](https://github.com/chianti-tools/chianti-tools)
 
 ## Capabilities
 
@@ -19,7 +24,7 @@ The package supports both optically thin and partially optically thick hybrid PI
 
 An optional native axial observer batch operator integrates ordered direct emission and extinction with bounded ray workspaces, component-resolved ledgers and field-only or spatial outputs. It shares group opacity across line and continuum tracers; it does not include foreground screens, diffuse reinjection or population feedback.
 
-The core package is lightweight; additional data and optional dependencies are required for some workflows. Experimental pathways have explicit scope and data-coverage limitations. No private workstation evidence or frozen population checkpoints are bundled. The restored supplementary atomic-data candidate retains the original source-specific terms; redistribution clearance remains pending.
+The core package is lightweight; additional data and optional dependencies are required for some workflows. Experimental pathways have explicit scope and data-coverage limitations. Public distributions do not bundle private workstation evidence or frozen population checkpoints. The restored supplementary atomic-data candidate retains the original source-specific terms; redistribution clearance remains pending.
 
 ## v0.6.14 scientific status
 
@@ -38,21 +43,31 @@ python -m pip install chianti-tools
 chianti-tools doctor --json
 ```
 
-### Conda-forge (in preparation)
+### Install from Conda-forge
 
-The proposed [Conda recipe](conda/recipe/recipe.yaml) builds the released PyPI
-source distribution using conda-forge C++ and Fortran compilers and GNU Make.
+Published Conda packages are available from [conda-forge](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview):
 
-| Target | Conda status |
-| --- | --- |
-| linux-64 | Recipe prepared; qualification pending |
-| linux-aarch64 | Recipe prepared; qualification pending |
-| osx-64 | Recipe prepared; qualification pending |
-| osx-arm64 | Recipe prepared; qualification pending |
-| win-64 | Not supported; use PyPI |
+```bash
+conda install -c conda-forge chianti-tools
+chianti-tools doctor --json
+```
 
-See [Conda packaging](docs/developer/conda_packaging.md). Public conda-forge
-installation will be documented after feedstock approval and availability.
+### Platform support
+
+| Platform | Native / PyPI qualification | Conda-forge |
+|---|---|---|
+| Linux x86-64 | Accepted | Available (`linux-64`) |
+| Linux ARM64 (`aarch64`) | Accepted | Available (`linux-aarch64`) |
+| macOS Apple Silicon | Accepted | Available (`osx-arm64`) |
+| macOS Intel | Accepted | Available (`osx-64`) |
+| Windows x86-64 (MinGW UCRT64) | Accepted | Available (`win-64`) |
+
+The native/PyPI column refers to previously accepted platform qualification,
+not a fresh five-platform qualification of v0.6.14. Conda-forge lists v0.6.10
+on all five platforms as of 2026-12-29; the channel version may differ from
+the latest source or PyPI version. See the [release qualification notes](qualification/release/README.md),
+[Conda package files](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview), [feedstock](https://github.com/conda-forge/chianti-tools-feedstock),
+and [Conda packaging](docs/developer/conda_packaging.md).
 
 ### Install from source
 

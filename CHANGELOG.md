@@ -1,38 +1,45 @@
 # Changelog
 
-## 0.6.14 — M12.14.5 scoped application freeze / public source candidate
+## 0.6.14 — Conda-forge availability and documentation update (2026-12-29)
+
+- Document the released conda-forge package, including Windows x86-64 (`win-64`) alongside Linux and macOS on x86-64 and ARM64.
+- Add Conda-forge version, platform and download badges, Python version and license badges, installation instructions and the native/PyPI versus Conda-forge platform-support table.
+- Conda-forge package version at this documentation update: 0.6.10; this is not a claim that v0.6.14 has been published to Conda-forge or freshly qualified on all five platforms.
+- Preserve scientific code, prior scientific acceptance and private/public evidence boundaries. No new scientific campaign.
+
+## 0.6.14 — M12.14.5 scoped application freeze / public source candidate (2026-12-28)
 
 - M12.14.1–5 scoped scientific applications accepted: BlackHoleWeather matched 33-line geometries and native512/native4096 fixed-temperature, frozen-coarse-shield pilots; single-provenance superwind direct RT; matched-input Cloudy/XSTAR comparisons with external RSS exception; scoped intrinsic observables. No general diffuse RT–PIE, full-domain convergence or hydrodynamic feedback.
 - Public source cleanup retains scientific kernels, atomic input inventory, reusable qualification code and frozen compact M0 baseline; private receipts, checkpoints, historical manifests and superseded workstation files are excluded. Read the Docs navigation restored. Public release and redistribution clearance are separate.
 
-## 0.6.14 — M12.14.1 private candidate
+## 0.6.14 — M12.14.1 private candidate (2026-12-28)
 
 - Preserve the scoped v0.6.13 scientific freeze. Add the BHW application suite: frozen 33-line reconciliation, authenticated common-parent hydro geometry and source masks, bounded native512 intrinsic product audit, and a new fixed-temperature, frozen-global-shield PG1211+143 native pilot. No new native code or rerun of M12.13 campaigns. Local compact/fixture qualification; physical workstation gates pending.
 
-## 0.6.13 — M12.13.6 private candidate
+## 0.6.13 — M12.13.6 private candidate (2026-12-28)
 
 - Add opt-in bounded independent static slab-column batches, compact force/spectral ledgers and content-checked POSIX restart. New convergence, matched scaling and failure/restart qualification; retain frozen M12.13.1–5 evidence and unchanged native code. No cross-column diffuse transfer, MPI or radiation-hydrodynamic feedback. Workstation review pending.
 
-## 0.6.13 — M12.13.5 private candidate
+## 0.6.13 — M12.13.5 private candidate (2026-12-28)
 
 - Retain exact frozen M12.13.4 scientific evidence. Add static slab group and bolometric moments, Cartesian pressure tensors and signed process-resolved momentum diagnostics for Thomson, isolated resonance and prescribed noncoherent transfer. Ten focused tests and ten new cases pass locally; workstation pending. No native changes or hydro backreaction.
 
-## 0.6.13 — M12.13.4 private candidate
+## 0.6.13 — M12.13.4 private candidate (2026-12-28)
 
 - Freeze scoped M12.13.3 static resonance acceptance; preserve exact predecessor evidence.
 - Add prescribed static noncoherent scattering, passive reprocessing yields, separate photon and energy ledgers, and one-way existing primary PIE rate-kernel moment bridge. Eight focused tests and ten benchmark cases pass locally; workstation pending. Native C++ unchanged.
 
-## 0.6.13 — M12.13.3 private candidate
+## 0.6.13 — M12.13.3 private candidate (2026-12-28)
 
 - Freeze scoped M12.13.2 static Thomson acceptance; preserve exact predecessor evidence.
 - Add opt-in isolated static line photon-number CRD and coherent-group limit, finite-window profile audit and fail-closed support. Eight focused tests and ten benchmark cases PASS locally; workstation pending. Native C++ unchanged.
 
-## 0.6.13 — M12.13.2 private candidate
+## 0.6.13 — M12.13.2 private candidate (2026-12-28)
 
 - Accept scoped M12.13.1 conditional C II bound-state qualification; preserve prior compact evidence.
 - Add opt-in static, elastic Thomson slab and angular convergence ledgers; unchanged native C++ kernels. Eight new tests and six independent scoped qualification cases pass locally; workstation review pending.
 
-## 0.6.13 — M12.13.1 C II bound-threshold correction
+## 0.6.13 — M12.13.1 C II bound-threshold correction (2026-12-28)
 
 - Preserve the original reported successful workstation gates and the original physical failure. Add strict opt-in threshold-only bound network and retain rejected channel ledger. C II 53-level conditional physical resume pending; four new correction tests pass locally. No earlier build or scientific campaign repeated.
 
