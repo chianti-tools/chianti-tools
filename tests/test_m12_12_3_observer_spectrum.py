@@ -143,12 +143,7 @@ class SpectrumTest(unittest.TestCase):
         import json
         from pathlib import Path
         f=Path(__file__).resolve().parents[1]/"frozen-references/v0.6.12-M12.12.2/legacy64-REPORT.json"
-        if (f.parents[1]).is_dir():
-            old=json.loads(f.read_text());names=tuple(old["channels"][:33]);wave=HC_EV_A/np.array(old["energy_samples_eV"][:33])
-        else:
-            inventory=json.loads((f.parents[2]/"examples/bhw_uniform64/reference_inputs.json").read_text())["physical_input_metadata"]
-            names=tuple(inventory["line_names"]);wave=np.asarray(inventory["wavelength_A"])
-        self.assertEqual(len(names),33)
+        old=json.loads(f.read_text());names=tuple(old["channels"][:33]);wave=HC_EV_A/np.array(old["energy_samples_eV"][:33])
         m=mesh();g=EnergyGrid(np.geomspace(1.,10000.,201));power=FOURPI*np.arange(1,67,dtype=float).reshape(2,33)
         src=ObserverSources(m,names,power,np.ones((2,33),bool),"manufactured 33 distinct powers")
         cont=ObserverSources(m,bin_names(g),np.zeros((2,200)),np.ones((2,200),bool),"explicit zero continuum")

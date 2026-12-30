@@ -199,16 +199,3 @@ exclude hydrogenic_data.tar.gz heliumlike_data.tar.gz rc_data.tar.gz rc_oii.tar.
 exclude M12.12.*-FROZEN-SHA256SUMS.json
 exclude qualification/amr/qualify_m12_12_6.py
 exclude examples/bhw_uniform64/observer_m12_12_6.py
-
-# M12.14.5 public source / private evidence boundary.
-prune qualification/amr/evidence
-prune qualification/amr/receipts
-exclude qualification/amr/*_SOURCE_DELTA.json
-exclude qualification/amr/*_WORKSTATION.md
-exclude M12.*-CANDIDATE-SHA256SUMS.json M12.*-FROZEN-SHA256SUMS.json M12.*-CORRECTED-SHA256SUMS.json M12.*-AUDIT-FIX-SHA256SUMS.json M12.*-ZENODO-CANDIDATE-SHA256SUMS.json M12.*-SOURCE-DELTA.json
-exclude RELEASE-M12.*-SHA256SUMS.json
-exclude docs/M12.*-workstation.md docs/M12.*-Technical-Development-Record.md docs/chianti-tools-roadmap-*-candidate.md docs/M12.13.1-CII-correction.md
-include conda/recipe/build.bat
-# These two reusable programs are needed by public tests and examples.
-include qualification/amr/qualify_m12_12_6.py
-include examples/bhw_uniform64/observer_m12_12_6.py

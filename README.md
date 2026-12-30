@@ -8,7 +8,7 @@
 [![Documentation](https://readthedocs.org/projects/chianti-tools/badge/?version=latest)](https://chianti-tools.readthedocs.io/en/latest/)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
-[Documentation](https://chianti-tools.readthedocs.io/) · [Download PDF](https://chianti-tools.readthedocs.io/_/downloads/en/latest/pdf/) · [PyPI](https://pypi.org/project/chianti-tools/) · [Conda-forge](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview) · [Source repository](https://github.com/chianti-tools/chianti-tools)
+[Documentation](https://chianti-tools.readthedocs.io/) · [Download PDF](https://chianti-tools.readthedocs.io/_/downloads/en/latest/pdf/) · [PyPI](https://pypi.org/project/chianti-tools/) · [Conda-forge](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview) · [Source repository](https://github.com/chianti-tools/chianti-tools
 
 ## Capabilities
 
@@ -24,9 +24,9 @@ An optional native axial observer batch operator integrates ordered direct emiss
 
 The core package is lightweight; additional data and optional dependencies are required for some workflows. Experimental pathways have explicit scope and data-coverage limitations. Public distributions do not bundle private workstation evidence or frozen population checkpoints. The restored supplementary atomic-data candidate retains the original source-specific terms; redistribution clearance remains pending.
 
-## v0.6.14 scientific status
+## v0.6.15 development candidate
 
-The M12.14.5 scoped application freeze accepts the 4096-cell fixed-temperature BlackHoleWeather pilot using a frozen coarse shielding field, including 512 exact retained cells and 3584 new solutions. See [scientific acceptance](docs/M12.14.5-acceptance.md) and [public/private qualification boundary](qualification/PRIVATE_EVIDENCE.md). General coupled diffuse RT–PIE and hydrodynamic feedback are not qualified.
+M12.15.1 is a regression and precision audit of the accepted M12.14.5 baseline, not new transfer physics. See [private audit instructions](docs/M12.15.1-workstation.md). The public PyPI release remains separate; general diffuse RT–PIE and hydrodynamic feedback are not qualified.
 
 ## Installation
 

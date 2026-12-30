@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.15 — M12.15.1 cross-version regression and precision audit candidate (2026-12-29)
+
+- Preserve all accepted scientific kernels and atomic tables, original frozen source manifests and recorded exceptions. Bridge retained compact arrays and manufactured native precision on a pinned library; no prior physical campaign repeated. Carry forward the public CI and documentation repairs without asserting a new release or hosted qualification.
+
 ## 0.6.14 — Conda-forge availability and documentation update (2026-12-29)
 
 - Document the released conda-forge package, including Windows x86-64 (`win-64`) alongside Linux and macOS on x86-64 and ARM64.
