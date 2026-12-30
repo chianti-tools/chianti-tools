@@ -2,9 +2,8 @@ schema_version: 1
 
 context:
   name: chianti-tools
-  # Published source pin supplied by the maintainer; update after uploading a new sdist.
-  version: "0.6.3"
-  sha256: "7b2003fc586a12ca0db0a075370167be683e8140d8bb72d2935c79b71fee840f"
+  version: "0.6.10"
+  sha256: "5f72d2fa381e6699b1f1f3f864f00dbb0e487792d932ef2caea6295541fd19e8"
 
 package:
   name: ${{ name }}
@@ -15,15 +14,22 @@ source:
   sha256: ${{ sha256 }}
 
 build:
-  number: 0
-  skip: win
-  script: build.sh
+  number: 2
+  python:
+    entry_points:
+      - chianti-tools = chianti_tools.cli:main
 
 requirements:
   build:
-    - ${{ compiler('cxx') }}
-    - ${{ compiler('fortran') }}
-    - ${{ stdlib('c') }}
+    - if: win
+      then:
+        - ${{ compiler('m2w64_cxx') }}
+        - ${{ compiler('m2w64_fortran') }}
+        - ${{ stdlib('m2w64_c') }}
+      else:
+        - ${{ compiler('cxx') }}
+        - ${{ compiler('fortran') }}
+        - ${{ stdlib('c') }}
     - make
   host:
     - python
@@ -44,6 +50,7 @@ tests:
       pip_check: true
   - script:
       - python test_native.py ${{ version }}
+      - python -m chianti_tools.cli doctor --json
       - chianti-tools doctor --json
     files:
       recipe:
@@ -57,19 +64,19 @@ about:
   license_file: LICENSE
   summary: Tools for Plasma Diagnostics, Spectral Synthesis, and Photoionization Modeling Using the CHIANTI Atomic Database
   description: |
-      chianti-tools is a scientific software package for astrophysical plasma
-      diagnostics, spectral synthesis, and photoionization modeling using the
-      CHIANTI atomic database and supplementary atomic data.
-      It provides atomic level population and emissivity calculations,
-      collisionally excited and recombination-line diagnostics, ionic and
-      elemental abundance analyses, ionization equilibrium, radiative heating
-      and cooling, thermal equilibrium, radiative transfer, and synthetic
-      spectroscopy across optical, ultraviolet, and X-ray wavelengths.
-      The package supports post-processing of hydrodynamic and
-      magnetohydrodynamic simulations and provides native C++ and Fortran
-      backends for computationally intensive calculations.
-      Full CHIANTI and recombination-line databases remain external;
-      compact supplementary atomic rate-fit tables are included.
+    chianti-tools is a scientific software package for astrophysical plasma
+    diagnostics, spectral synthesis, and photoionization modeling using the
+    CHIANTI atomic database and supplementary atomic data.
+    It provides atomic level population and emissivity calculations,
+    collisionally excited and recombination-line diagnostics, ionic and
+    elemental abundance analyses, ionization equilibrium, radiative heating
+    and cooling, thermal equilibrium, radiative transfer, and synthetic
+    spectroscopy across optical, ultraviolet, and X-ray wavelengths.
+    The package supports post-processing of hydrodynamic and
+    magnetohydrodynamic simulations and provides native C++ and Fortran
+    backends for computationally intensive calculations.
+    Full CHIANTI and recombination-line databases remain external;
+    compact supplementary atomic rate-fit tables are included.
 
 extra:
   recipe-maintainers:
