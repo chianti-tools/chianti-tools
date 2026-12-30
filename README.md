@@ -18,15 +18,18 @@
 - **Radiative transfer:** spherical 1D and bounded 3D frequency-dependent direct transport, bound-free and selected bound-bound opacity, continuum and line attenuation, and coupled fixed-temperature opacity–ionization feedback on qualified pathways.
 - **HD/MHD simulation post-processing:** conservative uniform, adaptive and native AMR geometry, Athena++/AthenaK/AthenaPK readers (including BlackHoleWeather's AthenaPK-derived RHDF data), hybrid PIE+CIE workflows, and distributed MPI/OpenMP implementations with checkpoint/restart support on selected pathways.
 
-The package supports both optically thin and partially optically thick hybrid PIE+CIE post-processing through frequency-dependent direct attenuation and bounded opacity–ionization feedback. It does not yet establish globally self-consistent, full-native 3D transfer. The adaptive BlackHoleWeather 33-line reference uses a prescribed radiation field, while coupled native PIE has been qualified on controlled 512–4096-leaf subdomains. Diffuse radiation, resonant redistribution, fully coupled moving-line feedback, and full native-scale thermal or hydrodynamic feedback remain outside the integrated scientific qualification.
+The package supports both optically thin and partially optically thick hybrid PIE+CIE post-processing through frequency-dependent direct attenuation and bounded opacity–ionization feedback. It does not yet establish globally self-consistent, full-native 3D transfer. The adaptive BlackHoleWeather 33-line reference uses a prescribed radiation field, while coupled native PIE has been qualified on controlled 512–4096-leaf subdomains. Scoped static slab angular scattering and isolated redistribution are separate from direct 3D transfer. A manufactured six-axis diffuse prototype is not qualified physical diffuse PIE. Fully coupled moving-line feedback, full native-scale thermal feedback and hydrodynamic backreaction are not qualified.
 
 An optional native axial observer batch operator integrates ordered direct emission and extinction with bounded ray workspaces, component-resolved ledgers and field-only or spatial outputs. It shares group opacity across line and continuum tracers; it does not include foreground screens, diffuse reinjection or population feedback.
 
 The core package is lightweight; additional data and optional dependencies are required for some workflows. Experimental pathways have explicit scope and data-coverage limitations. Public distributions do not bundle private workstation evidence or frozen population checkpoints. The restored supplementary atomic-data candidate retains the original source-specific terms; redistribution clearance remains pending.
 
-## v0.6.15 development candidate
+## Development status
 
-M12.15.1 is a regression and precision audit of the accepted M12.14.5 baseline, not new transfer physics. See [private audit instructions](docs/M12.15.1-workstation.md). The public PyPI release remains separate; general diffuse RT–PIE and hydrodynamic feedback are not qualified.
+v0.6.15 is a private development candidate: cross-version and scientific scope
+reviews are accepted; documentation qualification is in progress. Public
+distribution qualification and publication remain separate. See the
+[scientific scope and reproducible examples](docs/sphinx/scoped_workflows.md).
 
 ## Installation
 
@@ -61,7 +64,7 @@ chianti-tools doctor --json
 | Windows x86-64 (MinGW UCRT64) | Accepted | Available (`win-64`) |
 
 The native/PyPI column refers to previously accepted platform qualification,
-not a fresh five-platform qualification of v0.6.14. Conda-forge lists v0.6.10
+not a fresh five-platform qualification of v0.6.15. Conda-forge lists v0.6.10
 on all five platforms as of 2026-12-29; the channel version may differ from
 the latest source or PyPI version. See the [release qualification notes](qualification/release/README.md),
 [Conda package files](https://anaconda.org/channels/conda-forge/packages/chianti-tools/overview), [feedstock](https://github.com/conda-forge/chianti-tools-feedstock),
@@ -329,37 +332,11 @@ print(ct.compiled_backend_status())
 
 See the [user guide](docs/user_guide.md) for line calculations, data setup, examples and scientific workflows. See [scientific scope](docs/scientific_scope.md) for coverage and numerical limitations, and [atomic data inventory](atomic/README.md) for data provenance and external inputs.
 
-### Astronomical line labels and saved hybrid products
+### Reproducible synthesis and transport
 
-The package uses conventional display labels for the 33 selected BHW lines
-while preserving the original identifiers and actual transition wavelengths in
-data products. For instance:
-
-```python
-from chianti_tools.synth import format_line_label, format_line_text
-
-print(format_line_label("OIII_5007"))  # [O III] 5007
-print(format_line_label("HeII4686"))   # He II 4686
-print(format_line_label("Halpha"))     # Hα 6563
-```
-
-Use `format_line_text` for titles containing scientific-scope qualifiers.
-Unknown identifiers remain unchanged. General ion/wavelength plotting continues
-to retain the supplied numerical wavelength; named labels use conventional
-wavelengths, not revised atomic data. See
-[replotting saved BHW products](examples/README-bhw-plot-labels.md) for
-display-only hybrid maps, selected-line profiles and PPV moments.
-
-### BlackHoleWeather hybrid PIE+CIE with MPI
-
-See [the Uniform 64³ eight-rank example](examples/bhw_uniform64/README.md)
-for snapshot-to-selected-line maps, spectra and PPV cubes, using the accepted
-optically thin reference inputs. The direct-input workflow rebuilds geometry and rate/radiation inputs from the
-original local snapshot and scientific data, without historical archives.
-All 33 selected-line coefficients are generated locally from CHIANTI and
-verified Cloudy C25 supplementary atomic data. The original input SED is in
-[examples/sed](examples/sed/README.md); specify its ionizing luminosity
-explicitly in addition to the snapshot and databases.
+Start with the [small CIE, PIE, prescribed NEI and direct RT examples](docs/sphinx/scoped_workflows.md).
+For authenticated simulation inputs, see [BlackHoleWeather and Superwind workflows](docs/sphinx/scoped_workflows.md#simulation-acquisition-and-production-workflows).
+Line-label formatting and saved-product plotting are described in the same guide.
 
 ## Documentation and development
 
@@ -381,7 +358,3 @@ Use the appropriate compiler/OpenMP flags on other platforms (or `OPENMP=0` for 
 ## License
 
 The software is GPL-3.0-only. External atomic data retain their own source and redistribution terms; see the data inventory.
-
-### Frequency-dependent RT benchmark examples (v0.6.10)
-
-See [integrated RT applications](docs/sphinx/amr_integrated_rt.md) and Python wrappers in [examples](examples). External BHW and Athena++ superwind simulation outputs and strict replay receipts are not shipped in the public distribution; contact the author for access. This is scoped direct RT, not complete native-scale self-consistent PIE or diffuse/resonant transfer.
