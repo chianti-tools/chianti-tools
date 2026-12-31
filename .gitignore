@@ -171,6 +171,9 @@ portable-evidence/
 /heliumlike_data.tar.gz
 /rc_data.tar.gz
 /rc_oii.tar.gz
+
+# Committed documentation asset required by release qualification
+!/docs/generated/m12153-scoped-example.pdf
 /.chianti_data_*/
 /.rc_data_download_*/
 /.rc_oii_download_*/
